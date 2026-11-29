@@ -127,8 +127,8 @@ def schema_from_sqlite(source):
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
-            elif name in ('code','name','kind','category','role','unit','status','state'):
-                sqltype='VARCHAR(180)' if name=='name' else 'VARCHAR(60)'
+            elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner')):
+                sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
             if pk and len(primary)==1 and kind=='INTEGER':part+=' NOT NULL AUTO_INCREMENT'
@@ -143,6 +143,9 @@ def schema_from_sqlite(source):
         names={c[1] for c in columns}
         if 'active' in names:definitions.append('CHECK (active IN (0,1))')
         if 'category' in names:definitions.append("CHECK (category IN ('Material','Mano de obra','Equipo','Herramienta'))")
+        if table=='installation_owner':definitions.append('CHECK (id=1)')
+        if table=='worker_enrollment':
+            definitions.append("CHECK (state IN ('authorized','pending','active','disabled','revoked','rejected'))")
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")

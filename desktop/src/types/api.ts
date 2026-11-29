@@ -41,7 +41,8 @@ export interface LoginResponse {
   expires_in: number;
 }
 
-export type UserRole = 'Administrador' | 'Cargo Mayor' | 'Jefe de Terreno';
+export type UserRole =
+  'Administrador principal' | 'Administrador' | 'Cargo Mayor' | 'Jefe de Terreno';
 
 export interface Account {
   name: string;
@@ -281,6 +282,8 @@ export interface Permissions {
 /** Map role to permissions */
 export function getPermissionsForRole(role: UserRole): Permissions {
   switch (role) {
+    case 'Administrador principal':
+      return { security: true, business: true, catalog: true, backup: true, company: true };
     case 'Administrador':
       return { security: true, business: false, catalog: false, backup: false, company: false };
     case 'Cargo Mayor':

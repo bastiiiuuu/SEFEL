@@ -1,3 +1,4 @@
+import { RegistrationForm } from './RegistrationForm';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useThemeStore } from '../stores/themeStore';
 import { useState, useEffect } from 'react';
@@ -24,6 +25,7 @@ export function LoginPage() {
   const { login, isLoading } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [registering, setRegistering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<{ message: string; type?: string } | null>(null);
   const [capsLock, setCapsLock] = useState<boolean | null>(null);
@@ -283,107 +285,124 @@ export function LoginPage() {
           )}
 
           {/* Form */}
-          <form
-            onSubmit={(e) => {
-              void handleSubmit(e);
-            }}
-            className="space-y-4"
-          >
-            {/* Username Input with fixed padding */}
-            <div>
-              <label
-                htmlFor="username"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"
-              >
-                Usuario o RUT Chileno
-              </label>
-              <div className="relative">
-                <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
-                  <User className="h-4 w-4" />
-                </div>
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  style={{ paddingLeft: '2.6rem' }}
-                  className="w-full rounded-xl border border-gray-300/80 bg-white/70 py-2.5 pr-4 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600/70 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:placeholder-gray-500"
-                  placeholder="Usuario o RUT (ej. admin o 12.345.678-5)"
-                  autoComplete="username"
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
-
-            {/* Password Input with fixed padding */}
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"
-              >
-                Contraseña
-              </label>
-              <div className="relative">
-                <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={{ paddingLeft: '2.6rem', paddingRight: '2.75rem' }}
-                  className="w-full rounded-xl border border-gray-300/80 bg-white/70 py-2.5 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600/70 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:placeholder-gray-500"
-                  placeholder="Ingrese su contraseña"
-                  autoComplete="current-password"
-                  disabled={isLoading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          {registering ? (
+            <RegistrationForm
+              capsLock={capsLock}
+              numLock={numLock}
+              onBack={() => setRegistering(false)}
+            />
+          ) : (
+            <form
+              onSubmit={(e) => {
+                void handleSubmit(e);
+              }}
+              className="space-y-4"
+            >
+              {/* Username Input with fixed padding */}
+              <div>
+                <label
+                  htmlFor="username"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                  Usuario o RUT Chileno
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
+                    <User className="h-4 w-4" />
+                  </div>
+                  <input
+                    id="username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    style={{ paddingLeft: '2.6rem' }}
+                    className="w-full rounded-xl border border-gray-300/80 bg-white/70 py-2.5 pr-4 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600/70 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:placeholder-gray-500"
+                    placeholder="Usuario o RUT (ej. admin o 12.345.678-5)"
+                    autoComplete="username"
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    disabled={isLoading}
+                  />
+                </div>
               </div>
 
-              {capsLock && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-bold text-amber-600 dark:text-amber-400">
-                    !
-                  </span>
-                  Bloq Mayús activado
+              {/* Password Input with fixed padding */}
+              <div>
+                <label
+                  htmlFor="password"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"
+                >
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{ paddingLeft: '2.6rem', paddingRight: '2.75rem' }}
+                    className="w-full rounded-xl border border-gray-300/80 bg-white/70 py-2.5 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition-all focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-600/70 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:placeholder-gray-500"
+                    placeholder="Ingrese su contraseña"
+                    autoComplete="current-password"
+                    disabled={isLoading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                {capsLock && (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                      !
+                    </span>
+                    Bloq Mayús activado
+                  </p>
+                )}
+              </div>
+
+              {numLock !== null && (
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  Bloq Num {numLock ? 'activado' : 'desactivado'}
                 </p>
               )}
-            </div>
-
-            {numLock !== null && (
-              <p className="text-xs text-gray-600 dark:text-gray-300">
-                Bloq Num {numLock ? 'activado' : 'desactivado'}
-              </p>
-            )}
-            {/* Submit Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-700 to-red-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-red-700/25 transition-all hover:from-red-600 hover:to-red-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isLoading ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    <span>Verificando credenciales...</span>
-                  </>
-                ) : (
-                  <span>Iniciar sesión</span>
-                )}
-              </button>
-            </div>
-          </form>
+              {/* Submit Button */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-700 to-red-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-red-700/25 transition-all hover:from-red-600 hover:to-red-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isLoading ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <span>Verificando credenciales...</span>
+                    </>
+                  ) : (
+                    <span>Iniciar sesión</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+          {!registering && (
+            <button
+              type="button"
+              className="mt-2 text-sm underline"
+              onClick={() => setRegistering(true)}
+            >
+              Registrarse con invitación
+            </button>
+          )}
 
           {/* Server Settings Accordion */}
           <div className="mt-6 border-t border-gray-200/60 pt-4 dark:border-slate-800/80">

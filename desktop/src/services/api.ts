@@ -42,9 +42,13 @@ export function normalizeApiUrl(rawUrl: string): string {
     parsed.search ||
     parsed.hash ||
     (parsed.protocol !== 'https:' &&
-      !((import.meta.env.DEV || import.meta.env.MODE === 'staging' || import.meta.env.VITE_BUILD_PROFILE === 'staging') &&
+      !(
+        (import.meta.env.DEV ||
+          import.meta.env.MODE === 'staging' ||
+          import.meta.env.VITE_BUILD_PROFILE === 'staging') &&
         local &&
-        parsed.protocol === 'http:'))
+        parsed.protocol === 'http:'
+      ))
   ) {
     throw new Error('Se requiere una dirección HTTPS válida sin credenciales ni parámetros.');
   }
@@ -202,10 +206,7 @@ export interface ApiResponse<T> {
   headers: Headers;
 }
 
-async function request<T>(
-  endpoint: string,
-  options: RequestOptions = {}
-): Promise<ApiResponse<T>> {
+async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'User-Agent': 'SEFEL Desktop/2.0.0',
@@ -219,7 +220,12 @@ async function request<T>(
   // En caso contrario, para mutaciones se envía la revisión global actual si existe.
   if (options.ifMatch !== undefined && options.ifMatch !== null) {
     headers['If-Match'] = String(options.ifMatch);
-  } else if (!headers['If-Match'] && currentRevision !== null && options.method !== 'GET' && options.method !== 'HEAD') {
+  } else if (
+    !headers['If-Match'] &&
+    currentRevision !== null &&
+    options.method !== 'GET' &&
+    options.method !== 'HEAD'
+  ) {
     headers['If-Match'] = String(currentRevision);
   }
 
@@ -316,7 +322,12 @@ async function request<T>(
   }
 
   if (response.status === 204)
-    return { data: null as unknown as T, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
+    return {
+      data: null as unknown as T,
+      revision: currentRevision ?? 0,
+      budgetRevision,
+      headers: response.headers,
+    };
   const raw = (await response.json()) as WireValue;
   const data = fromWire(raw) as T;
   return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
@@ -721,10 +732,7 @@ export async function removeLine(
   return data;
 }
 
-export async function issueBudget(
-  bid: number,
-  options?: { ifMatch?: string | number | null }
-) {
+export async function issueBudget(bid: number, options?: { ifMatch?: string | number | null }) {
   const { data } = await call<number>('issue', [bid], {}, options);
   return data;
 }
@@ -849,4 +857,47 @@ export async function blockIp(ip: string) {
 export async function unblockIp(ip: string) {
   const { data } = await call<void>('unblock_ip', [ip]);
   return data;
+}
+
+export type WorkerProfile = 'Cargo Mayor' | 'Jefe de Terreno';
+export type WorkerAction =
+  'approve' | 'reject' | 'revoke' | 'disable' | 'enable' | 'role' | 'revoke_sessions';
+export interface WorkerRecord {
+  id: number;
+  rut: string;
+  state: 'authorized' | 'revoked' | 'pending' | 'rejected' | 'active' | 'disabled';
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  expires: number;
+  invitation_active: boolean;
+  account: string | null;
+  role: WorkerProfile | null;
+}
+export async function registerWorker(fields: {
+  rut: string;
+  invitation: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+}) {
+  const { data } = await request<{ message: string }>('/register', {
+    method: 'POST',
+    body: JSON.stringify(fields),
+  });
+  return data;
+}
+export async function getWorkerRecords() {
+  return (await call<WorkerRecord[]>('worker_records', [])).data;
+}
+export async function authorizeWorker(rut: string) {
+  return (await call<{ invitation: string; expires: number }>('authorize_worker', [rut])).data;
+}
+export async function reviewWorker(id: number, action: WorkerAction, role?: WorkerProfile) {
+  return (await call('review_worker', role ? [id, action, role] : [id, action])).data;
+}
+
+export async function hasInstallationOwner() {
+  return (await call<boolean>('has_installation_owner', [])).data;
 }

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SEFEL Staging",
   "version": "2.0.0",
-  "identifier": "cl.sefel.desktop.staging",
+  "identifier": "cl.sefel.desktop.clean.staging",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:8766 http://localhost:8766; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:18766 http://localhost:18766; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
       "capabilities": ["staging"]
     }
   },

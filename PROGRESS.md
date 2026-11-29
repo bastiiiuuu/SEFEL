@@ -240,3 +240,7 @@ El usuario confirmó «Solo PR backend para A». Esta entrega se limita a incorp
 La rama funcional de frontend se combinó con Atelier local y el backend integrado en main. El anfitrión comercial anterior se reemplazó con sefel.example.invalid. Staging conserva loopback. Inicio de sesión consulta Bloq Mayús y Bloq Num desde Windows al recuperar el foco y desde eventos locales del teclado.
 
 Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esquema probados de extremo a extremo. El esquema 6 importado aún no incorpora esa identidad. No publicar una compilación staging como entrega comercial. Procedimiento histórico pendiente de coordinación, rotación y destino remoto nuevo.
+
+## Registro autorizado y propietario
+
+Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.

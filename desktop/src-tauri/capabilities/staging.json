@@ -10,10 +10,10 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "http://127.0.0.1:8766" },
-        { "url": "http://127.0.0.1:8766/*" },
-        { "url": "http://localhost:8766" },
-        { "url": "http://localhost:8766/*" }
+        { "url": "http://127.0.0.1:18766" },
+        { "url": "http://127.0.0.1:18766/*" },
+        { "url": "http://localhost:18766" },
+        { "url": "http://localhost:18766/*" }
       ]
     }
   ]

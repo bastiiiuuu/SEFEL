@@ -27,12 +27,12 @@ export function calculateDv(body: string | number): string {
 
 export function validateRut(rut: string): boolean {
   const cleaned = cleanRut(rut);
-  if (cleaned.length < 8 || cleaned.length > 9) return false;
+  if (!/^(?:[0-9]{1,8}|[0-9]{1,2}(?:\.[0-9]{3}){1,2})-?[0-9kK]$/.test(rut.trim())) return false;
 
   const body = cleaned.slice(0, -1);
   const dv = cleaned.slice(-1);
 
-  if (!/^\d+$/.test(body)) return false;
+  if (!/^\d+$/.test(body) || Number(body) === 0) return false;
   return calculateDv(body) === dv;
 }
 

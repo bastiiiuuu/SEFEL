@@ -35,6 +35,8 @@ ALLOWED = ALLOWED | {'active_project_financials'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner'}
+WRITES = WRITES | {'authorize_worker', 'review_worker'}
 BODY_LIMIT=65_536
 
 
@@ -59,6 +61,16 @@ class Call(BaseModel):
     kwargs:dict=Field(default_factory=dict,max_length=15)
 
 
+class WorkerRegistration(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    rut: str = Field(max_length=15)
+    invitation: str = Field(min_length=32, max_length=80)
+    first_name: str = Field(max_length=100)
+    last_name: str = Field(max_length=100)
+    email: str = Field(max_length=180)
+    password: str = Field(max_length=128)
+
+
 def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127.0.0.1','localhost'),clock=time.time, development=False, automatic_codes=False):
     database_path=Path(database_path);state_path=Path(state_path)
     state_path.parent.mkdir(parents=True,exist_ok=True)
@@ -66,9 +78,13 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
     login_gate=threading.Lock()
     login_attempts={}
     global_login_attempts=deque()
+    registrations=deque()
     with state_connection(state_path) as db:
         db.executescript('''CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,account TEXT NOT NULL,expires REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS ip_attempts(ip TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,until REAL NOT NULL DEFAULT 0);''')
+        db.execute('BEGIN IMMEDIATE')
+        if 'auth_epoch' not in {row[1] for row in db.execute('PRAGMA table_info(sessions)')}:
+            db.execute('ALTER TABLE sessions ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0')
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=list(trusted_hosts))
 
@@ -117,12 +133,31 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with state_connection(state_path) as db:
             blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
             if blocked and blocked[0]>clock():raise HTTPException(403,'La IP de esta conexión está bloqueada.')
-            row=db.execute('SELECT account,expires FROM sessions WHERE digest=?',(digest,)).fetchone()
+            row=db.execute('SELECT account,expires,auth_epoch FROM sessions WHERE digest=?',(digest,)).fetchone()
         if not row or row[1]<=clock():raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
-        return digest,row[0]
+        return digest,row[0],row[2]
 
     @app.get('/health')
     def health():return {'service':'SEFEL','version':VERSION}
+
+    @app.post('/v1/register', status_code=202)
+    def register(data: WorkerRegistration, request: Request):
+        with login_gate:
+            cutoff = clock() - 60
+            while registrations and registrations[0] <= cutoff:
+                registrations.popleft()
+            if len(registrations) >= 20:
+                raise HTTPException(429, 'Espera un minuto antes de intentar nuevamente.')
+            registrations.append(clock())
+        with lock:
+            store = prepare_store(request)
+            try:
+                return store.submit_worker(data.rut, data.invitation, data.first_name,
+                                           data.last_name, data.email, data.password)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            finally:
+                store.close()
 
     @app.post('/v1/login')
     def login(data:Login,request:Request):
@@ -152,21 +187,21 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 with state_connection(state_path) as state:
                     state.execute('DELETE FROM sessions WHERE expires<=?',(clock(),))
                     state.execute('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE account=? ORDER BY expires DESC LIMIT -1 OFFSET 4)',(store.actor,))
-                    state.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800))
+                    state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch) VALUES(?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800,store.worker_epoch(store.actor)))
                 return {'token':token,'account':store.actor,'expires_in':1800}
             finally:store.close()
 
     @app.post('/v1/logout')
     def logout(request:Request):
         with lock:
-            digest,account=session(request)
+            digest,account,_=session(request)
             with state_connection(state_path) as state:state.execute('DELETE FROM sessions WHERE digest=?',(digest,))
             return {'closed':True}
 
     @app.post('/v1/call')
     def call(data:Call,request:Request,response:Response):
         with lock:
-            _,account=session(request)
+            _,account,auth_epoch=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
@@ -179,6 +214,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 response.headers['X-SEFEL-Revision']=str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
                 return encode(value)
             try:
+                if auth_epoch != store.worker_epoch(account):
+                    raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
                 store.role()  # Recheck live lock/role before every request.
                 if data.method == 'load_demo' and not development:
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
@@ -221,6 +258,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         else:state.execute('INSERT INTO ip_attempts VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET failures=excluded.failures,until=excluded.until',(address,3,clock()+LOCKOUT_SECONDS))
                     with store.db:store.event(data.method,detail=address)
                     return finish(True)
+                if data.method == 'has_installation_owner':
+                    store.guard('security')
                 method=getattr(store,data.method)
                 try:
                     args=decode(data.args);kwargs=decode(data.kwargs)
@@ -248,6 +287,9 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 else:
                     store.automatic_creation_codes = automatic_codes
                     result=method(*args,**kwargs)
+                if data.method == 'review_worker' and result['account'] and arguments.get('action') in ('disable','role','revoke_sessions'):
+                    with state_connection(state_path) as state:
+                        state.execute('DELETE FROM sessions WHERE account=?', (result['account'],))
                 return finish(result)
             except PermissionError as exc:raise HTTPException(403,str(exc)) from None
             except ValueError as exc:raise HTTPException(422,str(exc)) from None
@@ -274,7 +316,14 @@ def main():
         from maria_store import MariaStore
         config=json.loads(args.maria_config.read_text(encoding='utf-8-sig'))
         factory=lambda:MariaStore(config,args.data)
-        checked=factory();checked.close()
+        checked=factory()
+        try:
+            checked.has_installation_owner()
+            checked.worker_epoch('')
+        except Exception:
+            raise SystemExit('MariaDB requiere la extensión de identidad 001_worker_identity antes de iniciar.') from None
+        finally:
+            checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')
     import uvicorn
     args.state.parent.mkdir(parents=True,exist_ok=True)

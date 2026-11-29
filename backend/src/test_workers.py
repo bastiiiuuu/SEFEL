@@ -1,0 +1,128 @@
+import json
+import os
+import secrets
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from api_server import create_app
+from core import Store
+from workers import normalize_rut
+
+
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'test.sqlite3'
+        store = Store(self.path)
+        try:
+            with patch('core.ITERATIONS', 1000):
+                store.initialize_owner('propietario', 'clave-ficticia-propietario')
+            self.assertEqual(store.db.execute('SELECT COUNT(*) FROM users').fetchone()[0], 1)
+            with self.assertRaises(ValueError):
+                store.initialize_owner('duplicado', 'clave-ficticia-propietario')
+        finally:
+            store.close()
+        scope = patch('core.ITERATIONS', 1000)
+        scope.start()
+        self.addCleanup(scope.stop)
+        self.client = TestClient(self.make_app(),
+                                 base_url='http://localhost')
+        self.addCleanup(self.client.close)
+        self.owner = self.login('propietario', 'clave-ficticia-propietario').json()['token']
+
+    def make_app(self):
+        return create_app(self.path, Path(self.tmp.name) / 'sessions.sqlite3')
+
+    def login(self, name, password):
+        return self.client.post('/v1/login', json={'name': name, 'password': password})
+
+    def rpc(self, token, method, *args, write=False):
+        headers = {'Authorization': 'Bearer ' + token}
+        if write:
+            revision = self.rpc(token, 'revision')
+            self.assertEqual(revision.status_code, 200, revision.text)
+            headers['If-Match'] = str(revision.json())
+        return self.client.post('/v1/call', headers=headers, json={'method': method, 'args': args})
+
+    def submit(self, invitation, rut='12.345.678-5'):
+        return self.client.post('/v1/register', json={
+            'rut': rut, 'invitation': invitation, 'first_name': 'Persona',
+            'last_name': 'De Prueba', 'email': 'persona@example.test',
+            'password': 'clave-ficticia-trabajador',
+        })
+
+    def test_registration_and_durable_session_revocation(self):
+        self.assertEqual(normalize_rut('12.345.678-5'), '12345678-5')
+        self.assertEqual(normalize_rut('6-k'), '6-K')
+        self.assertEqual(self.rpc(self.owner, 'role').json(), 'Administrador principal')
+        self.assertEqual(self.rpc(self.owner, 'resources').status_code, 200)
+        self.assertEqual(self.rpc(self.owner, 'block_account', 'propietario', write=True).status_code, 422)
+        self.assertEqual(self.rpc(self.owner, 'create_account', 'directo', 'clave-ficticia-directa',
+                                  'Cargo Mayor', write=True).status_code, 403)
+        generic = self.submit('x' * 43)
+        self.assertEqual(generic.status_code, 202)
+        self.assertEqual(self.rpc(self.owner, 'worker_records').json(), [])
+        self.assertEqual(self.submit('x' * 43, '12.345.678-9').status_code, 422)
+
+        invitation = self.rpc(self.owner, 'authorize_worker', '123456785', write=True).json()['invitation']
+        self.assertEqual(self.submit(invitation).json(), generic.json())
+        self.assertEqual(self.submit(invitation).json(), generic.json())
+        rows = self.rpc(self.owner, 'worker_records').json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['state'], 'pending')
+        self.assertNotIn('password_digest', rows[0])
+        worker_id = rows[0]['id']
+        self.assertEqual(self.login('12345678-5', 'clave-ficticia-trabajador').status_code, 401)
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'approve',
+                                  'Administrador principal', write=True).status_code, 422)
+        result = self.rpc(self.owner, 'review_worker', worker_id, 'approve', 'Jefe de Terreno', write=True)
+        self.assertEqual(result.status_code, 200, result.text)
+        worker = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        self.assertEqual(self.rpc(worker, 'worker_records').status_code, 403)
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'disable', write=True).status_code, 200)
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'enable', write=True).status_code, 200)
+        self.assertEqual(self.rpc(worker, 'role').status_code, 401)
+        self.assertEqual(self.login('12345678-5', 'clave-ficticia-trabajador').status_code, 200)
+
+    def test_revoke_and_reject(self):
+        invite = self.rpc(self.owner, 'authorize_worker', '12345678-5', write=True).json()['invitation']
+        row = self.rpc(self.owner, 'worker_records').json()[0]
+        self.assertEqual(self.rpc(self.owner, 'review_worker', row['id'], 'revoke', write=True).status_code, 200)
+        self.assertEqual(self.submit(invite).status_code, 202)
+        self.assertEqual(self.rpc(self.owner, 'worker_records').json()[0]['state'], 'revoked')
+        replacement = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
+        self.submit(replacement)
+        self.assertEqual(self.rpc(self.owner, 'review_worker', row['id'], 'reject', write=True).status_code, 200)
+        self.assertEqual(self.login('12345678-5', 'clave-ficticia-trabajador').status_code, 401)
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
+class MariaWorkerTests(WorkerTests):
+    def make_app(self):
+        import pymysql
+        from maria_store import MariaStore
+        from migrate_to_maria import migrate
+
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config.get('host'), '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_workers_' + secrets.token_hex(6)
+        admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                               password=config['password'], autocommit=True)
+        try:
+            with admin.cursor() as cursor:
+                cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+        finally:
+            admin.close()
+        root = Path(self.tmp.name)
+        migrate(self.path, config, root / 'migration.json')
+        return create_app(self.path, root / 'sessions.sqlite3',
+                          store_factory=lambda: MariaStore(config, root / 'cache'))
+
+if __name__ == '__main__':
+    unittest.main()

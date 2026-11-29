@@ -58,7 +58,10 @@ from academic_features import AcademicFeatures
 from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
 
 
-class Store(AcademicFeatures):
+from workers import SCHEMA as WORKER_SCHEMA, Workers
+
+
+class Store(AcademicFeatures, Workers):
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -131,6 +134,7 @@ class Store(AcademicFeatures):
         self.dummy_salt = secrets.token_bytes(16)
         try:
             self.migrate_academic()
+            self.db.executescript(WORKER_SCHEMA)
         except Exception:
             self.db.close()
             raise
@@ -266,14 +270,15 @@ class Store(AcademicFeatures):
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
         user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(self.actor,)).fetchone()
-        if not user:raise PermissionError('La cuenta de la sesión no existe.')
+        if not user or self.worker_is_disabled(self.actor):raise PermissionError('La cuenta de la sesión no existe.')
         if user['locked_until']>time.time():raise PermissionError('Esta cuenta está bloqueada. Vuelve a iniciar sesión cuando sea habilitada.')
-        return user['role']
+        return 'Administrador principal' if self.is_installation_owner(self.actor) else user['role']
 
     def allowed(self,permission='business'):
         try:role=self.role()
         except PermissionError:return False
-        permissions={'Administrador':{'security'},
+        permissions={'Administrador principal':{'security','business','catalog','backup','company'},
+          'Administrador':{'security'},
           'Cargo Mayor':{'business','catalog','backup','company'},
           'Jefe de Terreno':{'business'}}
         return permission in permissions.get(role,set())
@@ -287,10 +292,15 @@ class Store(AcademicFeatures):
 
     def accounts(self):
         self.guard('security')
-        return [dict(r) for r in self.db.execute('SELECT name,role,failures,locked_until FROM users ORDER BY name')]
+        return [dict(r) for r in self.db.execute(
+            "SELECT u.name,CASE WHEN o.account IS NOT NULL THEN 'Administrador principal' ELSE u.role END AS role,"
+            "u.failures,u.locked_until FROM users u LEFT JOIN installation_owner o ON o.account=u.name ORDER BY u.name"
+        )]
 
     def create_account(self,name,password,role):
         self.guard('security')
+        if self.has_installation_owner():
+            raise PermissionError('Usa RUT autorizados y aprobación para incorporar trabajadores.')
         name=required(name,'Usuario',60).casefold()
         if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{2,59}',name):
             raise ValueError('Usuario: entre 3 y 60 letras minúsculas, números, punto, guion o guion bajo.')
@@ -305,7 +315,7 @@ class Store(AcademicFeatures):
 
     def block_account(self,name):
         self.guard('security')
-        if name==self.actor:raise ValueError('No puedes bloquear tu propia cuenta desde esta sesión.')
+        if name==self.actor or self.is_installation_owner(name):raise ValueError('No puedes bloquear tu propia cuenta desde esta sesión.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.guard('security')
             if not self.db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():raise ValueError('Cuenta no encontrada.')
@@ -343,11 +353,13 @@ class Store(AcademicFeatures):
             raise ValueError('Credenciales no válidas.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
-            user = self.db.execute('SELECT * FROM users WHERE name=?', (name,)).fetchone()
+            account = self.worker_login_account(name)
+            user = self.db.execute('SELECT * FROM users WHERE name=?', (account,)).fetchone()
+            name = account if user else 'sin identificar'
             digest = hashlib.pbkdf2_hmac('sha256', password.encode(),
                                          user['salt'] if user else self.dummy_salt,
                                          user['iterations'] if user else ITERATIONS)
-            blocked = user and user['locked_until'] > time.time()
+            blocked = user and (user['locked_until'] > time.time() or self.worker_is_disabled(name))
             valid = user is not None and hmac.compare_digest(digest, user['digest'])
             if blocked or not valid:
                 if user and not blocked:

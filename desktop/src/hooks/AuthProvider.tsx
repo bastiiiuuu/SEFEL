@@ -38,7 +38,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await api.login({ name, password });
       api.setAuthToken(data.token);
       const role = await api.getRole();
-      if (role !== 'Administrador' && role !== 'Cargo Mayor' && role !== 'Jefe de Terreno') {
+      if (
+        role !== 'Administrador principal' &&
+        role !== 'Administrador' &&
+        role !== 'Cargo Mayor' &&
+        role !== 'Jefe de Terreno'
+      ) {
         throw new Error('El servidor no confirmó un perfil válido.');
       }
       queryClient.clear();

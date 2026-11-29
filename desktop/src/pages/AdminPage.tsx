@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { hasInstallationOwner } from '../services/api';
+import { WorkersPanel } from './WorkersPanel';
 import {
   Plus,
   Lock,
@@ -43,11 +46,16 @@ const roleOptions = [
   {
     value: 'Administrador',
     label: 'Administrador',
-    description: 'Control total del sistema, seguridad y cuentas',
+    description: 'Seguridad y cuentas; acceso comercial reservado a otros perfiles',
   },
 ];
 
 export function AdminPage() {
+  const installation = useQuery({
+    queryKey: ['installation-owner'],
+    queryFn: hasInstallationOwner,
+    retry: false,
+  });
   const [activeTab, setActiveTab] = useState<'users' | 'events' | 'ips'>('users');
   const [search, setSearch] = useState('');
   const [eventCategoryFilter, setEventCategoryFilter] = useState('all');
@@ -265,6 +273,8 @@ export function AdminPage() {
         </div>
       </div>
 
+      <WorkersPanel />
+
       {(accountError || eventsError || ipError) && (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
           <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-400" />
@@ -349,13 +359,15 @@ export function AdminPage() {
                   placeholder="Buscar por usuario o perfil..."
                 />
               </div>
-              <button
-                onClick={handleOpenCreate}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 sm:w-auto"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Registrar Trabajador</span>
-              </button>
+              {installation.data === false && (
+                <button
+                  onClick={handleOpenCreate}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 sm:w-auto"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Registrar Trabajador</span>
+                </button>
+              )}
             </div>
 
             <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
