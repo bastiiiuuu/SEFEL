@@ -266,3 +266,12 @@
 | Activar/Desactivar partida | `catalog` (Cargo Mayor+) | `Store.save_item(active=0/1)` | `call: save_item` | `test_core.py::test_inactive_item_cannot_be_added` |
 | Cambiar unidad (si sin APU) | `catalog` | `Store.save_item()` (valida) | `call: save_item` | `test_core.py` |
 | Código automático (PAR-XXXXXX) | `catalog` | `AcademicFeatures.validated_code()` | (interno) | `test_core.py` |
+## Identidad de trabajadores
+
+| Requisito | Implementación | Evidencia |
+| --- | --- | --- |
+| Propietario único | installation_owner, initialize_owner.py y rol efectivo | test_workers.py |
+| Autorización previa y RUT único | worker_enrollment, authorize_worker y normalización módulo 11 | test_workers.py |
+| Registro con invitación y aprobación | POST /v1/register, review_worker y WorkersPanel | test_workers.py y recorrido WebView2 |
+| Sesiones y recuperación | auth_epoch, recover_owner.py y restricción de rol técnico | test_workers.py |
+| Lectura de estados del teclado | keyboard_locks en Rust y eventos de WebView2 | Evidencia de estado en captura, cambios físicos pendientes |
