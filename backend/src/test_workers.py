@@ -46,9 +46,9 @@ class WorkerTests(unittest.TestCase):
     def rpc(self, token, method, *args, write=False):
         headers = {'Authorization': 'Bearer ' + token}
         if write:
-            revision = self.rpc(token, 'revision')
+            revision = self.rpc(token, 'worker_records')
             self.assertEqual(revision.status_code, 200, revision.text)
-            headers['If-Match'] = str(revision.json())
+            headers['If-Match'] = revision.headers['X-SEFEL-Revision']
         return self.client.post('/v1/call', headers=headers, json={'method': method, 'args': args})
 
     def submit(self, invitation, rut='12.345.678-5'):
