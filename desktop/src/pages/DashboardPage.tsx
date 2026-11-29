@@ -7,6 +7,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { useActiveProjectFinancials, useBudgetSummaries, useProjects } from '../hooks/useQueries';
 import { GlassChart } from '../components/charts/GlassChart';
+import type { CostSummaryRow } from '../types/api';
 import { formatMoney } from '../utils/money';
 
 export function DashboardPage() {
@@ -45,7 +46,7 @@ export function DashboardPage() {
     queryKey: ['atelier', 'cost-summary', projectIds],
     enabled: legacySummary && projects.isSuccess,
     queryFn: async () => {
-      const summaries = [];
+      const summaries: CostSummaryRow[] = [];
       for (const id of projectIds) summaries.push(...(await getCostSummary(id)));
       const total = (key: 'planned' | 'actual' | 'committed' | 'balance' | 'available') =>
         summaries.reduce((sum, row) => sum.plus(row[key].toString()), new Decimal(0));
