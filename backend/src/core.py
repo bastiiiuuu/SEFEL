@@ -315,7 +315,11 @@ class Store(AcademicFeatures, Workers):
 
     def block_account(self,name):
         self.guard('security')
-        if name==self.actor or self.is_installation_owner(name):raise ValueError('No puedes bloquear tu propia cuenta desde esta sesión.')
+        if name==self.actor or self.is_installation_owner(name):raise ValueError('La cuenta propia o propietaria está protegida.')
+        if self.has_installation_owner() and not self.is_installation_owner(self.actor):
+            target = self.db.execute('SELECT role FROM users WHERE name=?', (name,)).fetchone()
+            if target and target['role']=='Administrador':
+                raise PermissionError('Solo el propietario puede bloquear un perfil técnico.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.guard('security')
             if not self.db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():raise ValueError('Cuenta no encontrada.')

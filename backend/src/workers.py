@@ -159,8 +159,13 @@ class Workers:
             account = row['account']
             if account and (account == self.actor or self.is_installation_owner(account)):
                 raise PermissionError('La cuenta propia o propietaria está protegida.')
-            if action in ('approve', 'role') and role not in WORKER_ROLES:
-                raise ValueError('Selecciona un perfil de trabajador.')
+            owner = self.is_installation_owner(self.actor)
+            existing = self.db.execute('SELECT role FROM users WHERE name=?', (account,)).fetchone() if account else None
+            if existing and existing['role'] == 'Administrador' and not owner:
+                raise PermissionError('Solo el propietario administra perfiles técnicos.')
+            profiles = WORKER_ROLES + (('Administrador',) if owner else ())
+            if action in ('approve', 'role') and role not in profiles:
+                raise ValueError('Selecciona un perfil autorizado.')
             transitions = {
                 'approve': ('pending', 'active'), 'reject': ('pending', 'rejected'),
                 'revoke': ('authorized', 'revoked'), 'disable': ('active', 'disabled'),

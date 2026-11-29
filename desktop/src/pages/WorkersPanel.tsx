@@ -1,3 +1,4 @@
+import { useAuth } from '../hooks/useAuth';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -21,6 +22,7 @@ const labels: Record<WorkerRecord['state'], string> = {
 };
 
 export function WorkersPanel() {
+  const owner = useAuth().user?.role === 'Administrador principal';
   const records = useQuery({ queryKey: ['worker-records'], queryFn: getWorkerRecords });
   const cache = useQueryClient();
   const inFlight = useRef(false);
@@ -159,7 +161,8 @@ export function WorkersPanel() {
                     : labels[row.state]}
                 </td>
                 <td>
-                  {row.state === 'pending' || row.state === 'active' ? (
+                  {(row.state === 'pending' || row.state === 'active') &&
+                  (owner || row.role !== 'Administrador') ? (
                     <select
                       aria-label={'Perfil de ' + row.rut}
                       value={roles[row.id] ?? row.role ?? 'Jefe de Terreno'}
@@ -169,12 +172,15 @@ export function WorkersPanel() {
                           [row.id]:
                             event.target.value === 'Cargo Mayor'
                               ? 'Cargo Mayor'
-                              : 'Jefe de Terreno',
+                              : owner && event.target.value === 'Administrador'
+                                ? 'Administrador'
+                                : 'Jefe de Terreno',
                         })
                       }
                     >
                       <option>Jefe de Terreno</option>
                       <option>Cargo Mayor</option>
+                      {owner && <option value="Administrador">Administrador técnico</option>}
                     </select>
                   ) : (
                     row.role || '—'
@@ -209,7 +215,7 @@ export function WorkersPanel() {
                         </button>
                       </>
                     )}
-                    {row.state === 'active' && (
+                    {row.state === 'active' && (owner || row.role !== 'Administrador') && (
                       <>
                         <button
                           type="button"
@@ -234,7 +240,7 @@ export function WorkersPanel() {
                         </button>
                       </>
                     )}
-                    {row.state === 'disabled' && (
+                    {row.state === 'disabled' && (owner || row.role !== 'Administrador') && (
                       <button
                         type="button"
                         disabled={busy}

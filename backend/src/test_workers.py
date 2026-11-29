@@ -3,6 +3,7 @@ import os
 import secrets
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -36,7 +37,8 @@ class WorkerTests(unittest.TestCase):
         self.owner = self.login('propietario', 'clave-ficticia-propietario').json()['token']
 
     def make_app(self):
-        return create_app(self.path, Path(self.tmp.name) / 'sessions.sqlite3')
+        self.factory = lambda: Store(self.path)
+        return create_app(self.path, Path(self.tmp.name) / 'sessions.sqlite3', store_factory=self.factory)
 
     def login(self, name, password):
         return self.client.post('/v1/login', json={'name': name, 'password': password})
@@ -100,6 +102,24 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.rpc(self.owner, 'review_worker', row['id'], 'reject', write=True).status_code, 200)
         self.assertEqual(self.login('12345678-5', 'clave-ficticia-trabajador').status_code, 401)
 
+    def test_parallel_submission_and_owner_recovery(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12345678-5', write=True).json()['invitation']
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = list(pool.map(lambda value: self.submit(invitation, value).status_code,
+                                  ['12.345.678-5', '123456785']))
+        self.assertEqual(codes, [202, 202])
+        rows = self.rpc(self.owner, 'worker_records').json()
+        self.assertEqual([(row['rut'], row['state']) for row in rows], [('12345678-5', 'pending')])
+        self.assertEqual(len(self.rpc(self.owner, 'accounts').json()), 1)
+        store = self.factory()
+        try:
+            store.recover_installation_owner('clave-ficticia-propietario-nueva')
+        finally:
+            store.close()
+        self.assertEqual(self.rpc(self.owner, 'role').status_code, 401)
+        self.assertEqual(self.login('propietario', 'clave-ficticia-propietario').status_code, 401)
+        self.assertEqual(self.login('propietario', 'clave-ficticia-propietario-nueva').status_code, 200)
+
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MariaWorkerTests(WorkerTests):
@@ -121,8 +141,8 @@ class MariaWorkerTests(WorkerTests):
             admin.close()
         root = Path(self.tmp.name)
         migrate(self.path, config, root / 'migration.json')
-        return create_app(self.path, root / 'sessions.sqlite3',
-                          store_factory=lambda: MariaStore(config, root / 'cache'))
+        self.factory = lambda: MariaStore(config, root / 'cache')
+        return create_app(self.path, root / 'sessions.sqlite3', store_factory=self.factory)
 
 if __name__ == '__main__':
     unittest.main()

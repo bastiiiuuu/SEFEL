@@ -859,7 +859,7 @@ export async function unblockIp(ip: string) {
   return data;
 }
 
-export type WorkerProfile = 'Cargo Mayor' | 'Jefe de Terreno';
+export type WorkerProfile = 'Cargo Mayor' | 'Jefe de Terreno' | 'Administrador';
 export type WorkerAction =
   'approve' | 'reject' | 'revoke' | 'disable' | 'enable' | 'role' | 'revoke_sessions';
 export interface WorkerRecord {
