@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "development",
+  "description": "Capacidades de red para entorno de desarrollo y pruebas locales",
+  "windows": [
+    "*"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://sefel.example.invalid" },
+        { "url": "https://sefel.example.invalid/*" },
+        { "url": "https://sefel.example.invalid:*" },
+        { "url": "https://sefel.example.invalid:*/*" },
+        { "url": "http://127.0.0.1:*" },
+        { "url": "http://127.0.0.1:*/*" },
+        { "url": "http://localhost:*" },
+        { "url": "http://localhost:*/*" }
+      ]
+    }
+  ]
+}

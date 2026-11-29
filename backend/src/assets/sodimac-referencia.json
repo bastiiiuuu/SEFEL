@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "consultado_en": "2026-11-02T16:15:04.070Z",
+  "moneda": "CLP",
+  "estado": "completo",
+  "materiales": [
+    {
+      "id": "SOD-110276939",
+      "nombre": "Arena gruesa 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110276936",
+          "sku_id": "110276939",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110276936/arena-gruesa-25-kilos",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110308286",
+      "nombre": "Gravilla para construcción 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110308282",
+          "sku_id": "110308286",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110308282/gravilla-para-construccion-saco-25-kg",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110303962",
+      "nombre": "Mortero piso Topex 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110303959",
+          "sku_id": "110303962",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110303959/topex-mortero-piso-25-kg",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110288287",
+      "nombre": "Estuco exterior 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110288265",
+          "sku_id": "110288287",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110288265/estuco-exterior-25-kg-para-muros",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110322665",
+      "nombre": "Yeso Súper Volcán 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110322655",
+          "sku_id": "110322665",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110322655/yeso-super-volcan-saco-25-kg",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110313369",
+      "nombre": "Nivelador de pisos 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110313361",
+          "sku_id": "110313369",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110313361/saco-25-kg-nivelador-de-pisos",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110310628",
+      "nombre": "Pino dimensionado verde 2x3 de 3,2 m",
+      "unidad": "pieza de 3,2 m",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110310625",
+          "sku_id": "110310628",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110310625/Pino-Dimensionado-Verde-2x3-3,2-m",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/b/pino-bruto-2x3"
+        }
+      ]
+    },
+    {
+      "id": "SOD-110315152",
+      "nombre": "Pino dimensionado seco 2x3 de 3,2 m",
+      "unidad": "pieza de 3,2 m",
+      "cantidad": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "ofertas": [
+        {
+          "proveedor": "sodimac",
+          "producto_id": "110315145",
+          "sku_id": "110315152",
+          "url": "https://www.sodimac.cl/sodimac-cl/articulo/110315145/Pino-Dimensionado-Seco-2x3-3,2-m",
+          "url_fuente": "https://www.sodimac.cl/sodimac-cl/b/pino-bruto-2x3"
+        }
+      ]
+    }
+  ],
+  "ofertas": [
+    {
+      "material_id": "SOD-110276939",
+      "material": "Arena gruesa 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110276936",
+      "sku_id": "110276939",
+      "producto": "Arena gruesa 25 kg",
+      "presentacion": "Arena gruesa 25 kilos",
+      "marca": "GENERICO",
+      "codigo_publicado": "3385310",
+      "precio_publicado_clp": 990,
+      "precio_normal_clp": 990,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 9900,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110276936/arena-gruesa-25-kilos",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110308286",
+      "material": "Gravilla para construcción 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110308282",
+      "sku_id": "110308286",
+      "producto": "Gravilla para construcción 25 kg",
+      "presentacion": "Gravilla Para Construcción Saco 25 Kg",
+      "marca": "GENERICO",
+      "codigo_publicado": "3385302",
+      "precio_publicado_clp": 1090,
+      "precio_normal_clp": 1090,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 10900,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110308282/gravilla-para-construccion-saco-25-kg",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110303962",
+      "material": "Mortero piso Topex 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110303959",
+      "sku_id": "110303962",
+      "producto": "Mortero piso Topex 25 kg",
+      "presentacion": "Mortero piso 25 kg",
+      "marca": "TOPEX",
+      "codigo_publicado": "3307360",
+      "precio_publicado_clp": 2750,
+      "precio_normal_clp": 2750,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 27500,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110303959/topex-mortero-piso-25-kg",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110288287",
+      "material": "Estuco exterior 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110288265",
+      "sku_id": "110288287",
+      "producto": "Estuco exterior 25 kg",
+      "presentacion": "Estuco Exterior 25 Kg Para Muros",
+      "marca": "TOPEX",
+      "codigo_publicado": "3307336",
+      "precio_publicado_clp": 2950,
+      "precio_normal_clp": 2950,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 29500,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110288265/estuco-exterior-25-kg-para-muros",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110322665",
+      "material": "Yeso Súper Volcán 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110322655",
+      "sku_id": "110322665",
+      "producto": "Yeso Súper Volcán 25 kg",
+      "presentacion": "Yeso Súper Volcán saco 25 kg",
+      "marca": "VOLCAN",
+      "codigo_publicado": "332009X",
+      "precio_publicado_clp": 5710,
+      "precio_normal_clp": 5710,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 57100,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110322655/yeso-super-volcan-saco-25-kg",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110313369",
+      "material": "Nivelador de pisos 25 kg",
+      "unidad": "saco de 25 kg",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110313361",
+      "sku_id": "110313369",
+      "producto": "Nivelador de pisos 25 kg",
+      "presentacion": "Saco 25 kg. Nivelador de pisos",
+      "marca": "TOPEX",
+      "codigo_publicado": "1250949",
+      "precio_publicado_clp": 7550,
+      "precio_normal_clp": 7550,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 75500,
+      "consultado_en": "2026-11-02T16:15:08.224Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110313361/saco-25-kg-nivelador-de-pisos",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110310628",
+      "material": "Pino dimensionado verde 2x3 de 3,2 m",
+      "unidad": "pieza de 3,2 m",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110310625",
+      "sku_id": "110310628",
+      "producto": "Pino dimensionado verde 2x3 de 3,2 m",
+      "presentacion": "Pino Dimensionado Verde 2x3 3,2 m",
+      "marca": "GENERICO",
+      "codigo_publicado": "376256",
+      "precio_publicado_clp": 2790,
+      "precio_normal_clp": 2790,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 27900,
+      "consultado_en": "2026-11-02T16:15:10.461Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110310625/Pino-Dimensionado-Verde-2x3-3,2-m",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/b/pino-bruto-2x3",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    },
+    {
+      "material_id": "SOD-110315152",
+      "material": "Pino dimensionado seco 2x3 de 3,2 m",
+      "unidad": "pieza de 3,2 m",
+      "cantidad_solicitada": 10,
+      "equivalencia": "Presentación exacta de Sodimac; confirmar uso técnico, sucursal y disponibilidad.",
+      "tienda_id": "sodimac",
+      "tienda": "Sodimac",
+      "vendedor_id": "SODIMAC_CHILE",
+      "vendedor": "Sodimac",
+      "producto_id": "110315145",
+      "sku_id": "110315152",
+      "producto": "Pino dimensionado seco 2x3 de 3,2 m",
+      "presentacion": "Pino Dimensionado Seco 2x3 3,2 m",
+      "marca": "GENERICO",
+      "codigo_publicado": "310549",
+      "precio_publicado_clp": 3675,
+      "precio_normal_clp": 3675,
+      "disponible_segun_catalogo": null,
+      "estado": "precio publicado",
+      "subtotal_publicado_clp": 36750,
+      "consultado_en": "2026-11-02T16:15:10.461Z",
+      "url_producto": "https://www.sodimac.cl/sodimac-cl/articulo/110315145/Pino-Dimensionado-Seco-2x3-3,2-m",
+      "url_fuente": "https://www.sodimac.cl/sodimac-cl/b/pino-bruto-2x3",
+      "impuestos": "Precio publicado. Confirmar tratamiento de IVA antes de aprobar costo neto.",
+      "despacho": "No incluido ni cotizado.",
+      "stock": "Disponibilidad por sucursal y cantidad pendiente de confirmar."
+    }
+  ],
+  "errores": []
+}

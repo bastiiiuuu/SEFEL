@@ -1,0 +1,71 @@
+import { act, renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { AuthProvider } from './AuthProvider';
+import { useAuth } from './useAuth';
+import * as api from '../services/api';
+
+describe('AuthProvider', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    api.setAuthToken(null);
+  });
+
+  function setup() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    vi.spyOn(api, 'login').mockResolvedValue({
+      token: 'fixture',
+      account: 'ensayo',
+      expires_in: 1800,
+    });
+    vi.spyOn(api, 'logout').mockResolvedValue(undefined);
+    return { ...renderHook(useAuth, { wrapper }), client };
+  }
+
+  it('limpia datos y sesión al expirar', async () => {
+    vi.spyOn(api, 'getRole').mockResolvedValue('Cargo Mayor');
+    const { result, client } = setup();
+    await act(async () => {
+      await result.current.login('ensayo', 'fixture');
+    });
+    client.setQueryData(['resources'], ['dato privado ficticio']);
+    expect(result.current.isAuthenticated).toBe(true);
+    act(() => {
+      window.dispatchEvent(new Event('sefel-session-expired'));
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(client.getQueryData(['resources'])).toBeUndefined();
+  });
+
+  it('no asigna un rol por nombre si falla la consulta de permisos', async () => {
+    vi.spyOn(api, 'getRole').mockRejectedValue(new Error('Sin respuesta'));
+    const { result } = setup();
+    await act(async () => {
+      await expect(result.current.login('admin', 'fixture')).rejects.toThrow('Sin respuesta');
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.permissions.security).toBe(false);
+    expect(api.getAuthToken()).toBeNull();
+  });
+
+  it('limpia caché al cerrar aunque falle la revocación remota', async () => {
+    vi.spyOn(api, 'getRole').mockResolvedValue('Cargo Mayor');
+    const { result, client } = setup();
+    await act(async () => {
+      await result.current.login('ensayo', 'fixture');
+    });
+    client.setQueryData(['resources'], ['fixture']);
+    vi.mocked(api.logout).mockRejectedValue(new Error('Red interrumpida'));
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(client.getQueryData(['resources'])).toBeUndefined();
+  });
+});

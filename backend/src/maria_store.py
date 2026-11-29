@@ -1,0 +1,171 @@
+"""MariaDB persistence adapter for the existing, tested business operations.
+
+Schema creation/import is an offline provisioning step. Runtime credentials only
+need data privileges on the dedicated SEFEL database. No FiveM schema is used.
+"""
+import json
+import re
+import secrets
+import socket
+import sqlite3
+from pathlib import Path
+import pymysql
+from core import Store
+
+
+def mysql_sql(query):
+    query=query.strip()
+    if query=='BEGIN IMMEDIATE':return None
+    if query.startswith('INSERT OR IGNORE INTO customer_documents'):
+        query=query.replace('INSERT OR IGNORE','INSERT')+' ON DUPLICATE KEY UPDATE budget_id=budget_id'
+    query=re.sub(r'ON CONFLICT\([^)]*\) DO UPDATE SET','ON DUPLICATE KEY UPDATE',query)
+    query=re.sub(r'excluded\.(\w+)',r'VALUES(\1)',query)
+    # SQL placeholders are outside string literals; REGEXP may contain literal '?'.
+    parts=re.split(r"('(?:''|\\.|[^'])*')",query)
+    return ''.join(part if i%2 else part.replace('?','%s') for i,part in enumerate(parts))
+
+
+class Connection:
+    def __init__(self,config):
+        self.raw=pymysql.connect(host=config.get('host','127.0.0.1'),port=int(config.get('port',3306)),
+          user=config['user'],password=config['password'],database=config['database'],charset='utf8mb4',
+          autocommit=True,connect_timeout=5,read_timeout=20,write_timeout=20,cursorclass=pymysql.cursors.DictCursor)
+        self.depth=0
+
+    def execute(self,query,args=()):
+        translated=mysql_sql(query);cursor=self.raw.cursor()
+        if translated is None:return cursor
+        try:cursor.execute(translated,args if args else None)
+        except pymysql.IntegrityError as exc:
+            cursor.close();raise sqlite3.IntegrityError('Restricción de integridad.') from exc
+        except pymysql.OperationalError as exc:
+            cursor.close()
+            if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
+            raise
+        return cursor
+
+    def __enter__(self):
+        if self.depth==0:self.raw.begin()
+        self.depth+=1
+        return self
+
+    def __exit__(self,kind,value,traceback):
+        self.depth-=1
+        if self.depth==0:
+            if kind:self.raw.rollback()
+            else:self.raw.commit()
+
+    def close(self):self.raw.close()
+
+
+class MariaStore(Store):
+    def __init__(self,config,cache_path,allow_legacy_export=False):
+        if not re.fullmatch(r'sefel_[a-z0-9_]+',config['database']):
+            raise ValueError('La base de SEFEL debe usar un nombre dedicado con prefijo sefel_.')
+        self.path=Path(cache_path);self.db=Connection(config);self.actor=None
+        self.device=socket.gethostname();self.dummy_salt=secrets.token_bytes(16)
+        self.lock_name=config['database']+':business-operation'
+        try:
+            version=self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
+            if version!=6 and not (allow_legacy_export and version==5):raise ValueError('Esquema central no compatible.')
+        except Exception:
+            self.db.close();raise
+        locked=self.db.execute('SELECT GET_LOCK(?,10) AS acquired',(self.lock_name,)).fetchone()['acquired']
+        if locked!=1:
+            self.db.close();raise ValueError('Servidor ocupado. Intenta nuevamente.')
+
+    def backup(self,path):
+        self.guard('backup')
+        self._export_snapshot(path)
+        with self.db:self.event('crear respaldo central')
+
+    def _export_snapshot(self,path):
+        """Internal maintenance hook; never available through the network API."""
+        path=Path(path)
+        if path.exists():raise ValueError('Selecciona un archivo de respaldo nuevo.')
+        target=Store(path);target.close()
+        db=sqlite3.connect(path)
+        try:
+            db.execute('PRAGMA foreign_keys=OFF')
+            schema_version=self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
+            available={next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
+            tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+            # Issued line inserts are protected once their budget exists.
+            tables.sort(key=lambda name:name=='budgets')
+            with db:
+                for table in tables:
+                    if table not in available:continue
+                    if schema_version==5:
+                        from academic_features import TABLES
+                        if table in TABLES:continue
+                    if not re.fullmatch('[a-z_]+',table):raise ValueError('Tabla no admitida.')
+                    rows=self.db.execute('SELECT * FROM '+table).fetchall()
+                    for row in rows:
+                        columns=list(row)
+                        db.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES('+','.join('?' for _ in columns)+')',
+                                   [row[c] for c in columns])
+            if self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']==5:
+                for event in ('insert','update','delete'):db.execute('DROP TRIGGER IF EXISTS frozen_totals_'+event)
+                db.execute('PRAGMA user_version=5')
+            if db.execute('PRAGMA foreign_key_check').fetchall():raise ValueError('El respaldo no conserva todas las referencias.')
+        finally:db.close()
+
+    def close(self):
+        try:self.db.execute('SELECT RELEASE_LOCK(?)',(self.lock_name,))
+        finally:self.db.close()
+
+
+def schema_from_sqlite(source):
+    """Build a dedicated empty schema from the current version, before importing."""
+    tables={r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    statements=[];foreign_keys=[]
+    for table in sorted(tables):
+        columns=source.execute('PRAGMA table_info('+table+')').fetchall();definitions=[]
+        primary=[c[1] for c in sorted(columns,key=lambda c:c[5]) if c[5]]
+        for _,name,kind,notnull,default,pk in columns:
+            if kind=='INTEGER':sqltype='BIGINT'
+            elif kind=='REAL':sqltype='DOUBLE'
+            elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
+            elif name in ('code','name','kind','category','role','unit','status','state'):
+                sqltype='VARCHAR(180)' if name=='name' else 'VARCHAR(60)'
+            else:sqltype='VARCHAR(1000)'
+            part='`'+name+'` '+sqltype
+            if pk and len(primary)==1 and kind=='INTEGER':part+=' NOT NULL AUTO_INCREMENT'
+            elif notnull or pk:part+=' NOT NULL'
+            if default is not None:part+=' DEFAULT '+str(default)
+            definitions.append(part)
+        if primary:definitions.append('PRIMARY KEY ('+','.join('`'+c+'`' for c in primary)+')')
+        for index in source.execute('PRAGMA index_list('+table+')').fetchall():
+            if index[2] and index[3]!='pk':
+                names=[r[2] for r in source.execute('PRAGMA index_info('+index[1]+')')]
+                definitions.append('UNIQUE ('+','.join('`'+n+'`' for n in names)+')')
+        names={c[1] for c in columns}
+        if 'active' in names:definitions.append('CHECK (active IN (0,1))')
+        if 'category' in names:definitions.append("CHECK (category IN ('Material','Mano de obra','Equipo','Herramienta'))")
+        if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
+        if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
+        if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        for name in ('price','unit_price','amount','quantity','consumption'):
+            if name in names:
+                sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'
+                definitions.append(f"CHECK (`{name}` REGEXP '^[0-9]+([.][0-9]+)?$' AND CAST(`{name}` AS DECIMAL(30,8)){sign})")
+        statements.append('CREATE TABLE `'+table+'` ('+','.join(definitions)+') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin')
+        for fk in source.execute('PRAGMA foreign_key_list('+table+')'):
+            foreign_keys.append('ALTER TABLE `'+table+'` ADD FOREIGN KEY (`'+fk[3]+'`) REFERENCES `'+fk[2]+'` (`'+fk[4]+'`) ON DELETE RESTRICT ON UPDATE RESTRICT')
+    return statements+foreign_keys
+
+
+def protection_triggers():
+    conditions={
+      'budgets_update':('budgets','UPDATE',"OLD.status='Emitido'"),
+      'budgets_delete':('budgets','DELETE',"OLD.status='Emitido'"),
+      'lines_insert':('budget_lines','INSERT',"(SELECT status FROM budgets WHERE id=NEW.budget_id)='Emitido'"),
+      'lines_update':('budget_lines','UPDATE',"(SELECT status FROM budgets WHERE id=OLD.budget_id)='Emitido' OR (SELECT status FROM budgets WHERE id=NEW.budget_id)='Emitido'"),
+      'lines_delete':('budget_lines','DELETE',"(SELECT status FROM budgets WHERE id=OLD.budget_id)='Emitido'"),
+      'pdf_update':('customer_documents','UPDATE','TRUE'),
+      'pdf_delete':('customer_documents','DELETE','TRUE'),
+      'frozen_update':('issued_totals','UPDATE','TRUE'),
+      'frozen_delete':('issued_totals','DELETE','TRUE'),
+      'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'")}
+    return [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]

@@ -1,0 +1,287 @@
+"""Central service. Private listener; publish only behind a trusted HTTPS proxy.
+
+The SQLite backend is provided for isolated protocol/regression tests. A production
+database factory can be supplied without exposing its connection to desktop clients.
+"""
+import argparse
+import hashlib
+import inspect
+import ipaddress
+import json
+import logging
+from logging.handlers import RotatingFileHandler
+import secrets
+import sqlite3
+import threading
+import tempfile
+import time
+from collections import deque
+from pathlib import Path
+from contextlib import contextmanager
+
+from fastapi import FastAPI,Request,Response,HTTPException
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel,Field,ConfigDict
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from core import Store,LOCKOUT_SECONDS,VERSION,now
+from wire import encode,decode
+
+ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitments'
+ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
+ALLOWED=frozenset('allowed role budget_summaries resources save_resource items save_item breakdown apu_cost set_component remove_component budgets budget lines total save_budget add_line remove_line issue customer_document document_bytes projects mark_sent advance_project cost_summary set_allocations expenses add_expense void_expense contacts save_contact set_supplier company save_company accounts create_account block_account unblock_account security_events'.split())
+ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
+BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
+ALLOWED = ALLOWED | {'active_project_financials'}
+EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
+WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
+WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
+BODY_LIMIT=65_536
+
+
+@contextmanager
+def state_connection(path):
+    db=sqlite3.connect(path)
+    try:
+        with db:yield db
+    finally:db.close()
+
+
+class Login(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    name:str=Field(min_length=1,max_length=60)
+    password:str=Field(max_length=128)
+
+
+class Call(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    method:str=Field(max_length=40)
+    args:list=Field(default_factory=list,max_length=15)
+    kwargs:dict=Field(default_factory=dict,max_length=15)
+
+
+def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127.0.0.1','localhost'),clock=time.time, development=False, automatic_codes=False):
+    database_path=Path(database_path);state_path=Path(state_path)
+    state_path.parent.mkdir(parents=True,exist_ok=True)
+    lock=threading.RLock()
+    login_gate=threading.Lock()
+    login_attempts={}
+    global_login_attempts=deque()
+    with state_connection(state_path) as db:
+        db.executescript('''CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,account TEXT NOT NULL,expires REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS ip_attempts(ip TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,until REAL NOT NULL DEFAULT 0);''')
+    app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware,allowed_hosts=list(trusted_hosts))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request,error):
+        from starlette.responses import JSONResponse
+        # Pydantic defaults may echo an invalid password; never return input values.
+        return JSONResponse({'detail':'Solicitud inválida. Revisa los campos y sus longitudes.'},status_code=422)
+
+    def open_store():return store_factory() if store_factory else Store(database_path)
+
+    def peer(request):
+        try:return str(ipaddress.ip_address(request.client.host))
+        except (ValueError,AttributeError):return 'unknown'
+
+    def prepare_store(request):
+        store=open_store()
+        def event(event,result='correcto',detail='',account=None):
+            store.db.execute('INSERT INTO audit(at,account,device,origin,app,event,result,detail) VALUES(?,?,?,?,?,?,?,?)',
+                (now(),account or store.actor or 'sin sesión',store.device,peer(request),'SEFEL API '+VERSION,event,result,str(detail)[:300]))
+        store.event=event
+        return store
+
+    @app.middleware('http')
+    async def limits(request,call_next):
+        if request.headers.get('content-encoding','identity')!='identity':
+            from starlette.responses import JSONResponse
+            return JSONResponse({'detail':'Codificación no admitida.'},status_code=415)
+        # Bound streamed bodies too, even when Content-Length is absent or misleading.
+        body=bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body)>BODY_LIMIT:
+                from starlette.responses import JSONResponse
+                return JSONResponse({'detail':'Solicitud demasiado grande.'},status_code=413)
+        request._body=bytes(body)
+        response=await call_next(request)
+        response.headers['Cache-Control']='no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
+        return response
+
+    def session(request):
+        auth=request.headers.get('authorization','')
+        if not auth.startswith('Bearer ') or len(auth)>150:raise HTTPException(401,'Inicia sesión nuevamente.')
+        digest=hashlib.sha256(auth[7:].encode()).hexdigest()
+        with state_connection(state_path) as db:
+            blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
+            if blocked and blocked[0]>clock():raise HTTPException(403,'La IP de esta conexión está bloqueada.')
+            row=db.execute('SELECT account,expires FROM sessions WHERE digest=?',(digest,)).fetchone()
+        if not row or row[1]<=clock():raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
+        return digest,row[0]
+
+    @app.get('/health')
+    def health():return {'service':'SEFEL','version':VERSION}
+
+    @app.post('/v1/login')
+    def login(data:Login,request:Request):
+        ip=peer(request)
+        with login_gate:
+            current=clock()
+            for address in list(login_attempts):
+                queue=login_attempts[address]
+                while queue and queue[0]<=current-60:queue.popleft()
+                if not queue:del login_attempts[address]
+            while global_login_attempts and global_login_attempts[0]<=current-60:
+                global_login_attempts.popleft()
+            queue=login_attempts.setdefault(ip,deque())
+            if len(queue)>=30 or len(global_login_attempts)>=60:
+                raise HTTPException(429,'Demasiados intentos. Espera un minuto y vuelve a intentar.',headers={'Retry-After':'60'})
+            queue.append(current);global_login_attempts.append(current)
+        with lock:
+            with state_connection(state_path) as state:
+                row=state.execute('SELECT failures,until FROM ip_attempts WHERE ip=?',(ip,)).fetchone()
+                if row and row[1]>clock():raise HTTPException(429,'Acceso temporalmente bloqueado. Contacta al administrador.')
+            store=prepare_store(request)
+            try:
+                try:store.login(data.name,data.password)
+                except (ValueError,PermissionError):
+                    raise HTTPException(401,'Acceso no disponible. Revisa las credenciales o solicita revisar el bloqueo.') from None
+                token=secrets.token_urlsafe(32)
+                with state_connection(state_path) as state:
+                    state.execute('DELETE FROM sessions WHERE expires<=?',(clock(),))
+                    state.execute('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE account=? ORDER BY expires DESC LIMIT -1 OFFSET 4)',(store.actor,))
+                    state.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800))
+                return {'token':token,'account':store.actor,'expires_in':1800}
+            finally:store.close()
+
+    @app.post('/v1/logout')
+    def logout(request:Request):
+        with lock:
+            digest,account=session(request)
+            with state_connection(state_path) as state:state.execute('DELETE FROM sessions WHERE digest=?',(digest,))
+            return {'closed':True}
+
+    @app.post('/v1/call')
+    def call(data:Call,request:Request,response:Response):
+        with lock:
+            _,account=session(request)
+            if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
+            store=prepare_store(request);store.actor=account
+            def budget_revision(bid):
+                snapshot = [store.budget(bid), store.lines(bid)]
+                data = json.dumps(encode(snapshot), sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+                return 'budget-' + hashlib.sha256(data.encode('utf-8')).hexdigest()
+
+            def finish(value):
+                # The revision belongs to this same locked read/write operation.
+                response.headers['X-SEFEL-Revision']=str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                return encode(value)
+            try:
+                store.role()  # Recheck live lock/role before every request.
+                if data.method == 'load_demo' and not development:
+                    raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
+                expected = request.headers.get('if-match', '')
+                scoped = data.method in BUDGET_WRITES and expected.startswith('budget-')
+                if data.method in WRITES and not scoped:
+                    current=str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                    if expected!=current:raise HTTPException(409,'Los datos cambiaron en otra sesión. Actualiza la vista y vuelve a revisar antes de guardar.')
+                if data.method in EXTRA:
+                    if data.kwargs:raise HTTPException(422,'Argumentos inválidos.')
+                    if data.method=='load_demo':
+                        store.guard('catalog')
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        from demo_data import populate
+                        return finish(populate(store))
+                    if data.method=='backup':
+                        store.guard('backup')
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        with tempfile.TemporaryDirectory() as directory:
+                            destination=Path(directory)/'backup.sqlite3';store.backup(destination)
+                            from backup_exports import sanitize_business_backup
+                            sanitize_business_backup(destination)
+                            if destination.stat().st_size>20_000_000:raise ValueError('Para bases mayores a 20 MB utiliza el respaldo programado del servidor.')
+                            return finish(destination.read_bytes())
+                    if data.method=='revision':
+                        store.guard()
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        return finish(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                    store.guard('security')
+                    if data.method=='ip_blocks':
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        with state_connection(state_path) as state:
+                            return finish([{'ip':ip,'failures':failures,'until':until} for ip,failures,until in state.execute('SELECT * FROM ip_attempts WHERE until>?',(clock(),))])
+                    if len(data.args)!=1:raise HTTPException(422,'Indica una IP.')
+                    try:address=str(ipaddress.ip_address(data.args[0]))
+                    except (ValueError,TypeError):raise HTTPException(422,'IP inválida.') from None
+                    if data.method=='block_ip' and address==peer(request):raise HTTPException(422,'No puedes bloquear la IP de esta sesión.')
+                    with state_connection(state_path) as state:
+                        if data.method=='unblock_ip':state.execute('DELETE FROM ip_attempts WHERE ip=?',(address,))
+                        else:state.execute('INSERT INTO ip_attempts VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET failures=excluded.failures,until=excluded.until',(address,3,clock()+LOCKOUT_SECONDS))
+                    with store.db:store.event(data.method,detail=address)
+                    return finish(True)
+                method=getattr(store,data.method)
+                try:
+                    args=decode(data.args);kwargs=decode(data.kwargs)
+                    arguments=inspect.signature(method).bind(*args,**kwargs).arguments
+                    for name,value in arguments.items():
+                        if name=='content' and data.method=='document_bytes':continue
+                        if name=='values' and data.method=='set_allocations':
+                            if not isinstance(value,dict) or any(isinstance(v,(dict,list,bytes)) for v in value.values()):raise ValueError()
+                        elif isinstance(value,(dict,list,bytes)):raise ValueError()
+                except (ValueError,TypeError):raise HTTPException(422,'Argumentos inválidos.') from None
+                if scoped:
+                    bid = arguments.get('bid')
+                    if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
+                        raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
+                if data.method in ('budget', 'lines'):
+                    response.headers['X-SEFEL-Budget-Revision'] = budget_revision(arguments['bid'])
+                # Generate the canonical customer PDF at the trusted server.
+                if data.method=='document_bytes':
+                    bound=inspect.signature(method).bind(*args,**kwargs)
+                    if bound.arguments.get('content') is not None:raise HTTPException(403,'El PDF se genera únicamente en el servidor.')
+                    bid=bound.arguments['bid'];result=store.document_bytes(bid)
+                    if result is None:
+                        from documents import build_pdf
+                        result=store.document_bytes(bid,build_pdf(store.customer_document(bid)))
+                else:
+                    store.automatic_creation_codes = automatic_codes
+                    result=method(*args,**kwargs)
+                return finish(result)
+            except PermissionError as exc:raise HTTPException(403,str(exc)) from None
+            except ValueError as exc:raise HTTPException(422,str(exc)) from None
+            except sqlite3.IntegrityError:raise HTTPException(409,'Registro duplicado o documento protegido.') from None
+            except HTTPException:raise
+            except Exception:
+                logging.exception('SEFEL API operation failed: %s',data.method)
+                raise HTTPException(500,'No se pudo completar la operación.') from None
+            finally:store.close()
+
+    return app
+
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--data',type=Path,required=True)
+    parser.add_argument('--state',type=Path,required=True);parser.add_argument('--port',type=int,default=8766)
+    parser.add_argument('--public-host',required=True)
+    parser.add_argument('--maria-config',type=Path,help='Archivo privado con credencial restringida a la base SEFEL.')
+    parser.add_argument('--automatic-codes', action='store_true',
+                        help='Requiere códigos automáticos en las altas por RPC.')
+    args=parser.parse_args()
+    factory=None
+    if args.maria_config:
+        from maria_store import MariaStore
+        config=json.loads(args.maria_config.read_text(encoding='utf-8-sig'))
+        factory=lambda:MariaStore(config,args.data)
+        checked=factory();checked.close()
+    elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')
+    import uvicorn
+    args.state.parent.mkdir(parents=True,exist_ok=True)
+    logging.basicConfig(level=logging.INFO,handlers=[RotatingFileHandler(args.state.parent/'server.log',maxBytes=2_000_000,backupCount=3,encoding='utf-8')])
+    uvicorn.run(create_app(args.data,args.state,store_factory=factory,trusted_hosts=(args.public_host,'127.0.0.1','localhost'),
+                           automatic_codes=args.automatic_codes),
+                host='127.0.0.1',port=args.port,proxy_headers=True,forwarded_allow_ips='127.0.0.1',access_log=False,limit_concurrency=20,log_config=None)
+
+
+if __name__=='__main__':main()

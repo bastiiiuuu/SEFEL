@@ -1,0 +1,366 @@
+"""Budget edit preconditions, including reads unrelated to the open form."""
+import json
+import os
+import secrets
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from api_server import create_app
+from core import Store
+from maria_store import Connection, MariaStore
+from migrate_to_maria import migrate
+
+
+class BudgetConcurrencyCases:
+    maria = False
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        database = self.root / 'source.sqlite3'
+        password = secrets.token_urlsafe(24)
+        store = Store(database)
+        try:
+            with patch('core.ITERATIONS', 1000):
+                store.create_admin('test_editor', password)
+            store.login('test_editor', password)
+            self.bid = store.save_budget('', '2026-11-28', 'Original', 'Cliente ficticio')
+        finally:
+            store.close()
+        factory = None
+        if self.maria:
+            import pymysql
+            config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+            self.assertEqual(config.get('host'), '127.0.0.1')
+            self.assertTrue(config['database'].startswith('sefel_test_'))
+            config['database'] = 'sefel_test_concurrency_' + secrets.token_hex(8)
+            connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'], password=config['password'], autocommit=True)
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute('CREATE DATABASE `' + config['database'] + '` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
+            finally:
+                connection.close()
+            migrate(database, config, self.root / 'migration.json')
+            factory = lambda: MariaStore(config, self.root / 'cache')
+        # Separate application instances share storage, not an in-process lock.
+        self.clients = []
+        self.headers = []
+        for _ in range(2):
+            app = create_app(database, self.root / 'sessions.sqlite3', store_factory=factory, trusted_hosts=('testserver',), automatic_codes=True)
+            client = TestClient(app)
+            self.addCleanup(client.close)
+            self.clients.append(client)
+            response = client.post('/v1/login', json={'name': 'test_editor', 'password': password})
+            self.assertEqual(response.status_code, 200)
+            self.headers.append({'Authorization': 'Bearer ' + response.json()['token']})
+
+    def read(self, index, method='budget'):
+        response = self.clients[index].post('/v1/call', headers=self.headers[index], json={'method': method, 'args': [self.bid] if method == 'budget' else []})
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def save(self, index, data, revision):
+        return self.clients[index].post('/v1/call', headers={**self.headers[index], 'If-Match': revision}, json={'method': 'save_budget', 'args': [data['code'], data['date'], data['project'], data['client'], self.bid]})
+
+    def test_unrelated_read_does_not_authorize_stale_form(self):
+        opened = self.read(1)
+        first = self.read(0)
+        self.assertEqual(self.save(0, {**first.json(), 'project': 'Cambio A'}, first.headers['X-SEFEL-Revision']).status_code, 200)
+        refreshed = self.read(1, 'resources')
+        self.assertNotEqual(refreshed.headers['X-SEFEL-Revision'], opened.headers['X-SEFEL-Revision'])
+        # The form must retain the revision received with its own data.
+        rejected = self.save(1, {**opened.json(), 'client': 'Cambio B'}, opened.headers['X-SEFEL-Revision'])
+        self.assertEqual(rejected.status_code, 409)
+        final = self.read(1).json()
+        self.assertEqual(final['project'], 'Cambio A')
+        self.assertEqual(final['client'], 'Cliente ficticio')
+
+    def test_retry_keeps_precondition_until_explicit_reload(self):
+        opened = self.read(1)
+        self.assertEqual(self.save(0, {**opened.json(), 'project': 'Cambio A'}, opened.headers['X-SEFEL-Revision']).status_code, 200)
+        for _ in range(2):
+            self.assertEqual(self.save(1, opened.json(), opened.headers['X-SEFEL-Revision']).status_code, 409)
+        fresh = self.read(1)
+        self.assertEqual(self.save(1, {**fresh.json(), 'client': 'Cambio B'}, fresh.headers['X-SEFEL-Revision']).status_code, 200)
+        self.assertEqual(self.read(0).json()['project'], 'Cambio A')
+
+
+    def rpc(self, index, method, args, revision):
+        return self.clients[index].post('/v1/call',
+            headers={**self.headers[index], 'If-Match': revision},
+            json={'method': method, 'args': args})
+
+    def write_current(self, method, **kwargs):
+        revision = self.read(0).headers['X-SEFEL-Revision']
+        return self.clients[0].post('/v1/call',
+            headers={**self.headers[0], 'If-Match': revision},
+            json={'method': method, 'kwargs': kwargs})
+
+    def test_invalid_catalog_references_do_not_report_success(self):
+        created = self.write_current('save_contact', kind='Cliente', code=None, name='Contacto original')
+        self.assertEqual(created.status_code, 200, created.text)
+        cid = created.json()
+        revision = self.read(0).headers['X-SEFEL-Revision']
+        wrong_kind = self.write_current('save_contact', kind='Proveedor', code='CLI-000001',
+                                        name='No debe cambiar', cid=cid)
+        missing_resource = self.write_current('set_supplier', rid=999999, cid=None)
+        self.assertEqual(wrong_kind.status_code, 422)
+        self.assertEqual(missing_resource.status_code, 422)
+        self.assertEqual(self.read(0).headers['X-SEFEL-Revision'], revision)
+        self.assertEqual(self.rpc(0, 'contacts', ['Cliente'], '0').json()[0]['name'], 'Contacto original')
+
+    def test_strict_codes_all_five_entities_preserve_existing_codes(self):
+        cases = [
+            ('save_resource', 'resources', 'rid', dict(name='Acero', category='Material', unit='kg', price='0.49')),
+            ('save_item', 'items', 'iid', dict(name='Partida', description='Ensayo', unit='m²')),
+            ('save_apu', 'apus', 'aid', dict(name='APU', unit='m²')),
+            ('save_budget', 'budgets', 'bid', dict(date='2026-11-28', project='Ensayo')),
+            ('save_contact', 'contacts', 'cid', dict(kind='Cliente', name='Cliente ficticio')),
+        ]
+        for method, listing, identifier, fields in cases:
+            for code in (None, ''):
+                with self.subTest(method=method, code=code):
+                    created = self.write_current(method, code=code, **fields)
+                    self.assertEqual(created.status_code, 200, created.text)
+                    rows = (self.rpc(0, listing, ['Cliente'], '0') if listing == 'contacts'
+                            else self.read(0, listing)).json()
+                    row = next(r for r in rows if r['id'] == created.json())
+                    self.assertRegex(row['code'], r'^[A-Z]{3}-\d{6,}$')
+                    fields_update = {**fields, identifier: row['id']}
+                    self.assertEqual(self.write_current(method, code=row['code'], **fields_update).status_code, 200)
+                    for invalid in ('MANUAL', '', None):
+                        self.assertEqual(self.write_current(method, code=invalid, **fields_update).status_code, 422)
+                    self.assertEqual(self.write_current(method, code='MANUAL', **fields).status_code, 422)
+
+    def test_scoped_revision_protects_every_budget_mutation(self):
+        rid = self.write_current('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.49').json()
+        iid = self.write_current('save_item', code=None, name='Partida', description='Ensayo', unit='m²').json()
+        self.assertEqual(self.write_current('set_component', iid=iid, rid=rid, consumption='1').status_code, 200)
+        stale = self.read(0).headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(self.rpc(0, 'add_line', [self.bid, iid, '100'], stale).status_code, 200)
+        line = self.rpc(0, 'lines', [self.bid], '0').json()[0]['id']
+        for method, args in [('add_line', [self.bid, iid, '200']), ('remove_line', [self.bid, line]), ('issue', [self.bid])]:
+            self.assertEqual(self.rpc(1, method, args, stale).status_code, 409)
+        fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(self.rpc(0, 'add_line', [self.bid, iid, '200'], fresh).status_code, 200)
+        fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(self.rpc(0, 'remove_line', [self.bid, line], fresh).status_code, 200)
+        fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(self.rpc(0, 'add_line', [self.bid, iid, '100'], fresh).status_code, 200)
+        fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(self.rpc(0, 'issue', [self.bid], fresh).status_code, 200)
+        self.assertEqual(self.rpc(1, 'issue', [self.bid], fresh).status_code, 409)
+
+    def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
+        from core import CATEGORIES, PROJECT_STATES
+        from decimal import Decimal
+        from wire import decode
+
+        def write(method, **kwargs):
+            result = self.write_current(method, **kwargs)
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()
+
+        def check(count, spent, committed, has_expenses):
+            total = decode(self.read(0, 'active_project_financials').json())
+            self.assertEqual(total['active_projects'], count)
+            self.assertEqual(total['has_recorded_expenses'], has_expenses)
+            self.assertEqual(total['actual'], Decimal(spent))
+            self.assertEqual(total['committed'], Decimal(committed))
+            sums = dict.fromkeys(('planned', 'actual', 'committed', 'balance', 'available'), Decimal(0))
+            for project in self.read(0, 'projects').json():
+                if project['state'] in PROJECT_STATES[1:3]:
+                    response = self.rpc(0, 'cost_summary', [project['id']], '0')
+                    for row in decode(response.json()):
+                        for key in sums: sums[key] += row[key]
+            for key in sums: self.assertEqual(total[key], sums[key])
+            return total
+
+        check(0, '0', '0', False)
+        rid = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='1')
+        iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
+        write('set_component', iid=iid, rid=rid, consumption='1')
+        write('add_line', bid=self.bid, iid=iid, quantity='1')
+        write('issue', bid=self.bid)
+        write('document_bytes', bid=self.bid)
+        write('mark_sent', bid=self.bid)
+        pid = self.read(0, 'projects').json()[0]['id']
+        check(0, '0', '0', False)
+        write('advance_project', pid=pid, new_state=PROJECT_STATES[1])
+        check(1, '0', '0', False)
+        write('set_allocations', pid=pid, values=dict.fromkeys(CATEGORIES, '0'))
+        self.assertEqual(check(1, '0', '0', False)['planned'], 0)
+        cid = write('add_commitment', pid=pid, category='Material', description='Reserva', value='80')
+        self.assertEqual(check(1, '0', '80', False)['available'], -80)
+        eid = write('add_expense', pid=pid, category='Material', date='2026-11-28', description='Pago', value='30', commitment_id=cid)
+        self.assertEqual(check(1, '30', '50', True)['available'], -80)
+        write('void_expense', pid=pid, eid=eid, reason='Corrección ficticia')
+        check(1, '0', '80', False)
+        write('advance_project', pid=pid, new_state=PROJECT_STATES[2])
+        write('add_expense', pid=pid, category='Material', date='2026-11-28', description='Pago total', value='80', commitment_id=cid)
+        check(1, '80', '0', True)
+        expenses = self.rpc(0, 'expenses', [pid], '0').json()
+        self.assertEqual(len(expenses), 2)
+        self.assertEqual(sum(Decimal(row['amount']) for row in expenses if row['void_reason'] is None), 80)
+        self.assertEqual(decode(self.rpc(0, 'commitments', [pid], '0').json())[0]['outstanding'], 0)
+        write('advance_project', pid=pid, new_state=PROJECT_STATES[3])
+        check(0, '0', '0', False)
+
+    def test_demo_is_disabled_by_default(self):
+        revision = self.read(0).headers['X-SEFEL-Revision']
+        self.assertEqual(self.rpc(0, 'load_demo', [], revision).status_code, 403)
+        self.assertEqual(self.read(0, 'resources').json(), [])
+
+    def test_budget_revision_is_bound_to_the_record(self):
+        opened = self.read(0)
+        token = opened.headers['X-SEFEL-Budget-Revision']
+        created = self.rpc(1, 'save_budget', [None, '2026-11-28', 'Otra obra'],
+                           opened.headers['X-SEFEL-Revision'])
+        self.assertEqual(created.status_code, 200)
+        self.assertEqual(self.save(0, {**opened.json(), 'project': 'Cambio A'}, token).status_code, 200)
+        self.assertEqual(self.save(1, opened.json(), token).status_code, 409)
+        original = self.read(0)
+        other = self.rpc(1, 'budget', [created.json()], '0')
+        moved = self.rpc(1, 'save_budget', [other.json()['code'], '2026-11-28', 'Incorrecto', '', created.json()],
+                         original.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(moved.status_code, 409)
+        self.assertEqual(self.read(0).json()['project'], 'Cambio A')
+
+
+class SQLiteBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
+    def test_development_accepts_demo_and_requires_automatic_creation_codes(self):
+        app = create_app(self.root / 'source.sqlite3', self.root / 'sessions.sqlite3',
+                         trusted_hosts=('testserver',), development=True, automatic_codes=True)
+        with TestClient(app) as client:
+            self.clients[0] = client
+            revision = self.read(0).headers['X-SEFEL-Revision']
+            manual = ['MANUAL', 'Acero', 'Material', 'kg', '1']
+            self.assertEqual(self.rpc(0, 'save_resource', manual, revision).status_code, 422)
+            self.assertEqual(self.rpc(0, 'load_demo', [], revision).status_code, 200)
+            self.assertTrue(self.read(0, 'resources').json())
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Real-engine config not provided')
+class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
+    maria = True
+
+    def test_subcent_cost_rounds_only_after_quantity_in_mariadb(self):
+        def write(method, **kwargs):
+            response = self.write_current(method, **kwargs)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        rid = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.0049')
+        iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
+        aid = self.read(0, 'apus').json()[0]['id']
+        write('set_apu_component', aid=aid, rid=rid, consumption='1.000001')
+        write('link_apu', iid=iid, aid=aid, factor='1.000001')
+        write('add_line', bid=self.bid, iid=iid, quantity='100')
+        line = self.rpc(1, 'lines', [self.bid], '0').json()[0]
+        self.assertEqual(line['unit_price'], '0.0049000098000049')
+        self.assertEqual(line['subtotal'], '0.49')
+        write('issue', bid=self.bid)
+        self.assertEqual(self.read(1, 'budget_summaries').json()[0]['total'], '0.49')
+
+    def simultaneous(self, method, arguments, revision):
+        barrier = Barrier(2, timeout=10)
+
+        def submit(index):
+            barrier.wait()
+            return self.rpc(index, method, arguments[index], revision)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            return list(pool.map(submit, range(2)))
+
+    def test_simultaneous_creation_and_retry_do_not_duplicate_codes(self):
+        revision = self.read(0).headers['X-SEFEL-Revision']
+        arguments = [['', name, 'Material', 'kg', '0.49'] for name in ('Acero A', 'Acero B')]
+        responses = self.simultaneous('save_resource', arguments, revision)
+        self.assertEqual(sorted(response.status_code for response in responses), [200, 409])
+        winner = next(index for index, response in enumerate(responses) if response.status_code == 200)
+        self.assertEqual(self.rpc(winner, 'save_resource', arguments[winner], revision).status_code, 409)
+        current = self.read(0, 'resources').headers['X-SEFEL-Revision']
+        self.assertEqual(self.rpc(1 - winner, 'save_resource', arguments[1 - winner], current).status_code, 200)
+        self.assertEqual({r['code'] for r in self.read(0, 'resources').json()}, {'REC-000001', 'REC-000002'})
+
+    def test_simultaneous_issue_and_pdf_recovery(self):
+        from wire import decode
+        revision = self.read(0).headers['X-SEFEL-Revision']
+
+        def write(method, *args):
+            nonlocal revision
+            response = self.rpc(0, method, list(args), revision)
+            self.assertEqual(response.status_code, 200, response.text)
+            revision = response.headers['X-SEFEL-Revision']
+            return response.json()
+
+        resource = write('save_resource', '', 'Acero', 'Material', 'kg', '0.49')
+        item = write('save_item', '', 'Partida', 'Partida ficticia', 'm²')
+        write('set_component', item, resource, '1.000001')
+        apu = self.read(0, 'apus').json()[0]['id']
+        write('link_apu', item, apu, '1.000001')
+        self.assertEqual(self.rpc(0, 'link_apu', [item, apu, '1.0000001'], revision).status_code, 422)
+        self.assertEqual(self.rpc(0, 'add_line', [self.bid, item, '1.00001'], revision).status_code, 422)
+        write('add_line', self.bid, item, '10')
+        write('add_line', self.bid, item, '100')
+        lines = self.rpc(0, 'lines', [self.bid], revision).json()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]['subtotal'], '49.00')
+        catalog = self.read(0, 'resources').json()
+        self.assertEqual(catalog[0]['price'], '0.49')
+        self.assertEqual(self.read(0, 'items').json()[0]['id'], item)
+        breakdown = self.rpc(0, 'apu_breakdown', [apu], revision).json()
+        self.assertEqual(breakdown[0]['consumption'], '1.000001')
+        self.assertEqual(breakdown[0]['partial'], '0.49000049')
+        self.assertEqual(self.rpc(0, 'remove_line', [self.bid, 99999], revision).status_code, 422)
+        original_execute = Connection.execute
+
+        def fail_issue(connection, query, args=()):
+            if query.startswith('INSERT INTO audit(') and 'emitir presupuesto' in args:
+                raise OSError('fallo de escritura simulado')
+            return original_execute(connection, query, args)
+
+        with patch.object(Connection, 'execute', fail_issue):
+            self.assertEqual(self.rpc(0, 'issue', [self.bid], revision).status_code, 500)
+        self.assertEqual(self.read(0).json()['status'], 'En elaboración')
+        scoped_revision = self.read(0).headers['X-SEFEL-Budget-Revision']
+        results = self.simultaneous('issue', [[self.bid], [self.bid]], scoped_revision)
+        self.assertEqual(sorted(response.status_code for response in results), [200, 409])
+        self.assertEqual(self.read(0).json()['status'], 'Emitido')
+        self.assertEqual(self.read(0, 'budget_summaries').json()[0]['total'], '49.00')
+
+        with patch('documents.build_pdf', side_effect=OSError('fallo de generación simulado')):
+            self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], revision).status_code, 500)
+        original_document_bytes = Store.document_bytes
+
+        def fail_pdf_storage(store, bid, content=None):
+            if content is not None:
+                raise OSError('fallo de almacenamiento simulado')
+            return original_document_bytes(store, bid)
+
+        with patch.object(Store, 'document_bytes', fail_pdf_storage):
+            self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], revision).status_code, 500)
+        self.assertEqual(self.read(0).json()['status'], 'Emitido')
+        results = self.simultaneous('document_bytes', [[self.bid], [self.bid]], revision)
+        self.assertTrue(all(response.status_code == 200 for response in results))
+        first, second = (decode(response.json()) for response in results)
+        self.assertTrue(first.startswith(b'%PDF-'))
+        self.assertEqual(first, second)
+        revision = self.read(0).headers['X-SEFEL-Revision']
+        self.assertEqual(self.read(0, 'active_project_financials').json()['active_projects'], 0)
+        write('mark_sent', self.bid)
+        project = self.read(0, 'projects').json()[0]['id']
+        write('advance_project', project, 'Proyecto Aprobado')
+        write('add_expense', project, 'Material', '2026-11-28', 'Compra ficticia', '12.49')
+        financials = decode(self.read(0, 'active_project_financials').json())
+        self.assertEqual(financials['active_projects'], 1)
+        self.assertTrue(financials['has_recorded_expenses'])
+        self.assertEqual(str(financials['planned']), '49.00')
+        self.assertEqual(str(financials['actual']), '12.49')
+        self.assertEqual(str(financials['available']), '36.51')

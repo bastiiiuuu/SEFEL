@@ -1,0 +1,852 @@
+import { Decimal } from 'decimal.js';
+import { isTauri } from '@tauri-apps/api/core';
+import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
+import type {
+  Resource,
+  Contact,
+  Item,
+  APU,
+  APUComponent,
+  BudgetSummary,
+  Budget,
+  BudgetLine,
+  Project,
+  CostSummaryRow,
+  Expense,
+  Commitment,
+  Company,
+  Account,
+  SecurityEvent,
+  CustomerDocument,
+  WireValue,
+  CallRequest,
+  IpBlock,
+  UserRole,
+} from '../types/api';
+
+export const DEFAULT_SERVER_URL = 'https://sefel.example.invalid/v1';
+
+export function normalizeApiUrl(rawUrl: string): string {
+  let clean = rawUrl.trim().replace(/\/+$/, '');
+  if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+    clean = 'https://' + clean;
+  }
+  if (!clean.endsWith('/v1')) {
+    clean += '/v1';
+  }
+  const parsed = new URL(clean);
+  const local = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+  if (
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    (parsed.protocol !== 'https:' &&
+      !((import.meta.env.DEV || import.meta.env.MODE === 'staging' || import.meta.env.VITE_BUILD_PROFILE === 'staging') &&
+        local &&
+        parsed.protocol === 'http:'))
+  ) {
+    throw new Error('Se requiere una dirección HTTPS válida sin credenciales ni parámetros.');
+  }
+  return clean;
+}
+
+export function getApiBaseUrl(): string {
+  const custom =
+    import.meta.env.DEV && typeof window !== 'undefined'
+      ? localStorage.getItem('sefel_api_base_url')
+      : null;
+  if (custom && custom.trim()) return normalizeApiUrl(custom.trim());
+  return typeof import.meta.env.VITE_API_BASE_URL === 'string' &&
+    import.meta.env.VITE_API_BASE_URL.trim()
+    ? normalizeApiUrl(import.meta.env.VITE_API_BASE_URL)
+    : DEFAULT_SERVER_URL;
+}
+
+export function setApiBaseUrl(url: string | null) {
+  if (!import.meta.env.DEV) {
+    if (url && normalizeApiUrl(url) !== getApiBaseUrl())
+      throw new Error('La dirección de producción se configura durante el despliegue.');
+    return;
+  }
+  if (typeof window !== 'undefined') {
+    if (url && url.trim()) {
+      localStorage.setItem('sefel_api_base_url', normalizeApiUrl(url.trim()));
+    } else {
+      localStorage.removeItem('sefel_api_base_url');
+    }
+  }
+}
+
+export class APIError extends Error {
+  status: number;
+  method?: string;
+  code?:
+    | 'CONNECTION'
+    | 'CERTIFICATE'
+    | 'UNAUTHORIZED'
+    | 'FORBIDDEN'
+    | 'INCOMPATIBLE'
+    | 'RATE_LIMITED'
+    | 'SERVER_ERROR'
+    | 'CONFLICT'
+    | 'UNKNOWN';
+
+  constructor(status: number, message: string, method?: string, code?: APIError['code']) {
+    super(message);
+    this.name = 'APIError';
+    this.status = status;
+    this.method = method;
+    this.code = code;
+  }
+}
+
+export function toWire(value: unknown): WireValue {
+  if (value instanceof Decimal) return { $decimal: value.toString() };
+  if (value instanceof Uint8Array) return { $bytes: btoa(String.fromCharCode(...value)) };
+  if (Array.isArray(value)) return value.map(toWire);
+  if (value && typeof value === 'object') {
+    const out: Record<string, WireValue> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = toWire(v);
+    return out;
+  }
+  return value as WireValue;
+}
+
+function isWireDecimal(val: unknown): val is { $decimal: string } {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    '$decimal' in val &&
+    typeof (val as { $decimal: unknown }).$decimal === 'string'
+  );
+}
+
+function isWireBytes(val: unknown): val is { $bytes: string } {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    '$bytes' in val &&
+    typeof (val as { $bytes: unknown }).$bytes === 'string'
+  );
+}
+
+function fromWire(value: WireValue): unknown {
+  if (isWireDecimal(value)) return new Decimal(value.$decimal);
+  if (isWireBytes(value)) {
+    const binary = atob(value.$bytes);
+    return new Uint8Array(binary.split('').map((c) => c.charCodeAt(0)));
+  }
+  if (Array.isArray(value)) return value.map(fromWire);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = fromWire(v);
+    return out;
+  }
+  return value;
+}
+
+let authToken: string | null = null;
+let currentRevision: number | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (!token) currentRevision = null;
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('sefel_token');
+    localStorage.removeItem('sefel_user');
+  }
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
+export function setRevision(rev: number) {
+  currentRevision = rev;
+}
+
+export function getCurrentRevision(): number | null {
+  return currentRevision;
+}
+
+export function isTauriEnvironment(): boolean {
+  try {
+    return isTauri();
+  } catch {
+    return (
+      typeof window !== 'undefined' &&
+      Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__)
+    );
+  }
+}
+
+export async function httpFetch(
+  input: string | URL | Request,
+  init?: RequestInit
+): Promise<Response> {
+  if (isTauriEnvironment()) {
+    return await tauriFetch(input, init);
+  }
+  return await window.fetch(input, init);
+}
+
+interface RequestOptions extends RequestInit {
+  ifMatch?: string | number | null;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  revision: number;
+  budgetRevision?: string | null;
+  headers: Headers;
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<ApiResponse<T>> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'SEFEL Desktop/2.0.0',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  // H09 Concurrencia:
+  // Si se proporciona una revisión específica (p.ej. X-SEFEL-Budget-Revision), se envía tal cual en If-Match.
+  // Si no se proporcionó ifMatch pero headers['If-Match'] ya está definido, se respeta sin sobreescribir.
+  // En caso contrario, para mutaciones se envía la revisión global actual si existe.
+  if (options.ifMatch !== undefined && options.ifMatch !== null) {
+    headers['If-Match'] = String(options.ifMatch);
+  } else if (!headers['If-Match'] && currentRevision !== null && options.method !== 'GET' && options.method !== 'HEAD') {
+    headers['If-Match'] = String(currentRevision);
+  }
+
+  const baseUrl = getApiBaseUrl();
+  let response: Response;
+  try {
+    response = await httpFetch(`${baseUrl}${endpoint}`, { ...options, headers });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const lower = msg.toLowerCase();
+    if (
+      lower.includes('cert') ||
+      lower.includes('ssl') ||
+      lower.includes('tls') ||
+      lower.includes('authority')
+    ) {
+      throw new APIError(
+        0,
+        `Error de seguridad TLS/SSL al conectar con ${baseUrl}. Verifique el certificado del servidor.`,
+        options.method,
+        'CERTIFICATE'
+      );
+    }
+    throw new APIError(
+      0,
+      `No se pudo conectar con el servidor en ${baseUrl}. Verifique su red y la dirección configurada. (${msg})`,
+      options.method,
+      'CONNECTION'
+    );
+  }
+
+  const newRevision = response.headers.get('X-SEFEL-Revision');
+  if (newRevision !== null) currentRevision = parseInt(newRevision, 10);
+  const budgetRevision = response.headers.get('X-SEFEL-Budget-Revision');
+
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const errorData = (await response.json()) as { detail?: string };
+      if (errorData.detail) detail = errorData.detail;
+    } catch {
+      // ignore json parse error
+    }
+
+    if (response.status === 401) {
+      setAuthToken(null);
+      window.dispatchEvent(new Event('sefel-session-expired'));
+      throw new APIError(
+        401,
+        detail || 'Usuario o contraseña incorrectos. Verifique sus credenciales.',
+        options.method,
+        'UNAUTHORIZED'
+      );
+    }
+    if (response.status === 403) {
+      throw new APIError(
+        403,
+        detail || 'Acceso denegado: IP o cuenta bloqueada por seguridad.',
+        options.method,
+        'FORBIDDEN'
+      );
+    }
+    if (response.status === 409) {
+      throw new APIError(
+        409,
+        detail || 'El presupuesto cambió en otra sesión. Recargue los datos antes de guardar.',
+        options.method,
+        'CONFLICT'
+      );
+    }
+    if (response.status === 429) {
+      throw new APIError(
+        429,
+        detail || 'Demasiados intentos fallidos. Espere un momento antes de volver a intentar.',
+        options.method,
+        'RATE_LIMITED'
+      );
+    }
+    if (response.status >= 500) {
+      throw new APIError(
+        response.status,
+        detail ||
+          `El servidor central experimentó un error interno (${response.status}). Contacte al administrador.`,
+        options.method,
+        'SERVER_ERROR'
+      );
+    }
+    throw new APIError(
+      response.status,
+      detail || `Error ${response.status} en la operación.`,
+      options.method,
+      'UNKNOWN'
+    );
+  }
+
+  if (response.status === 204)
+    return { data: null as unknown as T, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
+  const raw = (await response.json()) as WireValue;
+  const data = fromWire(raw) as T;
+  return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
+}
+
+export async function login(credentials: { name: string; password: string }) {
+  const { data } = await request<{ token: string; account: string; expires_in: number }>('/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials),
+  });
+  setAuthToken(data.token);
+  return data;
+}
+
+export async function logout() {
+  try {
+    await request('/logout', { method: 'POST' });
+  } finally {
+    setAuthToken(null);
+    currentRevision = null;
+  }
+}
+
+export interface HealthInfo {
+  service: string;
+  version: string;
+  compatible: boolean;
+  message?: string;
+}
+
+export function testCompatibility(health: { service: string; version: string }): {
+  compatible: boolean;
+  message?: string;
+} {
+  if (health.service !== 'SEFEL') {
+    return { compatible: false, message: `Servicio no reconocido: ${health.service}` };
+  }
+  const match = health.version.match(/^(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$/);
+  if (!match) {
+    return {
+      compatible: false,
+      message: `Formato de versión de servidor no válido: ${health.version}`,
+    };
+  }
+  const major = parseInt(match[1], 10);
+  const minor = parseInt(match[2], 10);
+  const patch = parseInt(match[3], 10);
+  const rc = match[4] ? parseInt(match[4], 10) : null;
+
+  if (major === 1) {
+    if (minor < 8) {
+      return {
+        compatible: false,
+        message: `Servidor incompatible (${health.version}). Se requiere SEFEL 1.8.0-rc2 o superior.`,
+      };
+    }
+    if (minor === 8 && patch === 0 && rc !== null && rc < 2) {
+      return {
+        compatible: false,
+        message: `Servidor incompatible (${health.version}). Se requiere al menos versión 1.8.0-rc2.`,
+      };
+    }
+  }
+  return { compatible: true };
+}
+
+export async function healthCheck(): Promise<HealthInfo> {
+  const baseUrl = getApiBaseUrl();
+  const rootUrl = baseUrl.replace(/\/v1\/?$/, '');
+  let raw: { service: string; version: string } | null = null;
+
+  try {
+    const res = await httpFetch(`${rootUrl}/health`, { method: 'GET' });
+    if (res.ok) raw = (await res.json()) as { service: string; version: string };
+  } catch {
+    // fallback
+  }
+
+  if (!raw) {
+    try {
+      const res = await httpFetch(`${baseUrl}/health`, { method: 'GET' });
+      if (res.ok) raw = (await res.json()) as { service: string; version: string };
+    } catch {
+      // fallback
+    }
+  }
+
+  if (!raw) {
+    const { data } = await request<{ service: string; version: string }>('/health', {
+      method: 'GET',
+    });
+    raw = data;
+  }
+
+  const compat = testCompatibility(raw);
+  return {
+    service: raw.service,
+    version: raw.version,
+    compatible: compat.compatible,
+    message: compat.message,
+  };
+}
+
+// ============================================
+// RPC Call Helper
+// ============================================
+
+export interface CallOptions {
+  ifMatch?: string | number | null;
+}
+
+async function call<T>(
+  method: string,
+  args: unknown[] = [],
+  kwargs: Record<string, unknown> = {},
+  options?: CallOptions
+): Promise<ApiResponse<T>> {
+  const wirePayload = toWire({ method, args, kwargs }) as unknown as CallRequest;
+  return request<T>('/call', {
+    method: 'POST',
+    body: JSON.stringify(wirePayload),
+    ifMatch: options?.ifMatch,
+  });
+}
+
+// ============================================
+// READ Methods
+// ============================================
+
+export async function getAllowed(permission = 'business') {
+  const { data } = await call<boolean>('allowed', [permission]);
+  return data;
+}
+
+export async function getRole() {
+  const { data } = await call<UserRole>('role');
+  return data;
+}
+
+export async function getResources(search?: string, category?: string) {
+  const args = search !== undefined || category !== undefined ? [search ?? '', category ?? ''] : [];
+  const { data } = await call<Resource[]>('resources', args);
+  return data;
+}
+
+export async function getContacts(kind: 'Cliente' | 'Proveedor', search?: string) {
+  const { data } = await call<Contact[]>('contacts', [kind, search ?? '']);
+  return data;
+}
+
+export async function getItems() {
+  const { data } = await call<Item[]>('items', []);
+  return data;
+}
+
+export async function getAPUs() {
+  const { data } = await call<APU[]>('apus', []);
+  return data;
+}
+
+export async function getAPUBreakdown(aid: number) {
+  const { data } = await call<APUComponent[]>('apu_breakdown', [aid]);
+  return data;
+}
+
+export async function getAPUTemplateCost(aid: number) {
+  const { data } = await call<Decimal>('apu_template_cost', [aid]);
+  return data;
+}
+
+export async function getAPUCost(iid: number) {
+  const { data } = await call<Decimal>('apu_cost', [iid]);
+  return data;
+}
+
+export async function getBreakdown(iid: number) {
+  const { data } = await call<APUComponent[]>('breakdown', [iid]);
+  return data;
+}
+
+export async function getItemAPUs(iid: number) {
+  const { data } = await call<{ aid: number; factor: string }[]>('item_apus', [iid]);
+  return data;
+}
+
+export async function getAPUItems(aid: number) {
+  const { data } = await call<Item[]>('apu_items', [aid]);
+  return data;
+}
+
+export async function getBudgetSummaries() {
+  const { data } = await call<BudgetSummary[]>('budget_summaries', []);
+  return data;
+}
+
+export interface BudgetDetailResult {
+  budget: Budget;
+  revision: string | null;
+}
+
+export interface BudgetLinesResult {
+  budgetId: number;
+  lines: BudgetLine[];
+  revision: string | null;
+}
+
+export async function getBudget(bid: number): Promise<BudgetDetailResult> {
+  const { data, budgetRevision } = await call<Budget>('budget', [bid]);
+  return {
+    budget: data,
+    revision: budgetRevision ? String(budgetRevision) : null,
+  };
+}
+
+export async function getLines(bid: number): Promise<BudgetLinesResult> {
+  const { data, budgetRevision } = await call<BudgetLine[]>('lines', [bid]);
+  return {
+    budgetId: bid,
+    lines: data || [],
+    revision: budgetRevision ? String(budgetRevision) : null,
+  };
+}
+
+export async function getTotal(bid: number) {
+  const { data } = await call<Decimal>('total', [bid]);
+  return data;
+}
+
+export async function getProjects() {
+  const { data } = await call<Project[]>('projects', []);
+  return data;
+}
+
+export async function getCostSummary(pid: number) {
+  const { data } = await call<CostSummaryRow[]>('cost_summary', [pid]);
+  return data;
+}
+
+export async function getExpenses(pid: number) {
+  const { data } = await call<Expense[]>('expenses', [pid]);
+  return data;
+}
+
+export async function getCommitments(pid: number) {
+  const { data } = await call<Commitment[]>('commitments', [pid]);
+  return data;
+}
+
+export interface ActiveProjectFinancials {
+  active_projects: number;
+  has_recorded_expenses: boolean;
+  planned: Decimal;
+  actual: Decimal;
+  committed: Decimal;
+  balance: Decimal;
+  available: Decimal;
+}
+
+export async function getActiveProjectFinancials(): Promise<ActiveProjectFinancials> {
+  const { data } = await call<ActiveProjectFinancials>('active_project_financials', []);
+  return data;
+}
+
+export async function getCompany() {
+  const { data } = await call<Company>('company', []);
+  return data;
+}
+
+export async function getAccounts() {
+  const { data } = await call<Account[]>('accounts', []);
+  return data;
+}
+
+export async function getSecurityEvents() {
+  const { data } = await call<SecurityEvent[]>('security_events', []);
+  return data;
+}
+
+export async function getRevision() {
+  const { data } = await call<number>('revision', []);
+  return data;
+}
+
+export async function getDocumentBytes(bid: number): Promise<Uint8Array> {
+  const { data } = await call<Uint8Array>('document_bytes', [bid]);
+  return data;
+}
+
+export async function getCustomerDocument(bid: number) {
+  const { data } = await call<CustomerDocument>('customer_document', [bid]);
+  return data;
+}
+
+// ============================================
+// WRITE Methods
+// ============================================
+
+export async function saveResource(
+  code: string,
+  name: string,
+  category: string,
+  unit: string,
+  price: string | Decimal,
+  active = true,
+  rid?: number,
+  supplierId?: number
+) {
+  const args: unknown[] = [code, name, category, unit, price.toString(), active];
+  if (rid !== undefined || supplierId !== undefined) {
+    args.push(rid ?? null);
+    if (supplierId !== undefined) args.push(supplierId);
+  }
+  const { data } = await call<number>('save_resource', args);
+  return data;
+}
+
+export async function saveItem(
+  code: string,
+  name: string,
+  description: string,
+  unit: string,
+  active = true,
+  iid?: number,
+  createApu = true
+) {
+  const args: unknown[] = [code, name, description, unit, active];
+  if (iid !== undefined || createApu !== undefined) {
+    args.push(iid ?? null);
+    if (createApu !== undefined) args.push(createApu);
+  }
+  const { data } = await call<number>('save_item', args);
+  return data;
+}
+
+export async function setAPUComponent(aid: number, rid: number, consumption: string | Decimal) {
+  const { data } = await call<void>('set_apu_component', [aid, rid, consumption.toString()]);
+  return data;
+}
+
+export async function removeAPUComponent(aid: number, rid: number) {
+  const { data } = await call<void>('remove_apu_component', [aid, rid]);
+  return data;
+}
+
+export async function saveAPU(
+  code: string,
+  name: string,
+  unit: string,
+  active = true,
+  aid?: number
+) {
+  const args: unknown[] = [code, name, unit, active];
+  if (aid !== undefined) args.push(aid);
+  const { data } = await call<number>('save_apu', args);
+  return data;
+}
+
+export async function linkAPU(iid: number, aid: number, factor = '1') {
+  const { data } = await call<void>('link_apu', [iid, aid, factor]);
+  return data;
+}
+
+export async function unlinkAPU(iid: number, aid: number) {
+  const { data } = await call<void>('unlink_apu', [iid, aid]);
+  return data;
+}
+
+export async function saveBudget(
+  code: string,
+  date: string,
+  project: string,
+  client = '',
+  bid?: number,
+  clientId?: number,
+  options?: { ifMatch?: string | number | null }
+) {
+  const args: unknown[] = [code, date, project, client];
+  if (bid !== undefined || clientId !== undefined) {
+    args.push(bid ?? null);
+    if (clientId !== undefined) args.push(clientId);
+  }
+  const { data } = await call<number>('save_budget', args, {}, options);
+  return data;
+}
+
+export async function addLine(
+  bid: number,
+  iid: number,
+  quantity: string | Decimal,
+  options?: { ifMatch?: string | number | null }
+) {
+  const { data } = await call<number>('add_line', [bid, iid, quantity.toString()], {}, options);
+  return data;
+}
+
+export async function removeLine(
+  bid: number,
+  lid: number,
+  options?: { ifMatch?: string | number | null }
+) {
+  const { data } = await call<void>('remove_line', [bid, lid], {}, options);
+  return data;
+}
+
+export async function issueBudget(
+  bid: number,
+  options?: { ifMatch?: string | number | null }
+) {
+  const { data } = await call<number>('issue', [bid], {}, options);
+  return data;
+}
+
+export async function markSent(bid: number) {
+  const { data } = await call<number>('mark_sent', [bid]);
+  return data;
+}
+
+export async function advanceProject(pid: number, newState: string) {
+  const { data } = await call<number>('advance_project', [pid, newState]);
+  return data;
+}
+
+export async function setAllocations(pid: number, values: Record<string, string>) {
+  const { data } = await call<void>('set_allocations', [pid, values]);
+  return data;
+}
+
+export async function addExpense(
+  pid: number,
+  category: string,
+  date: string,
+  description: string,
+  value: string | Decimal,
+  reference = '',
+  commitmentId?: number
+) {
+  const args: unknown[] = [pid, category, date, description, value.toString(), reference];
+  if (commitmentId !== undefined) args.push(commitmentId);
+  const { data } = await call<number>('add_expense', args);
+  return data;
+}
+
+export async function voidExpense(pid: number, eid: number, reason: string) {
+  const { data } = await call<void>('void_expense', [pid, eid, reason]);
+  return data;
+}
+
+export async function addCommitment(
+  pid: number,
+  category: string,
+  description: string,
+  value: string | Decimal
+) {
+  const { data } = await call<number>('add_commitment', [
+    pid,
+    category,
+    description,
+    value.toString(),
+  ]);
+  return data;
+}
+
+export async function closeCommitment(pid: number, cid: number, reason: string) {
+  const { data } = await call<void>('close_commitment', [pid, cid, reason]);
+  return data;
+}
+
+export async function saveContact(
+  kind: 'Cliente' | 'Proveedor',
+  code: string,
+  name: string,
+  taxId = '',
+  email = '',
+  phone = '',
+  address = '',
+  active = true,
+  cid?: number
+) {
+  const args: unknown[] = [kind, code, name, taxId, email, phone, address, active];
+  if (cid !== undefined) args.push(cid);
+  const { data } = await call<number>('save_contact', args);
+  return data;
+}
+
+export async function setSupplier(rid: number, cid: number) {
+  const { data } = await call<void>('set_supplier', [rid, cid]);
+  return data;
+}
+
+export async function saveCompany(name: string, taxId = '', email = '', phone = '', address = '') {
+  const { data } = await call<void>('save_company', [name, taxId, email, phone, address]);
+  return data;
+}
+
+export async function createAccount(name: string, password: string, role: UserRole) {
+  const { data } = await call<void>('create_account', [name, password, role]);
+  return data;
+}
+
+export async function blockAccount(name: string) {
+  const { data } = await call<void>('block_account', [name]);
+  return data;
+}
+
+export async function unblockAccount(name: string) {
+  const { data } = await call<void>('unblock_account', [name]);
+  return data;
+}
+
+export async function loadDemo() {
+  const { data } = await call<void>('load_demo', []);
+  return data;
+}
+
+export async function backup(): Promise<Uint8Array> {
+  const { data } = await call<Uint8Array>('backup', []);
+  return data;
+}
+
+export async function getIpBlocks() {
+  const { data } = await call<IpBlock[]>('ip_blocks', []);
+  return data;
+}
+
+export async function blockIp(ip: string) {
+  const { data } = await call<void>('block_ip', [ip]);
+  return data;
+}
+
+export async function unblockIp(ip: string) {
+  const { data } = await call<void>('unblock_ip', [ip]);
+  return data;
+}

@@ -1,0 +1,89 @@
+# KNOWN-ISSUES.md — Registro de Consideraciones y Estado Operativo
+
+> **SEFEL 2.0** — Cliente Desktop Windows x64
+
+---
+
+## 1. Conectividad y Transporte de Red
+
+### 1.1 Transporte Nativo HTTP de Tauri (`tauri-plugin-http`)
+- **Motivo de diseño:** El cliente definitivo se comunica exclusivamente con la API central alojada en la VPS de producción (`https://sefel.example.invalid`).
+- **Comportamiento:** En Windows WebView2, las peticiones que se ejecutan desde el contexto del navegador (`window.fetch`) son interceptadas o bloqueadas por políticas de seguridad de origen cruzado (CORS) y validación de nombres de host TLS cuando se utiliza directamente una dirección IP pública.
+- **Solución implementada:** Se integró `@tauri-apps/plugin-http` respaldado por `reqwest` en Rust. El transporte HTTP nativo realiza la validación criptográfica TLS con los certificados del almacén nativo de Windows y envía las peticiones sin restricciones de CORS de navegador.
+- **Estado:** ✅ Completamente resuelto y verificado en la versión Release.
+
+---
+
+## 2. Dependencias de Ejecución en Windows
+
+### 2.1 Carga Dinámica de WebView2 (`WebView2Loader.dll`)
+- **Motivo:** El motor gráfico de Tauri 2 en Windows depende de Microsoft Edge WebView2. Cuando se compila con la cadena de herramientas MinGW-w64 (`x86_64-pc-windows-gnu`), el cargador de WebView2 se vincula de forma dinámica.
+- **Solución implementada:** 
+  1. El archivo `WebView2Loader.dll` oficial x64 se incluye y distribuye junto a `SEFEL.exe`.
+  2. El paquete portátil `SEFEL-Portable.zip` contiene tanto `SEFEL.exe` como `WebView2Loader.dll`.
+  3. El instalador ejecutable `SEFEL_Setup.exe` (generado vía NSIS) instala automáticamente el ejecutable y sus dependencias en el sistema, asegurando el inicio autónomo sin requerir terminales ni herramientas de desarrollo.
+- **Estado:** ✅ Completamente resuelto y verificado desde carpetas aisladas fuera del árbol de compilación.
+
+---
+
+## 3. Arquitectura Centralizada vs Modo Desconectado
+
+### 3.1 Política de Almacenamiento Local
+- **Directriz estricta:** La aplicación de producción NO utiliza base de datos SQLite local ni sincronizaciones bidireccionales asíncronas no autorizadas.
+- **Comportamiento ante desconexión:** Si se interrumpe la conexión de red con la VPS, la aplicación mantiene en memoria los datos recientemente consultados mediante la caché en caliente de TanStack Query (`staleTime: 5 min`, `gcTime: 30 min`) y presenta un indicador visual no intrusivo («Aviso de conexión: No se pudo sincronizar en tiempo real con el servidor»).
+- **Mutaciones:** Cualquier operación de escritura (`save_budget`, `issue`, `add_expense`, etc.) requiere conectividad activa y token de sesión válido. Si la conexión falla, la mutación se rechaza de forma segura sin corromper el estado remoto.
+
+---
+
+## 4. Validación de RUT Chileno y Reglas de Negocio
+
+### 4.1 Algoritmo Módulo 11
+- En los módulos de Administración de Trabajadores (`AdminPage`), Contactos (`ContactsPage`) y Datos de Empresa (`SettingsPage`), los campos de identificación tributaria aplican el algoritmo canónico chileno Módulo 11 con dígito verificador (`0-9`, `K`).
+- En la pantalla de inicio de sesión (`LoginPage`), el campo de usuario acepta tanto el nombre de usuario corto (`admin`, `cargomayor`, etc.) como el RUT del trabajador con o sin puntos y guión.
+
+---
+
+## 5. Diálogos de Interfaz, Gráficas y Delimitación Académica
+
+### 5.1 Eliminación de Diálogos de Navegador (`tauri.localhost dice`)
+- **Problema previo:** El uso de `window.confirm` y `window.alert` mostraba cuadros de diálogo genéricos del navegador con el encabezado `tauri.localhost dice`.
+- **Solución implementada:** Se reemplazaron todas las llamadas por el componente estilizado `GlassDialog` y notificaciones `useToast` (`GlassToast`), eliminando por completo cualquier popup del navegador.
+- **Estado:** ✅ Resuelto.
+
+### 5.2 Duplicidad de Fechas y Cortes en ECharts
+- **Problema previo:** En `Evolución y Flujo Acumulado`, presupuestos con la misma fecha generaban etiquetas temporales repetidas (`11-23`). En gráficos inferiores de 4 columnas, las leyendas se superponían.
+- **Solución implementada:** Agregación cronológica por fecha única en formato chileno `DD/MM`, cuadrícula 2x2 espaciosa con resúmenes centrales en las donas y leyendas laterales ordenadas.
+- **Estado:** ✅ Resuelto.
+
+### 5.3 Generación Automática de Códigos
+- **Comportamiento:** En la creación de nuevos registros (Presupuestos, Partidas, APU, Recursos, Contactos), los campos de código indican `Automático al guardar` y generan secuencias canónicas (`PRE-000001`, `PAR-000001`, etc.) en el backend si el usuario deja el campo vacío.
+- **Estado:** ✅ Resuelto.
+
+## 6. Pendientes detectados al preparar revisión — 2026-11-27
+
+### 6.1 ESLint: 7 errores en 5 archivos
+- Reproducir: ejecutar `cd desktop` y `npm run lint`.
+- Resultado: `@typescript-eslint/no-misused-promises` en BudgetsPage (2), AdminPage (1), ProjectsPage (1) y SettingsPage (1); `jsx-a11y/no-autofocus` en BudgetsPage (1); `react-hooks/immutability` en DashboardPage (1).
+- Estado: pendiente; no se alteraron reglas ni se corrigió implementación durante la preparación de commits.
+
+### 6.2 Comprobación de formato bloqueada
+- Reproducir: ejecutar `cd desktop` y `npm run format:check`.
+- Resultado: Prettier rechaza `tailwindConfig` porque recibe un objeto y espera una cadena en `.prettierrc.json`.
+- Estado: pendiente; no se ejecutó formateo masivo.
+
+### 6.3 Cobertura de la entrega para revisión
+- `npm test` ejecuta 6 pruebas existentes; no acredita cobertura de los nuevos flujos de diálogo, cubicación ni argumentos opcionales de API.
+- E2E, EXE compilado e importación SQL aislada/rollback pendientes en esta preparación.
+- `npm run build` pasa con advertencia por tamaño de bundle. Para reproducir: ejecutar ese comando en `desktop`.
+
+## Correcciones de auditoría — 2026-11-27
+
+Se corrigieron token en memoria, limpieza de sesión/caché, perfil confirmado por servidor, presentación monetaria exacta con dos decimales, exportación condicionada a consultas exitosas, mensaje de descarga y configuración de producción controlada por despliegue. Se retiraron del índice las bases locales y se eliminaron las tablas de credenciales de la documentación. La revisión de credenciales vigentes y del historial Git corresponde al responsable del servidor.
+
+Pendientes: H03 backend RC5 y pruebas de emisión/restauración; H04 acuerdo de cliente opcional; H06 acuerdo de consulta para Terreno; H09 concurrencia con formularios abiertos; H11 compilación y firma nativa; H12 cobertura E2E nativa. Los binarios publicados pertenecen a la entrega anterior.
+
+El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guardar borradores y se habilita consulta de Recursos, Partidas y APU a business. Las mutaciones requieren catalog en formularios y acciones. La emisión y validación efectiva del servidor deben comprobarse en RC5.
+
+## H09 revalidado con fuente RC5 — 2026-11-28
+
+El escenario de pérdida de cambios al reutilizar una revisión global reciente está reproducido. Se añadieron pruebas del comportamiento esperado del servidor con la revisión original, aprobadas con SQLite y MariaDB. La corrección completa depende de que el cliente conserve la precondición por formulario; pendiente de autorización o integración de A. El detalle de los pasos y la aceptación está en backend/docs/H09-CONCURRENCIA.md.

@@ -1,0 +1,396 @@
+# API-CONTRACT.md — Contrato real de la API SEFEL v1
+
+> Documentado desde `api_server.py` (RC5). **No se inventan endpoints**.
+> Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
+
+---
+
+## Autenticación
+
+### `POST /v1/login`
+**Request:**
+```json
+{
+  "name": "string (1-60 chars)",
+  "password": "string (max 128 chars)"
+}
+```
+**Response (200):**
+```json
+{
+  "token": "string (URL-safe, 32 bytes)",
+  "account": "string",
+  "expires_in": 1800
+}
+```
+**Errors:** 401 (credenciales inválidas/bloqueo), 422 (validación), 429 (rate limit)
+
+### `POST /v1/logout`
+**Headers:** `Authorization: Bearer <token>`
+**Response (200):** `{"closed": true}`
+**Errors:** 401 (sesión inválida/expirada)
+
+---
+
+## Llamadas RPC — `POST /v1/call`
+
+Todas las operaciones de negocio usan este endpoint único.
+
+**Headers:**
+- `Authorization: Bearer <token>` (obligatorio)
+- `If-Match: <revision>` (obligatorio para escrituras — control de concurrencia optimista)
+
+**Request:**
+```json
+{
+  "method": "string (nombre del método)",
+  "args": [],           // array, max 15 elementos
+  "kwargs": {}          // object, max 15 claves
+}
+---
+
+## Métodos de Lectura (`ALLOWED` ∩ solo lectura)
+
+| Método | Args | Kwargs | Permiso | Descripción |
+|--------|------|--------|---------|-------------|
+| `allowed` | `[permission: string]` | — | `business` | Verifica si el perfil actual tiene un permiso |
+| `role` | — | — | `business` | Devuelve el rol del usuario actual |
+| `resources` | `[search?, category?]` | — | `business` | Lista recursos con filtros |
+| `contacts` | `[kind: 'Cliente'\|'Proveedor', search?]` | — | `business` | Lista contactos |
+| `items` | — | — | `business` | Lista partidas (con `apu_count`) |
+| `apus` | — | — | `business` | Lista APU catálogo |
+| `apu_breakdown` | `[aid: int]` | — | `business` | Composición de un APU |
+| `apu_template_cost` | `[aid: int]` | — | `business` | Costo unitario APU (template) |
+| `apu_cost` | `[iid: int]` | — | `business` | Costo unitario partida (con factores) |
+| `breakdown` | `[iid: int]` | — | `business` | Breakdown completo partida (todos APU × factor) |
+| `item_apus` | `[iid: int]` | — | `business` | APU asociados a una partida |
+| `apu_items` | `[aid: int]` | — | `business` | Partidas que usan un APU |
+| `budget_summaries` | — | — | `business` | Resúmenes de presupuestos |
+| `budget` | `[bid: int]` | — | `business` | Detalle presupuesto |
+| `lines` | `[bid: int]` | — | `business` | Líneas de presupuesto (con subtotal congelado si emitido) |
+| `total` | `[bid: int]` | — | `business` | Total presupuesto |
+| `projects` | — | — | `business` | Lista proyectos |
+| `cost_summary` | `[pid: int]` | — | `business` | Control costos proyecto |
+| `expenses` | `[pid: int]` | — | `business` | Gastos reales proyecto |
+| `commitments` | `[pid: int]` | — | `business` | Compromisos proyecto |
+| `company` | — | — | `company` | Datos empresa |
+| `accounts` | — | — | `security` | Lista cuentas (solo admin) |
+| `security_events` | — | — | `security` | Últimos 200 eventos auditoría |
+| `revision` | — | — | `business` | Revisión actual (para If-Match) |
+| `document_bytes` | `[bid: int]` | — | `business` | PDF bytes (genera en servidor si no existe) |
+| `customer_document` | `[bid: int]` | — | `business` | Datos para generar PDF |
+
+### Métodos académicos (lectura)
+| Método | Args | Permiso | Descripción |
+|--------|------|---------|-------------|
+| `apu_components` | — | `business` | Componentes APU (legacy) |
+| `item_apus` | — | `business` | Ver `item_apus` arriba |
+
+---
+
+## Métodos de Escritura (`WRITES`)
+
+| Método | Args | Kwargs | Permiso | Descripción |
+|--------|------|--------|---------|-------------|
+| `save_resource` | `[code, name, category, unit, price, active?, rid?, supplier_id?]` | — | `catalog` | Crear/editar recurso |
+| `save_item` | `[code, name, description, unit, active?, iid?, create_apu?]` | — | `catalog` | Crear/editar partida |
+| `set_apu_component` | `[aid, rid, consumption]` | — | `catalog` | Agregar/editar recurso en APU |
+| `remove_apu_component` | `[aid, rid]` | — | `catalog` | Quitar recurso de APU |
+| `save_apu` | `[code, name, unit, active?, aid?]` | — | `catalog` | Crear/editar APU catálogo |
+| `link_apu` | `[iid, aid, factor?]` | — | `catalog` | Asociar APU a partida |
+| `unlink_apu` | `[iid, aid]` | — | `catalog` | Desasociar APU de partida |
+| `save_budget` | `[code, date, project, client, bid?, client_id?]` | — | `business` | Crear/editar presupuesto borrador |
+| `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
+| `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
+| `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
+| `mark_sent` | `[bid]` | — | `business` | Registrar envío → crea proyecto |
+| `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
+| `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
+| `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto real |
+| `void_expense` | `[pid, eid, reason]` | — | `business` | Anular gasto (conserva historial) |
+| `add_commitment` | `[pid, category, description, value]` | — | `business` | Registrar compromiso |
+| `close_commitment` | `[pid, cid, reason]` | — | `business` | Cerrar compromiso |
+| `save_contact` | `[kind, code, name, tax_id?, email?, phone?, address?, active?, cid?]` | — | `catalog` | Crear/editar contacto |
+---
+
+## Métodos Extra (`EXTRA` — requieren permisos específicos)
+
+| Método | Args | Permiso | Descripción |
+|--------|------|---------|-------------|
+| `load_demo` | — | `catalog` | Carga datos DEMO (solo BD vacía) |
+| `backup` | — | `backup` | Descarga backup SQLite (bytes) |
+| `revision` | — | `business` | Ver revisión actual |
+| `ip_blocks` | — | `security` | Ver IPs bloqueadas |
+| `block_ip` | `[ip: string]` | `security` | Bloquear IP 8h |
+| `unblock_ip` | `[ip: string]` | `security` | Desbloquear IP |
+
+---
+
+## Esquemas de Datos (Wire Format)
+
+### Decimal
+```json
+{"$decimal": "12345.67"}
+```
+
+### Bytes (PDF)
+```json
+{"$bytes": "JVBERi0xLjQK..."}
+```
+
+### Resource
+```json
+{
+  "id": 1,
+  "code": "REC-000001",
+  "name": "Perfil de acero",
+  "category": "Material",
+  "unit": "kg",
+  "price": "2000.00",
+  "active": 1,
+  "supplier_id": 5
+}
+```
+
+### Item (Partida)
+```json
+{
+  "id": 1,
+  "code": "PAR-000001",
+  "name": "Estructura metálica",
+  "description": "Descripción...",
+  "unit": "m²",
+  "active": 1,
+  "apu_id": 1,
+  "apu_count": 1
+}
+```
+
+### APU (Catálogo)
+```json
+{
+  "id": 1,
+  "code": "APU-000001",
+  "name": "Estructura metálica",
+  "unit": "m²",
+  "active": 1
+}
+```
+
+### APU Breakdown Row
+```json
+{
+  "id": 1,
+  "code": "REC-000001",
+  "name": "Perfil de acero",
+  "category": "Material",
+  "unit": "kg",
+  "consumption": "5.0",
+  "price": "2000.00",
+  "partial": "10000.00",
+  "active": 1,
+  "apu_code": "APU-000001",
+  "apu_name": "Estructura metálica"
+}
+```
+
+### Budget Summary
+```json
+{
+  "id": 1,
+  "code": "PRE-000001",
+  "date": "2026-11-27",
+  "project": "Edificio Central",
+  "client": "Cliente S.A.",
+  "status": "En elaboración",
+  "total": "220000.00"
+}
+```
+
+### Budget Line
+```json
+{
+  "id": 1,
+  "budget_id": 1,
+  "item_id": 1,
+  "code": "PAR-000001",
+  "name": "Estructura metálica",
+  "unit": "m²",
+  "quantity": "10",
+  "unit_price": "22000.00",
+  "breakdown": "[{\"id\":1,\"code\":\"REC-000001\",...}]",
+  "subtotal": "220000.00"
+}
+```
+
+### Project
+```json
+{
+  "id": 1,
+  "budget_id": 1,
+  "code": "PRE-000001",
+  "project": "Edificio Central",
+  "client": "Cliente S.A.",
+  "state": "Proyecto Aprobado",
+  "project_code": "OBR-000001",
+  "updated_at": "2026-11-27T10:00:00+00:00"
+}
+```
+
+### Cost Summary Row
+```json
+{
+  "category": "Material",
+  "planned": "100000.00",
+  "actual": "50000.00",
+  "balance": "50000.00",
+  "committed": "10000.00",
+  "available": "40000.00"
+}
+```
+
+### Expense
+```json
+{
+  "id": 1,
+  "project_id": 1,
+  "category": "Material",
+  "date": "2026-11-27",
+  "description": "Compra acero",
+  "reference": "Factura 123",
+  "amount": "50000.00",
+  "account": "usuario",
+  "created_at": "2026-11-27T10:00:00+00:00",
+  "void_reason": null,
+  "voided_at": null
+}
+```
+
+### Commitment
+```json
+{
+  "id": 1,
+  "project_id": 1,
+  "category": "Material",
+  "description": "Pedido acero",
+  "amount": "100000.00",
+  "account": "usuario",
+  "created_at": "2026-11-27T10:00:00+00:00",
+  "closed_reason": null,
+  "closed_at": null,
+  "paid": "0.00",
+  "outstanding": "100000.00"
+}
+```
+
+### Contact
+```json
+{
+  "id": 1,
+  "kind": "Cliente",
+  "code": "CLI-000001",
+  "name": "Cliente S.A.",
+  "tax_id": "76123456-7",
+  "email": "contacto@cliente.cl",
+  "phone": "+56 2 1234 5678",
+  "address": "Av. Principal 123",
+  "active": 1
+}
+```
+
+### Company
+```json
+{
+  "name": "SEFEL Ingeniería & Construcción",
+  "tax_id": "76123456-7",
+  "email": "contacto@sefel.cl",
+  "phone": "+56 2 1234 5678",
+  "address": "Av. Siempre Viva 742"
+}
+```
+
+### Account
+```json
+{
+  "name": "usuario",
+  "role": "Cargo Mayor",
+  "failures": 0,
+  "locked_until": 0
+}
+```
+
+### Security Event
+```json
+{
+  "id": 1,
+  "at": "2026-11-27T10:00:00+00:00",
+  "account": "usuario",
+  "device": "DESKTOP-ABC",
+  "origin": "192.168.1.100",
+  "app": "SEFEL API 1.8.0-rc5",
+  "event": "guardar presupuesto",
+  "result": "correcto",
+  "detail": "bid=1"
+}
+```
+
+---
+
+## Códigos de Estado HTTP
+
+| Código | Significado |
+|--------|-------------|
+| 200 | OK |
+| 401 | No autenticado / sesión expirada |
+| 403 | Sin permiso / operación prohibida (ej. forjar PDF) |
+| 404 | Método RPC no existe |
+| 409 | Conflicto concurrencia (`If-Match` mismatch) |
+| 413 | Body demasiado grande (>64KB) |
+| 415 | Content-Encoding no soportado |
+| 422 | Argumentos inválidos / validación fallida |
+| 429 | Rate limit (login) |
+| 500 | Error interno servidor |
+
+---
+
+## Health Check
+
+### `GET /health`
+**Response (200):**
+```json
+{"service": "SEFEL", "version": "1.8.0-rc5"}
+```
+
+---
+
+## Notas de Implementación para Frontend
+
+1. **Cliente HTTP centralizado**: Un solo servicio (`api.ts`) que maneja auth, tokens, `If-Match`, reintentos seguros (solo GET), timeouts, cancelación.
+2. **Tokens**: Almacenar en memoria (no localStorage). Renovar en login. Limpiar en logout/expiración.
+3. **Revisión (Optimistic Lock)**:
+   - Leer `X-SEFEL-Revision` en cada respuesta.
+   - Enviar `If-Match` en toda escritura (`WRITES`).
+   - En 409: refrescar datos, mostrar diff, permitir reintento manual.
+4. **Decimal**: Usar librería `decimal.js` o `big.js` en frontend. **Nunca** `number` para dinero.
+5. **Fechas**: ISO 8601 (`YYYY-MM-DD` para fechas, `YYYY-MM-DDTHH:mm:ssZ` para timestamps).
+6. **Rate limiting**: Respetar `Retry-After` en 429.
+7. **PDF**: `document_bytes` genera en servidor. Cliente solo recibe bytes y guarda/abre.
+8. **Errores**: Mostrar `detail` del response al usuario. Log técnico en consola.
+| `set_supplier` | `[rid, cid]` | — | `catalog` | Asociar proveedor a recurso |
+| `save_company` | `[name, tax_id?, email?, phone?, address?]` | — | `company` | Guardar datos empresa |
+| `create_account` | `[name, password, role]` | — | `security` | Crear cuenta (solo admin) |
+| `block_account` | `[name]` | — | `security` | Bloquear cuenta 8h (solo admin) |
+| `unblock_account` | `[name]` | — | `security` | Desbloquear cuenta (solo admin) |
+```
+
+**Response (200):**
+- Body: resultado codificado con `wire.encode()` (Decimal → `{"$decimal": "..."}`, bytes → `{"$bytes": "base64"}`)
+- Header: `X-SEFEL-Revision: <int>` — revisión actual del audit log
+
+**Errors:**
+- 401: sesión expirada/inválida
+- 403: sin permiso (`PermissionError` en backend)
+- 404: método no permitido
+- 409: conflicto de concurrencia (`If-Match` no coincide)
+- 422: argumentos inválidos (`ValueError` en backend)
+- 500: error interno servidor

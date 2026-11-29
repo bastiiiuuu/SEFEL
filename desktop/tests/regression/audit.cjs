@@ -1,0 +1,99 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const origin = 'http://127.0.0.1:5175';
+const money = (value) => ({ $decimal: value });
+const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba', category: 'Material', unit: 'kg', price: money('0.49'), active: true };
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-background-networking', '--disable-gpu', '--disable-crash-reporter'] });
+  let failed = 0;
+  async function run(name, test, config = {}) {
+    const context = await browser.newContext({ acceptDownloads: true, viewport: config.viewport, deviceScaleFactor: config.scale });
+    const calls = [];
+    let expired = false;
+    await context.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) {
+        const asset = url.pathname.includes('.') ? url.pathname.slice(1) : 'index.html';
+        return route.fulfill({ path: path.join(__dirname, '../../dist', asset) }).catch(() => route.abort());
+      }
+      const endpoint = url.pathname;
+      const body = route.request().postDataJSON();
+      const method = body?.method || endpoint;
+      calls.push(method);
+      const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1 };
+      if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } });
+      if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
+      if (expired) return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
+      if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [] });
+      return route.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    try {
+      await page.goto(origin + '/login');
+      await page.locator('#username').fill('auditoria');
+      await page.locator('#password').fill('solo-fixture');
+      await page.locator('button[type=submit]').click();
+      await page.waitForURL('**/dashboard');
+      await test(page, calls, () => { expired = true; });
+      console.log('OBSERVADO ' + name);
+    } catch (error) {
+      failed++;
+      console.error('INCONCLUSO ' + name + '\n' + error.message);
+    } finally {
+      await context.close();
+    }
+  }
+  await run('Borrador sin cliente enviado a save_budget', async (page, calls) => {
+    await page.locator('nav a[href="/budgets"]').click();
+    await page.getByRole('button', { name: 'Nuevo Presupuesto' }).click();
+    await page.locator('#budget-project').fill('Obra ficticia Ñuble');
+    await Promise.all([page.waitForResponse(response => response.request().postData()?.includes('save_budget') === true), page.getByRole('button', { name: /Crear Presupuesto/i }).click()]);
+    assert(calls.includes('save_budget'));
+  });
+  await run('Token en memoria y cierre de interfaz tras 401', async (page, calls, expire) => {
+    assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
+    await page.waitForLoadState('networkidle');
+    await page.clock.install({ time: new Date(Date.now() + 301000) });
+    expire();
+    await Promise.all([page.waitForResponse(response => response.status() === 401, { timeout: 8000 }), page.locator('nav a[href="/resources"]').click()]);
+    await page.locator('#username').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
+  });
+  await run('Terreno consulta APU sin permiso de edición y abre Reportes', async (page) => {
+    await page.locator('nav a[href="/apu"]').click();
+    await page.waitForURL('**/apu');
+    assert(await page.getByRole('button', { name: /Nuevo APU/i }).isDisabled());
+    await page.locator('nav a[href="/reports"]').click();
+    await page.getByRole('heading', { name: /Reportes/ }).first().waitFor();
+  }, { role: 'Jefe de Terreno' });
+  await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
+    await page.locator('nav a[href="/reports"]').click();
+    const row = page.getByRole('row').filter({ hasText: fixture.name });
+    await row.waitFor();
+    assert.match(await row.innerText(), /\$\s*0,49/);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Exportar.*CSV/i }).click()]);
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const csv = Buffer.concat(chunks).toString('utf8');
+    assert(csv.includes('"' + fixture.name + '"'));
+    assert(csv.includes('"0.49"'));
+  });
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    for (const scale of [1, 1.25]) {
+      await run(`Login visible ${width}x${height}, escala de dispositivo ${scale}`, async (page) => {
+        await page.goto(origin + '/login');
+        assert(await page.locator('#username').isVisible());
+        assert(await page.locator('#password').isVisible());
+        const submit = await page.locator('button[type=submit]').boundingBox();
+        assert(submit && submit.y >= 0 && submit.y + submit.height <= height);
+        assert.equal(await page.getByRole('button', { name: /crear cuenta/i }).count(), 0);
+      }, { viewport: { width, height }, scale });
+    }
+  }
+  await browser.close();
+  process.exitCode = failed ? 1 : 0;
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,2 @@
+# Preserve the supplied RC5 bytes so its provenance manifest remains verifiable.
+* -text

@@ -1,0 +1,242 @@
+# PROGRESS.md — Estado de avance SEFEL 2.0
+
+> Actualizado después de cada fase/tarea significativa.
+
+---
+
+## Último commit estable
+- **Hash**: (pendiente - primer commit)
+- **Rama**: `develop/sefel-2.0`
+- **Fecha**: 2026-11-27
+
+---
+
+## Fases completadas
+
+| Fase | Estado | Commit | Archivos modificados | Pruebas | Observaciones |
+|------|--------|--------|---------------------|---------|---------------|
+| 0 - Auditoría RC5 | ✅ Completa | — | Documentación | 124/124 ✅ | Verificación ZIP, GitHub, tests, matriz trazabilidad |
+| 1 - Backend/API | ✅ Completa | — | API-CONTRACT.md, DATABASE-SCHEMA.md, types/api.ts, DECISIONS.md | — | Contrato API, esquema BD, tipos TS, 16 ADRs documentados |
+| 2 - Arquitectura Tauri | ✅ Completa | — | package.json, tauri.conf.json, tailwind.config.js, index.css, main.tsx, App.tsx | 6/6 ✅ | Proyecto Vite + Tauri inicializado, dependencias alineadas, build y typecheck limpios |
+| 3 - Design System Glass | ✅ Completa | — | tokens.ts, index.css (tokens SEFEL Glass), GlassCard, GlassSelect, SearchInput, GlassChart | 6/6 ✅ | Rediseño Glass Premium, paleta oscura profunda #090B12, superficies translúcidas, Apache ECharts |
+| 4 - Nav/Login/Dashboard | ✅ Completa | — | Layout.tsx, LoginPage.tsx, DashboardPage.tsx, hooks/AuthProvider.tsx, hooks/useAuth.ts | 6/6 ✅ | Login con RUT/Usuario, fondo arquitectónico, layout con títulos dinámicos y perfil, dashboard con 6 ECharts |
+| 5 - Recursos/Partidas/APU | ✅ Completa | — | ResourcesPage.tsx, ItemsPage.tsx, APUPage.tsx | — | Tablas y búsqueda con SearchInput, selectores Radix, desglose donut en APU, costo unitario en vivo |
+| 6 - Presupuestos/PDF | ✅ Completa | — | BudgetsPage.tsx | — | KPI ribbon, distinción borrador vs emitido, cálculo Decimal.js, descarga de PDF canónico |
+| 7 - Proyectos/Reportes | ✅ Completa | — | ProjectsPage.tsx, ReportsPage.tsx | — | Matriz financiera, compromisos, alertas de saldo negativo, 5 reportes con visualización ECharts y CSV |
+| 8 - Admin/Permisos | ✅ Completa | — | AdminPage.tsx, SettingsPage.tsx | — | Administración con RUT chileno (módulo 11), auditoría de seguridad, preferencias visuales funcionales |
+| 9 - Integración real | ✅ Completa | — | services/api.ts, hooks/useQueries.ts, páginas CRUD | 6/6 ✅ | 8 pantallas conectadas a endpoints RPC reales, formato wire ($decimal, $bytes), permisos RC5 |
+| 10 - Conectividad HTTPS | ✅ Completa | — | services/api.ts, tauri-plugin-http, Cargo.toml | 6/6 ✅ | Transporte nativo HTTP Tauri, TLS estricto contra VPS sefel.example.invalid, evasión total de CORS |
+| 11 - Regresión/Perf | ✅ Completa | — | typecheck, eslint, vitest | 6/6 ✅ | 0 errores tsc, 0 advertencias ESLint (--max-warnings 0), 6/6 tests pasando |
+| 12 - Build/Distribución | ✅ Completa | — | src-tauri, SEFEL.exe, SEFEL_Setup.exe, SEFEL-Portable.zip | — | Binario Release x64, instalador NSIS y portable zip generados y validados en carpeta limpia |
+| 13 - Auditoría/Codex | ⏳ Listo para Codex | — | HANDOFF-CODEX.md, KNOWN-ISSUES.md, DESIGN-SYSTEM.md | — | Handoff completo preparado para auditoría independiente |
+
+---
+
+## Tareas completadas (Integración real y flujos funcionales)
+
+- [x] Corregir JSX de Layout, APU, Budgets, Admin, Projects, Reports y Settings
+- [x] Corregir types/api.ts (autorreferencia circular WireValue y matriz de permisos RC5)
+- [x] Corregir duplicación de métodos en services/api.ts y mapeo completo RPC wire format
+- [x] Soporte dinámico de URL del backend en api.ts y pantalla de login (localStorage + healthcheck)
+- [x] Implementar capa reactiva TanStack Query v5 (`desktop/src/hooks/useQueries.ts`) para todas las entidades
+- [x] Conexión real de todas las pantallas con eliminación de datos simulados mock:
+  - **LoginPage**: Autenticación real contra `/v1/login`, resolución de rol (`Administrador`, `Cargo Mayor`, `Jefe de Terreno`), comprobador de conexión al servidor y configuración de URL de API.
+  - **DashboardPage**: Cálculo de KPIs reales en tiempo de ejecución con `Decimal` desde presupuestos y proyectos.
+  - **ResourcesPage**: CRUD completo de recursos (código, nombre, unidad, costo unitario en CLP, categoría, proveedor vinculado).
+  - **ItemsPage**: CRUD de partidas, drawer de detalle con APUs vinculados (`useItemAPUs`), costo unitario calculado y vinculación/desvinculación (`link_apu`, `unlink_apu`).
+  - **APUPage**: CRUD de análisis de precios unitarios, desglose de componentes (recursos), costo calculado en vivo (`useAPUTemplateCost`), adición y remoción de componentes.
+  - **BudgetsPage**: Creación de presupuestos (`save_budget`), detalle con líneas (`lines`), adición/eliminación de líneas, cálculo total con precisión monetaria (`total`), emisión oficial con inmutabilidad (`issue`), descarga de PDF criptográfico (`document_bytes` en Base64/Uint8Array) y paso a proyecto (`mark_sent`).
+  - **ProjectsPage**: Listado de proyectos reales (`projects`), avance de estados (`advance_project`), matriz de control de costos (`cost_summary`), asignaciones internas (`set_allocations`), gastos (`add_expense`, `void_expense`) y compromisos (`add_commitment`, `close_commitment`).
+  - **ReportsPage**: 5 reportes reales con tabla en vivo y exportación CSV (`\uFEFF` UTF-8 BOM): Catálogo de Recursos, Catálogo de Partidas, Desglose de APU, Presupuesto Detallado y Resumen de Presupuestos.
+  - **AdminPage**: Gestión de cuentas de usuario (`accounts`, `create_account`, bloqueo/desbloqueo de 8h), tabla de eventos de auditoría de seguridad (`security_events`) y gestión de IPs bloqueadas (`ip_blocks`, `block_ip`, `unblock_ip`).
+  - **SettingsPage**: Edición de datos de empresa (`company`, `save_company`), descarga de respaldo binario SQLite (`backup`), carga de datos de demostración (`load_demo`), selector de tema (Light/Dark/Sistema) y diagnóstico de conexión.
+- [x] Creación de `desktop/start_backend.py` con FastAPI local sobre SQLite, usuarios estándar (`admin`, `cargomayor`, `jefeterreno`) y datos demo poblados.
+- [x] Validaciones de código y compilación 100% limpias:
+  - `npm run typecheck` → Exit 0 (0 errores)
+  - `npm run lint` → Exit 0 (0 errores, 0 warnings con `--max-warnings 0`)
+  - `npm test` → Exit 0 (6/6 tests passing)
+  - `npm run build` → Exit 0 (`dist/` generado exitosamente)
+- [x] Verificación de permisos y reglas de menor privilegio RC5 contra backend:
+  - `admin` (Administrador): Acceso exclusivo a auditoría y seguridad. Intentos de invocar operaciones de negocio (`resources`) son rechazados con HTTP 403.
+  - `cargomayor` (Cargo Mayor): Acceso completo a negocio, catálogo, presupuestos, proyectos, respaldos y configuración.
+  - `jefeterreno` (Jefe de Terreno): Acceso operativo a proyectos y gastos de terreno.
+
+---
+
+## Instrucciones para ejecutar la aplicación
+
+### 1. Iniciar el servidor Backend Python
+```powershell
+cd C:\Users\basti\Downloads\SEFEL-2.0\desktop
+python start_backend.py
+```
+El servidor arrancará en `http://127.0.0.1:8766/v1` con base de datos SQLite local pre-poblada.
+
+### 2. Iniciar el Frontend Desktop
+```powershell
+cd C:\Users\basti\Downloads\SEFEL-2.0\desktop
+npm run dev
+# o para probar el build de producción:
+npm run preview
+```
+La aplicación abrirá en `http://localhost:5173` (dev) o `http://localhost:4173` (preview).
+
+### Acceso al entorno de ensayo
+
+Solicitar cuentas temporales al responsable del servidor por un canal privado.
+
+## Estado del Binario Nativo Tauri y Pendientes para Codex
+
+1. **Bloqueo de compilación del ejecutable Tauri (`SEFEL.exe`)**:
+   - Limitación del entorno: La máquina Windows no tiene instalado el compilador/enlazador de C++ (`link.exe` y las librerías del Windows SDK como `kernel32.lib` para el toolchain MSVC, ni `as.exe` para GNU).
+   - Solución requerida en el host para generar el instalador final `.exe`/`.msi`:
+     ```powershell
+     winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+     ```
+     Una vez instalado, ejecutar `npm run tauri:build` desde `desktop`.
+2. **Pendiente para la auditoría de Codex**:
+   - Ampliación de la suite de pruebas unitarias y de integración end-to-end con mocks de red avanzados.
+   - Auditoría de seguridad del almacenamiento de tokens en `localStorage` vs IPC seguro de Tauri.
+   - Pruebas de estrés y concurrencia sobre SQLite con múltiples clientes simultáneos.
+
+---
+
+## Archivos creados (Fase 0-1)
+- `AGENTS.md` — Instrucciones obligatorias del proyecto
+- `PROGRESS.md` — Este archivo
+- `REQUIREMENTS-MATRIX.md` — Matriz de trazabilidad (14 módulos, 100+ funcionalidades)
+- `API-CONTRACT.md` — Contrato API v1 completo (endpoints, wire format, schemas)
+- `DATABASE-SCHEMA.md` — Esquema MariaDB v6 (22 tablas, triggers, checks, índices)
+- `DECISIONS.md` — 16 ADRs documentados (ADR-001 a ADR-016)
+- `desktop/src/types/api.ts` — Tipos TypeScript completos (427 líneas)
+
+---
+
+## Comandos ejecutados (esta sesión)
+```bash
+# Verificación entorno
+node --version      # v24.19.0
+npm --version       # 11.17.0
+python --version    # 3.13.14
+rustc --version     # 1.100.0
+cargo --version     # 1.100.0
+
+# GitHub comparison
+git ls-remote https://github.com/bastiiiuuu/sefel-desktop
+# → HEAD at v1.8.0-rc4-prototipo (RC4), local is RC5
+
+# Estructura proyecto
+mkdir -p SEFEL-2.0/{desktop/src/{app,components,features,layouts,pages,services,hooks,stores,types,theme,utils},desktop/src-tauri,docs,tests,scripts,backend}
+
+# Dependencias Python
+cd SEFEL-Redisenado-RC5/Codigo; python -m pip install -r requirements-dev.txt
+
+# Tests regresión (124 tests)
+cd SEFEL-Redisenado-RC5/Codigo; python -m unittest discover -s . -v
+# Ran 124 tests in 31.284s — OK (skipped=1)
+```
+
+---
+
+## Errores encontrados (esta sesión)
+- Ninguno en tests de regresión (124/124 OK)
+- Encoding issue en REQUIREMENTS-MATRIX.md (caracteres acentuados) — menor, no afecta funcionalidad
+
+---
+
+## Próxima tarea concreta
+**Iniciar Fase 2 - Arquitectura Tauri:**
+1. `cd desktop && npm create vite@latest . -- --template react-ts`
+2. `cd desktop && npm install`
+3. `cd desktop && npm install -D tailwindcss postcss autoprefixer && npx tailwindcss init -p`
+4. `cd desktop && npm install @tauri-apps/cli @tauri-apps/api`
+5. `cd desktop && npx tauri init`
+6. Configurar dependencies: TanStack Query, React Router, React Hook Form, Zod, Lucide, Radix UI, ECharts, Motion, decimal.js, file-saver
+8. Configurar ESLint + Prettier + TypeScript strict
+9. Configurar Vitest + RTL + Playwright
+
+---
+
+## Fase Final — Compilación, Resolución WebView2Loader y Entrega
+
+### 1. Resolución de Dependencias del Ejecutable
+- En compilaciones bajo MinGW-w64 (`x86_64-pc-windows-gnu`), `webview2-com-sys` enlaza dinámicamente con `WebView2Loader.dll` (la versión estática `WebView2LoaderStatic.lib` requiere el runtime MSVC, inexistente en el entorno).
+- Todas las demás dependencias (`kernel32.dll`, `user32.dll`, `msvcrt.dll`, `advapi32.dll`, etc.) son nativas del sistema operativo Windows.
+
+### 2. Entregables Finales y Hashes Criptográficos (SHA-256)
+
+Ubicados en la raíz del proyecto local `C:\Users\basti\Downloads\SEFEL-2.0\`:
+
+| Entregable | Tamaño | SHA-256 |
+|------------|--------|---------|
+| **`SEFEL.exe`** | ~28.8 MB | `44C83B6507C08AAFB8F45B2D5EDDA9F4C978C8BB4D08C005BDD556EC8CD2B78A` |
+| **`SEFEL_Setup.exe`** | ~5.93 MB | `859A65557964D6929E161FB4DBAF470651C00AB80101C6AB05A0568B1D94DD43` |
+| **`SEFEL-Portable.zip`** | ~6.87 MB | `C2157DA0DB284B3FE73D37CE8B45B740FC7D6E1173A9FD038621B055A58C391D` |
+| **`WebView2Loader.dll`** | ~160 KB | `86545B66CDB0603BC26B626FB9AD610CB6E71F28D468F5EA66DF23B03DDA96D5` |
+
+### 3. Fase 14 — SEFEL Executive Glass & Cumplimiento Integral de Alcance Académico
+- **Eliminación Total de Popups de Navegador:**
+  - 0 llamadas a `window.confirm` o `window.alert`. Reemplazados por el modal nativo `GlassDialog` y el sistema de alertas no invasivas `useToast` (`GlassToast`).
+- **Autogeneración de Códigos Institucionales:**
+  - Los formularios de Presupuestos, Partidas, Insumos, APU y Contactos generan automáticamente códigos secuenciales (`PRE-000001`, `PAR-000001`, `REC-000001`, etc.) al dejarse en blanco.
+- **Edición In-Situ de Cubicaciones:**
+  - Las líneas de presupuestos en borrador cuentan con edición directa de cubicación/cantidad sin requerir eliminar y recrear la partida.
+- **Rediseño del Dashboard Ejecutivo:**
+  - Reemplazo de tarjetas con jerga técnica de infraestructura (`MariaDB Operativo 100%`) por métricas ejecutivas de negocio (`Cartera Cotizada Total`).
+  - Eliminación de fechas duplicadas en la gráfica temporal `Evolución y Flujo Acumulado` mediante agregación cronológica en formato chileno `DD/MM`.
+  - Reorganización a cuadrícula 2x2 espaciosa con resúmenes centrales en los gráficos de dona y leyendas laterales.
+- **Esquema MariaDB Limpio:**
+  - Archivo `database/schema_v6_clean.sql` con 108 sentencias DDL (tablas, constraints, llaves foráneas y triggers de inmutabilidad) sin datos de demostración.
+- **Calidad de Código y Verificación:**
+  - `npm run typecheck` → Exit code 0 (0 errores).
+  - `npm run lint` → Exit code 0 (0 errores, 0 warnings con `--max-warnings 0`).
+  - `npm test` → Exit code 0 (6 de 6 pruebas unitarias aprobadas).
+  - `npm run build` → Exit code 0 (`dist/` generado en 2.06s).
+  - Ejecutable probado en carpeta limpia con respuesta de proceso activa (`Responding: True`).
+
+## Preparación para revisión de código — 2026-11-27
+- Se preparan commits separados de interfaz, funcionalidad, esquema SQL, distribución y documentación en `develop/sefel-2.0`.
+- Verificación ejecutada: `npm run typecheck`, `npm test` (6/6) y `npm run build` aprobados. El build advierte de un bundle JavaScript de 1.851,37 kB.
+- `npm run lint` falla con 7 errores en 5 archivos; `npm run format:check` falla por la configuración `tailwindConfig` de Prettier. Pendientes descritos en KNOWN-ISSUES.md.
+- No se ejecutaron E2E, pruebas del EXE ni importación del esquema SQL durante esta preparación. Los binarios existentes conservan los SHA-256 registrados arriba; no se recompilaron con Tauri.
+- `SEFEL_backup_v2.exe` se mantiene como respaldo local sin incluir. No se realiza push en esta tarea.
+
+## Correcciones de auditoría — 2026-11-27
+
+Se corrigieron token en memoria, limpieza de sesión/caché, perfil confirmado por servidor, presentación monetaria exacta con dos decimales, exportación condicionada a consultas exitosas, mensaje de descarga y configuración de producción controlada por despliegue. Se retiraron del índice las bases locales y se eliminaron las tablas de credenciales de la documentación. La revisión de credenciales vigentes y del historial Git corresponde al responsable del servidor.
+
+Pendientes: H03 backend RC5 y pruebas de emisión/restauración; H04 acuerdo de cliente opcional; H06 acuerdo de consulta para Terreno; H09 concurrencia con formularios abiertos; H11 compilación y firma nativa; H12 cobertura E2E nativa. Los binarios publicados pertenecen a la entrega anterior.
+
+El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guardar borradores y se habilita consulta de Recursos, Partidas y APU a business. Las mutaciones requieren catalog en formularios y acciones. La emisión y validación efectiva del servidor deben comprobarse en RC5.
+
+### Verificación de las correcciones
+
+- Typecheck y compilación web aprobados.
+- ESLint termina con código 0. La dependencia jsx-ast-utils imprime dos avisos de resolución de import.meta sin errores de reglas.
+- Vitest aprueba 12 pruebas en 5 archivos, incluidas expiración, limpieza de caché, rol no confirmado y precisión monetaria.
+- Prettier aprueba después de corregir tailwindConfig y aplicar el formato configurado a los 50 archivos fuente afectados.
+- test:regression ejecuta el build en Chrome con red interceptada y datos ficticios. Se comprobaron borrador sin cliente, sesión vencida, consulta de APU de Terreno y centavos en pantalla/CSV, además de cuatro tamaños/escalas del login.
+- El test de navegador requiere Chrome instalado y representa el frontend compilado con API simulada. La suite E2E histórica y el ejecutable Tauri requieren trabajo posterior.
+- La autorización del usuario delegó los criterios H04/H06. La validación real del servidor, rotación de credenciales, historial Git, firma y actualización de binarios siguen pendientes.
+
+
+## 2026-11-28 — Reglamento colaborativo
+- Incorporado íntegramente en AGENTS.md el reglamento aportado por el usuario (17 secciones), conservando las instrucciones existentes.
+- Armonizadas las reglas de ramas y preparación de base limpia con el reglamento. Sin cambios de aplicación, infraestructura ni credenciales.
+- Verificado que el texto completo aportado está incluido. Publicación Git pendiente.
+
+## H09 y fuente backend — 2026-11-28
+
+Se incorporó backend/ desde el ZIP RC5 entregado por B. Los 52 archivos originales conservan sus huellas. Se añadieron cuatro ejecuciones de prueba del contrato de concurrencia, dos con SQLite y dos con MariaDB, usando dos instancias API y dos sesiones por escenario.
+
+Verificación de esta rama: 94 pruebas aprobadas sin omisiones en una instancia MariaDB 11.4.13 local desechable. Además se repitieron el caso económico de 55.000, el cambio de maestro a 27.000 por unidad y la restauración en otra MariaDB con PDF idéntico. La instancia se detuvo al finalizar.
+
+El servidor ya rechaza la revisión original obsoleta. El cliente debe conservar esa revisión por formulario en lugar de sustituirla por lecturas ajenas. La dependencia con A y la aceptación conjunta se documentan en backend/docs/H09-CONCURRENCIA.md. H09 permanece abierto hasta integrar y verificar ese ajuste. Se solicitó autorización para el ajuste puntual de desktop/src, conforme al reglamento colaborativo.
+
+El usuario confirmó «Solo PR backend para A». Esta entrega se limita a incorporar RC5, verificar el contrato y preparar la integración de H09. El ajuste de desktop/src queda a cargo de A.
+
+## Consolidación inicial — 2026-11-29
+
+La rama funcional de frontend se combinó con Atelier local y el backend integrado en main. El anfitrión comercial anterior se reemplazó con sefel.example.invalid. Staging conserva loopback. Inicio de sesión consulta Bloq Mayús y Bloq Num desde Windows al recuperar el foco y desde eventos locales del teclado.
+
+Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esquema probados de extremo a extremo. El esquema 6 importado aún no incorpora esa identidad. No publicar una compilación staging como entrega comercial. Procedimiento histórico pendiente de coordinación, rotación y destino remoto nuevo.

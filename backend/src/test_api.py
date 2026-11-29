@@ -1,0 +1,111 @@
+import tempfile
+import sqlite3
+import unittest
+from pathlib import Path
+from decimal import Decimal
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from api_server import create_app,state_connection,WRITES
+from core import Store
+from wire import encode,decode
+
+
+class APITests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'business.sqlite3';self.state=Path(self.tmp.name)/'sessions.sqlite3'
+        self.clock=[1000000]
+        with patch('core.ITERATIONS',1000):
+            s=Store(self.path);s.create_admin('manager','testing-password-2026');s.login('manager','testing-password-2026');s.seed_demo()
+            with s.db:
+                s.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'admin',salt,digest,iterations,'Administrador' FROM users WHERE name='manager'")
+            s.close()
+        self.client=TestClient(create_app(self.path,self.state,trusted_hosts=('testserver',),clock=lambda:self.clock[0]),client=('192.0.2.10',50000))
+        self.login()
+
+    def tearDown(self):self.client.close();self.tmp.cleanup()
+
+    def login(self,name='manager'):
+        r=self.client.post('/v1/login',json={'name':name,'password':'testing-password-2026'})
+        self.assertEqual(r.status_code,200,r.text);self.token=r.json()['token'];self.headers={'Authorization':'Bearer '+self.token}
+        return self.headers
+
+    def call(self,method,*args,headers=None,**kwargs):
+        selected=dict(self.headers if headers is None else headers)
+        if method in WRITES and selected:
+            revision=self.client.post('/v1/call',json={'method':'role'},headers=selected).headers.get('X-SEFEL-Revision')
+            if revision is not None:selected['If-Match']=revision
+        return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
+
+    def test_cannot_run_sql_or_provision_over_network(self):
+        for method in ['rows','db','create_admin','migrate','__init__','close']:
+            self.assertEqual(self.call(method).status_code,404)
+        self.assertEqual(self.call('resources',headers={}).status_code,401)
+        self.assertEqual(self.client.post('/v1/login',json={'name':"' OR 1=1 --",'password':'anything'}).status_code,401)
+
+    def test_simultaneous_sessions_see_same_committed_data(self):
+        first=self.headers.copy();second=self.login()
+        r=self.call('save_resource','NET-1','Recurso remoto','Material','un','1000',headers=first)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertTrue(any(r['code']=='NET-1' for r in self.call('resources',headers=second).json()))
+        self.assertNotEqual(first,second)
+
+    def test_permissions_and_revocation(self):
+        business=self.headers.copy();security=self.login('admin')
+        self.assertEqual(self.call('resources').status_code,403)
+        self.assertEqual(self.call('accounts',headers=business).status_code,403)
+        self.assertEqual(self.call('block_account','manager').status_code,200)
+        self.assertEqual(self.call('budgets',headers=business).status_code,403)
+
+    def test_expiry_logout_and_tokens_not_stored_plain(self):
+        with state_connection(self.state) as db:
+            digests=[r[0] for r in db.execute('SELECT digest FROM sessions')]
+        self.assertNotIn(self.token,digests)
+        self.assertEqual(self.client.post('/v1/logout',headers=self.headers).status_code,200)
+        self.assertEqual(self.call('resources').status_code,401)
+        self.login();self.clock[0]+=1801
+        self.assertEqual(self.call('resources').status_code,401)
+
+    def test_account_lock_allows_admin_from_same_ip(self):
+        business=self.headers.copy()
+        for _ in range(3):
+            self.assertEqual(self.client.post('/v1/login',json={'name':'manager','password':'wrong'}).status_code,401)
+        self.assertEqual(self.client.post('/v1/login',json={'name':'manager','password':'testing-password-2026'}).status_code,401)
+        self.assertEqual(self.call('resources',headers=business).status_code,403)
+        self.login('admin')
+        self.assertEqual(self.call('ip_blocks').json(),[])
+        self.assertEqual(self.call('unblock_account','manager').status_code,200)
+        self.login('manager')
+        self.assertEqual(self.call('resources').status_code,200)
+
+    def test_pdf_generated_server_side_and_conserved(self):
+        iid=self.call('items').json()[0]['id']
+        bid=self.call('save_budget','NET-B','2026-11-24','Proyecto','Cliente').json()
+        self.assertEqual(self.call('add_line',bid,iid,'2').status_code,200)
+        self.assertEqual(self.call('issue',bid).status_code,200)
+        original=decode(self.call('document_bytes',bid).json());self.assertTrue(original.startswith(b'%PDF-'))
+        self.assertEqual(self.call('document_bytes',bid,encode(b'%PDF-forged')).status_code,403)
+        self.assertEqual(decode(self.call('document_bytes',bid).json()),original)
+        self.assertEqual(self.call('save_budget','NEW','2026-11-24','Changed','Client',bid).status_code,422)
+
+    def test_input_host_and_wire(self):
+        self.assertEqual(decode(encode({'money':Decimal('0.50'),'pdf':b'%PDF'})),{'money':Decimal('0.50'),'pdf':b'%PDF'})
+        self.assertEqual(self.call('resources','',category='missing',unexpected=True).status_code,422)
+        self.assertEqual(self.client.get('/health',headers={'Host':'untrusted.example'}).status_code,400)
+        self.assertEqual(self.client.get('/health').headers.get('cache-control'),'no-store')
+        self.assertEqual(self.client.get('/docs').status_code,404)
+        invalid_password='sensitive-test-input-'*20
+        response=self.client.post('/v1/login',json={'name':'manager','password':invalid_password})
+        self.assertEqual(response.status_code,422)
+        self.assertNotIn(invalid_password,response.text)
+        response=self.client.post('/v1/login',content=b'x'*65537,headers={'Content-Type':'application/json'})
+        self.assertEqual(response.status_code,413)
+
+    def test_stale_write_rejected_without_overwrite(self):
+        stale=self.call('resources').headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('save_resource','OTHER','Otra sesión','Material','un','10').status_code,200)
+        result=self.client.post('/v1/call',headers={**self.headers,'If-Match':stale},json={'method':'save_resource','args':['STALE','Desactualizado','Material','un','1']})
+        self.assertEqual(result.status_code,409)
+        self.assertFalse(any(r['code']=='STALE' for r in self.call('resources').json()))
+
+
+if __name__=='__main__':unittest.main()

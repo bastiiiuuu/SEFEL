@@ -1,0 +1,126 @@
+name: Frontend CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop/frontend
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  typecheck-and-lint:
+    name: TypeScript & Linting
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: desktop
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: desktop
+        run: npm run lint
+
+  unit-and-component-tests:
+    name: Vitest Unit & H09 Component Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Run Vitest
+        working-directory: desktop
+        run: npm test
+
+  playwright-regression:
+    name: Visual & UX Regression Audit
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Install Playwright Browsers
+        working-directory: desktop
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Regression Scenarios
+        working-directory: desktop
+        run: npm run test:regression
+
+  rust-security-tests:
+    name: Rust Win32 Native Commands & Security Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Cargo Test
+        working-directory: desktop/src-tauri
+        run: cargo test
+
+  build-verification:
+    name: Production & Staging Build Verification
+    runs-on: windows-latest
+    needs: [typecheck-and-lint, unit-and-component-tests]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Production
+        working-directory: desktop
+        run: npm run build
+
+      - name: Build Staging Profile
+        working-directory: desktop
+        run: npm run build:staging

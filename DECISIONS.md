@@ -1,0 +1,426 @@
+# DECISIONS.md — Decisiones técnicas justificadas
+
+> Registro de decisiones arquitectónicas y de diseño tomadas durante la auditoría y planificación de SEFEL 2.0.
+> Formato: **ADR** (Architecture Decision Record) simplificado.
+
+---
+
+## ADR-001: Mantener backend Python existente (no migrar a Node/Rust)
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+El backend actual (FastAPI + MariaDB) está probado en producción (124 tests de regresión, 80 checks de distribución). La API v1 es estable y el contrato está documentado.
+
+### Decisión
+Conservar el backend Python tal cual. Extender solo cuando la nueva interfaz Tauri/React lo justifique documentadamente.
+
+### Justificación
+- Riesgo cero de regresión en reglas de negocio críticas (precisión monetaria, inmutabilidad emitidos, concurrencia).
+---
+
+## ADR-002: Cliente exclusivamente central (eliminar modo local/SQLite)
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+RC5 soporta modo local (SQLite) y modo central (API). Requisitos exigen: "Funcionar exclusivamente mediante conexión con una VPS central. Eliminar el modo local del nuevo cliente. Eliminar SQLite como almacenamiento de negocio del cliente."
+
+### Decisión
+Nuevo cliente Tauri **solo** modo central. Sin base de datos local de negocio. Preferencias de UI (tema, densidad) en `localStorage` o Tauri store (no SQLite).
+
+### Justificación
+- Simplifica arquitectura: un solo código de red, un solo flujo de auth.
+- Elimina sincronización local↔central, conflictos, migraciones duales.
+- Cumple requisito "utilización simultánea desde distintos computadores".
+- Backup central cubre recuperación.
+
+### Consecuencias
+- `RemoteStore` pattern obligatorio.
+- Health check periódico + indicador conexión en UI.
+- Sin cuenta local / sin "Crear cuenta local" en login.
+- Offline = solo lectura de caché en memoria + bloqueo escrituras.
+
+---
+
+## ADR-003: Tauri 2 + React + TypeScript + Vite para cliente
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Tauri 2. Rust para operaciones nativas. React. TypeScript estricto. Vite. Tailwind CSS. Motion. Apache ECharts. TanStack Query/Table/Virtual. React Hook Form. Zod. Lucide. Radix UI."
+
+### Decisión
+Stack confirmado. Versiones estables mutuamente compatibles. Lockfiles comprometidos.
+
+### Justificación
+- Tauri 2: WebView2 (Windows), bundle pequeño, capacidades nativas seguras.
+- React 18 + TypeScript strict: ecosistema maduro, tipos para API.
+- TanStack Query: cache, invalidación, retry seguro, dedup — crítico para "exclusivamente central".
+- Tailwind + tokens centralizados: design system SEFEL Glass consistente.
+- ECharts: gráficas financieras nativas, exportación, accesibilidad.
+
+### Consecuencias
+- `desktop/` = proyecto Vite + `src-tauri/` = Rust.
+- Rust solo para: FS (preferencias, logs), ventana nativa (drag, titlebar), crypto (almacenamiento seguro tokens), updater.
+- No lógica de negocio en Rust.
+
+---
+
+## ADR-004: Precisión monetaria — Decimal en backend, decimal.js en frontend
+
+**Fecha**: 2026-11-27
+---
+
+## ADR-005: Control de concurrencia optimista (If-Match + revision)
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+API ya implementa: `X-SEFEL-Revision` header en respuestas, `If-Match` en escrituras. 409 si mismatch. Tests: `test_stale_write_rejected_without_overwrite`.
+
+### Decisión
+Frontend **debe** implementar:
+1. Leer `X-SEFEL-Revision` en cada respuesta.
+2. Enviar `If-Match` en toda mutación (`WRITES`).
+3. En 409: refrescar datos, mostrar diff, permitir reintento manual.
+4. **No** reintento automático de escrituras.
+
+### Justificación
+- Previene sobrescrituras silenciosas (dos usuarios editan mismo presupuesto).
+- Backend ya lo soporta nativamente.
+- UX: usuario decide cómo fusionar cambios.
+
+### Consecuencias
+- TanStack Query `mutation` con `onMutate`/`onError` para manejo 409.
+- Cache invalidation tras mutación exitosa.
+- UI de conflicto: "Los datos cambiaron en otra sesión. Actualiza y revisa."
+
+---
+
+## ADR-006: Auth — Tokens en memoria, no localStorage
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Backend: token URL-safe 32 bytes, SHA-256 hash en BD, TTL 30 min. RC5 `RemoteStore` guarda token en memoria.
+
+### Decisión
+- Token en estado React (memoria), **nunca** `localStorage`/`sessionStorage`.
+- Persistencia opcional: solo "recordar usuario" (nombre), no token.
+- Logout / expiración / 401 → limpiar estado + redirigir login.
+
+### Justificación
+- XSS no puede robar token si no está en storage.
+- Cumple "No almacenar tokens sensibles en texto plano".
+- Sesión expira en 30 min server-side de todos modos.
+
+### Consecuencias
+- `AuthProvider` con estado en memoria.
+- `api.ts` interceptor adjunta `Authorization: Bearer <token>`.
+- Refresh silencioso no implementado (requiere refresh token backend — no existe).
+
+---
+
+## ADR-007: Design System — Tokens centralizados (SEFEL Glass)
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Crear tokens de diseño centralizados. No distribuir colores, tamaños y espaciados arbitrarios." Paleta dark/light, tipografía Inter/Geist/Segoe UI Variable, glassmorphism.
+
+### Decisión
+- `src/theme/tokens.ts`: colors, spacing, radius, shadows, transitions, typography, z-index.
+- `src/theme/global.css`: CSS variables derivadas de tokens + `@tailwind base/components/utilities`.
+- Componentes base en `src/components/ui/` (Button, Input, Table, Card, Modal, etc.) consumen tokens.
+- Modo dark/light/sistema: `class` strategy en `<html>` + `data-theme` attribute.
+
+### Justificación
+- Consistencia visual garantizada.
+- Cambio de tema global = 1 línea.
+- Accesibilidad: tokens incluyen focus-visible, contrast ratios WCAG AA.
+- Animaciones reducidas: `prefers-reduced-motion` respeta tokens.
+
+### Consecuencias
+- Nada de `bg-red-500` hardcoded en componentes.
+- `className={cn(styles.button, variants.primary)}` pattern.
+---
+
+## ADR-009: Navegación — Sidebar colapsable + Topbar + Bottombar
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: Sidebar con logo, 10 secciones, plegable. Topbar: breadcrumb, título, buscador global, notificaciones, conexión, perfil, controles ventana. Bottombar: estado conexión, versión cliente/servidor, sync status.
+
+### Decisión
+- Layout: `AppLayout` (React) = Sidebar + Topbar + Outlet + Bottombar.
+- Sidebar: `w-64` expandido / `w-16` colapsado (solo iconos). Transición 200ms.
+- Topbar: titlebar personalizada Tauri (drag region) + botones nativos (min/max/close) via `tauri-plugin-window-state` o custom.
+- Bottombar: fija, altura 28px, info solo lectura.
+
+### Justificación
+- Patron desktop estándar (VS Code, Linear, Figma).
+- Responsive: sidebar colapsa en < 1024px.
+- Accesibilidad: `nav` landmark, `aria-label`, focus management.
+
+### Consecuencias
+- `src/layouts/AppLayout.tsx` + `src/components/layout/` (Sidebar, Topbar, Bottombar).
+- Tauri `drag-drop` region en topbar (`data-tauri-drag-region`).
+- React Router v6 para routing.
+
+---
+
+## ADR-010: Tabla de recursos/partidas/APU — TanStack Table + Virtualización
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "TanStack Table para tablas avanzadas. TanStack Virtual cuando el volumen de registros justifique virtualización."
+
+### Decisión
+- `useReactTable` con column defs tipadas (desde `api.ts` types).
+- Features: sorting, filtering, pagination (server-side via API), row selection, column resize, sticky header.
+- Virtualización: `@tanstack/react-virtual` si > 500 filas (configurable).
+- Columnas numéricas: `align: 'right'`, formato CLP.
+
+### Justificación
+- TanStack Table headless = control total de markup (glassmorphism compatible).
+- Virtualización evita render de miles de filas (performance notebooks).
+- Server-side pagination: API ya soporta `search`, `category` filters; añadir `limit`/`offset` si necesario.
+
+### Consecuencias
+- `src/hooks/useResourcesTable.ts`, `useItemsTable.ts`, etc.
+- Column defs centralizadas en `src/features/*/columns.ts`.
+- API extension: añadir `limit`/`offset` a `resources`, `items`, `apus` si volumen > 1000.
+
+---
+
+## ADR-011: Gráficas — Apache ECharts con tema SEFEL
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Apache ECharts para gráficas." 8 tipos listados (barras, líneas, donut, etc.). Dark/light, tooltips, leyendas, filtros, exportación.
+
+### Decisión
+- `echarts` + `echarts-for-react` wrapper.
+- Tema custom `sefecolors.json` derivado de tokens (dark/light).
+- Wrapper `Chart` component: `options`, `data`, `loading`, `error`, `onDownload`.
+- Datos: transformar API response → series ECharts en hooks (`useChartData`).
+
+### Justificación
+- ECharts: rico, performante, accesible, exporta PNG/SVG.
+- Tema sincronizado con design system.
+- Tree-shaking: importar solo charts necesarios (`import 'echarts/charts/BarChart'`).
+
+### Consecuencias
+- `src/components/charts/` (BarChart, LineChart, DonutChart, etc.).
+- Hook `useBudgetEvolution`, `useCostDistribution`, etc.
+- Lazy load: `dynamic(() => import('./charts/...'), {ssr: false})`.
+---
+
+## ADR-013: Migraciones BD — Solo versionadas, probadas, con rollback
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Toda modificación necesaria del esquema debe realizarse mediante migraciones versionadas, verificadas en una base de datos aislada, con respaldo y procedimiento de recuperación."
+
+### Decisión
+- No migraciones automáticas en arranque.
+- Migraciones = scripts SQL versionados (`migrations/001_description.sql`, `002_...`).
+- Aplicar manualmente en staging → test → prod.
+- Rollback: script inverso + backup previo.
+- `sefel_metadata.schema_version` trackea versión actual.
+
+### Justificación
+- Control total, auditable, sin sorpresas en prod.
+- Compatible con `migrate_to_maria.py` workflow existente.
+- Evita "drift" entre entornos.
+
+### Consecuencias
+- Directorio `backend/migrations/` en repo.
+- Documento `DEPLOYMENT.md` con procedimiento.
+- CI: validar que migraciones aplican limpio en BD vacía.
+
+---
+
+## ADR-014: Sin telemetría externa / Sin IA obligatoria
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "No incorporar telemetría externa sin autorización. No enviar información de clientes... a servicios externos. El proyecto no debe depender de FreeLLMAPI ni de ningún proveedor de IA para funcionar."
+
+### Decisión
+- Zero telemetría por defecto. Opt-in futuro documentado.
+- No llamadas a APIs externas (Sodimac reference es local/cache, no obligatoria).
+- Logs locales only (Tauri `log` plugin → archivo local).
+
+### Justificación
+- Privacidad empresarial / cumplimiento normativo.
+- Funcionamiento offline (excepto API central) garantizado.
+- FreeLLMAPI solo herramienta dev, no runtime.
+
+### Consecuencias
+- `tauri.conf.json`: `allowlist` mínimo (fs, window, shell, updater, http).
+- CSP restrictiva: `connect-src 'self' https://api.sefel.cl` (dominio configurado).
+- No `analytics`, `sentry`, `crashlytics` sin approval.
+
+---
+
+## ADR-015: Testing — Vitest + RTL + Playwright + Tauri driver
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Vitest. React Testing Library. Playwright para interfaz web. Mecanismos compatibles Tauri/Windows para EXE real. Distinguir pruebas navegador vs EXE compilado."
+
+### Decisión
+- Unit/Component: `vitest` + `@testing-library/react` + `jsdom`.
+- Integration (API real): `vitest` + `msw` (mock) + BD test aislada.
+- E2E Web: `playwright` (chromium) contra `npm run dev`.
+- E2E Desktop: `playwright` + `tauri-driver` (o `webdriverio` + Tauri WebDriver) contra `SEFEL.exe`.
+- Cobertura mínima: 80% statements, 70% branches.
+
+### Justificación
+- Vitest: rápido, compatible Vite, TypeScript nativo.
+- Playwright: cross-browser, good Tauri support via WebDriver.
+- Separar "funciona en navegador" vs "funciona en EXE" (WebView2 differences).
+
+### Consecuencias
+- `desktop/tests/` structure: `unit/`, `integration/`, `e2e-web/`, `e2e-desktop/`.
+- CI: `npm run test`, `npm run test:e2e`, `npm run test:desktop`.
+- `TEST-REPORT.md` generado en CI.
+
+---
+
+## ADR-016: Configuración servidor — Archivo de despliegue, no hardcoded
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Configurar la URL base de la API mediante una configuración de despliegue controlada. No permitir que usuarios sin autorización cambien arbitrariamente la dirección del servidor de producción."
+
+### Decisión
+- `desktop/src-tauri/tauri.conf.json`: `build.beforeBuildCommand` inyecta `VITE_API_BASE_URL` desde env var / archivo config.
+- Runtime: `import.meta.env.VITE_API_BASE_URL` (compile-time).
+- Usuario **no** puede cambiar en UI (solo admin via reinstall / config file protegido).
+- Desarrollo: `.env.local` con `VITE_API_BASE_URL=https://localhost:8766/v1`.
+
+### Justificación
+- Seguridad: evita "man-in-the-middle" por configuración maliciosa.
+- Build reproducible: URL embebida en build.
+- Cambio de VPS = nuevo build + distribución.
+
+### Consecuencias
+- `vite.config.ts`: `define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(process.env.VITE_API_BASE_URL) }`.
+- Documentar en `DEPLOYMENT.md`: `VITE_API_BASE_URL=https://sefel.duckdns.org/v1 tauri build`.
+
+---
+
+## ADR-012: Distribución — SEFEL.exe portable + instalador alternativo
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+Requisitos: "Único archivo EXE, preferiblemente portable. Si no viable, instalador EXE autocontenido. WebView2 dependency. SHA-256. Firmar (claves dev separadas)."
+
+### Decisión
+- Target: `tauri build` → `SEFEL.exe` (NSIS installer) + `SEFEL-portable.exe` (zip).
+- `tauri.conf.json`: `bundle.targets = ["nsis", "updater"]` + `externalBin` para portable.
+- WebView2: `fixedVersion` apuntando a versión conocida compatible (ej. 124.x). Bootstrapper en NSIS.
+- Firmado: `tauri.signer` con certificado dev (pfx en CI secrets, no en repo).
+- SHA-256: script post-build genera `SHA256SUMS.txt`.
+
+### Justificación
+- Portable preferido para "sin instalación admin".
+- NSIS fallback para WebView2 auto-install.
+- Updater Tauri preparado (canal dev / prod separado).
+
+### Consecuencias
+- CI: `tauri-action` en GitHub Actions (Windows latest).
+- Artifacts: `.exe`, `.msi` (opcional), `SHA256SUMS.txt`.
+- `tauri.conf.json` `identifier: "cl.sefel.desktop"`, `version` desde `package.json`.
+- Storybook opcional para documentar componentes.
+
+---
+
+## ADR-008: PDF generado solo en servidor
+
+**Fecha**: 2026-11-27
+**Estado**: Aceptada
+
+### Contexto
+RC5: `document_bytes` rechaza `content` externo (403). PDF generado con `reportlab` en backend. Frontend solo recibe bytes y guarda/abre.
+
+### Decisión
+Mantener igual. Cliente Tauri:
+- `GET /v1/call` → `document_bytes` → recibe `Uint8Array` (wire bytes).
+- `blob = new Blob([bytes], {type: 'application/pdf'})`.
+- `saveAs(blob, 'Presupuesto-XXX.pdf')` o `window.open(URL.createObjectURL(blob))`.
+
+### Justificación
+- PDF canónico = verdad única. No hay riesgo de PDFs distintos cliente vs servidor.
+- `reportlab` no corre en WebView2.
+- Backend valida: `%PDF-` header, tamaño < 20MB.
+
+### Consecuencias
+- Frontend no depende de `reportlab` ni fuentes PDF.
+- `file-saver` npm package para descarga.
+- Indicador carga mientras backend genera.
+**Estado**: Aceptada
+
+### Contexto
+RC5 usa `Decimal` (Python) + `ROUND_HALF_UP` 2 decimales. Wire format: `{"$decimal": "12345.67"}`. Tests cubren: $0.49 × 100 = $49.00 (no $48.99).
+
+### Decisión
+- Backend: `Decimal` (ya implementado).
+- Frontend: `decimal.js` para todo cálculo/display monetario. **Nunca** `number`/`float`.
+- API: wire format `{"$decimal": "..."}` ida y vuelta.
+- Formato display: `es-CL` (punto miles, coma decimal: `$ 1.234.567,89`).
+
+### Justificación
+- Evita errores de punto flotante (IEEE 754) en dinero.
+- Consistencia cliente-servidor: mismo redondeo, misma precisión.
+- Tests existentes validan comportamiento.
+
+### Consecuencias
+- Dependency `decimal.js` en `package.json`.
+- Helpers `money.ts`: `toDecimal()`, `formatCLP()`, `parseCLP()`.
+- Zod schemas validan strings monetarios, no numbers.
+- Equipo conoce Python; no hay ganancia inmediata en reescribir.
+- API ya soporta control de concurrencia optimista (`If-Match`), auth JWT-like, rate limiting, validación estricta.
+- Migración futura posible sin breaking changes si se mantiene contrato.
+
+### Consecuencias
+- Cliente Tauri debe hablar HTTP/JSON con API existente.
+- Tipos TypeScript generados desde contrato real (no inventado).
+- Backend sigue en VPS Windows con uvicorn + proxy inverso (nginx/IIS).
+## Decisión operativa: entrega para revisión — 2026-11-27
+Se conserva la implementación pendiente y se separa en commits por propósito para permitir revisión del compañero sin mezclar SQL y binarios con el código de interfaz. Los fallos de lint y formato se registran explícitamente; esta entrega no acredita aprobación de calidad ni validación de los ejecutables. El respaldo local no se versiona por ser un duplicado de trabajo.
+
+## Corrección de auditoría — 2026-11-27
+
+Se aplica ADR-006 con autenticación exclusivamente en memoria y rol confirmado. ADR-004 se aplica a la presentación mediante un helper Decimal común. ADR-016 fija la URL en producción mediante VITE_API_BASE_URL; el override local queda disponible en desarrollo. Las decisiones de negocio pendientes se conservan hasta contar con el acuerdo vigente. Las bases se retiran del índice sin reescribir el historial ni rotar cuentas compartidas.
+
+El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guardar borradores y se habilita consulta de Recursos, Partidas y APU a business. Las mutaciones requieren catalog en formularios y acciones. La emisión y validación efectiva del servidor deben comprobarse en RC5.
+
+## H09 — responsabilidad de la precondición del formulario — 2026-11-28
+
+Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta. Se conserva el contrato existente y se incorpora su prueba con dos instancias y dos sesiones. El cliente debe capturar la revisión junto a los datos del formulario. La implementación en archivos de A queda sujeta a su coordinación o autorización expresa del usuario. Referencia de integración en backend/docs/H09-CONCURRENCIA.md.
