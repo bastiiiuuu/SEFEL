@@ -42,7 +42,7 @@ CREATE TABLE sefel_metadata(schema_version BIGINT PRIMARY KEY);
 INSERT INTO sefel_metadata VALUES(6);
 
 -- Extensión de identidad para una base SEFEL de esquema 6. Aplicar una vez, con el servicio detenido y respaldo previo.
-CREATE TABLE `installation_owner` (`id` BIGINT NOT NULL AUTO_INCREMENT,`account` VARCHAR(180) NOT NULL,`auth_epoch` BIGINT NOT NULL DEFAULT 0,PRIMARY KEY (`id`),UNIQUE (`account`),CHECK (id=1)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+CREATE TABLE `installation_owner` (`id` BIGINT NOT NULL,`account` VARCHAR(180) NOT NULL,`auth_epoch` BIGINT NOT NULL DEFAULT 0,PRIMARY KEY (`id`),UNIQUE (`account`),CHECK (id=1)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE `worker_enrollment` (`id` BIGINT NOT NULL AUTO_INCREMENT,`rut` VARCHAR(60) NOT NULL,`state` VARCHAR(60) NOT NULL,`invite_hash` VARBINARY(128),`expires` DOUBLE NOT NULL,`first_name` VARCHAR(1000),`last_name` VARCHAR(1000),`email` VARCHAR(1000),`password_salt` VARBINARY(128),`password_digest` VARBINARY(128),`iterations` BIGINT,`account` VARCHAR(180),`auth_epoch` BIGINT NOT NULL DEFAULT 0,`authorized_by` VARCHAR(1000) NOT NULL,`created_at` VARCHAR(1000) NOT NULL,PRIMARY KEY (`id`),UNIQUE (`account`),UNIQUE (`rut`),CHECK (state IN ('authorized','pending','active','disabled','revoked','rejected'))) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 ALTER TABLE `installation_owner` ADD FOREIGN KEY (`account`) REFERENCES `users` (`name`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE `worker_enrollment` ADD FOREIGN KEY (`account`) REFERENCES `users` (`name`) ON DELETE RESTRICT ON UPDATE RESTRICT;

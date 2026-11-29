@@ -131,7 +131,7 @@ def schema_from_sqlite(source):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
-            if pk and len(primary)==1 and kind=='INTEGER':part+=' NOT NULL AUTO_INCREMENT'
+            if pk and len(primary)==1 and kind=='INTEGER' and table!='installation_owner':part+=' NOT NULL AUTO_INCREMENT'
             elif notnull or pk:part+=' NOT NULL'
             if default is not None:part+=' DEFAULT '+str(default)
             definitions.append(part)
