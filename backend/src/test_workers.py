@@ -120,6 +120,23 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.login('propietario', 'clave-ficticia-propietario').status_code, 401)
         self.assertEqual(self.login('propietario', 'clave-ficticia-propietario-nueva').status_code, 200)
 
+    def test_only_owner_assigns_technical_profile(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12345678-5', write=True).json()['invitation']
+        self.submit(invitation)
+        row = self.rpc(self.owner, 'worker_records').json()[0]
+        self.assertEqual(self.rpc(self.owner, 'review_worker', row['id'], 'approve',
+                                  'Administrador', write=True).status_code, 200)
+        tech = self.login('12345678-5', 'clave-ficticia-trabajador').json()['token']
+        self.assertEqual(self.rpc(tech, 'resources').status_code, 403)
+        self.assertEqual(self.rpc(tech, 'block_account', 'propietario', write=True).status_code, 422)
+        second = self.rpc(tech, 'authorize_worker', '6-K', write=True).json()['invitation']
+        self.submit(second, '6-k')
+        target = self.rpc(tech, 'worker_records').json()[0]
+        self.assertEqual(self.rpc(tech, 'review_worker', target['id'], 'approve',
+                                  'Administrador', write=True).status_code, 422)
+        self.assertEqual(self.rpc(tech, 'review_worker', target['id'], 'approve',
+                                  'Jefe de Terreno', write=True).status_code, 200)
+
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MariaWorkerTests(WorkerTests):
