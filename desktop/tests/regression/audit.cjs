@@ -36,7 +36,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await page.locator('#username').fill('auditoria');
       await page.locator('#password').fill('solo-fixture');
       await page.locator('button[type=submit]').click();
-      await page.waitForURL('**/dashboard');
+      await page.waitForURL(config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
       await test(page, calls, () => { expired = true; });
       console.log('OBSERVADO ' + name);
     } catch (error) {
@@ -62,12 +62,16 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.locator('#username').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
   });
-  await run('Terreno consulta APU sin permiso de edición y abre Reportes', async (page) => {
+  await run('Terreno consulta APU en solo lectura y no puede abrir Reportes comerciales', async (page) => {
     await page.locator('nav a[href="/apu"]').click();
     await page.waitForURL('**/apu');
     assert(await page.getByRole('button', { name: /Nuevo APU/i }).isDisabled());
-    await page.locator('nav a[href="/reports"]').click();
-    await page.getByRole('heading', { name: /Reportes/ }).first().waitFor();
+    assert.equal(await page.locator('nav a[href="/reports"]').count(), 0);
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/reports');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await page.waitForURL('**/projects');
   }, { role: 'Jefe de Terreno' });
   await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
     await page.locator('nav a[href="/reports"]').click();
