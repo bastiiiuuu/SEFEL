@@ -477,3 +477,7 @@ Si necesita una modificación en el área del otro, deberá documentar la depend
 No sobrescribir ni revertir modificaciones ajenas para resolver rápidamente un problema.
 
 La prioridad es conservar la integridad del trabajo de ambos desarrolladores, garantizar el cumplimiento académico y mantener la estabilidad de producción.
+
+## Especificación vigente
+
+Consultar ESPECIFICACION-MAESTRA.md para el alcance, las decisiones aprobadas y los criterios de aceptación. Las instrucciones anteriores se conservan donde sean compatibles. La coordinación entre A y B permite trabajar sobre frontend y backend conservando responsabilidades y trazabilidad.
