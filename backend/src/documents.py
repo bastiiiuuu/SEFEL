@@ -55,17 +55,39 @@ def build_pdf(data):
     # Account for the six-point padding on each side of the ReportLab frame.
     widths = [value * mm for value in (49, 17, 21, 40, 38)]
     logo=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))/'assets'/'logo.png'
-    header=Table([[Image(str(logo),width=27*mm,height=27*mm),p('PRESUPUESTO','TitleSEFEL')]],colWidths=[42*mm,123*mm],hAlign='LEFT')
-    header.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('LINEBELOW',(0,0),(-1,-1),1.5,colors.HexColor('#c62828')),('BOTTOMPADDING',(0,0),(-1,-1),10)]))
-    company=data.get('company',{'name':'SEFEL Ingeniería & Construcción'})
-    story=[header,Spacer(1,7*mm),p(company['name'],'MetaSEFEL')]
-    for title,key in [('Identificación','tax_id'),('Dirección','address'),('Correo','email'),('Teléfono','phone')]:
-        if company.get(key):story.append(p(title+': '+company[key],'MetaSEFEL'))
-    story.extend([p(f"N.º {data['code']}   ·   Fecha: {data['date']}",'MetaSEFEL'),Spacer(1,6*mm)])
-    client=[p('CLIENTE','MetaSEFEL'),p(data['client'])]
-    for title,key in [('Identificación','tax_id'),('Dirección','address'),('Correo','email'),('Teléfono','phone')]:
-        if data.get(key):client.append(p(title+': '+data[key]))
-    story.extend(client+[Spacer(1,4*mm),p('TRABAJO / PROYECTO','MetaSEFEL'),p(data['project']),Spacer(1,7*mm)])
+    heading = [p('COTIZACIÓN', 'TitleSEFEL'),
+               p(f"N.º {data['code']}   ·   Fecha: {data['date']}", 'MetaSEFEL')]
+    header = Table([[Image(str(logo), width=27*mm, height=27*mm), heading]],
+                   colWidths=[42*mm, 123*mm], hAlign='LEFT')
+    header.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LINEBELOW', (0, 0), (-1, -1), 1.5, colors.HexColor('#c62828')),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+    ]))
+
+    company = data.get('company', {'name': 'SEFEL Ingeniería & Construcción'})
+
+    def contact_details(title, name, contact):
+        details = [p(title, 'MetaSEFEL'), p(name)]
+        for label, key in [('Dirección', 'address'), ('RUT', 'tax_id'),
+                           ('Teléfono', 'phone'), ('Correo', 'email')]:
+            if contact.get(key):
+                details.append(p(f'{label}: {contact[key]}'))
+        return details
+
+    contacts = Table([[
+        contact_details('DATOS EMPRESA', company['name'], company),
+        contact_details('DATOS CLIENTE', data['client'], data),
+    ]], colWidths=[82.5*mm, 82.5*mm], hAlign='LEFT')
+    contacts.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f5f5f5')),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LINEBEFORE', (1, 0), (1, 0), 0.5, colors.HexColor('#dddddd')),
+    ]))
+    story = [header, Spacer(1, 6*mm), contacts, Spacer(1, 4*mm),
+             p('TRABAJO / PROYECTO', 'MetaSEFEL'), p(data['project']), Spacer(1, 7*mm)]
     headers=['Partida / descripción','Unidad','Cantidad','Precio unitario','Subtotal']
     rows=[[p(h) for h in headers]]
     for line in data['lines']:

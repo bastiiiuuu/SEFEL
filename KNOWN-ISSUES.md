@@ -95,3 +95,14 @@ La auditoría autenticada detectó entradas duplicadas y texto con codificación
 ## Exposición externa de presentación · 2026-11-30
 
 Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignaciones, los reportes operativos de Terreno y la homologación de dos clientes sobre HTTPS. La instancia de presentación permanece en loopback.
+
+## Actualización comercial · 2026-11-30
+
+Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
+
+## Validación visual de Administración · 2026-11-30
+
+Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
+## Diferencias de la cotización con la planilla
+
+Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
