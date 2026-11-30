@@ -29,6 +29,6 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo python:3.13-slim sh -ec '
               export SEFEL_MARIA_TEST_CONFIG=/tmp/sefel-maria-ci.json
               python -m pip install -r backend/requirements-test.txt
-              python -c "from pathlib import Path; import json; Path("/tmp/sefel-maria-ci.json").write_text(json.dumps(dict(host="127.0.0.1",port=3306,database="sefel_test_ci",user="root",password="")))"
+              printf "%s\n" "{\"host\":\"127.0.0.1\",\"port\":3306,\"database\":\"sefel_test_ci\",\"user\":\"root\",\"password\":\"\"}" > "$SEFEL_MARIA_TEST_CONFIG"
               python backend/tools/run_tests.py
             '

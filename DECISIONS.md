@@ -424,3 +424,7 @@ El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guar
 ## H09 — responsabilidad de la precondición del formulario — 2026-11-28
 
 Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta. Se conserva el contrato existente y se incorpora su prueba con dos instancias y dos sesiones. El cliente debe capturar la revisión junto a los datos del formulario. La implementación en archivos de A queda sujeta a su coordinación o autorización expresa del usuario. Referencia de integración en backend/docs/H09-CONCURRENCIA.md.
+
+## Especificación maestra · 2026-11-30
+
+ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustituye decisiones anteriores incompatibles. La visibilidad pública, el registro sin invitación con aprobación y las restricciones por proyecto se registran como objetivos de aceptación hasta que se compruebe su aplicación.

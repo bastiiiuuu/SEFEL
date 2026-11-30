@@ -244,3 +244,7 @@ Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esq
 ## Registro autorizado y propietario
 
 Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.
+
+## Línea base de consolidación · 2026-11-30
+
+Base local 131d11d y API central RC5 confirmada por HTTPS. La auditoría del catálogo identificó 27 recursos y 10 partidas con sus APU. La corrección está preparada y su aplicación en producción sigue pendiente de evidencia.

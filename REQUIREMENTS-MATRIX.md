@@ -275,3 +275,110 @@
 | Registro con invitación y aprobación | POST /v1/register, review_worker y WorkersPanel | test_workers.py y recorrido WebView2 |
 | Sesiones y recuperación | auth_epoch, recover_owner.py y restricción de rol técnico | test_workers.py |
 | Lectura de estados del teclado | keyboard_locks en Rust y eventos de WebView2 | Evidencia de estado en captura, cambios físicos pendientes |
+
+## Decisiones de la especificación maestra
+
+La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia con evidencia de código y pruebas.
+
+| Requisito | Decisión | Estado | Línea |
+|---|---|---|---:|
+| 01 | Solicitudes de registro | Pendiente de cotejo | 467 |
+| 02 | Recuperación de contraseña | Pendiente de cotejo | 511 |
+| 03 | Roles | Pendiente de cotejo | 519 |
+| 04 | Proyectos asignados | Pendiente de cotejo | 539 |
+| 05 | Auditoría | Pendiente de cotejo | 571 |
+| 06 | Catálogo inicial | Pendiente de cotejo | 595 |
+| 07 | Historial de precios | Pendiente de cotejo | 601 |
+| 08 | Eliminación | Pendiente de cotejo | 621 |
+| 09 | Importación masiva | Pendiente de cotejo | 629 |
+| 10 | Comparación de proveedores | Pendiente de cotejo | 655 |
+| 11 | APU reutilizables | Pendiente de cotejo | 663 |
+| 12 | Fuentes externas | Pendiente de cotejo | 671 |
+| 13 | Permisos del catálogo | Pendiente de cotejo | 683 |
+| 14 | Composición económica | Pendiente de cotejo | 709 |
+| 15 | Porcentajes | Pendiente de cotejo | 733 |
+| 16 | Estados | Pendiente de cotejo | 741 |
+| 17 | Duplicación | Pendiente de cotejo | 763 |
+| 18 | Revisiones | Pendiente de cotejo | 771 |
+| 19 | Vigencia | Pendiente de cotejo | 777 |
+| 20 | PDF | Pendiente de cotejo | 785 |
+| 21 | Identidad documental | Pendiente de cotejo | 799 |
+| 22 | Exportaciones | Pendiente de cotejo | 827 |
+| 23 | Emisión | Pendiente de cotejo | 839 |
+| 24 | Conversión en proyecto | Pendiente de cotejo | 845 |
+| 25 | Eliminación | Pendiente de cotejo | 855 |
+| 26 | Asignación de proyectos | Pendiente de cotejo | 865 |
+| 27 | Estados de proyectos | Pendiente de cotejo | 871 |
+| 28 | Gastos | Pendiente de cotejo | 885 |
+| 29 | Comprobantes | Pendiente de cotejo | 895 |
+| 30 | Compromisos | Pendiente de cotejo | 911 |
+| 31 | Distribución presupuestaria | Pendiente de cotejo | 927 |
+| 32 | Alertas financieras | Pendiente de cotejo | 935 |
+| 33 | Sobrecostos | Pendiente de cotejo | 949 |
+| 34 | Avance físico | Pendiente de cotejo | 959 |
+| 35 | Bitácora | Pendiente de cotejo | 969 |
+| 36 | Información de Jefe de Terreno | Pendiente de cotejo | 981 |
+| 37 | Cierre de proyectos | Pendiente de cotejo | 999 |
+| 38 | Reportes financieros | Pendiente de cotejo | 1007 |
+| 39 | Diseño | Pendiente de cotejo | 1023 |
+| 40 | Temas | Pendiente de cotejo | 1031 |
+| 41 | Menú lateral | Pendiente de cotejo | 1041 |
+| 42 | Dashboard por rol | Pendiente de cotejo | 1059 |
+| 43 | Notificaciones | Pendiente de cotejo | 1119 |
+| 44 | Buscador global | Pendiente de cotejo | 1141 |
+| 45 | Actualización central | Pendiente de cotejo | 1161 |
+| 46 | Formularios | Pendiente de cotejo | 1177 |
+| 47 | Tablas | Pendiente de cotejo | 1189 |
+| 48 | Preferencias | Pendiente de cotejo | 1211 |
+| 49 | Localización | Pendiente de cotejo | 1227 |
+| 50 | Atajos | Pendiente de cotejo | 1243 |
+| 51 | Ayuda | Pendiente de cotejo | 1249 |
+| 52 | Desconexión | Pendiente de cotejo | 1259 |
+| 53 | Accesibilidad | Pendiente de cotejo | 1271 |
+| 54 | Identidad empresarial | Pendiente de cotejo | 1287 |
+| 55 | Distribución | Pendiente de cotejo | 1307 |
+| 56 | Actualizaciones | Pendiente de cotejo | 1323 |
+| 57 | Actualizaciones obligatorias | Pendiente de cotejo | 1333 |
+| 58 | Instalador | Pendiente de cotejo | 1345 |
+| 59 | Compatibilidad | Pendiente de cotejo | 1351 |
+| 60 | Entornos | Pendiente de cotejo | 1357 |
+| 61 | Información de versión | Pendiente de cotejo | 1367 |
+| 62 | Servidor central | Pendiente de cotejo | 1383 |
+| 63 | Inicio de sesión | Pendiente de cotejo | 1389 |
+| 64 | GitHub Releases | Pendiente de cotejo | 1397 |
+| 65 | Diagnóstico | Pendiente de cotejo | 1407 |
+| 66 | Desinstalación | Pendiente de cotejo | 1423 |
+| 67 | Autenticación de dos factores | Pendiente de cotejo | 1433 |
+| 68 | Inactividad | Pendiente de cotejo | 1453 |
+| 69 | Sesiones simultáneas | Pendiente de cotejo | 1461 |
+| 70 | Administración de sesiones | Pendiente de cotejo | 1467 |
+| 71 | Restablecimiento | Pendiente de cotejo | 1481 |
+| 72 | Respaldos | Pendiente de cotejo | 1491 |
+| 73 | Retención | Pendiente de cotejo | 1501 |
+| 74 | Destino externo | Pendiente de cotejo | 1507 |
+| 75 | Panel de infraestructura | Pendiente de cotejo | 1517 |
+| 76 | Auditoría | Pendiente de cotejo | 1537 |
+| 77 | Adjuntos | Pendiente de cotejo | 1545 |
+| 78 | Mantenimiento | Pendiente de cotejo | 1557 |
+| 79 | Alertas de seguridad | Pendiente de cotejo | 1571 |
+| 80 | Descarga de respaldos | Pendiente de cotejo | 1579 |
+| 81 | Recuperación | Pendiente de cotejo | 1587 |
+| 82 | Revisión de seguridad | Pendiente de cotejo | 1593 |
+| 83 | Comentarios | Pendiente de cotejo | 1609 |
+| 84 | Manual del programador | Pendiente de cotejo | 1631 |
+| 85 | Manual de usuario | Pendiente de cotejo | 1637 |
+| 86 | Diagramas | Pendiente de cotejo | 1641 |
+| 87 | Plan de pruebas | Pendiente de cotejo | 1659 |
+| 88 | Pruebas por perfil | Pendiente de cotejo | 1669 |
+| 89 | Pruebas físicas | Pendiente de cotejo | 1675 |
+| 90 | Evidencias | Pendiente de cotejo | 1685 |
+| 91 | Mantenimiento | Pendiente de cotejo | 1703 |
+| 92 | Responsabilidades | Pendiente de cotejo | 1717 |
+| 93 | Seguimiento | Pendiente de cotejo | 1721 |
+| 94 | GitHub | Pendiente de cotejo | 1725 |
+| 95 | Presentación académica | Pendiente de cotejo | 1729 |
+| 96 | Defensa | Pendiente de cotejo | 1733 |
+| 97 | Prioridad académica | Pendiente de cotejo | 1751 |
+| 98 | Alcance futuro | Pendiente de cotejo | 1759 |
+| 99 | Control de agentes | Pendiente de cotejo | 1763 |
+| 100 | Finalización | Pendiente de cotejo | 1767 |
