@@ -439,10 +439,10 @@ html:not(.dark) .text-white:not(button):not(a):not([class*='bg-red']):not([class
   --cx-muted: #625668;
   --cx-line: rgba(86, 57, 94, 0.16);
   --atelier-rim: rgba(255, 255, 255, 0.78);
-  --atelier-wash: #dab0bc;
+  --atelier-wash: #d4ccd3;
   --atelier-reflection: #cac8e1;
   --atelier-hero: rgba(255, 250, 252, 0.42);
-  --atelier-chip: #ead9e0;
+  --atelier-chip: #e6dfe6;
 }
 .dark {
   --cx-bg: #140f19;
@@ -452,10 +452,10 @@ html:not(.dark) .text-white:not(button):not(a):not([class*='bg-red']):not([class
   --cx-muted: #c5b3c6;
   --cx-line: rgba(237, 206, 242, 0.15);
   --atelier-rim: rgba(255, 229, 244, 0.19);
-  --atelier-wash: #64283d;
+  --atelier-wash: #382834;
   --atelier-reflection: #363251;
-  --atelier-hero: rgba(62, 29, 49, 0.55);
-  --atelier-chip: #40283a;
+  --atelier-hero: rgba(44, 36, 51, 0.55);
+  --atelier-chip: #342936;
 }
 .codex-workspace,
 .cx-login {

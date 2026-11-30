@@ -31,6 +31,10 @@ class DocumentLayoutTests(unittest.TestCase):
                 page_text = [page.extract_text() for page in pages]
                 text = '\n'.join(page_text)
                 self.assertIn('Construcción Ñuble', text)
+                self.assertIn('COTIZACIÓN', page_text[0])
+                self.assertIn('DATOS EMPRESA', page_text[0])
+                self.assertIn('DATOS CLIENTE', page_text[0])
+                self.assertIn(budget['code'], page_text[0])
                 self.assertEqual(text.count('$ 0,0049000098000049'), count)
                 self.assertEqual(text.count('$ 0,49'), count + (count == 1))
                 self.assertEqual(text.count('TOTAL PRESUPUESTO'), 1)

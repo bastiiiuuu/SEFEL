@@ -440,3 +440,10 @@ El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una
 ## Compatibilidad de registro · 2026-11-30
 
 El cliente actualizado no genera ni pide invitaciones. La API mantiene temporalmente el contrato anterior para clientes existentes y conserva la aprobación administrativa.
+
+## Navegación de Administración · 2026-11-30
+
+Solicitudes y trabajadores se coloca al inicio y las herramientas de cuentas, auditoría y red quedan en pestañas del mismo panel. Los campos y encabezados del listado usan los colores del tema.
+## Referencia de cotización
+
+La cabecera replica la organización de la planilla original. Los importes y documentos ya almacenados conservan su fuente y formato histórico.
