@@ -386,9 +386,9 @@ export function AdminPage() {
               )}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
+            <div className="overflow-x-auto rounded-xl border border-[var(--cx-line)]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                <thead className="border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                   <tr>
                     <th className="px-4 py-3">Usuario</th>
                     <th className="px-4 py-3">Perfil</th>
@@ -397,16 +397,16 @@ export function AdminPage() {
                     <th className="px-4 py-3 text-center">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-[var(--cx-line)]">
                   {loadingAccounts ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={5} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         Cargando cuentas...
                       </td>
                     </tr>
                   ) : filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={5} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         No se encontraron cuentas registradas.
                       </td>
                     </tr>
@@ -414,30 +414,30 @@ export function AdminPage() {
                     filteredUsers.map((u: Account) => {
                       const isLocked = u.locked_until > currentTimestamp;
                       return (
-                        <tr key={u.name} className="transition-colors hover:bg-white/5">
-                          <td className="px-4 py-3 font-mono font-medium text-white">{u.name}</td>
+                        <tr key={u.name} className="transition-colors hover:bg-[var(--cx-raised)]">
+                          <td className="px-4 py-3 font-mono font-medium text-[var(--cx-ink)]">{u.name}</td>
                           <td className="px-4 py-3">
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                                 u.role === 'Administrador'
-                                  ? 'border border-purple-500/30 bg-purple-500/20 text-purple-400'
+                                  ? 'border border-purple-500/30 bg-purple-500/20 text-purple-800 dark:text-purple-400'
                                   : u.role === 'Cargo Mayor'
-                                    ? 'border border-blue-500/30 bg-blue-500/20 text-blue-400'
-                                    : 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-400'
+                                    ? 'border border-blue-500/30 bg-blue-500/20 text-blue-800 dark:text-blue-400'
+                                    : 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-800 dark:text-emerald-400'
                               }`}
                             >
                               {u.role}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-center font-mono text-gray-400">
+                          <td className="px-4 py-3 text-center font-mono text-[var(--cx-muted)]">
                             {u.failures}
                           </td>
                           <td className="px-4 py-3">
                             <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                                 isLocked
-                                  ? 'border border-red-500/30 bg-red-500/20 text-red-400'
-                                  : 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-400'
+                                  ? 'border border-red-500/30 bg-red-500/20 text-red-800 dark:text-red-400'
+                                  : 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-800 dark:text-emerald-400'
                               }`}
                             >
                               <span
@@ -454,9 +454,9 @@ export function AdminPage() {
                               disabled={
                                 blockAccountMutation.isPending || unblockAccountMutation.isPending
                               }
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                                 isLocked
-                                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300'
                                   : 'border-amber-500/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
                               }`}
                               title={isLocked ? 'Desbloquear cuenta' : 'Bloquear cuenta'}
@@ -537,9 +537,9 @@ export function AdminPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
+            <div className="overflow-x-auto rounded-xl border border-[var(--cx-line)]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                <thead className="border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                   <tr>
                     <th className="px-4 py-3">Fecha y Hora</th>
                     <th className="px-4 py-3">Usuario Imputado</th>
@@ -548,26 +548,26 @@ export function AdminPage() {
                     <th className="px-4 py-3">Detalle Técnico</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-[var(--cx-line)]">
                   {loadingEvents ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={5} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         Cargando registro de auditoría...
                       </td>
                     </tr>
                   ) : filteredEvents.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={5} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         No hay eventos registrados para el filtro seleccionado.
                       </td>
                     </tr>
                   ) : (
                     filteredEvents.map((ev: SecurityEvent, idx: number) => (
-                      <tr key={idx} className="transition-colors hover:bg-white/5">
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-gray-400">
+                      <tr key={idx} className="transition-colors hover:bg-[var(--cx-raised)]">
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[var(--cx-muted)]">
                           {ev.at || '-'}
                         </td>
-                        <td className="px-4 py-2.5 font-mono font-medium text-white">
+                        <td className="px-4 py-2.5 font-mono font-medium text-[var(--cx-ink)]">
                           {ev.account || 'Sistema'}
                         </td>
                         <td className="px-4 py-2.5">
@@ -575,19 +575,19 @@ export function AdminPage() {
                             className={`rounded px-2 py-0.5 text-[10px] font-medium ${
                               ev.event.toLowerCase().includes('fail') ||
                               ev.event.toLowerCase().includes('block')
-                                ? 'bg-red-500/20 text-red-400'
+                                ? 'bg-red-500/20 text-red-800 dark:text-red-400'
                                 : ev.event.toLowerCase().includes('success') ||
                                     ev.event.toLowerCase().includes('login')
-                                  ? 'bg-emerald-500/20 text-emerald-400'
-                                  : 'bg-white/10 text-gray-300'
+                                  ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-400'
+                                  : 'bg-[var(--cx-raised)] text-[var(--cx-ink)]'
                             }`}
                           >
                             {ev.event}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-gray-400">{ev.origin || '-'}</td>
+                        <td className="px-4 py-2.5 font-mono text-[var(--cx-muted)]">{ev.origin || '-'}</td>
                         <td
-                          className="max-w-xs truncate px-4 py-2.5 text-gray-300"
+                          className="max-w-xs [overflow-wrap:anywhere] px-4 py-2.5 text-[var(--cx-ink)]"
                           title={ev.detail}
                         >
                           {ev.detail || '-'}
@@ -617,33 +617,33 @@ export function AdminPage() {
               </button>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
+            <div className="overflow-x-auto rounded-xl border border-[var(--cx-line)]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                <thead className="border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                   <tr>
                     <th className="px-4 py-3">Dirección IP</th>
                     <th className="px-4 py-3">Bloqueado Hasta</th>
                     <th className="px-4 py-3 text-center">Acción</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-[var(--cx-line)]">
                   {loadingIps ? (
                     <tr>
-                      <td colSpan={3} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={3} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         Cargando IPs...
                       </td>
                     </tr>
                   ) : !ipBlocks || ipBlocks.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={3} className="px-4 py-8 text-center text-[var(--cx-muted)]">
                         No hay direcciones IP bloqueadas activamente.
                       </td>
                     </tr>
                   ) : (
                     ipBlocks.map((ip: IpBlock) => (
-                      <tr key={ip.ip} className="transition-colors hover:bg-white/5">
-                        <td className="px-4 py-3 font-mono font-bold text-red-400">{ip.ip}</td>
-                        <td className="px-4 py-3 font-mono text-gray-400">
+                      <tr key={ip.ip} className="transition-colors hover:bg-[var(--cx-raised)]">
+                        <td className="px-4 py-3 font-mono font-bold text-red-800 dark:text-red-400">{ip.ip}</td>
+                        <td className="px-4 py-3 font-mono text-[var(--cx-muted)]">
                           {new Date(ip.until * 1000).toLocaleString('es-CL')}
                         </td>
                         <td className="px-4 py-3 text-center">
@@ -652,7 +652,7 @@ export function AdminPage() {
                               void handleUnblockIp(ip.ip);
                             }}
                             disabled={unblockIpMutation.isPending}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-800 dark:text-emerald-300 transition-colors hover:bg-emerald-500/20"
                           >
                             <Unlock className="h-3.5 w-3.5" />
                             <span>Desbloquear IP</span>

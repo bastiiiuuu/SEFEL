@@ -850,7 +850,7 @@ export function BudgetsPage() {
               <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                 Monto Emitido Oficial
               </p>
-              <p className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
+              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--cx-ink)]">
                 {formatMoney(totalIssued)}
               </p>
               <p className="mt-0.5 text-[11px] text-emerald-400">
@@ -869,7 +869,7 @@ export function BudgetsPage() {
               <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                 Propuestas en Elaboración
               </p>
-              <p className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
+              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--cx-ink)]">
                 {formatMoney(totalDraft)}
               </p>
               <p className="mt-0.5 text-[11px] text-amber-400">
@@ -888,7 +888,7 @@ export function BudgetsPage() {
               <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                 Total Cartera Cotizada
               </p>
-              <p className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
+              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--cx-ink)]">
                 {formatMoney(totalIssued.plus(totalDraft))}
               </p>
               <p className="mt-0.5 text-[11px] text-gray-400">
@@ -927,7 +927,7 @@ export function BudgetsPage() {
       <GlassCard className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <thead className="border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
               <tr>
                 <th className="px-4 py-3">Código</th>
                 <th className="px-4 py-3">Fecha</th>
@@ -938,38 +938,38 @@ export function BudgetsPage() {
                 <th className="px-4 py-3 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5 text-xs">
+            <tbody className="divide-y divide-[var(--cx-line)] text-xs">
               {loadingBudgets ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-[var(--cx-muted)]">
                     Cargando presupuestos...
                   </td>
                 </tr>
               ) : budgetList.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-[var(--cx-muted)]">
                     No se encontraron presupuestos registrados.
                   </td>
                 </tr>
               ) : (
                 budgetList.map((b) => (
-                  <tr key={b.id || b.code} className="transition-colors hover:bg-white/5">
-                    <td className="px-4 py-3 font-mono font-bold text-red-400">{b.code}</td>
-                    <td className="px-4 py-3 font-mono text-gray-400">{b.date}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-200">{b.project}</td>
-                    <td className="px-4 py-3 text-gray-400">{b.client}</td>
+                  <tr key={b.id || b.code} className="transition-colors hover:bg-[var(--cx-raised)]">
+                    <td className="px-4 py-3 font-mono font-bold text-red-800 dark:text-red-400">{b.code}</td>
+                    <td className="px-4 py-3 font-mono text-[var(--cx-muted)]">{b.date}</td>
+                    <td className="px-4 py-3 font-semibold text-[var(--cx-ink)]">{b.project}</td>
+                    <td className="px-4 py-3 text-[var(--cx-muted)]">{b.client}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                           b.status === 'Emitido'
-                            ? 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-400'
-                            : 'border border-amber-500/30 bg-amber-500/20 text-amber-400'
+                            ? 'border border-emerald-500/30 bg-emerald-500/20 text-emerald-800 dark:text-emerald-400'
+                            : 'border border-amber-500/30 bg-amber-500/20 text-amber-800 dark:text-amber-400'
                         }`}
                       >
                         {b.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-white">
+                    <td className="px-4 py-3 whitespace-nowrap text-right font-bold tabular-nums text-[var(--cx-ink)]">
                       {formatMoney(b.total)}
                     </td>
                     <td className="px-4 py-3 text-center">
@@ -977,7 +977,7 @@ export function BudgetsPage() {
                         onClick={() => {
                           handleSelectBudget(b.id);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-1 text-xs font-medium text-[var(--cx-ink)] transition-colors hover:border-current"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>Abrir</span>
@@ -1345,10 +1345,10 @@ export function BudgetsPage() {
             )}
 
             {/* Lines Table */}
-            <div className="mt-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
+            <div className="mt-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-[var(--cx-line)]">
               <div className="flex-1 overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead className="sticky top-0 border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  <thead className="sticky top-0 border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                     <tr>
                       <th className="px-3 py-2.5">Código</th>
                       <th className="px-3 py-2.5">Partida</th>
@@ -1359,28 +1359,28 @@ export function BudgetsPage() {
                       {!isIssued && <th className="px-3 py-2.5 text-center">Acción</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 text-xs">
+                  <tbody className="divide-y divide-[var(--cx-line)] text-xs">
                     {loadingLines ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-10 text-center text-gray-400">
+                        <td colSpan={isIssued ? 6 : 7} className="px-3 py-10 text-center text-[var(--cx-muted)]">
                           Cargando partidas del presupuesto...
                         </td>
                       </tr>
                     ) : !lines || lines.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-10 text-center text-gray-400">
+                        <td colSpan={isIssued ? 6 : 7} className="px-3 py-10 text-center text-[var(--cx-muted)]">
                           No hay partidas cubicadas en este presupuesto. Agregue una partida arriba.
                         </td>
                       </tr>
                     ) : (
                       lines.map((line: BudgetLine) => (
-                        <tr key={line.id} className="transition-colors hover:bg-white/5">
-                          <td className="px-3 py-2.5 font-mono font-semibold text-red-400">
+                        <tr key={line.id} className="transition-colors hover:bg-[var(--cx-raised)]">
+                          <td className="px-3 py-2.5 font-mono font-semibold text-red-800 dark:text-red-400">
                             {line.code}
                           </td>
-                          <td className="px-3 py-2.5 font-medium text-gray-200">{line.name}</td>
-                          <td className="px-3 py-2.5 text-gray-400">{line.unit}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-white">
+                          <td className="px-3 py-2.5 font-medium text-[var(--cx-ink)]">{line.name}</td>
+                          <td className="px-3 py-2.5 text-[var(--cx-muted)]">{line.unit}</td>
+                          <td className="px-3 py-2.5 whitespace-nowrap text-right tabular-nums text-[var(--cx-ink)]">
                             {!isIssued && editingLineId === line.id ? (
                               <div className="flex items-center justify-end gap-1">
                                 <input
@@ -1389,7 +1389,7 @@ export function BudgetsPage() {
                                   min="0.0001"
                                   value={editingQuantity}
                                   onChange={(e) => setEditingQuantity(e.target.value)}
-                                  className="w-20 rounded border border-red-500/50 bg-slate-800 px-1.5 py-0.5 text-right font-mono text-xs text-white focus:outline-none"
+                                  className="w-20 rounded border border-red-500/50 bg-[var(--cx-raised)] px-1.5 py-0.5 text-right text-xs tabular-nums text-[var(--cx-ink)] focus-visible:outline-2 focus-visible:outline-red-500"
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') void handleSaveEditLine(line);
                                     if (e.key === 'Escape') handleCancelEditLine();
@@ -1400,14 +1400,14 @@ export function BudgetsPage() {
                                     void handleSaveEditLine(line);
                                   }}
                                   disabled={isWriteBlocked || isUpdatingLine}
-                                  className="rounded p-1 text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50"
+                                  className="rounded p-1 text-emerald-800 dark:text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50"
                                   title="Guardar cubicación"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                 </button>
                                 <button
                                   onClick={handleCancelEditLine}
-                                  className="rounded p-1 text-gray-400 hover:bg-white/10"
+                                  className="rounded p-1 text-[var(--cx-muted)] hover:bg-white/10"
                                   title="Cancelar"
                                 >
                                   <X className="h-3.5 w-3.5" />
@@ -1417,10 +1417,10 @@ export function BudgetsPage() {
                               <span>{formatCubication(line.quantity)}</span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-gray-300">
+                          <td className="px-3 py-2.5 whitespace-nowrap text-right tabular-nums text-[var(--cx-ink)]">
                             {formatUnitCost(line.unit_price)}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-white">
+                          <td className="px-3 py-2.5 whitespace-nowrap text-right font-bold tabular-nums text-[var(--cx-ink)]">
                             {formatMoney(line.subtotal)}
                           </td>
                           {!isIssued && (
@@ -1430,7 +1430,7 @@ export function BudgetsPage() {
                                   <button
                                     onClick={() => handleStartEditLine(line)}
                                     disabled={isWriteBlocked}
-                                    className="rounded-md p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50"
+                                    className="rounded-md p-1 text-[var(--cx-muted)] transition-colors hover:bg-[var(--cx-raised)] hover:text-[var(--cx-ink)] disabled:opacity-50"
                                     title="Modificar cubicación"
                                   >
                                     <Edit2 className="h-3.5 w-3.5" />
@@ -1441,7 +1441,7 @@ export function BudgetsPage() {
                                     void handleRemoveLine(line.id);
                                   }}
                                   disabled={isWriteBlocked || removeLineMutation.isPending}
-                                  className="rounded-md p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400 disabled:opacity-50"
+                                  className="rounded-md p-1 text-[var(--cx-muted)] transition-colors hover:bg-[var(--cx-raised)] hover:text-red-800 dark:hover:text-red-400 disabled:opacity-50"
                                   title="Eliminar línea"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />

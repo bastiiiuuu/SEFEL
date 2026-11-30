@@ -300,9 +300,9 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 16 | Estados | Pendiente de cotejo | 741 |
 | 17 | Duplicación | Pendiente de cotejo | 763 |
 | 18 | Revisiones | Pendiente de cotejo | 771 |
-| 19 | Vigencia | Pendiente de cotejo | 777 |
-| 20 | PDF | Pendiente de cotejo | 785 |
-| 21 | Identidad documental | Pendiente de cotejo | 799 |
+| 19 | Vigencia | Pendiente. Requiere configuración de 30 días y reglas de vencimiento en cliente y servidor. | 777 |
+| 20 | PDF | Comercial con columnas, firmas y paginación verificadas. Versión técnica pendiente. | 785 |
+| 21 | Identidad documental | Parcial. Encabezado, folio, fecha y datos empresa/cliente. Vigencia, condiciones y observaciones pendientes. | 799 |
 | 22 | Exportaciones | Pendiente de cotejo | 827 |
 | 23 | Emisión | Pendiente de cotejo | 839 |
 | 24 | Conversión en proyecto | Pendiente de cotejo | 845 |
@@ -328,7 +328,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 44 | Buscador global | Pendiente de cotejo | 1141 |
 | 45 | Actualización central | Pendiente de cotejo | 1161 |
 | 46 | Formularios | Pendiente de cotejo | 1177 |
-| 47 | Tablas | Pendiente de cotejo | 1189 |
+| 47 | Tablas | Ajustes de contraste y ancho de importes comprobados con pruebas frontend. Inspección nativa pendiente. | 1189 |
 | 48 | Preferencias | Pendiente de cotejo | 1211 |
 | 49 | Localización | Pendiente de cotejo | 1227 |
 | 50 | Atajos | Pendiente de cotejo | 1243 |

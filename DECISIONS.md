@@ -451,3 +451,15 @@ La cabecera replica la organización de la planilla original. Los importes y doc
 ## Recuperación de GitHub Actions · 2026-11-30
 
 Conservar los workflows y los siete controles de main. El PR #11 consolidó los commits de registro comercial, Administración y cotizaciones y confirmó sus ejecuciones automáticas antes de la integración.
+
+## Legibilidad de gráficos del catálogo · 2026-11-30
+
+Se asigna un color estable a cada categoría canónica de recurso. Las leyendas desplazables mantienen espacio para el gráfico y la tabla conserva el detalle completo. El lienzo recibe una proyección numérica para dibujar, mientras que las etiquetas monetarias usan el formato de dominio sobre el valor original. Los informes muestran un estado vacío cuando no existen valores que graficar.
+
+## Definidores en restauración nativa · 2026-11-30
+
+La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.
+
+## Tablas de Presupuestos y Administración · 2026-11-30
+
+Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.

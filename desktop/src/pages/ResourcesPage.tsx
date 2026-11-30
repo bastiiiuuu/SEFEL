@@ -1,3 +1,4 @@
+import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
 import { formatResourcePrice } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2, X } from 'lucide-react';
@@ -232,12 +233,13 @@ export function ResourcesPage() {
                     <td className="px-4 py-3 font-mono font-bold text-red-600 dark:text-red-400">{r.code}</td>
                     <td className="px-4 py-3 font-medium text-gray-900 dark:text-gray-200">{r.name}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-[10px] text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-[10px] text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
+                        <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: catalogCategoryColor(r.category) }} />
                         {r.category}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{r.unit}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-gray-900 dark:text-white">
+                    <td className="px-4 py-3 whitespace-nowrap text-right font-bold tabular-nums text-gray-900 dark:text-white">
                       {formatResourcePrice(r.price)}
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400">

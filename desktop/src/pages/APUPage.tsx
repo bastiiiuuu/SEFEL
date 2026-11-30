@@ -28,6 +28,8 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
+import { catalogCategoryColor } from '../components/charts/catalogColors';
+import { useThemeStore } from '../stores/themeStore';
 
 export function APUPage() {
   const { permissions } = useAuth();
@@ -186,79 +188,6 @@ export function APUPage() {
   }, [resources]);
 
   // Donut chart of components breakdown
-  const breakdownChartOption = useMemo<EChartsOption>(() => {
-    if (!breakdown || breakdown.length === 0) return {};
-
-    const catTotals: Record<string, Decimal> = {};
-    breakdown.forEach((c) => {
-      const cat = c.category || 'Otros';
-      const part = new Decimal(c.partial || 0);
-      catTotals[cat] = (catTotals[cat] || new Decimal(0)).plus(part);
-    });
-
-    const palette: Record<string, string> = {
-      Materiales: '#EF4444',
-      'Mano de obra': '#3B82F6',
-      Equipos: '#F59E0B',
-      Subcontratos: '#10B981',
-      Otros: '#8B5CF6',
-    };
-
-    const data = Object.entries(catTotals).map(([name, totalDec]) => ({
-      name,
-      value: totalDec.toNumber(),
-      itemStyle: { color: palette[name] || '#64748B' },
-    }));
-
-    return {
-      tooltip: {
-        trigger: 'item',
-        formatter: (p: unknown) => {
-          const item = p as { name: string; value: number; percent: number };
-          return `<div class="font-bold mb-1">${item.name}</div>
-                  <div class="text-xs text-red-500 dark:text-red-400 mt-0.5 font-mono">$ ${item.value.toLocaleString('es-CL')} (${item.percent}%)</div>`;
-        },
-      },
-      legend: {
-        orient: 'vertical',
-        right: 5,
-        top: 'center',
-        textStyle: { color: '#9CA3AF', fontSize: 11 },
-      },
-      series: [
-        {
-          name: 'Composición de Costo',
-          type: 'pie',
-          radius: ['45%', '72%'],
-          center: ['32%', '50%'],
-          avoidLabelOverlap: false,
-          itemStyle: {
-            borderRadius: 4,
-            borderColor: '#0B0F19',
-            borderWidth: 2,
-          },
-          label: {
-            show: true,
-            position: 'center',
-            formatter: () => `${formatMoney(templateCost || 0)}`,
-            fontSize: 11,
-            fontWeight: 'bold',
-            color: '#9CA3AF',
-          },
-          emphasis: {
-            label: {
-              show: true,
-              fontSize: 12,
-              fontWeight: 'bold',
-              color: '#EF4444',
-            },
-          },
-          data,
-        },
-      ],
-    };
-  }, [breakdown, templateCost]);
-
   // Subtotales desagregados por categoría (Materiales, Mano de obra, Equipos, Herramientas, etc.)
   const categorySubtotals = useMemo(() => {
     if (!breakdown || breakdown.length === 0) return {};
@@ -270,6 +199,47 @@ export function APUPage() {
     });
     return res;
   }, [breakdown]);
+
+  const theme = useThemeStore((state) => state.theme);
+  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const breakdownChartOption = useMemo<EChartsOption>(() => {
+    const data = Object.entries(categorySubtotals)
+      .filter(([, total]) => !total.isZero())
+      .map(([name, total]) => ({
+        name,
+        value: total.toNumber(),
+        itemStyle: { color: catalogCategoryColor(name) },
+      }));
+    if (!data.length) return {};
+
+    return {
+      tooltip: {
+        trigger: 'item',
+        renderMode: 'richText',
+        formatter: (params: unknown) => {
+          const { name, percent } = params as { name: string; percent: number };
+          return `${name}\n${formatUnitCost(categorySubtotals[name])} (${percent} %)`;
+        },
+      },
+      legend: {
+        type: 'scroll',
+        bottom: 0,
+        textStyle: { color: isDark ? '#c1c5cc' : '#48515d', fontSize: 11 },
+      },
+      series: [
+        {
+          name: 'Composición del costo',
+          type: 'pie',
+          radius: ['47%', '76%'],
+          center: ['50%', '41%'],
+          itemStyle: { borderRadius: 4 },
+          label: { show: false },
+          labelLine: { show: false },
+          data,
+        },
+      ],
+    };
+  }, [categorySubtotals, isDark]);
 
   return (
     <div className="space-y-6">
@@ -410,18 +380,20 @@ export function APUPage() {
                   </div>
                 </div>
 
-                {/* Donut Breakdown Banner */}
+                {/* Cost composition */}
                 {breakdown && breakdown.length > 0 && (
-                  <div className="border-b border-gray-200/80 bg-gray-50/50 dark:border-white/8 dark:bg-white/2 flex items-center justify-between px-5 py-3">
+                  <div className="border-b border-gray-200/80 bg-gray-50/50 dark:border-white/8 dark:bg-white/2 flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                     <div className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
                       <DollarSign className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
                       <span>Composición de Costo Unitario Directo</span>
                     </div>
-                    <div className="h-28 w-72">
+                    <div className="w-full max-w-sm">
                       <GlassChart
                         option={breakdownChartOption}
-                        height={110}
+                        height={152}
                         loading={loadingBreakdown}
+                        isEmpty={Object.keys(breakdownChartOption).length === 0}
+                        emptyMessage="Sin costos para graficar."
                       />
                     </div>
                   </div>
