@@ -122,7 +122,15 @@ export function Layout() {
   const nav = useRef<HTMLElement>(null);
   const reduced = useReducedMotion() || !animationsEnabled;
   const meta = routeMeta[location.pathname];
-  const links = navigation.filter((item) => !item.permission || permissions[item.permission]);
+  const links = navigation.filter((item) => {
+    if (
+      user?.role === 'Jefe de Terreno' &&
+      ['/dashboard', '/budgets', '/reports'].includes(item.href)
+    ) {
+      return false;
+    }
+    return !item.permission || permissions[item.permission];
+  });
   return (
     <div
       className={`codex-workspace ${sidebarCollapsed ? 'is-compact' : ''} ${transparencyEnabled ? '' : 'is-opaque'}`}

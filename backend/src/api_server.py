@@ -25,6 +25,7 @@ from pydantic import BaseModel,Field,ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from core import Store,LOCKOUT_SECONDS,VERSION,now
 from wire import encode,decode
+from admin_totp import ADMIN_ROLES, SCHEMA as TOTP_SCHEMA, allow_factor_attempt, consume_factor
 
 ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitments'
 ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
@@ -35,8 +36,8 @@ ALLOWED = ALLOWED | {'active_project_financials'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
-ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner'}
-WRITES = WRITES | {'authorize_worker', 'review_worker'}
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment'}
+WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment'}
 BODY_LIMIT=65_536
 
 
@@ -52,6 +53,7 @@ class Login(BaseModel):
     model_config=ConfigDict(extra='forbid')
     name:str=Field(min_length=1,max_length=60)
     password:str=Field(max_length=128)
+    second_factor: str | None = Field(default=None, max_length=32)
 
 
 class Call(BaseModel):
@@ -71,7 +73,7 @@ class WorkerRegistration(BaseModel):
     password: str = Field(max_length=128)
 
 
-def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127.0.0.1','localhost'),clock=time.time, development=False, automatic_codes=False):
+def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127.0.0.1','localhost'),clock=time.time, development=False, automatic_codes=False, totp_cipher=None):
     database_path=Path(database_path);state_path=Path(state_path)
     state_path.parent.mkdir(parents=True,exist_ok=True)
     lock=threading.RLock()
@@ -82,7 +84,10 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
     with state_connection(state_path) as db:
         db.executescript('''CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,account TEXT NOT NULL,expires REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS ip_attempts(ip TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,until REAL NOT NULL DEFAULT 0);''')
+        db.executescript(TOTP_SCHEMA)
         db.execute('BEGIN IMMEDIATE')
+        if 'second_factor' not in {row[1] for row in db.execute('PRAGMA table_info(sessions)')}:
+            db.execute('ALTER TABLE sessions ADD COLUMN second_factor INTEGER NOT NULL DEFAULT 0')
         if 'auth_epoch' not in {row[1] for row in db.execute('PRAGMA table_info(sessions)')}:
             db.execute('ALTER TABLE sessions ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0')
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
@@ -133,9 +138,9 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with state_connection(state_path) as db:
             blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
             if blocked and blocked[0]>clock():raise HTTPException(403,'La IP de esta conexión está bloqueada.')
-            row=db.execute('SELECT account,expires,auth_epoch FROM sessions WHERE digest=?',(digest,)).fetchone()
+            row=db.execute('SELECT account,expires,auth_epoch,second_factor FROM sessions WHERE digest=?',(digest,)).fetchone()
         if not row or row[1]<=clock():raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
-        return digest,row[0],row[2]
+        return digest,row[0],row[2],bool(row[3])
 
     @app.get('/health')
     def health():return {'service':'SEFEL','version':VERSION}
@@ -184,24 +189,34 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 except (ValueError,PermissionError):
                     raise HTTPException(401,'Acceso no disponible. Revisa las credenciales o solicita revisar el bloqueo.') from None
                 token=secrets.token_urlsafe(32)
+                requires_factor = totp_cipher is not None and store.role() in ADMIN_ROLES
+                if requires_factor and data.second_factor:
+                    with state_connection(state_path) as state:
+                        allowed = allow_factor_attempt(state, store.actor, clock())
+                    if not allowed:
+                        raise HTTPException(429, 'Espera un minuto antes de reintentar el segundo factor.',
+                                            headers={'Retry-After': '60'})
                 with state_connection(state_path) as state:
+                    if requires_factor and not consume_factor(state, totp_cipher, store.actor,
+                                                              data.second_factor, clock()):
+                        raise HTTPException(401, 'Se requiere un código de autenticación o de recuperación válido.')
                     state.execute('DELETE FROM sessions WHERE expires<=?',(clock(),))
                     state.execute('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE account=? ORDER BY expires DESC LIMIT -1 OFFSET 4)',(store.actor,))
-                    state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch) VALUES(?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800,store.worker_epoch(store.actor)))
+                    state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch,second_factor) VALUES(?,?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800,store.worker_epoch(store.actor),int(requires_factor)))
                 return {'token':token,'account':store.actor,'expires_in':1800}
             finally:store.close()
 
     @app.post('/v1/logout')
     def logout(request:Request):
         with lock:
-            digest,account,_=session(request)
+            digest,account,_,_=session(request)
             with state_connection(state_path) as state:state.execute('DELETE FROM sessions WHERE digest=?',(digest,))
             return {'closed':True}
 
     @app.post('/v1/call')
     def call(data:Call,request:Request,response:Response):
         with lock:
-            _,account,auth_epoch=session(request)
+            _,account,auth_epoch,second_factor=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
@@ -216,7 +231,9 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             try:
                 if auth_epoch != store.worker_epoch(account):
                     raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
-                store.role()  # Recheck live lock/role before every request.
+                role = store.role()
+                if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
+                    raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
                 if data.method == 'load_demo' and not development:
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
                 expected = request.headers.get('if-match', '')
@@ -310,7 +327,13 @@ def main():
     parser.add_argument('--maria-config',type=Path,help='Archivo privado con credencial restringida a la base SEFEL.')
     parser.add_argument('--automatic-codes', action='store_true',
                         help='Requiere códigos automáticos en las altas por RPC.')
+    parser.add_argument('--admin-totp-key', type=Path,
+                        help='Archivo privado de la clave de cifrado del segundo factor administrativo.')
     args=parser.parse_args()
+    cipher = None
+    if args.admin_totp_key:
+        from cryptography.fernet import Fernet
+        cipher = Fernet(args.admin_totp_key.read_bytes().strip())
     factory=None
     if args.maria_config:
         from maria_store import MariaStore
@@ -320,8 +343,9 @@ def main():
         try:
             checked.has_installation_owner()
             checked.worker_epoch('')
+            checked.db.execute('SELECT project_id, account FROM project_assignments LIMIT 0')
         except Exception:
-            raise SystemExit('MariaDB requiere la extensión de identidad 001_worker_identity antes de iniciar.') from None
+            raise SystemExit('MariaDB requiere las migraciones de identidad y asignaciones antes de iniciar.') from None
         finally:
             checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')
@@ -329,7 +353,7 @@ def main():
     args.state.parent.mkdir(parents=True,exist_ok=True)
     logging.basicConfig(level=logging.INFO,handlers=[RotatingFileHandler(args.state.parent/'server.log',maxBytes=2_000_000,backupCount=3,encoding='utf-8')])
     uvicorn.run(create_app(args.data,args.state,store_factory=factory,trusted_hosts=(args.public_host,'127.0.0.1','localhost'),
-                           automatic_codes=args.automatic_codes),
+                           automatic_codes=args.automatic_codes,totp_cipher=cipher),
                 host='127.0.0.1',port=args.port,proxy_headers=True,forwarded_allow_ips='127.0.0.1',access_log=False,limit_concurrency=20,log_config=None)
 
 

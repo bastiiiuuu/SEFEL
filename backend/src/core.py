@@ -135,6 +135,11 @@ class Store(AcademicFeatures, Workers):
         try:
             self.migrate_academic()
             self.db.executescript(WORKER_SCHEMA)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS project_assignments (
+                project_id INTEGER NOT NULL REFERENCES projects(id),
+                account TEXT NOT NULL REFERENCES users(name),
+                PRIMARY KEY (project_id, account)
+            )""")
         except Exception:
             self.db.close()
             raise
@@ -467,8 +472,42 @@ class Store(AcademicFeatures, Workers):
         self.guard('catalog')
         return self.remove_apu_component(self.single_apu(iid),rid)
 
-    def budgets(self):
+    def guard_commercial(self):
         self.guard()
+        if self.role() == 'Jefe de Terreno':
+            raise PermissionError('Tu perfil no tiene acceso a información comercial.')
+
+    def set_project_assignment(self, pid, worker_id, assigned):
+        if not self.is_installation_owner(self.actor):
+            raise PermissionError('Solo el propietario puede administrar asignaciones.')
+        if type(pid) is not int or type(worker_id) is not int or type(assigned) is not bool:
+            raise ValueError('Asignación inválida.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid)
+            worker = self.db.execute(
+                'SELECT w.account FROM worker_enrollment w JOIN users u ON u.name=w.account '
+                'WHERE w.id=? AND w.state=? AND u.role=?',
+                (worker_id, 'active', 'Jefe de Terreno'),
+            ).fetchone()
+            if not worker:
+                raise ValueError('Selecciona una cuenta activa de Jefe de Terreno.')
+            account = worker['account']
+            if assigned:
+                existing = self.db.execute(
+                    'SELECT 1 FROM project_assignments WHERE project_id=? AND account=?', (pid, account),
+                ).fetchone()
+                if not existing:
+                    self.db.execute('INSERT INTO project_assignments(project_id,account) VALUES(?,?)',
+                                    (pid, account))
+            else:
+                self.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?',
+                                (pid, account))
+            self.event('gestionar asignación de proyecto', detail=f'{pid}: {worker_id}: {assigned}')
+        return True
+
+    def budgets(self):
+        self.guard_commercial()
         return self.rows('SELECT * FROM budgets ORDER BY id DESC')
 
     def budget_summaries(self):
@@ -482,14 +521,17 @@ class Store(AcademicFeatures, Workers):
         return budgets
 
     def budget(self, bid):
-        self.guard()
+        self.guard_commercial()
         row=self.db.execute('SELECT * FROM budgets WHERE id=?',(bid,)).fetchone()
         if not row:
             raise ValueError('Presupuesto no encontrado.')
         return dict(row)
 
     def lines(self, bid):
-        self.guard()
+        self.guard_commercial()
+        return self._budget_lines(bid)
+
+    def _budget_lines(self, bid):
         lines=self.rows('SELECT l.*,t.subtotal AS frozen_subtotal FROM budget_lines l LEFT JOIN issued_totals t ON t.line_id=l.id WHERE budget_id=? ORDER BY l.id',(bid,))
         for line in lines:
             frozen=line.pop('frozen_subtotal')
@@ -504,7 +546,7 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Un presupuesto emitido es de solo lectura.')
 
     def save_budget(self, code, date, project, client='', bid=None, client_id=None):
-        self.guard()
+        self.guard_commercial()
         project=required(project,'Trabajo / proyecto')
         date=iso_date(date)
         if not isinstance(client,str) or len(client)>180:
@@ -606,7 +648,12 @@ class Store(AcademicFeatures, Workers):
 
     def projects(self):
         self.guard()
-        rows=self.rows('''SELECT p.*,b.code,b.project,b.client FROM projects p JOIN budgets b ON b.id=p.budget_id ORDER BY p.id DESC''')
+        query = 'SELECT p.*,b.code,b.project,b.client FROM projects p JOIN budgets b ON b.id=p.budget_id'
+        args = ()
+        if self.role() == 'Jefe de Terreno':
+            query += ' JOIN project_assignments a ON a.project_id=p.id WHERE a.account=?'
+            args = (self.actor,)
+        rows = self.rows(query + ' ORDER BY p.id DESC', args)
         for row in rows:row['project_code']=f"OBR-{row['id']:06d}"
         return rows
 
@@ -620,7 +667,7 @@ class Store(AcademicFeatures, Workers):
             self.event('registrar envío a cliente',detail=bid)
 
     def advance_project(self,pid,new_state):
-        self.guard()
+        self.guard_commercial()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             row=self.db.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
@@ -632,6 +679,10 @@ class Store(AcademicFeatures, Workers):
 
     def cost_project(self,pid,write=False):
         self.guard()
+        if self.role() == 'Jefe de Terreno' and not self.db.execute(
+            'SELECT 1 FROM project_assignments WHERE project_id=? AND account=?', (pid, self.actor),
+        ).fetchone():
+            raise PermissionError('Proyecto no disponible para esta cuenta.')
         row=self.db.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
         if not row:raise ValueError('Proyecto no encontrado.')
         if write and row['state']==PROJECT_STATES[-1]:raise ValueError('El proyecto finalizado es de solo lectura.')
@@ -641,7 +692,7 @@ class Store(AcademicFeatures, Workers):
         project=self.cost_project(pid)
         planned={category:Decimal(0) for category in CATEGORIES}
         # Use the issued APU snapshots, never current master prices.
-        for line in self.lines(project['budget_id']):
+        for line in self._budget_lines(project['budget_id']):
             for component in json.loads(line['breakdown']):
                 category = component['category']
                 planned[category] = decimal_sum((planned[category], decimal_product(component['partial'], line['quantity'])))

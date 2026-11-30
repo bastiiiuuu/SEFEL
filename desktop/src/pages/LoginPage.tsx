@@ -25,6 +25,7 @@ export function LoginPage() {
   const { login, isLoading } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [secondFactor, setSecondFactor] = useState('');
   const [registering, setRegistering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<{ message: string; type?: string } | null>(null);
@@ -156,7 +157,7 @@ export function LoginPage() {
     }
 
     try {
-      await login(username.trim(), password);
+      await login(username.trim(), password, secondFactor.trim());
       void navigate('/dashboard');
     } catch (err) {
       if (err instanceof api.APIError) {
@@ -375,6 +376,18 @@ export function LoginPage() {
                   Bloq Num {numLock ? 'activado' : 'desactivado'}
                 </p>
               )}
+              <details open={secondFactor !== '' || undefined} className="text-sm">
+                <summary>Segundo factor para cuentas administrativas</summary>
+                <input
+                  className="mt-2 block w-full rounded p-2 text-slate-900 dark:text-slate-100"
+                  aria-label="Código de autenticación o recuperación"
+                  autoComplete="one-time-code"
+                  maxLength={32}
+                  type="password"
+                  value={secondFactor}
+                  onChange={(event) => setSecondFactor(event.target.value)}
+                />
+              </details>
               {/* Submit Button */}
               <div className="pt-2">
                 <button
@@ -400,7 +413,7 @@ export function LoginPage() {
               className="mt-2 text-sm underline"
               onClick={() => setRegistering(true)}
             >
-              Registrarse con invitación
+              Solicitar acceso
             </button>
           )}
 
