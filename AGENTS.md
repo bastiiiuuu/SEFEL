@@ -466,18 +466,10 @@ Después de desplegar:
 
 Si se detecta un fallo crítico, detener el despliegue y aplicar el procedimiento de recuperación.
 
-## 17. Coordinación obligatoria
+## 17. Desarrollo individual
 
-Ningún desarrollador ni agente debe asumir el control completo del proyecto.
-
-Cada uno debe trabajar exclusivamente dentro del área asignada.
-
-Si necesita una modificación en el área del otro, deberá documentar la dependencia y solicitar coordinación.
-
-No sobrescribir ni revertir modificaciones ajenas para resolver rápidamente un problema.
-
-La prioridad es conservar la integridad del trabajo de ambos desarrolladores, garantizar el cumplimiento académico y mantener la estabilidad de producción.
+El propietario es el único desarrollador y administrador de este repositorio. Las divisiones de frontend, backend y despliegue describen áreas técnicas y pueden atenderse en una misma rama o PR según el alcance. Cualquier instrucción anterior que requiera otro desarrollador, una solicitud entre personas o revisión externa queda sustituida por esta regla. Los PR y las comprobaciones automatizadas siguen siendo obligatorios.
 
 ## Especificación vigente
 
-Consultar ESPECIFICACION-MAESTRA.md para el alcance, las decisiones aprobadas y los criterios de aceptación. Las instrucciones anteriores se conservan donde sean compatibles. La coordinación entre A y B permite trabajar sobre frontend y backend conservando responsabilidades y trazabilidad.
+Consultar ESPECIFICACION-MAESTRA.md para el alcance y los criterios de aceptación. Las referencias a A y B en documentos anteriores son históricas y no crean dependencias operativas.

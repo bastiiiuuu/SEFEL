@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - develop/frontend
+      - 'develop/**'
   pull_request:
     branches:
       - main
