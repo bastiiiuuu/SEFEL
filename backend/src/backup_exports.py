@@ -7,7 +7,7 @@ def sanitize_business_backup(path):
     try:
         db.execute('PRAGMA secure_delete=ON')
         with db:
-            for table in ('worker_enrollment', 'installation_owner', 'users'):
+            for table in ('project_assignments', 'worker_enrollment', 'installation_owner', 'users'):
                 if db.execute('SELECT 1 FROM sqlite_master WHERE type=? AND name=?', ('table', table)).fetchone():
                     db.execute('DELETE FROM '+table)
             db.execute('DELETE FROM audit')

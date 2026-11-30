@@ -36,6 +36,9 @@ function HomeRoute() {
   if (user?.role === 'Administrador') {
     return <Navigate to="/admin" replace />;
   }
+  if (user?.role === 'Jefe de Terreno') {
+    return <Navigate to="/projects" replace />;
+  }
   return <DashboardPage />;
 }
 
@@ -51,6 +54,14 @@ function CatalogRoute({ children }: { children: React.ReactNode }) {
   const { permissions } = useAuth();
   if (!permissions.business) {
     return <Navigate to="/dashboard" replace />;
+  }
+  return <>{children}</>;
+}
+
+function CommercialRoute({ children }: { children: React.ReactNode }) {
+  const { user, permissions } = useAuth();
+  if (!permissions.business || user?.role === 'Jefe de Terreno') {
+    return <Navigate to="/" replace />;
   }
   return <>{children}</>;
 }
@@ -92,10 +103,24 @@ function App() {
             </CatalogRoute>
           }
         />
-        <Route path="/budgets" element={<BudgetsPage />} />
+        <Route
+          path="/budgets"
+          element={
+            <CommercialRoute>
+              <BudgetsPage />
+            </CommercialRoute>
+          }
+        />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
+        <Route
+          path="/reports"
+          element={
+            <CommercialRoute>
+              <ReportsPage />
+            </CommercialRoute>
+          }
+        />
         <Route path="/admin" element={<AdminRoute />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>

@@ -21,9 +21,10 @@ class RoleTests(unittest.TestCase):
         self.assertTrue(self.s.breakdown(iid))
         for action in [lambda:self.s.set_component(iid,rid,'1'),lambda:self.s.remove_component(iid,rid),lambda:self.s.save_resource('X','X','Material','un','1'),lambda:self.s.save_contact('Cliente','X','Cliente'),self.s.security_events,self.s.accounts]:
             with self.assertRaises(PermissionError):action()
-    def test_terrain_can_prepare_budget(self):
-        self.s.actor='terreno';bid=self.s.save_budget('T-01','2026-11-23','Trabajo','Cliente DEMO');self.s.add_line(bid,self.s.items()[0]['id'],'2')
-        self.assertEqual(self.s.total(bid),44000);self.s.issue(bid)
+    def test_terrain_cannot_prepare_commercial_budget(self):
+        self.s.actor = 'terreno'
+        with self.assertRaises(PermissionError):
+            self.s.save_budget('T-01', '2026-11-23', 'Trabajo', 'Cliente')
     def test_owner_no_security_logs(self):
         self.s.actor='gerencia';self.s.save_resource('X','Nombre','Material','un','10')
         with self.assertRaises(PermissionError):self.s.security_events()

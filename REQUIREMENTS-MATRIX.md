@@ -285,7 +285,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 01 | Solicitudes de registro | Implementación inicial verificada en prueba local, pendiente de homologación | 467 |
 | 02 | Recuperación de contraseña | Pendiente de cotejo | 511 |
 | 03 | Roles | Pendiente de cotejo | 519 |
-| 04 | Proyectos asignados | Pendiente de cotejo | 539 |
+| 04 | Proyectos asignados | API verificada en SQLite y MariaDB aisladas. Pendientes homologación, reportes operativos y asignación en VPS. | 539 |
 | 05 | Auditoría | Pendiente de cotejo | 571 |
 | 06 | Catálogo inicial | Pendiente de cotejo | 595 |
 | 07 | Historial de precios | Pendiente de cotejo | 601 |
@@ -307,7 +307,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 23 | Emisión | Pendiente de cotejo | 839 |
 | 24 | Conversión en proyecto | Pendiente de cotejo | 845 |
 | 25 | Eliminación | Pendiente de cotejo | 855 |
-| 26 | Asignación de proyectos | Pendiente de cotejo | 865 |
+| 26 | Asignación de proyectos | API del propietario y migración 002 verificadas en aislamiento. Interfaz pendiente. | 865 |
 | 27 | Estados de proyectos | Pendiente de cotejo | 871 |
 | 28 | Gastos | Pendiente de cotejo | 885 |
 | 29 | Comprobantes | Pendiente de cotejo | 895 |
@@ -348,7 +348,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 64 | GitHub Releases | Pendiente de cotejo | 1397 |
 | 65 | Diagnóstico | Pendiente de cotejo | 1407 |
 | 66 | Desinstalación | Pendiente de cotejo | 1423 |
-| 67 | Autenticación de dos factores | Pendiente de cotejo | 1433 |
+| 67 | Autenticación de dos factores | Validación local del segundo factor, recuperación y sesiones. Inscripción VPS pendiente. | 1433 |
 | 68 | Inactividad | Pendiente de cotejo | 1453 |
 | 69 | Sesiones simultáneas | Pendiente de cotejo | 1461 |
 | 70 | Administración de sesiones | Pendiente de cotejo | 1467 |
