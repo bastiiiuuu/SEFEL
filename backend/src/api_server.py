@@ -64,7 +64,7 @@ class Call(BaseModel):
 class WorkerRegistration(BaseModel):
     model_config = ConfigDict(extra='forbid')
     rut: str = Field(max_length=15)
-    invitation: str = Field(min_length=32, max_length=80)
+    invitation: str | None = Field(default=None, min_length=32, max_length=80)
     first_name: str = Field(max_length=100)
     last_name: str = Field(max_length=100)
     email: str = Field(max_length=180)

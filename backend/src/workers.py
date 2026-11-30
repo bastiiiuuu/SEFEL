@@ -118,7 +118,7 @@ class Workers:
         return {'invitation': invitation, 'expires': expires}
 
     def submit_worker(self, rut_value, invitation, first_name, last_name, email, password):
-        from core import required
+        from core import now, required
 
         rut = normalize_rut(rut_value)
         first_name = required(first_name, 'Nombres', 100)
@@ -127,9 +127,29 @@ class Workers:
         if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
             raise ValueError('Ingresa un correo válido.')
         salt, digest, iterations = password_material(password)
-        supplied = hashlib.sha256(invitation.encode()).digest()
+        supplied = hashlib.sha256(invitation.encode()).digest() if invitation is not None else None
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
+            if supplied is None:
+                previous = self.db.execute(
+                    'SELECT id,state FROM worker_enrollment WHERE rut=?', (rut,),
+                ).fetchone()
+                values = ('pending', first_name, last_name, email, salt, digest, iterations)
+                if previous is None:
+                    self.db.execute(
+                        'INSERT INTO worker_enrollment(state,first_name,last_name,email,password_salt,'
+                        'password_digest,iterations,rut,expires,authorized_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                        (*values, rut, 0, '', now()),
+                    )
+                    self.event('solicitud abierta de trabajador recibida', account='sin sesión')
+                elif previous['state'] in ('authorized', 'revoked'):
+                    self.db.execute(
+                        'UPDATE worker_enrollment SET state=?,first_name=?,last_name=?,email=?,password_salt=?,'
+                        'password_digest=?,iterations=?,invite_hash=NULL,expires=0,authorized_by=?,created_at=? WHERE id=?',
+                        (*values, '', now(), previous['id']),
+                    )
+                    self.event('solicitud abierta de trabajador recibida', account='sin sesión')
+                return {'message': 'La solicitud fue recibida. El acceso requiere aprobación de Administración.'}
             row = self.db.execute(
                 'SELECT id,invite_hash,expires FROM worker_enrollment WHERE rut=? AND state=?',
                 (rut, 'authorized'),
