@@ -1,6 +1,7 @@
 name: Frontend CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -59,6 +60,7 @@ jobs:
         run: npm test
 
   playwright-regression:
+  workflow_dispatch:
     name: Visual & UX Regression Audit
     runs-on: windows-latest
     steps:
@@ -99,6 +101,7 @@ jobs:
         run: cargo test
 
   build-verification:
+  workflow_dispatch:
     name: Production & Staging Build Verification
     runs-on: windows-latest
     needs: [typecheck-and-lint, unit-and-component-tests]
