@@ -43,6 +43,21 @@ class WorkerTests(unittest.TestCase):
     def login(self, name, password):
         return self.client.post('/v1/login', json={'name': name, 'password': password})
 
+    def test_private_initialization_binds_owner_identity(self):
+        path = Path(self.tmp.name) / 'fresh-installation.sqlite3'
+        store = Store(path)
+        try:
+            store.initialize_owner('propietario', 'clave-ficticia-propietario',
+                                   rut_value='12.345.678-5', full_name='Propietario de prueba')
+            store.login('123456785', 'clave-ficticia-propietario')
+            self.assertEqual(store.role(), 'Administrador principal')
+            self.assertEqual(len(store.accounts()), 1)
+            self.assertEqual(store.worker_records(), [])
+            with self.assertRaises(ValueError):
+                store.authorize_worker('12345678-5')
+        finally:
+            store.close()
+
     def rpc(self, token, method, *args, write=False):
         headers = {'Authorization': 'Bearer ' + token}
         if write:

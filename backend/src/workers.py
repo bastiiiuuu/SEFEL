@@ -62,12 +62,14 @@ class Workers:
     def is_installation_owner(self, name):
         return bool(self.db.execute('SELECT 1 FROM installation_owner WHERE account=?', (name,)).fetchone())
 
-    def initialize_owner(self, name, password):
+    def initialize_owner(self, name, password, *, rut_value=None, full_name=None):
         from core import required
 
         name = required(name, 'Usuario', 60).casefold()
         if not re.fullmatch(r'[a-z][a-z0-9._-]{2,59}', name):
             raise ValueError('Usa un nombre de usuario válido para el propietario.')
+        owner_rut = normalize_rut(rut_value) if rut_value is not None else None
+        owner_name = required(full_name, 'Nombre', 100) if owner_rut is not None else None
         salt, digest, iterations = password_material(password)
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
@@ -78,6 +80,14 @@ class Workers:
                 (name, salt, digest, iterations, 'Administrador'),
             )
             self.db.execute('INSERT INTO installation_owner(id,account) VALUES(1,?)', (name,))
+            if owner_rut is not None:
+                from core import now
+
+                self.db.execute(
+                    'INSERT INTO worker_enrollment(rut,state,expires,first_name,account,authorized_by,created_at) '
+                    'VALUES(?,?,?,?,?,?,?)',
+                    (owner_rut, 'active', 0, owner_name, name, name, now()),
+                )
             self.event('inicializar propietario', account=name)
 
     def authorize_worker(self, rut_value):
@@ -138,7 +148,8 @@ class Workers:
         self.guard('security')
         rows = [dict(row) for row in self.db.execute(
             'SELECT w.id,w.rut,w.state,w.first_name,w.last_name,w.email,w.expires,w.account,'
-            'w.created_at,u.role FROM worker_enrollment w LEFT JOIN users u ON u.name=w.account ORDER BY w.id DESC'
+            'w.created_at,u.role FROM worker_enrollment w LEFT JOIN users u ON u.name=w.account '
+            'WHERE NOT EXISTS (SELECT 1 FROM installation_owner o WHERE o.account=w.account) ORDER BY w.id DESC'
         ).fetchall()]
         now = time.time()
         for row in rows:

@@ -27,6 +27,8 @@ def main():
     if args.runtime_config.exists() or args.report.exists():
         parser.error('Selecciona archivos de salida nuevos.')
     username = input('Usuario propietario: ')
+    full_name = input('Nombre completo del propietario: ')
+    rut = input('RUT del propietario: ')
     password = getpass.getpass('Contraseña nueva: ')
     if password != getpass.getpass('Confirma la contraseña: '):
         parser.error('Las contraseñas no coinciden.')
@@ -35,7 +37,7 @@ def main():
         db = Path(folder) / 'new.sqlite3'
         store = Store(db)
         try:
-            store.initialize_owner(username, password)
+            store.initialize_owner(username, password, rut_value=rut, full_name=full_name)
         finally:
             store.close()
         provision(db, config, args.database, args.runtime_config, args.report)

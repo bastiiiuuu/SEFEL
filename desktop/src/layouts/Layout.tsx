@@ -221,7 +221,7 @@ export function Layout() {
         </main>
         <footer className="codex-footer">
           <span>SEFEL · Ingeniería y construcción</span>
-          <span>Codex UI · Entorno de comparación</span>
+          <span>SEFEL 2.0</span>
         </footer>
       </div>
     </div>

@@ -599,7 +599,7 @@ export function SettingsPage() {
 
                 <div className="rounded-xl border border-gray-200 bg-white/60 p-3 dark:border-white/8 dark:bg-white/5">
                   <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">Entorno y Base de Datos</span>
-                  <span className="mt-1 block font-bold text-gray-900 dark:text-white">MariaDB 11.4 Centralizada (VPS sefel.example.invalid)</span>
+                  <span className="mt-1 block font-bold text-gray-900 dark:text-white">Servicio central SEFEL</span>
                 </div>
 
                 <div className="rounded-xl border border-gray-200 bg-white/60 p-3 sm:col-span-2 lg:col-span-3 dark:border-white/8 dark:bg-white/5">
