@@ -1,0 +1,13 @@
+name: Diagnostico CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  event:
+    name: Verificar evento y SHA
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          test -n "$GITHUB_SHA"
+          printf 'Evento: %s\nSHA: %s\n' "$GITHUB_EVENT_NAME" "$GITHUB_SHA"
