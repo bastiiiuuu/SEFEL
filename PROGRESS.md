@@ -252,3 +252,7 @@ Base local 131d11d y API central RC5 confirmada por HTTPS. La auditoría del cat
 ## Registro abierto · 2026-11-30
 
 El cliente omite la invitación y muestra la solicitud pendiente. La API acepta solicitudes abiertas sin cambiar el esquema. Una solicitud duplicada conserva las credenciales originales y el RUT no permite iniciar sesión hasta la aprobación. La prueba local de este flujo pasó. Pendiente de homologación y despliegue.
+
+## Asignaciones de proyectos · 2026-11-30
+
+La API limita a Jefe de Terreno a proyectos asignados, gastos, compromisos y saldos asociados. La revocación se comprueba con la misma sesión mediante pruebas HTTP aisladas en SQLite y MariaDB. La edición, emisión, exportación comercial y los PDF comerciales quedan reservados a perfiles comerciales. Se agregó la migración 002 y se mantienen sin aplicar los cambios en la VPS.

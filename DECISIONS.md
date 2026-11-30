@@ -428,3 +428,7 @@ Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta
 ## Especificación maestra · 2026-11-30
 
 ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustituye decisiones anteriores incompatibles. La visibilidad pública, el registro sin invitación con aprobación y las restricciones por proyecto se registran como objetivos de aceptación hasta que se compruebe su aplicación.
+
+## Autorización de proyectos asignados · 2026-11-30
+
+Se comprueba la asignación vigente en el servidor al listar y al operar por identificador. Solo el propietario asigna o retira proyectos. Los datos de identidad de las asignaciones se excluyen de la exportación comercial.

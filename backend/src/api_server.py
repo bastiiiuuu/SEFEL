@@ -35,8 +35,8 @@ ALLOWED = ALLOWED | {'active_project_financials'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
-ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner'}
-WRITES = WRITES | {'authorize_worker', 'review_worker'}
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment'}
+WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment'}
 BODY_LIMIT=65_536
 
 
@@ -320,8 +320,9 @@ def main():
         try:
             checked.has_installation_owner()
             checked.worker_epoch('')
+            checked.db.execute('SELECT project_id, account FROM project_assignments LIMIT 0')
         except Exception:
-            raise SystemExit('MariaDB requiere la extensión de identidad 001_worker_identity antes de iniciar.') from None
+            raise SystemExit('MariaDB requiere las migraciones de identidad y asignaciones antes de iniciar.') from None
         finally:
             checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')

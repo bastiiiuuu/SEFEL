@@ -51,7 +51,7 @@ class WorkerTests(unittest.TestCase):
             **fields, 'password': 'otra-clave-ficticia',
         }).status_code, 202)
         self.assertEqual(self.login(fields['rut'], fields['password']).status_code, 401)
-        store = Store(self.path)
+        store = self.factory()
         try:
             store.actor = 'propietario'
             records = store.worker_records()
@@ -62,6 +62,72 @@ class WorkerTests(unittest.TestCase):
             store.close()
         self.assertEqual(self.login(fields['rut'], 'otra-clave-ficticia').status_code, 401)
         self.assertEqual(self.login(fields['rut'], fields['password']).status_code, 200)
+
+    def test_project_assignment_filters_terrain_requests_and_revokes_immediately(self):
+        from documents import build_pdf
+
+        rut = '12.345.678-5'
+        password = 'credencial-ficticia-terreno'
+        store = self.factory()
+        try:
+            store.submit_worker(rut, None, 'Persona', 'Ejemplo', 'obra@example.test', password)
+            store.actor = 'propietario'
+            worker_id = store.worker_records()[0]['id']
+            store.review_worker(worker_id, 'approve', 'Jefe de Terreno')
+            resource = store.save_resource(None, 'Hormigón', 'Material', 'm³', '100')
+            item = store.save_item(None, 'Radier', 'Solera de hormigón', 'm²')
+            store.set_component(item, resource, '0.1')
+            client = store.save_contact('Cliente', None, 'Construcciones del Valle')
+            for name in ('Centro comunitario', 'Edificio municipal'):
+                bid = store.save_budget(None, '2026-11-30', name, client_id=client)
+                store.add_line(bid, item, '10')
+                store.issue(bid)
+                store.document_bytes(bid, build_pdf(store.customer_document(bid)))
+                store.mark_sent(bid)
+            store.advance_project(1, 'Proyecto Aprobado')
+            store.add_commitment(1, 'Material', 'Abastecimiento', '20')
+        finally:
+            store.close()
+
+        def assign(assigned):
+            owner_headers = {'Authorization': 'Bearer ' + self.owner}
+            latest = self.client.post('/v1/call', headers=owner_headers, json={'method': 'projects'})
+            owner_headers['If-Match'] = latest.headers['X-SEFEL-Revision']
+            response = self.client.post(
+                '/v1/call', headers=owner_headers,
+                json={'method': 'set_project_assignment', 'args': [1, worker_id, assigned]},
+            )
+            self.assertEqual(response.status_code, 200)
+
+        assign(True)
+        token = self.login(rut, password).json()['token']
+        headers = {'Authorization': 'Bearer ' + token}
+
+        def call(method, args=()):
+            result = self.client.post('/v1/call', headers=headers,
+                                      json={'method': method, 'args': list(args)})
+            if 'X-SEFEL-Revision' in result.headers:
+                headers['If-Match'] = result.headers['X-SEFEL-Revision']
+            return result
+
+        self.assertEqual([row['id'] for row in call('projects').json()], [1])
+        for method in ('cost_summary', 'expenses', 'commitments'):
+            self.assertEqual(call(method, [1]).status_code, 200, method)
+            self.assertEqual(call(method, [2]).status_code, 403, method)
+            self.assertEqual(call(method, [999]).status_code, 403, method)
+        self.assertEqual(call('active_project_financials').json()['active_projects'], 1)
+        expense = ['Material', '2026-11-30', 'Compra de insumos', '5']
+        self.assertEqual(call('add_expense', [2, *expense]).status_code, 403)
+        self.assertEqual(call('add_expense', [1, *expense]).status_code, 200)
+        self.assertEqual(call('set_project_assignment', [2, worker_id, True]).status_code, 403)
+        for method, args in [('budgets', []), ('budget', [1]), ('lines', [2]),
+                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2])]:
+            self.assertEqual(call(method, args).status_code, 403, method)
+
+        assign(False)
+
+        self.assertEqual(call('projects').json(), [])
+        self.assertEqual(call('cost_summary', [1]).status_code, 403)
 
     def test_private_initialization_binds_owner_identity(self):
         path = Path(self.tmp.name) / 'fresh-installation.sqlite3'
