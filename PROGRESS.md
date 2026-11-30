@@ -260,3 +260,7 @@ La API limita a Jefe de Terreno a proyectos asignados, gastos, compromisos y sal
 ## Segundo factor administrativo · 2026-11-30
 
 Implementación para la API y acceso de escritorio. Se probó el vector TOTP, el rechazo de sesiones sin segundo factor, los códigos de recuperación de un solo uso y el límite por cuenta. Inscripción mediante consola privada. Pendiente la inscripción en la VPS y la homologación detrás de HTTPS.
+
+## Cierre comercial · 2026-11-30
+
+Se retiraron los controles de invitaciones de Administración. El listado permite buscar por nombre, RUT y correo, filtrar estados y perfiles y confirmar cambios de acceso. La aprobación exige seleccionar un perfil. Se prepara la verificación de la instancia comercial antes de migraciones.

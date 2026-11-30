@@ -333,7 +333,11 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
 }
 
-export async function login(credentials: { name: string; password: string; second_factor?: string }) {
+export async function login(credentials: {
+  name: string;
+  password: string;
+  second_factor?: string;
+}) {
   const { data } = await request<{ token: string; account: string; expires_in: number }>('/login', {
     method: 'POST',
     body: JSON.stringify(credentials),
@@ -871,6 +875,7 @@ export interface WorkerRecord {
   email: string | null;
   expires: number;
   invitation_active: boolean;
+  created_at?: string;
   account: string | null;
   role: WorkerProfile | null;
 }
@@ -889,9 +894,6 @@ export async function registerWorker(fields: {
 }
 export async function getWorkerRecords() {
   return (await call<WorkerRecord[]>('worker_records', [])).data;
-}
-export async function authorizeWorker(rut: string) {
-  return (await call<{ invitation: string; expires: number }>('authorize_worker', [rut])).data;
 }
 export async function reviewWorker(id: number, action: WorkerAction, role?: WorkerProfile) {
   return (await call('review_worker', role ? [id, action, role] : [id, action])).data;
