@@ -99,3 +99,7 @@ Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignacione
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
+
+## Validación visual de Administración · 2026-11-30
+
+Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.

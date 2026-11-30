@@ -56,7 +56,7 @@ export function AdminPage() {
     queryFn: hasInstallationOwner,
     retry: false,
   });
-  const [activeTab, setActiveTab] = useState<'users' | 'events' | 'ips'>('users');
+  const [activeTab, setActiveTab] = useState<'workers' | 'users' | 'events' | 'ips'>('workers');
   const [search, setSearch] = useState('');
   const [eventCategoryFilter, setEventCategoryFilter] = useState('all');
   const [currentTimestamp] = useState(() => Math.floor(Date.now() / 1000));
@@ -145,9 +145,7 @@ export function AdminPage() {
     }
 
     if (!newUser.password || newUser.password.length < 12 || newUser.password.length > 128) {
-      setFormError(
-        'La contraseña debe tener entre 12 y 128 caracteres.'
-      );
+      setFormError('La contraseña debe tener entre 12 y 128 caracteres.');
       return;
     }
 
@@ -260,20 +258,18 @@ export function AdminPage() {
   }, [events, search, eventCategoryFilter]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-white">
-            Administración del Sistema & Seguridad
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-[var(--cx-ink)]">
+            Administración y seguridad
           </h2>
-          <p className="mt-0.5 text-xs text-gray-400">
+          <p className="mt-0.5 text-sm text-[var(--cx-muted)]">
             Gestión de trabajadores, roles de acceso, bitácora de auditoría y protección de red
           </p>
         </div>
       </div>
-
-      <WorkersPanel />
 
       {(accountError || eventsError || ipError) && (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
@@ -300,52 +296,72 @@ export function AdminPage() {
 
       <GlassCard>
         {/* Navigation Tabs */}
-        <div className="border-b border-white/10 px-6">
-          <nav className="flex gap-6" aria-label="Pestañas de administración">
+        <div className="border-b border-[var(--cx-line)] px-4 sm:px-6">
+          <nav className="flex flex-wrap gap-x-5" aria-label="Pestañas de administración">
             <button
+              type="button"
+              aria-pressed={activeTab === 'workers'}
+              onClick={() => setActiveTab('workers')}
+              className={`flex items-center gap-2 border-b-2 py-4 text-xs font-semibold transition-colors ${
+                activeTab === 'workers'
+                  ? 'border-red-600 text-red-700 dark:text-red-400'
+                  : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
+              }`}
+            >
+              <span>Solicitudes y trabajadores</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeTab === 'users'}
               onClick={() => {
                 setActiveTab('users');
                 setSearch('');
               }}
               className={`flex items-center gap-2 border-b-2 py-4 text-xs font-semibold transition-colors ${
                 activeTab === 'users'
-                  ? 'border-red-500 text-red-400'
-                  : 'border-transparent text-gray-400 hover:text-gray-200'
+                  ? 'border-red-600 text-red-700 dark:text-red-400'
+                  : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
               }`}
             >
               <UserCheck className="h-4 w-4" />
-              <span>Trabajadores & Cuentas ({accounts?.length ?? 0})</span>
+              <span>Cuentas y bloqueos ({accounts?.length ?? 0})</span>
             </button>
             <button
+              type="button"
+              aria-pressed={activeTab === 'events'}
               onClick={() => {
                 setActiveTab('events');
                 setSearch('');
               }}
               className={`flex items-center gap-2 border-b-2 py-4 text-xs font-semibold transition-colors ${
                 activeTab === 'events'
-                  ? 'border-red-500 text-red-400'
-                  : 'border-transparent text-gray-400 hover:text-gray-200'
+                  ? 'border-red-600 text-red-700 dark:text-red-400'
+                  : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
               }`}
             >
               <History className="h-4 w-4" />
-              <span>Bitácora de Auditoría ({events?.length ?? 0})</span>
+              <span>Bitácora de auditoría ({events?.length ?? 0})</span>
             </button>
             <button
+              type="button"
+              aria-pressed={activeTab === 'ips'}
               onClick={() => {
                 setActiveTab('ips');
                 setSearch('');
               }}
               className={`flex items-center gap-2 border-b-2 py-4 text-xs font-semibold transition-colors ${
                 activeTab === 'ips'
-                  ? 'border-red-500 text-red-400'
-                  : 'border-transparent text-gray-400 hover:text-gray-200'
+                  ? 'border-red-600 text-red-700 dark:text-red-400'
+                  : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
               }`}
             >
               <ShieldAlert className="h-4 w-4" />
-              <span>Protección de Red / IPs ({ipBlocks?.length ?? 0})</span>
+              <span>Protección de red ({ipBlocks?.length ?? 0})</span>
             </button>
           </nav>
         </div>
+
+        {activeTab === 'workers' && <WorkersPanel />}
 
         {/* Tab 1: Cuentas */}
         {activeTab === 'users' && (
