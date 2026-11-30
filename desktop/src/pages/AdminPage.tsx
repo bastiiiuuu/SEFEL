@@ -146,7 +146,7 @@ export function AdminPage() {
 
     if (!newUser.password || newUser.password.length < 12 || newUser.password.length > 128) {
       setFormError(
-        'La contraseña debe tener entre 12 y 128 caracteres (requisito de seguridad RC5).'
+        'La contraseña debe tener entre 12 y 128 caracteres.'
       );
       return;
     }
@@ -268,7 +268,7 @@ export function AdminPage() {
             Administración del Sistema & Seguridad
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
-            Gestión de trabajadores, roles de acceso RC5, bitácora de auditoría y protección de red
+            Gestión de trabajadores, roles de acceso, bitácora de auditoría y protección de red
           </p>
         </div>
       </div>
@@ -375,7 +375,7 @@ export function AdminPage() {
                 <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
                   <tr>
                     <th className="px-4 py-3">Usuario</th>
-                    <th className="px-4 py-3">Perfil / Rol RC5</th>
+                    <th className="px-4 py-3">Perfil</th>
                     <th className="px-4 py-3 text-center">Intentos Fallidos</th>
                     <th className="px-4 py-3">Estado de Cuenta</th>
                     <th className="px-4 py-3 text-center">Acciones</th>
@@ -723,7 +723,7 @@ export function AdminPage() {
 
               <div>
                 <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
-                  Rol del Sistema (Permisos RC5) *
+                  Perfil del sistema *
                 </span>
                 <GlassSelect
                   options={roleOptions}
