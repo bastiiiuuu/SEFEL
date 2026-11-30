@@ -248,3 +248,7 @@ Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md par
 ## Línea base de consolidación · 2026-11-30
 
 Base local 131d11d y API central RC5 confirmada por HTTPS. La auditoría del catálogo identificó 27 recursos y 10 partidas con sus APU. La corrección está preparada y su aplicación en producción sigue pendiente de evidencia.
+
+## Registro abierto · 2026-11-30
+
+El cliente omite la invitación y muestra la solicitud pendiente. La API acepta solicitudes abiertas sin cambiar el esquema. Una solicitud duplicada conserva las credenciales originales y el RUT no permite iniciar sesión hasta la aprobación. La prueba local de este flujo pasó. Pendiente de homologación y despliegue.

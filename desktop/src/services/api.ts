@@ -876,7 +876,6 @@ export interface WorkerRecord {
 }
 export async function registerWorker(fields: {
   rut: string;
-  invitation: string;
   first_name: string;
   last_name: string;
   email: string;

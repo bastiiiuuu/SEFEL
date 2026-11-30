@@ -282,7 +282,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 
 | Requisito | Decisión | Estado | Línea |
 |---|---|---|---:|
-| 01 | Solicitudes de registro | Pendiente de cotejo | 467 |
+| 01 | Solicitudes de registro | Implementación inicial verificada en prueba local, pendiente de homologación | 467 |
 | 02 | Recuperación de contraseña | Pendiente de cotejo | 511 |
 | 03 | Roles | Pendiente de cotejo | 519 |
 | 04 | Proyectos asignados | Pendiente de cotejo | 539 |

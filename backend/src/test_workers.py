@@ -43,6 +43,26 @@ class WorkerTests(unittest.TestCase):
     def login(self, name, password):
         return self.client.post('/v1/login', json={'name': name, 'password': password})
 
+    def test_open_registration_requires_approval_and_preserves_pending_credentials(self):
+        fields = dict(rut='12.345.678-5', first_name='Trabajadora', last_name='Ejemplo',
+                      email='trabajadora@example.test', password='clave-ficticia-trabajadora')
+        self.assertEqual(self.client.post('/v1/register', json=fields).status_code, 202)
+        self.assertEqual(self.client.post('/v1/register', json={
+            **fields, 'password': 'otra-clave-ficticia',
+        }).status_code, 202)
+        self.assertEqual(self.login(fields['rut'], fields['password']).status_code, 401)
+        store = Store(self.path)
+        try:
+            store.actor = 'propietario'
+            records = store.worker_records()
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]['state'], 'pending')
+            store.review_worker(records[0]['id'], 'approve', 'Jefe de Terreno')
+        finally:
+            store.close()
+        self.assertEqual(self.login(fields['rut'], 'otra-clave-ficticia').status_code, 401)
+        self.assertEqual(self.login(fields['rut'], fields['password']).status_code, 200)
+
     def test_private_initialization_binds_owner_identity(self):
         path = Path(self.tmp.name) / 'fresh-installation.sqlite3'
         store = Store(path)

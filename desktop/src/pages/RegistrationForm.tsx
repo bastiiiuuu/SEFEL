@@ -40,7 +40,6 @@ export function RegistrationForm({
       const result = await registerWorker({
         rut,
         password,
-        invitation: read('invitation').trim(),
         first_name: read('first_name'),
         last_name: read('last_name'),
         email: read('email'),
@@ -58,9 +57,12 @@ export function RegistrationForm({
   return (
     <form className="space-y-3 text-sm" onSubmit={(event) => void submit(event)}>
       <h2 className="text-lg font-semibold">Registro de trabajador</h2>
-      <p>Usa la invitación que te entregó Administración.</p>
+      <p>Envía tus datos para que Administración revise tu solicitud.</p>
       {message ? (
-        <p role="status">{message}</p>
+        <section role="status" className="space-y-1 rounded-lg border p-4">
+          <h3 className="font-semibold">Solicitud pendiente de revisión</h3>
+          <p>{message}</p>
+        </section>
       ) : (
         <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
           <label>
@@ -96,17 +98,6 @@ export function RegistrationForm({
               required
               maxLength={180}
               autoComplete="email"
-            />
-          </label>
-          <label className="col-span-2">
-            Invitación
-            <input
-              className="block w-full rounded p-2"
-              name="invitation"
-              required
-              minLength={32}
-              maxLength={80}
-              autoComplete="off"
             />
           </label>
           <label>
