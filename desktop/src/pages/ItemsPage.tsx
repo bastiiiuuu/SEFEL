@@ -225,7 +225,7 @@ export function ItemsPage() {
       <GlassCard className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <thead className="border-b border-gray-200 bg-gray-50/80 text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:border-white/10 dark:bg-slate-950/80 dark:text-gray-400">
               <tr>
                 <th className="px-4 py-3">Código</th>
                 <th className="px-4 py-3">Nombre de la Partida</th>
@@ -236,7 +236,7 @@ export function ItemsPage() {
                 <th className="px-4 py-3 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-gray-200/70 dark:divide-white/5">
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-400">
@@ -262,7 +262,7 @@ export function ItemsPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{item.unit}</td>
                     <td className="px-4 py-3 text-center">
-                      <span className="rounded-full border border-red-500/20 bg-red-600/15 px-2 py-0.5 font-mono text-[10px] text-red-400">
+                      <span className="rounded-full border border-red-500/20 bg-red-600/15 px-2 py-0.5 font-mono text-[10px] text-red-700 dark:text-red-400">
                         {item.apu_count ?? 0} APU
                       </span>
                     </td>
@@ -284,7 +284,7 @@ export function ItemsPage() {
                             setSelectedItemForApu(item);
                             setLinkError('');
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-gray-200/80 bg-white/70 px-2.5 py-1 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white"
                           title="Ver y vincular APU"
                         >
                           <LinkIcon className="h-3.5 w-3.5 text-red-400" />
@@ -559,10 +559,10 @@ export function ItemsPage() {
             </form>
 
             {/* Linked APUs Table */}
-            <div className="mt-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/40">
+            <div className="mt-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-gray-200/80 bg-gray-50/50 dark:border-white/10 dark:bg-slate-900/40">
               <div className="flex-1 overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  <thead className="sticky top-0 border-b border-gray-200 bg-gray-50/80 text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:border-white/10 dark:bg-slate-950/80 dark:text-gray-400">
                     <tr>
                       <th className="px-3 py-2.5">Código APU</th>
                       <th className="px-3 py-2.5">Nombre APU</th>
@@ -571,7 +571,7 @@ export function ItemsPage() {
                       <th className="px-3 py-2.5 text-center">Acción</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-gray-200/70 dark:divide-white/5">
                     {loadingLinkedApus ? (
                       <tr>
                         <td colSpan={5} className="p-8 text-center text-gray-400">
@@ -589,7 +589,7 @@ export function ItemsPage() {
                         const apuInfo = (allApus ?? []).find((a) => a.id === linked.aid);
                         return (
                           <tr key={linked.aid} className="transition-colors hover:bg-white/5">
-                            <td className="px-3 py-2.5 font-mono font-semibold text-red-400">
+                            <td className="px-3 py-2.5 font-mono font-semibold text-red-700 dark:text-red-400">
                               {apuInfo?.code || `APU-${linked.aid}`}
                             </td>
                             <td className="px-3 py-2.5 font-medium text-gray-900 dark:text-gray-200">

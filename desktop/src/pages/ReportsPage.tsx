@@ -18,6 +18,8 @@ import type { Resource, Item, APU, APUComponent, BudgetSummary, BudgetLine } fro
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
+import { catalogCategoryColor } from '../components/charts/catalogColors';
+import { useThemeStore } from '../stores/themeStore';
 
 const reportOptions = [
   {
@@ -113,44 +115,68 @@ export function ReportsPage() {
   }, [apus]);
 
   // Chart options depending on active report
+  const theme = useThemeStore((state) => state.theme);
+  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const chartText = isDark ? '#c1c5cc' : '#48515d';
   const reportChartOption = useMemo<EChartsOption>(() => {
     if (selectedReport === 'resources') {
       const catCount: Record<string, number> = {};
       (resources ?? []).forEach((r) => {
         catCount[r.category] = (catCount[r.category] || 0) + 1;
       });
-      const data = Object.entries(catCount).map(([name, value]) => ({ name, value }));
+      const data = Object.entries(catCount).map(([name, value]) => ({
+        name,
+        value,
+        itemStyle: { color: catalogCategoryColor(name) },
+      }));
+      if (!data.length) return {};
       return {
         tooltip: { trigger: 'item' },
-        legend: { bottom: 0, textStyle: { color: '#9CA3AF' } },
+        legend: { type: 'scroll', bottom: 0, textStyle: { color: chartText } },
         series: [
           {
             type: 'pie',
             radius: ['40%', '70%'],
             center: ['50%', '45%'],
-            itemStyle: { borderRadius: 4, borderColor: '#0B0F19', borderWidth: 2 },
+            itemStyle: { borderRadius: 4 },
+            label: { show: false },
+            labelLine: { show: false },
+            stillShowZeroSum: false,
             data,
           },
         ],
       };
     } else if (selectedReport === 'budget-summary') {
       const topBudgets = [...(budgets ?? [])].slice(0, 6);
+      if (!topBudgets.length) return {};
+      const compactAmount = new Intl.NumberFormat('es-CL', {
+        notation: 'compact',
+        maximumFractionDigits: 2,
+      });
       return {
-        tooltip: { trigger: 'axis' },
+        tooltip: {
+          trigger: 'item',
+          renderMode: 'richText',
+          formatter: (params: unknown) => {
+            const { dataIndex } = params as { dataIndex: number };
+            const budget = topBudgets[dataIndex];
+            return `${budget.code}\n${formatMoney(budget.total)}`;
+          },
+        },
         grid: { left: '3%', right: '4%', bottom: '5%', top: '10%', containLabel: true },
         xAxis: {
           type: 'category',
           data: topBudgets.map((b) => b.code),
-          axisLabel: { color: '#9CA3AF', fontSize: 10 },
+          axisLabel: { color: chartText, fontSize: 10 },
         },
         yAxis: {
           type: 'value',
           axisLabel: {
-            color: '#9CA3AF',
+            color: chartText,
             fontSize: 10,
-            formatter: (v: number) => `$ ${(v / 1000000).toFixed(1)}M`,
+            formatter: (v: number) => `$ ${compactAmount.format(v)}`,
           },
-          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+          splitLine: { lineStyle: { color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(32,36,42,0.12)' } },
         },
         series: [
           {
@@ -177,23 +203,40 @@ export function ReportsPage() {
       const data = apuComponents.map((c) => ({
         name: c.name,
         value: Number(c.partial) || 0,
+        itemStyle: { color: catalogCategoryColor(c.category) },
       }));
+      if (!data.some((item) => item.value !== 0)) return {};
       return {
-        tooltip: { trigger: 'item' },
-        legend: { bottom: 0, textStyle: { color: '#9CA3AF', fontSize: 10 } },
+        tooltip: {
+          trigger: 'item',
+          renderMode: 'richText',
+          formatter: (params: unknown) => {
+            const { dataIndex } = params as { dataIndex: number };
+            const component = apuComponents[dataIndex];
+            return `${component.name}\n${formatUnitCost(component.partial)}`;
+          },
+        },
+        legend: {
+          type: 'scroll',
+          bottom: 0,
+          textStyle: { color: chartText, fontSize: 10, width: 130, overflow: 'truncate' },
+        },
         series: [
           {
             type: 'pie',
             radius: ['40%', '70%'],
             center: ['50%', '45%'],
-            itemStyle: { borderRadius: 4, borderColor: '#0B0F19', borderWidth: 2 },
+            itemStyle: { borderRadius: 4 },
+            label: { show: false },
+            labelLine: { show: false },
+            stillShowZeroSum: false,
             data,
           },
         ],
       };
     }
     return {};
-  }, [selectedReport, resources, budgets, apuComponents]);
+  }, [selectedReport, resources, budgets, apuComponents, chartText, isDark]);
 
   const handleExportCsv = async () => {
     setExportError('');
@@ -410,6 +453,7 @@ export function ReportsPage() {
             />
             <GlassCardContent>
               <GlassChart
+                key={selectedReport}
                 option={reportChartOption}
                 height={300}
                 isEmpty={Object.keys(reportChartOption).length === 0}

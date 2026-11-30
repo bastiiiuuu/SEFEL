@@ -275,3 +275,7 @@ Las cotizaciones nuevas ahora muestran el encabezado, el folio y los datos de em
 ## Integración comercial · 2026-11-30
 
 El diagnóstico 859f1a0 y el escaneo de secretos pasaron por push. Los siete controles del PR #11 pasaron por pull_request sobre 64f85b6. GitHub integró 6a7bc3e en main y se sincronizaron develop/frontend y develop/backend por avance rápido. Se generaron el instalador, el portable y el paquete del servidor con el mismo árbol de código integrado.
+
+## Catálogo y gráficos · 2026-11-30
+
+APU y Reportes comparten colores por categoría. Se retiraron etiquetas superpuestas, se ajustó el contraste de ejes y leyendas y se muestran importes exactos al consultar los gráficos. Recursos conserva el importe en una línea, y Partidas usa encabezados y acciones legibles en ambos temas. Validación automatizada con TypeScript, ESLint y Vitest. La inspección nativa queda pendiente.
