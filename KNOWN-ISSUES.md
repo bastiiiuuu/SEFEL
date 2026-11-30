@@ -99,3 +99,7 @@ Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignacione
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
+
+## Diferencias de la cotización con la planilla
+
+Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
