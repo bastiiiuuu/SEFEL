@@ -6,6 +6,12 @@ import { AuthProvider } from './hooks/AuthProvider';
 import './index.css';
 import App from './App.tsx';
 
+const liveQueryKeys = new Set([
+  'resources', 'contacts', 'items', 'item_apus', 'item_cost', 'apus', 'apu_breakdown',
+  'apu_cost', 'budgets', 'projects', 'active_project_financials', 'cost_summary',
+  'expenses', 'commitments', 'worker-records', 'accounts',
+]);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -21,7 +27,11 @@ const queryClient = new QueryClient({
         return failureCount < 3;
       },
       retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: (query) =>
+        liveQueryKeys.has(String(query.queryKey[0])) ? 'always' : false,
+      refetchInterval: (query) =>
+        liveQueryKeys.has(String(query.queryKey[0])) ? 5000 : false,
+      refetchIntervalInBackground: false,
       refetchOnReconnect: true,
     },
   },
