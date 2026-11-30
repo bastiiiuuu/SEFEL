@@ -63,7 +63,8 @@ class ProjectCostTests(unittest.TestCase):
         self.s.actor='site'
         with self.assertRaises(PermissionError):
             self.s.add_expense(self.pid,'Equipo','2026-11-23','Arriendo','500')
-        self.s.db.execute('INSERT INTO project_assignments VALUES(?,?)', (self.pid, 'site'))
+        with self.s.db:
+            self.s.db.execute('INSERT INTO project_assignments VALUES(?,?)', (self.pid, 'site'))
         self.s.add_expense(self.pid,'Equipo','2026-11-23','Arriendo','500')
         with self.assertRaises(PermissionError):self.s.set_allocations(self.pid,dict.fromkeys(CATEGORIES,'1'))
         self.s.actor='admin'

@@ -333,7 +333,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
 }
 
-export async function login(credentials: { name: string; password: string }) {
+export async function login(credentials: { name: string; password: string; second_factor?: string }) {
   const { data } = await request<{ token: string; account: string; expires_in: number }>('/login', {
     method: 'POST',
     body: JSON.stringify(credentials),

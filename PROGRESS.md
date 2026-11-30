@@ -256,3 +256,7 @@ El cliente omite la invitación y muestra la solicitud pendiente. La API acepta 
 ## Asignaciones de proyectos · 2026-11-30
 
 La API limita a Jefe de Terreno a proyectos asignados, gastos, compromisos y saldos asociados. La revocación se comprueba con la misma sesión mediante pruebas HTTP aisladas en SQLite y MariaDB. La edición, emisión, exportación comercial y los PDF comerciales quedan reservados a perfiles comerciales. Se agregó la migración 002 y se mantienen sin aplicar los cambios en la VPS.
+
+## Segundo factor administrativo · 2026-11-30
+
+Implementación para la API y acceso de escritorio. Se probó el vector TOTP, el rechazo de sesiones sin segundo factor, los códigos de recuperación de un solo uso y el límite por cuenta. Inscripción mediante consola privada. Pendiente la inscripción en la VPS y la homologación detrás de HTTPS.

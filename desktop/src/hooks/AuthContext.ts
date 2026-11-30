@@ -7,7 +7,7 @@ export interface AuthContextType {
   permissions: Permissions;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (name: string, password: string) => Promise<void>;
+  login: (name: string, password: string, secondFactor?: string) => Promise<void>;
   logout: () => Promise<void>;
   setAuth: (user: { name: string; role: UserRole }, token: string) => void;
 }

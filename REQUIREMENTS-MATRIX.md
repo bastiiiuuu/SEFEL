@@ -348,7 +348,7 @@ La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia co
 | 64 | GitHub Releases | Pendiente de cotejo | 1397 |
 | 65 | Diagnóstico | Pendiente de cotejo | 1407 |
 | 66 | Desinstalación | Pendiente de cotejo | 1423 |
-| 67 | Autenticación de dos factores | Pendiente de cotejo | 1433 |
+| 67 | Autenticación de dos factores | Validación local del segundo factor, recuperación y sesiones. Inscripción VPS pendiente. | 1433 |
 | 68 | Inactividad | Pendiente de cotejo | 1453 |
 | 69 | Sesiones simultáneas | Pendiente de cotejo | 1461 |
 | 70 | Administración de sesiones | Pendiente de cotejo | 1467 |

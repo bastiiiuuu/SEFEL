@@ -432,3 +432,7 @@ ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustitu
 ## Autorización de proyectos asignados · 2026-11-30
 
 Se comprueba la asignación vigente en el servidor al listar y al operar por identificador. Solo el propietario asigna o retira proyectos. Los datos de identidad de las asignaciones se excluyen de la exportación comercial.
+
+## Segundo factor administrativo · 2026-11-30
+
+El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una clave Fernet privada. Con esa opción, ambos perfiles administrativos requieren un código y las sesiones previas sin segundo factor quedan bloqueadas. La inscripción revoca sesiones y reemplaza los códigos de recuperación. El almacenamiento de la clave se mantiene separado de la base de sesiones.

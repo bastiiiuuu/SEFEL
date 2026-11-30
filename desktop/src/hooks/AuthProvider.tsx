@@ -32,10 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('sefel-session-expired', expire);
   }, [queryClient]);
 
-  const login = async (name: string, password: string) => {
+  const login = async (name: string, password: string, secondFactor?: string) => {
     setIsLoading(true);
     try {
-      const data = await api.login({ name, password });
+      const data = await api.login({ name, password, second_factor: secondFactor || undefined });
       api.setAuthToken(data.token);
       const role = await api.getRole();
       if (
