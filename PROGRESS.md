@@ -271,3 +271,7 @@ Solicitudes y trabajadores abre como primera pestaña de Administración. Búsqu
 ## Encabezado de cotización
 
 Las cotizaciones nuevas ahora muestran el encabezado, el folio y los datos de empresa y cliente en dos columnas, siguiendo la hoja Presupuesto RESUMEN. Pasaron 14 pruebas de PDF y flujos, incluida la inmutabilidad del documento guardado.
+
+## Integración comercial · 2026-11-30
+
+El diagnóstico 859f1a0 y el escaneo de secretos pasaron por push. Los siete controles del PR #11 pasaron por pull_request sobre 64f85b6. GitHub integró 6a7bc3e en main y se sincronizaron develop/frontend y develop/backend por avance rápido. Se generaron el instalador, el portable y el paquete del servidor con el mismo árbol de código integrado.
