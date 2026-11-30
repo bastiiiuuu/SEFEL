@@ -26,3 +26,20 @@ python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqli
 ```
 
 Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
+
+## Homologación comercial del árbol integrado
+
+El candidato 64f85b6 corresponde al código del cliente y el servidor de main en 52e5495. La consulta /health informa 1.8.0-rc5 tanto en el servidor anterior como en el candidato. Identificar el binario mediante el manifiesto SHA-256, la ruta del servicio y su puerto antes de cambiar tráfico.
+
+### Restauración nativa
+
+El informe de restauración comercial anterior contiene diez definidores ausentes aunque las tablas y los disparadores se importaron. En la instancia aislada, recrear la identidad local del definidor con inicio de sesión bloqueado y permisos SELECT y TRIGGER sobre budgets, budget_lines, customer_documents e issued_totals. Confirmar diez disparadores y cero definidores ausentes. Sobre un presupuesto emitido sintético comprobar el rechazo SQLSTATE 45000 y preservar el hash del PDF. Guardar el resultado y el SHA-256 del respaldo en almacenamiento privado.
+
+El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó migración, retroceso de esquema 5 a 6 con verificación de cambios e inmutabilidad. Un respaldo nativo sintético restauró diez disparadores y un PDF. Un segundo ensayo con definidor bloqueado rechazó la edición del presupuesto emitido con SQLSTATE 45000. El nuevo EXE del backend importó la base de ensayo y la API devolvió HTTP 200 para el catálogo autenticado. Falta volver a ejecutar la restauración del respaldo comercial en la VPS y verificar el cliente en otro computador.
+
+### Cambio de tráfico y reversión
+
+1. Confirmar que el candidato usa el esquema comercial ya migrado, el definidor existe y el respaldo comercial más reciente se restauró correctamente. Comparar las rutas, hashes, puertos y dependencias del servicio activo y del candidato.
+2. Conservar una copia privada del proxy y mantener el servicio anterior listo durante la ventana. Probar el candidato por loopback con TOTP y un perfil de permisos limitados. Verificar instalación y HTTPS desde otro Windows con una cuenta autorizada.
+3. Validar una copia del proxy que cambie solo el destino comercial. Recargar el proxy y confirmar HTTPS, autenticación, catálogo y permisos. No ensayar escrituras de negocio sobre la base comercial.
+4. Si falla la validación, restaurar y validar la copia del proxy, recargar y comprobar que responde el servicio anterior. Mantener esquema y datos intactos mientras sean compatibles. Cualquier reversión de esquema requiere verificación de escrituras posteriores y un procedimiento aparte.
