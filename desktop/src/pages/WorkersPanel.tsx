@@ -1,7 +1,7 @@
 import { useAuth } from '../hooks/useAuth';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GlassCard } from '../components/ui/GlassCard';
+import { GlassCardContent } from '../components/ui/GlassCard';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import {
   getWorkerRecords,
@@ -83,7 +83,7 @@ export function WorkersPanel() {
   }
 
   return (
-    <GlassCard className="space-y-4 p-5">
+    <GlassCardContent className="space-y-4">
       <header>
         <h3 className="text-lg font-semibold">Solicitudes y trabajadores</h3>
       </header>
@@ -104,7 +104,7 @@ export function WorkersPanel() {
         <label className="text-sm">
           Buscar trabajador
           <input
-            className="mt-1 block w-full rounded p-2"
+            className="mt-1 block w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-[var(--cx-ink)]"
             placeholder="Nombre, RUT o correo"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -113,7 +113,7 @@ export function WorkersPanel() {
         <label className="text-sm">
           Estado
           <select
-            className="mt-1 block w-full rounded p-2"
+            className="mt-1 block w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-[var(--cx-ink)]"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -128,7 +128,7 @@ export function WorkersPanel() {
         <label className="text-sm">
           Perfil
           <select
-            className="mt-1 block w-full rounded p-2"
+            className="mt-1 block w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-[var(--cx-ink)]"
             value={profile}
             onChange={(e) => setProfile(e.target.value)}
           >
@@ -141,28 +141,42 @@ export function WorkersPanel() {
         </label>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left">
-          <thead>
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[var(--cx-muted)]">
             <tr>
-              <th>RUT</th>
-              <th>Trabajador</th>
-              <th>Fecha de solicitud</th>
-              <th>Estado</th>
-              <th>Perfil</th>
-              <th>Acciones</th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                RUT
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Trabajador
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Fecha de solicitud
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Estado
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Perfil
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Acciones
+              </th>
             </tr>
           </thead>
           <tbody>
             {matches.map((row) => (
-              <tr key={row.id}>
-                <td>{row.rut}</td>
-                <td>
+              <tr key={row.id} className="border-b border-[var(--cx-line)] last:border-b-0">
+                <td className="px-3 py-2.5 align-top">{row.rut}</td>
+                <td className="px-3 py-2.5 align-top">
                   {[row.first_name, row.last_name].filter(Boolean).join(' ') || '—'}
                   {row.email && <span className="block break-all text-xs">{row.email}</span>}
                 </td>
-                <td>{row.created_at ? row.created_at.slice(0, 10) : '—'}</td>
-                <td>{labels[row.state]}</td>
-                <td>
+                <td className="px-3 py-2.5 align-top">
+                  {row.created_at ? row.created_at.slice(0, 10) : '—'}
+                </td>
+                <td className="px-3 py-2.5 align-top">{labels[row.state]}</td>
+                <td className="px-3 py-2.5 align-top">
                   {(row.state === 'pending' || row.state === 'active') &&
                   (owner || row.role !== 'Administrador') ? (
                     <select
@@ -191,7 +205,7 @@ export function WorkersPanel() {
                     row.role || '—'
                   )}
                 </td>
-                <td>
+                <td className="px-3 py-2.5 align-top">
                   <div className="flex flex-wrap gap-3">
                     {row.state === 'pending' && (
                       <>
@@ -257,6 +271,6 @@ export function WorkersPanel() {
         }
         confirmText="Aplicar cambio"
       />
-    </GlassCard>
+    </GlassCardContent>
   );
 }

@@ -264,3 +264,14 @@ Implementación para la API y acceso de escritorio. Se probó el vector TOTP, el
 ## Cierre comercial · 2026-11-30
 
 Se retiraron los controles de invitaciones de Administración. El listado permite buscar por nombre, RUT y correo, filtrar estados y perfiles y confirmar cambios de acceso. La aprobación exige seleccionar un perfil. Se prepara la verificación de la instancia comercial antes de migraciones.
+
+## Administración y temas · 2026-11-30
+
+Solicitudes y trabajadores abre como primera pestaña de Administración. Búsqueda, filtros y tabla comparten el mismo panel. Se ajustaron los tonos de fondo de ambos temas para reducir el rosado.
+## Encabezado de cotización
+
+Las cotizaciones nuevas ahora muestran el encabezado, el folio y los datos de empresa y cliente en dos columnas, siguiendo la hoja Presupuesto RESUMEN. Pasaron 14 pruebas de PDF y flujos, incluida la inmutabilidad del documento guardado.
+
+## Integración comercial · 2026-11-30
+
+El diagnóstico 859f1a0 y el escaneo de secretos pasaron por push. Los siete controles del PR #11 pasaron por pull_request sobre 64f85b6. GitHub integró 6a7bc3e en main y se sincronizaron develop/frontend y develop/backend por avance rápido. Se generaron el instalador, el portable y el paquete del servidor con el mismo árbol de código integrado.

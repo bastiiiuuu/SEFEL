@@ -99,3 +99,14 @@ Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignacione
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
+
+## Validación visual de Administración · 2026-11-30
+
+Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
+## Diferencias de la cotización con la planilla
+
+Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
+
+## Homologación comercial de 64f85b6 · 2026-11-30
+
+Falta iniciar sesión con TOTP y verificar los permisos con el nuevo candidato en un segundo equipo Windows. El HTTPS comercial sigue operativo y declara 1.8.0-rc5. El paquete actualizado se compiló y su CLI se verificó localmente. Quedan pendientes la homologación del paquete contra MariaDB y la transición con rollback antes de publicar.
