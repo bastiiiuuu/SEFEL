@@ -103,3 +103,6 @@ Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definid
 ## Validación visual de Administración · 2026-11-30
 
 Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
+## Diferencias de la cotización con la planilla
+
+Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.

@@ -268,3 +268,6 @@ Se retiraron los controles de invitaciones de Administración. El listado permit
 ## Administración y temas · 2026-11-30
 
 Solicitudes y trabajadores abre como primera pestaña de Administración. Búsqueda, filtros y tabla comparten el mismo panel. Se ajustaron los tonos de fondo de ambos temas para reducir el rosado.
+## Encabezado de cotización
+
+Las cotizaciones nuevas ahora muestran el encabezado, el folio y los datos de empresa y cliente en dos columnas, siguiendo la hoja Presupuesto RESUMEN. Pasaron 14 pruebas de PDF y flujos, incluida la inmutabilidad del documento guardado.
