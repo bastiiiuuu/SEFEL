@@ -447,3 +447,7 @@ Solicitudes y trabajadores se coloca al inicio y las herramientas de cuentas, au
 ## Referencia de cotización
 
 La cabecera replica la organización de la planilla original. Los importes y documentos ya almacenados conservan su fuente y formato histórico.
+
+## Recuperación de GitHub Actions · 2026-11-30
+
+Conservar los workflows y los siete controles de main. El PR #11 consolidó los commits de registro comercial, Administración y cotizaciones y confirmó sus ejecuciones automáticas antes de la integración.
