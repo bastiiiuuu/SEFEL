@@ -283,3 +283,7 @@ APU y Reportes comparten colores por categoría. Se retiraron etiquetas superpue
 ## Homologación local del candidato comercial · 2026-11-30
 
 El candidato 64f85b6 coincide con el código cliente y servidor de main en 52e5495. Pasaron 136 pruebas sobre MariaDB 11.4, incluidas migración, rollback protegido e inmutabilidad. El binario empaquetado autenticó y consultó el catálogo en aislamiento. La restauración sintética verificó diez disparadores y el rechazo de una modificación tras reconstruir el definidor bloqueado.
+
+## Tablas de Presupuestos y Administración · 2026-11-30
+
+Corregido el contraste de las tablas en ambos temas, el recorte horizontal de Administración y la separación de importes y cubicaciones en Presupuestos. TypeScript, ESLint y 46 pruebas Vitest aprobados. Pendiente inspección en el cliente nativo.
