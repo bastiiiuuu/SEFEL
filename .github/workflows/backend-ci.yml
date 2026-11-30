@@ -21,14 +21,14 @@ jobs:
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: python -m pip install -r backend/requirements-test.txt
       - name: Run backend and MariaDB suite
         env:
-          SEFEL_CI_MARIA_PORT: ${{ job.services.mariadb.ports[3306] }}
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
         run: |
-          export SEFEL_MARIA_TEST_CONFIG="$RUNNER_TEMP/sefel-maria-ci.json"
-          python -c 'import json, os; from pathlib import Path; Path(os.environ["SEFEL_MARIA_TEST_CONFIG"]).write_text(json.dumps(dict(host="127.0.0.1",port=int(os.environ["SEFEL_CI_MARIA_PORT"]),database="sefel_test_ci",user="root",password="")))'
-          python backend/tools/run_tests.py
+          docker run --rm --network "container:$MARIADB_CONTAINER" \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo python:3.13-slim sh -ec '
+              export SEFEL_MARIA_TEST_CONFIG=/tmp/sefel-maria-ci.json
+              python -m pip install -r backend/requirements-test.txt
+              python -c "from pathlib import Path; import json; Path("/tmp/sefel-maria-ci.json").write_text(json.dumps(dict(host="127.0.0.1",port=3306,database="sefel_test_ci",user="root",password="")))"
+              python backend/tools/run_tests.py
+            '
