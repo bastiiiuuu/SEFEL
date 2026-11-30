@@ -38,8 +38,12 @@ class DocumentLayoutTests(unittest.TestCase):
                 self.assertEqual(text.count('$ 0,0049000098000049'), count)
                 self.assertEqual(text.count('$ 0,49'), count + (count == 1))
                 self.assertEqual(text.count('TOTAL PRESUPUESTO'), 1)
+                for label in ('Firma de la Empresa', 'Firma del Cliente'):
+                    self.assertEqual(text.count(label), 1)
+                    self.assertGreater(page_text[-1].index(label), page_text[-1].index('TOTAL PRESUPUESTO'))
                 headers = ('Ítem', 'Descripción', 'Unid.', 'Cantidad', 'Valor unit.', 'Valor total')
-                for page in page_text:
+                for page_number, page in enumerate(page_text, start=1):
+                    self.assertIn(f'Página {page_number}\n', page)
                     positions = [page.index(header) for header in headers]
                     self.assertEqual(positions, sorted(positions))
                 for line in budget['lines']:

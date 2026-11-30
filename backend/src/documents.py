@@ -97,9 +97,28 @@ def build_pdf(data):
                      numeric(money(line['subtotal']), widths[5])])
     rows.append([p('TOTAL PRESUPUESTO'), '', numeric(money(data['total']), sum(widths[2:])), '', '', ''])
     rows.append([p('Valores en pesos chilenos. Impuestos no incluidos.\nPresupuesto emitido. Cualquier modificación requiere un nuevo documento.', 'MetaSEFEL'), '', '', '', '', ''])
+    signatures = Table([[p('Firma de la Empresa', 'MetaSEFEL'), '', p('Firma del Cliente', 'MetaSEFEL')]],
+                       colWidths=[60*mm, 15*mm, 60*mm], hAlign='CENTER')
+    signatures.setStyle(TableStyle([
+        ('LINEABOVE', (0, 0), (0, 0), 0.6, colors.HexColor('#777777')),
+        ('LINEABOVE', (2, 0), (2, 0), 0.6, colors.HexColor('#777777')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    rows.append([[Spacer(1, 9*mm), signatures], '', '', '', '', ''])
     table=Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT')
-    table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#eeeeee')),('VALIGN',(0,0),(-1,-1),'TOP'),
-      ('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7),('SPAN',(0,-2),(1,-2)),('SPAN',(2,-2),(5,-2)),('SPAN',(0,-1),(-1,-1)),('NOSPLIT',(0,-3),(-1,-1)),('LINEABOVE',(0,-2),(-1,-2),1,colors.HexColor('#c62828')),('LINEBELOW',(0,0),(-1,-1),0.35,colors.HexColor('#dddddd'))]))
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#eeeeee')),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 7),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('SPAN', (0, -3), (1, -3)),
+        ('SPAN', (2, -3), (5, -3)),
+        ('SPAN', (0, -2), (-1, -2)),
+        ('SPAN', (0, -1), (-1, -1)),
+        ('NOSPLIT', (0, -4), (-1, -1)),
+        ('LINEABOVE', (0, -3), (-1, -3), 1, colors.HexColor('#c62828')),
+        ('LINEBELOW', (0, 0), (-1, -3), 0.35, colors.HexColor('#dddddd')),
+    ]))
     story.append(table)
     def footer(canvas,document):
         canvas.setStrokeColor(colors.HexColor('#dddddd'));canvas.line(20*mm,17*mm,190*mm,17*mm)
