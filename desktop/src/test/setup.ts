@@ -23,6 +23,16 @@ Object.defineProperty(globalThis, 'ResizeObserver', {
   value: mockObserver,
 });
 
+// jsdom omite la API modal nativa de WebView2.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+}
+
 // Mock matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

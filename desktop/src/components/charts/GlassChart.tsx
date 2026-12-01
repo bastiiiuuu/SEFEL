@@ -70,36 +70,26 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
       },
     };
 
-    if (isEmpty) {
-      return (
-        <div
-          style={{ height }}
-          className={cn(
-            'flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 p-4 text-sm text-gray-500 dark:border-white/10 dark:text-gray-400',
-            className
-          )}
-        >
-          <p className="text-center">{emptyMessage}</p>
-        </div>
-      );
-    }
-
+    const obscured = loading || isEmpty;
     return (
-      <div className={cn('relative w-full overflow-hidden', className)}>
-        <ReactECharts
-          ref={ref}
-          option={mergedOption}
-          style={{ height, width: '100%' }}
-          showLoading={loading}
-          loadingOption={{
-            text: 'Cargando datos...',
-            color: '#A6252D',
-            textColor: isDark ? '#A1A6AD' : '#545D68',
-            maskColor: isDark ? 'rgba(18, 20, 22, 0.6)' : 'rgba(241, 242, 244, 0.6)',
-            zlevel: 10,
-          }}
-          opts={chartOptions}
-        />
+      <div className={cn('relative w-full overflow-hidden', className)} aria-busy={loading}>
+        <div className={obscured ? 'invisible' : undefined} aria-hidden={obscured || undefined}>
+          <ReactECharts
+            ref={ref}
+            option={mergedOption}
+            style={{ height, width: '100%' }}
+            shouldSetOption={() => !obscured}
+            opts={chartOptions}
+          />
+        </div>
+        {obscured && (
+          <div
+            role="status"
+            className="absolute inset-0 grid place-items-center rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500 dark:border-white/10 dark:text-gray-400"
+          >
+            {loading ? 'Cargando datos…' : emptyMessage}
+          </div>
+        )}
       </div>
     );
   }

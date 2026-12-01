@@ -57,6 +57,18 @@ export function GlassDialog({
       className="cx-motion-dialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-desc`}
+      onClickCapture={(event) => {
+        if (!isOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+      onKeyDownCapture={(event) => {
+        if (!isOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
         if (isOpen) onClose();

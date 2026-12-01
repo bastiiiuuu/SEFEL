@@ -201,7 +201,9 @@ export function APUPage() {
   }, [breakdown]);
 
   const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const isDark =
+    theme === 'dark' ||
+    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const breakdownChartOption = useMemo<EChartsOption>(() => {
     const data = Object.entries(categorySubtotals)
       .filter(([, total]) => !total.isZero())
@@ -341,17 +343,21 @@ export function APUPage() {
             {activeApu ? (
               <div className="flex h-full flex-col">
                 {/* APU Header with Costo Unitario Base */}
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200/80 dark:border-white/10 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200/80 p-5 dark:border-white/10">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-md border border-red-500/30 bg-red-600/20 px-2 py-0.5 font-mono text-xs font-bold text-red-500 dark:text-red-400">
                         {activeApu.code}
                       </span>
-                      <h3 className="text-base font-bold text-gray-900 dark:text-white">{activeApu.name}</h3>
+                      <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                        {activeApu.name}
+                      </h3>
                     </div>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Unidad de cubicación:{' '}
-                      <span className="font-semibold text-gray-800 dark:text-gray-200">{activeApu.unit}</span>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">
+                        {activeApu.unit}
+                      </span>
                     </p>
                   </div>
 
@@ -366,7 +372,7 @@ export function APUPage() {
                     </button>
 
                     {/* Prominent Unit Cost */}
-                    <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-red-100/50 to-white dark:from-red-950/40 dark:to-slate-900 px-4 py-2 text-right shadow-lg shadow-red-950/10 dark:shadow-red-950/20">
+                    <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-red-100/50 to-white px-4 py-2 text-right shadow-lg shadow-red-950/10 dark:from-red-950/40 dark:to-slate-900 dark:shadow-red-950/20">
                       <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                         Costo Unitario Base
                       </span>
@@ -381,23 +387,21 @@ export function APUPage() {
                 </div>
 
                 {/* Cost composition */}
-                {breakdown && breakdown.length > 0 && (
-                  <div className="border-b border-gray-200/80 bg-gray-50/50 dark:border-white/8 dark:bg-white/2 flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <div className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-                      <DollarSign className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
-                      <span>Composición de Costo Unitario Directo</span>
-                    </div>
-                    <div className="w-full max-w-sm">
-                      <GlassChart
-                        option={breakdownChartOption}
-                        height={152}
-                        loading={loadingBreakdown}
-                        isEmpty={Object.keys(breakdownChartOption).length === 0}
-                        emptyMessage="Sin costos para graficar."
-                      />
-                    </div>
+                <div className="dark:border-white/8 dark:bg-white/2 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200/80 bg-gray-50/50 px-5 py-3">
+                  <div className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
+                    <DollarSign className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+                    <span>Composición de Costo Unitario Directo</span>
                   </div>
-                )}
+                  <div className="w-full max-w-sm">
+                    <GlassChart
+                      option={breakdownChartOption}
+                      height={152}
+                      loading={loadingBreakdown}
+                      isEmpty={Object.keys(breakdownChartOption).length === 0}
+                      emptyMessage="Sin costos para graficar."
+                    />
+                  </div>
+                </div>
 
                 {componentError && (
                   <div className="mx-5 mt-3 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-600 dark:text-red-300">
@@ -413,7 +417,7 @@ export function APUPage() {
                   }}
                   className="mx-5 my-3 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white/70 p-4 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/60"
                 >
-                  <fieldset disabled={!canEdit} className="flex flex-wrap items-end gap-3 w-full">
+                  <fieldset disabled={!canEdit} className="flex w-full flex-wrap items-end gap-3">
                     <div className="min-w-[240px] flex-1">
                       <GlassSelect
                         label="Agregar Recurso / Insumo al APU"
@@ -495,13 +499,17 @@ export function APUPage() {
                                 <td className="px-3 py-2.5 font-mono font-semibold text-red-600 dark:text-red-400">
                                   {c.code}
                                 </td>
-                                <td className="px-3 py-2.5 font-medium text-gray-900 dark:text-gray-200">{c.name}</td>
+                                <td className="px-3 py-2.5 font-medium text-gray-900 dark:text-gray-200">
+                                  {c.name}
+                                </td>
                                 <td className="px-3 py-2.5">
                                   <span className="rounded-full border border-gray-200 bg-gray-100/80 px-2 py-0.5 text-[10px] text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
                                     {c.category}
                                   </span>
                                 </td>
-                                <td className="px-3 py-2.5 text-gray-500 dark:text-gray-400">{c.unit}</td>
+                                <td className="px-3 py-2.5 text-gray-500 dark:text-gray-400">
+                                  {c.unit}
+                                </td>
                                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-gray-900 dark:text-white">
                                   {formatFactor(c.consumption)}
                                 </td>
@@ -557,7 +565,7 @@ export function APUPage() {
                     {/* Desglose y Subtotales por Categoría */}
                     {breakdown && breakdown.length > 0 && (
                       <div className="border-t border-gray-200/80 bg-gray-50/70 p-3 dark:border-white/10 dark:bg-slate-950/60">
-                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+                        <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                           Subtotales por Categoría de Insumo
                         </span>
                         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -648,7 +656,7 @@ export function APUPage() {
                     }
                     readOnly
                     disabled
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 font-mono text-sm text-gray-300 focus:outline-none cursor-not-allowed opacity-80"
+                    className="w-full cursor-not-allowed rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 font-mono text-sm text-gray-300 opacity-80 focus:outline-none"
                   />
                 </div>
 
