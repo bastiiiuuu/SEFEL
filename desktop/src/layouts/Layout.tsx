@@ -15,15 +15,38 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { animate, AnimatePresence, motion, useIsPresent, useMotionValue } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { useThemeStore } from '../stores/themeStore';
 import { useQuery } from '@tanstack/react-query';
 import { healthCheck } from '../services/api';
 import { GlassToastContainer } from '../components/ui/GlassToast';
 import { ElasticIndicator } from '../components/ui/ElasticIndicator';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Permissions } from '../types/api';
+import { fluidMotion, useReducedAppMotion } from '../theme/motion';
+
+function ModuleSurface({ children }: { children: ReactNode }) {
+  const active = useIsPresent();
+  return (
+    <motion.div
+      className="codex-module"
+      data-exiting={!active || undefined}
+      inert={!active}
+      aria-hidden={!active || undefined}
+      initial={{ opacity: 0.25, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{
+        opacity: 0,
+        y: -4,
+        transition: { duration: fluidMotion.moduleExit, ease: fluidMotion.ease },
+      }}
+      transition={{ duration: fluidMotion.module, ease: fluidMotion.ease }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 interface NavItem {
   name: string;
   href: string;
@@ -99,14 +122,7 @@ const routeMeta: Record<string, { title: string; subtitle: string; category: str
 };
 
 export function Layout() {
-  const {
-    sidebarCollapsed,
-    toggleSidebar,
-    theme,
-    setTheme,
-    animationsEnabled,
-    transparencyEnabled,
-  } = useThemeStore();
+  const { sidebarCollapsed, toggleSidebar, theme, setTheme, transparencyEnabled } = useThemeStore();
   const { user, permissions, logout } = useAuth();
   const health = useQuery({
     queryKey: ['codex-server-health'],
@@ -120,7 +136,25 @@ export function Layout() {
   const location = useLocation();
   const outlet = useOutlet();
   const nav = useRef<HTMLElement>(null);
-  const reduced = useReducedMotion() || !animationsEnabled;
+  const content = useRef<HTMLDivElement>(null);
+  const previousRail = useRef<number | null>(null);
+  const contentX = useMotionValue(0);
+  const reduced = useReducedAppMotion();
+  useLayoutEffect(() => {
+    const node = content.current;
+    if (!node) return;
+    const offset = node.offsetLeft;
+    const previous = previousRail.current;
+    previousRail.current = offset;
+    if (previous === null || reduced) {
+      contentX.jump(0);
+      return;
+    }
+    // Apply the final width once and animate only the visual offset.
+    contentX.set(contentX.get() + previous - offset);
+    const travel = animate(contentX, 0, { duration: fluidMotion.rail, ease: fluidMotion.ease });
+    return () => travel.stop();
+  }, [sidebarCollapsed, reduced, contentX]);
   const meta = routeMeta[location.pathname];
   const links = navigation.filter((item) => {
     if (
@@ -135,6 +169,12 @@ export function Layout() {
     <div
       className={`codex-workspace ${sidebarCollapsed ? 'is-compact' : ''} ${transparencyEnabled ? '' : 'is-opaque'}`}
       data-motion={reduced ? 'reduced' : 'full'}
+      style={
+        {
+          '--cx-rail-time': `${fluidMotion.rail}s`,
+          '--cx-micro-time': `${fluidMotion.micro}s`,
+        } as CSSProperties
+      }
     >
       <GlassToastContainer />
       <aside className="codex-sidebar" aria-label="Menú de SEFEL">
@@ -154,12 +194,7 @@ export function Layout() {
           <ChevronLeft size={16} />
         </button>
         <nav ref={nav} className="codex-nav" aria-label="Navegación principal">
-          <ElasticIndicator
-            container={nav}
-            activeKey={location.pathname}
-            compact={sidebarCollapsed}
-            reduced={reduced}
-          />
+          <ElasticIndicator container={nav} activeKey={location.pathname} reduced={reduced} />
           {links.map((item) => (
             <NavLink
               key={item.href}
@@ -183,7 +218,7 @@ export function Layout() {
           </button>
         </div>
       </aside>
-      <div className="codex-content">
+      <motion.div ref={content} className="codex-content" style={{ x: contentX }}>
         <header className="codex-topbar">
           <div>
             <span className="codex-context">SEFEL / {meta?.category}</span>
@@ -215,23 +250,22 @@ export function Layout() {
           </div>
         </header>
         <main className="codex-main">
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
-              key={location.pathname}
-              initial={reduced ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, pointerEvents: 'none' }}
-              transition={{ duration: reduced ? 0 : 0.18 }}
+          {reduced ? (
+            outlet
+          ) : (
+            <AnimatePresence
+              key={JSON.stringify([user?.name, user?.role, permissions])}
+              initial={false}
             >
-              {outlet}
-            </motion.div>
-          </AnimatePresence>
+              <ModuleSurface key={location.pathname}>{outlet}</ModuleSurface>
+            </AnimatePresence>
+          )}
         </main>
         <footer className="codex-footer">
           <span>SEFEL · Ingeniería y construcción</span>
           <span>SEFEL 2.0</span>
         </footer>
-      </div>
+      </motion.div>
     </div>
   );
 }

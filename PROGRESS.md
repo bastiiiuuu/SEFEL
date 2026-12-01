@@ -287,3 +287,9 @@ El candidato 64f85b6 coincide con el código cliente y servidor de main en 52e54
 ## Tablas de Presupuestos y Administración · 2026-11-30
 
 Corregido el contraste de las tablas en ambos temas, el recorte horizontal de Administración y la separación de importes y cubicaciones en Presupuestos. TypeScript, ESLint y 46 pruebas Vitest aprobados. Pendiente inspección en el cliente nativo.
+
+## Continuidad de navegación en Windows · 2026-12-01
+
+El shell permanece montado. Las rutas se cruzan con opacidad y desplazamientos de 4–6 px durante 280 ms. La ruta saliente queda inerte y fuera del flujo. El indicador anima ambos extremos desde su posición actual. El menú aplica el ancho definitivo al contenido una vez por clic y anima el desplazamiento visual durante 320 ms. GlassDialog usa el diálogo modal nativo y animación de apertura y cierre. ECharts conserva dimensiones en vacío y usa una misma duración para actualizaciones.
+
+Comparación Tauri/WebView2 158.0.4370.45, fixture local, mismo recorrido y sin grabación durante la medición. Menú: notificaciones de redimensionado 46 → 3, pasadas de layout 56 → 47. Recorrido: pasadas de layout 297 → 136, p95 de fotograma 33,3 → 33,2 ms, tareas largas 1 → 0 en esta muestra. Navegación rápida: máximo de intervalo 83,1 → 66,7 ms, aunque los intervalos superiores a 25 ms subieron de 7 a 11. El recorrido no mantiene 60 FPS. El diálogo retuvo el foco y cerró con Escape. Se verificaron tema claro, tema oscuro, acceso a registro, preferencia reducida en vivo y APU en un viewport WebView2 emulado de 820 × 520 a 125 %.

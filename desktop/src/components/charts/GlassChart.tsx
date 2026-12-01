@@ -1,9 +1,11 @@
-import { useReducedMotion } from 'motion/react';
 import { forwardRef } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { cn } from '../../utils/cn';
 import { useThemeStore } from '../../stores/themeStore';
+import { fluidMotion, useReducedAppMotion } from '../../theme/motion';
+
+const chartOptions = { renderer: 'canvas' as const };
 
 export interface GlassChartProps {
   option: EChartsOption;
@@ -26,8 +28,8 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
     },
     ref
   ) => {
-    const { theme, animationsEnabled } = useThemeStore();
-    const reduced = useReducedMotion() || !animationsEnabled;
+    const theme = useThemeStore((state) => state.theme);
+    const reduced = useReducedAppMotion();
     const isDark =
       theme === 'dark' ||
       (theme === 'system' &&
@@ -41,10 +43,12 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
 
     // Merge base glass/theme styling into option
     const mergedOption: EChartsOption = {
-      animation: !reduced,
-      animationDuration: reduced ? 0 : 450,
-      animationDurationUpdate: reduced ? 0 : 250,
       ...option,
+      animation: !reduced,
+      animationDuration: reduced ? 0 : fluidMotion.chart,
+      animationDurationUpdate: reduced ? 0 : fluidMotion.chart,
+      animationEasing: 'cubicOut',
+      animationEasingUpdate: 'cubicOut',
       backgroundColor: 'transparent',
       color: ['#aa566a', '#657b89', '#9b846c', '#748877', '#80688d'],
       textStyle: {
@@ -69,7 +73,7 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
     if (isEmpty) {
       return (
         <div
-          style={{ height: typeof height === 'number' ? Math.min(height, 150) : height }}
+          style={{ height }}
           className={cn(
             'flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 p-4 text-sm text-gray-500 dark:border-white/10 dark:text-gray-400',
             className
@@ -94,7 +98,7 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
             maskColor: isDark ? 'rgba(18, 20, 22, 0.6)' : 'rgba(241, 242, 244, 0.6)',
             zlevel: 10,
           }}
-          opts={{ renderer: 'canvas' }}
+          opts={chartOptions}
         />
       </div>
     );
