@@ -37,14 +37,16 @@ export function WorkersPanel() {
   const rows = (records.data ?? []).filter(
     ({ state }) => state !== 'authorized' && state !== 'revoked'
   );
+  const term = search.trim().toLowerCase();
   const matches = rows.filter(
     (row) =>
       (status === 'all' || row.state === status) &&
       (profile === 'all' || (row.role ?? '') === profile) &&
-      [row.rut, row.first_name, row.last_name, row.email]
+      (row.rut.toLowerCase().includes(term.replaceAll('.', '')) ||
+      [row.first_name, row.last_name, row.email]
         .join(' ')
         .toLowerCase()
-        .includes(search.trim().toLowerCase())
+        .includes(term))
   );
 
   async function execute(operation: () => Promise<void>) {
@@ -84,8 +86,16 @@ export function WorkersPanel() {
 
   return (
     <GlassCardContent className="space-y-4">
-      <header>
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">Solicitudes y trabajadores</h3>
+        <button
+          type="button"
+          className="rounded-lg border border-[var(--cx-line)] px-3 py-2 text-sm"
+          disabled={records.isFetching || busy}
+          onClick={() => void records.refetch()}
+        >
+          {records.isFetching ? 'Consultando…' : 'Actualizar solicitudes'}
+        </button>
       </header>
       {records.data && (
         <p className="text-sm">

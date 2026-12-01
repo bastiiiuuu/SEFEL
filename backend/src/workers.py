@@ -118,14 +118,23 @@ class Workers:
         return {'invitation': invitation, 'expires': expires}
 
     def submit_worker(self, rut_value, invitation, first_name, last_name, email, password):
+        from business_rules import rut as validate_rut
         from core import now, required
 
-        rut = normalize_rut(rut_value)
+        rut = validate_rut(required(rut_value, 'RUT', 15))
         first_name = required(first_name, 'Nombres', 100)
         last_name = required(last_name, 'Apellidos', 100)
+        for label, name in (('Nombres', first_name), ('Apellidos', last_name)):
+            if sum(character.isalpha() for character in name) < 2:
+                raise ValueError(f'{label}: ingresa al menos dos letras.')
         email = required(email, 'Correo', 180)
-        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
-            raise ValueError('Ingresa un correo válido.')
+        local, _, _ = email.partition('@')
+        if not re.search(r'[A-Za-z]', local) or not re.fullmatch(
+            r"[A-Za-z0-9_+%'-]+(?:\.[A-Za-z0-9_+%'-]+)*@"
+            r'(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}',
+            email,
+        ):
+            raise ValueError('Ingresa un correo válido, por ejemplo nombre@empresa.cl.')
         salt, digest, iterations = password_material(password)
         supplied = hashlib.sha256(invitation.encode()).digest() if invitation is not None else None
         with self.db:
@@ -149,7 +158,7 @@ class Workers:
                         (*values, '', now(), previous['id']),
                     )
                     self.event('solicitud abierta de trabajador recibida', account='sin sesión')
-                return {'message': 'La solicitud fue recibida. El acceso requiere aprobación de Administración.'}
+                return {'message': 'Recibimos tus datos. Administración revisará las solicitudes nuevas. Si ya tienes una solicitud o cuenta, consulta su estado con Administración.'}
             row = self.db.execute(
                 'SELECT id,invite_hash,expires FROM worker_enrollment WHERE rut=? AND state=?',
                 (rut, 'authorized'),

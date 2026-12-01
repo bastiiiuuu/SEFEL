@@ -192,6 +192,25 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.rpc(worker, 'role').status_code, 401)
         self.assertEqual(self.login('12345678-5', 'clave-ficticia-trabajador').status_code, 200)
 
+    def test_open_registration_validates_and_lists_a_new_request(self):
+        fields = {
+            'rut': '22.217.165-2', 'first_name': 'Ana María', 'last_name': 'Muñoz',
+            'email': 'ana.munoz+obra@example.cl', 'password': 'clave-ficticia-trabajador',
+        }
+        for field, value in (
+            ('rut', '222171652'), ('rut', '22217165-9'), ('first_name', 'A'),
+            ('last_name', '123'), ('first_name', 'A' * 101), ('email', 'ana@example'),
+            ('email', 'ana@@example.cl'), ('email', 'ana@example.12'),
+        ):
+            with self.subTest(field=field, value=value):
+                response = self.client.post('/v1/register', json={**fields, field: value})
+                self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.rpc(self.owner, 'worker_records').json(), [])
+        response = self.client.post('/v1/register', json=fields)
+        self.assertEqual(response.status_code, 202, response.text)
+        rows = self.rpc(self.owner, 'worker_records').json()
+        self.assertEqual([(row['rut'], row['state']) for row in rows], [('22217165-2', 'pending')])
+
     def test_revoke_and_reject(self):
         invite = self.rpc(self.owner, 'authorize_worker', '12345678-5', write=True).json()['invitation']
         row = self.rpc(self.owner, 'worker_records').json()[0]
@@ -207,7 +226,7 @@ class WorkerTests(unittest.TestCase):
         invitation = self.rpc(self.owner, 'authorize_worker', '12345678-5', write=True).json()['invitation']
         with ThreadPoolExecutor(max_workers=2) as pool:
             codes = list(pool.map(lambda value: self.submit(invitation, value).status_code,
-                                  ['12.345.678-5', '123456785']))
+                                  ['12.345.678-5', '12345678-5']))
         self.assertEqual(codes, [202, 202])
         rows = self.rpc(self.owner, 'worker_records').json()
         self.assertEqual([(row['rut'], row['state']) for row in rows], [('12345678-5', 'pending')])
