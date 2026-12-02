@@ -463,3 +463,7 @@ La restauración aislada debe reproducir las identidades bloqueadas y sus permis
 ## Tablas de Presupuestos y Administración · 2026-11-30
 
 Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.
+
+## Movimiento por capas · 2026-12-01
+
+Separar el ancho de layout del desplazamiento visual al cambiar el menú. Mantener su interpolación física en el indicador y bloquear interacción y foco de la ruta saliente. La preferencia del sistema se observa en vivo junto con la preferencia de SEFEL. La caché autenticada y los permisos conservan su ciclo de vida habitual.
