@@ -5,41 +5,50 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 export function ElasticIndicator({
   container,
   activeKey,
-  compact,
   reduced,
 }: {
   container: RefObject<HTMLElement | null>;
   activeKey: string;
-  compact: boolean;
   reduced: boolean;
 }) {
   const top = useMotionValue(0);
   const bottom = useMotionValue(0);
-  const height = useTransform([top, bottom], ([a, b]) => Math.max(0, Number(b) - Number(a)));
-  const ready = useRef(false);
+  const scaleY = useTransform([top, bottom], ([a, b]) => Math.max(0, Number(b) - Number(a)) / 36);
+  const visible = useMotionValue(0);
+  const destination = useRef<{ start: number; end: number } | null>(null);
   useLayoutEffect(() => {
     const host = container.current;
     if (!host) return;
     let stop = () => {};
     const measure = () => {
       const target = host.querySelector<HTMLElement>('[aria-current="page"]');
-      if (!target) return;
-      stop();
-      const next = target.offsetTop;
-      const end = next + target.offsetHeight;
-      if (!ready.current || reduced) {
-        top.set(next);
-        bottom.set(end);
-        ready.current = true;
+      if (!target) {
+        stop();
+        visible.set(0);
+        destination.current = null;
         return;
       }
-      const down = next > top.get();
+      const next = target.offsetTop;
+      const end = next + target.offsetHeight;
+      const previous = destination.current;
+      if (previous?.start === next && previous.end === end && !reduced) return;
+      stop();
+      destination.current = { start: next, end };
+      visible.set(1);
+      if (!previous || reduced) {
+        top.jump(next);
+        bottom.jump(end);
+        return;
+      }
+      const down = next + end > top.get() + bottom.get();
       const front = animate(top, next, {
         duration: down ? fluidMotion.trailing : fluidMotion.leading,
+        delay: down ? fluidMotion.trailDelay : 0,
         ease: fluidMotion.ease,
       });
       const back = animate(bottom, end, {
         duration: down ? fluidMotion.leading : fluidMotion.trailing,
+        delay: down ? 0 : fluidMotion.trailDelay,
         ease: fluidMotion.ease,
       });
       stop = () => {
@@ -54,6 +63,12 @@ export function ElasticIndicator({
       observer.disconnect();
       stop();
     };
-  }, [activeKey, compact, reduced, container, top, bottom]);
-  return <motion.div aria-hidden="true" className="codex-elastic" style={{ top, height }} />;
+  }, [activeKey, reduced, container, top, bottom, visible]);
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="codex-elastic"
+      style={{ y: top, scaleY, opacity: visible }}
+    />
+  );
 }

@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useIsPresent } from 'motion/react';
 import { Layout } from './layouts/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,6 +13,11 @@ import { AdminPage } from './pages/AdminPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { useAuth } from './hooks/useAuth';
+
+function ActiveRouteRedirect({ to }: { to: string }) {
+  const isPresent = useIsPresent();
+  return isPresent ? <Navigate to={to} replace /> : null;
+}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -34,10 +40,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function HomeRoute() {
   const { user } = useAuth();
   if (user?.role === 'Administrador') {
-    return <Navigate to="/admin" replace />;
+    return <ActiveRouteRedirect to="/admin" />;
   }
   if (user?.role === 'Jefe de Terreno') {
-    return <Navigate to="/projects" replace />;
+    return <ActiveRouteRedirect to="/projects" />;
   }
   return <DashboardPage />;
 }
@@ -45,7 +51,7 @@ function HomeRoute() {
 function AdminRoute() {
   const { permissions } = useAuth();
   if (!permissions.security) {
-    return <Navigate to="/dashboard" replace />;
+    return <ActiveRouteRedirect to="/dashboard" />;
   }
   return <AdminPage />;
 }
@@ -61,7 +67,7 @@ function CatalogRoute({ children }: { children: React.ReactNode }) {
 function CommercialRoute({ children }: { children: React.ReactNode }) {
   const { user, permissions } = useAuth();
   if (!permissions.business || user?.role === 'Jefe de Terreno') {
-    return <Navigate to="/" replace />;
+    return <ActiveRouteRedirect to="/" />;
   }
   return <>{children}</>;
 }

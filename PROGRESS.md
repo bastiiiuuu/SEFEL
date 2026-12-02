@@ -288,6 +288,4 @@ El candidato 64f85b6 coincide con el código cliente y servidor de main en 52e54
 
 Corregido el contraste de las tablas en ambos temas, el recorte horizontal de Administración y la separación de importes y cubicaciones en Presupuestos. TypeScript, ESLint y 46 pruebas Vitest aprobados. Pendiente inspección en el cliente nativo.
 
-## Validación de solicitudes de registro
 
-El formulario exige guion y dígito verificador, valida módulo 11 y envía el RUT con puntos a la API. Cliente y backend validan nombres, apellidos y formato de correo. Administración conserva la consulta periódica y añade actualización manual y búsqueda con RUT formateado. La consulta de solo lectura en producción no encontró solicitudes pendientes al revisar el incidente.

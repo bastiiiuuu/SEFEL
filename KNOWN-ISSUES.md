@@ -114,3 +114,7 @@ Falta iniciar sesión con TOTP y verificar los permisos con el nuevo candidato e
 ## Restauración comercial y segunda estación · 2026-11-30
 
 El informe de la copia comercial restaurada contó diez definidores ausentes. El siguiente ensayo debe reconstruir la identidad bloqueada y repetir la comprobación en la instancia aislada. SSH 2222 agotó el tiempo de espera. La homologación en otro Windows sigue pendiente.
+
+## Rendimiento de navegación · 2026-12-01
+
+Los cambios rápidos de ruta aún pueden producir intervalos mayores de 25 ms. Para reproducir, abrir el staging con datos aislados y pulsar Recursos, APU, Proyectos y Vista general consecutivamente. Falta probar el escalado del sistema operativo de forma física y extender los diálogos animados compartidos a los formularios con overlays propios.
