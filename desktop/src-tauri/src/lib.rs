@@ -665,15 +665,24 @@ mod commands {
             assert!(validate_save_path(unc2, "pdf").unwrap_err().contains("UNC"));
         }
 
+        fn isolated_temp_dir() -> PathBuf {
+            let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+            let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!(
+                "sefel_test_dir_{}_{}_{}", std::process::id(), timestamp, counter
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            dir
+        }
+
         #[test]
         fn test_atomic_write_new_destination_succeeds() {
-            let temp_dir = std::env::temp_dir().join(format!("sefel_test_dir_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-            std::fs::create_dir_all(&temp_dir).unwrap();
+            let temp_dir = isolated_temp_dir();
             let target_file = temp_dir.join("sefel_test_new.pdf");
             let test_data = b"SEFEL 2.0 Test PDF Payload New File";
 
             let res = write_file_atomically_and_verify(&target_file, test_data, DestinationAuthorization::MustNotExist);
-            assert!(res.is_ok());
+            assert!(res.is_ok(), "{res:?}");
             let (written, hash) = res.unwrap();
             assert_eq!(written, test_data.len());
             assert!(!hash.is_empty());
@@ -684,8 +693,7 @@ mod commands {
 
         #[test]
         fn test_atomic_write_existing_destination_with_auth_succeeds() {
-            let temp_dir = std::env::temp_dir().join(format!("sefel_test_dir_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-            std::fs::create_dir_all(&temp_dir).unwrap();
+            let temp_dir = isolated_temp_dir();
             let target_file = temp_dir.join("sefel_test_existing.pdf");
             std::fs::write(&target_file, b"Original Content Pre-existing").unwrap();
             let meta = std::fs::metadata(&target_file).unwrap();
@@ -696,7 +704,7 @@ mod commands {
 
             let new_data = b"Overwritten Content With Authorization";
             let res = write_file_atomically_and_verify(&target_file, new_data, auth);
-            assert!(res.is_ok());
+            assert!(res.is_ok(), "{res:?}");
             assert_eq!(std::fs::read(&target_file).unwrap(), new_data);
 
             let _ = std::fs::remove_dir_all(&temp_dir);
@@ -704,8 +712,7 @@ mod commands {
 
         #[test]
         fn test_atomic_write_rejects_unauthorized_overwrite_when_file_exists() {
-            let temp_dir = std::env::temp_dir().join(format!("sefel_test_dir_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-            std::fs::create_dir_all(&temp_dir).unwrap();
+            let temp_dir = isolated_temp_dir();
             let target_file = temp_dir.join("sefel_test_conflict.pdf");
             std::fs::write(&target_file, b"Original Content That Appeared Concurrently").unwrap();
 
@@ -723,8 +730,7 @@ mod commands {
 
         #[test]
         fn test_atomic_write_rejects_overwrite_when_file_modified_after_auth() {
-            let temp_dir = std::env::temp_dir().join(format!("sefel_test_dir_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-            std::fs::create_dir_all(&temp_dir).unwrap();
+            let temp_dir = isolated_temp_dir();
             let target_file = temp_dir.join("sefel_test_modified.pdf");
             std::fs::write(&target_file, b"Original Content").unwrap();
 
