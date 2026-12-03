@@ -317,16 +317,16 @@ export function APUPage() {
                       className={`w-full rounded-xl border p-3 text-left transition-all ${
                         isSelected
                           ? 'border-red-500/40 bg-gradient-to-r from-red-600/20 to-red-600/5 text-white shadow-sm'
-                          : 'border-transparent text-gray-300 hover:bg-white/5 hover:text-white'
+                          : 'border-transparent text-[var(--cx-muted)] hover:bg-[var(--cx-glow)] hover:text-[var(--cx-ink)]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-xs font-bold text-red-400">{apu.code}</span>
-                        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-gray-300">
+                        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-[var(--cx-muted)]">
                           {apu.unit}
                         </span>
                       </div>
-                      <p className="mt-1 line-clamp-1 text-xs font-medium text-gray-200">
+                      <p className="mt-1 line-clamp-1 text-xs font-medium text-[var(--cx-ink)]">
                         {apu.name}
                       </p>
                     </button>

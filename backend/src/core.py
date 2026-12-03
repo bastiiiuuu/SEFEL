@@ -523,6 +523,9 @@ class Store(AcademicFeatures, Workers):
             (pid, 'active', 'Jefe de Terreno'),
         )
 
+    def project_assignment_ids(self, pid):
+        return [row['worker_id'] for row in self.project_assignments(pid) if row['assigned']]
+
     def budgets(self):
         self.guard_commercial()
         return self.rows('SELECT * FROM budgets ORDER BY id DESC')

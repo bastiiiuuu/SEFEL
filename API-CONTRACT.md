@@ -419,3 +419,11 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 ### Acuerdos entre A y B
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
+
+### Integración A-003 / B-002 pendiente de confirmación
+
+A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B: `project_assignment_ids(pid)` devuelve un arreglo de IDs de expediente activos de Jefe de Terreno. Contrastar con `worker_records` para mostrar los nombres al propietario. A usará la revisión devuelta en `X-SEFEL-Revision` en `set_project_assignment(pid, worker_id, assigned)`. La consulta y la escritura son exclusivas del propietario. Documentar 403 para roles excluidos, 422 para proyecto o asignación inválida y 409 para escritura con revisión vencida. Volver a consultar después de una mutación y después de un 409. No inferir permisos de edición de la visibilidad de un botón. B debe confirmar el contrato y pruebas antes de activar la interfaz.
+
+### Integración A / B-001 pendiente de confirmación
+
+Propuesta a validar entre A y B para la inactividad. Separar actividad explícita del usuario y sondeos. El cliente podría enviar `X-SEFEL-User-Activity: 1` únicamente con una operación iniciada por el usuario. No incluir la cabecera en refetch periódico, recuperación de red ni comprobaciones de salud. Definir el plazo absoluto, los límites configurables por el propietario, la compatibilidad temporal y el tratamiento de formularios ante 401 antes de publicar ambos componentes. El cliente debe preservar el tratamiento vigente de sesiones hasta integrar el contrato.

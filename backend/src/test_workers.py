@@ -141,6 +141,9 @@ class WorkerTests(unittest.TestCase):
         assignments = self.client.post('/v1/call', headers=owner_headers,
                                        json={'method': 'project_assignments', 'args': [1]}).json()
         self.assertEqual([(a['worker_id'], a['assigned']) for a in assignments], [(worker_id, 1)])
+        assignment_ids = self.client.post('/v1/call', headers=owner_headers,
+                                          json={'method': 'project_assignment_ids', 'args': [1]}).json()
+        self.assertEqual(assignment_ids, [worker_id])
 
         assign(False)
 
