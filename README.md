@@ -2,6 +2,8 @@
 
 Cliente Windows con React, TypeScript y Tauri. FastAPI ejecuta las operaciones de negocio y MariaDB almacena los datos centrales. Las llamadas del cliente comercial usan HTTPS mediante un proxy inverso.
 
+Para retomar el desarrollo, empieza por [AGENTS.md](AGENTS.md), el [tablero de tareas](TASKS.md) y la [bitácora](PROGRESS.md). La [matriz](REQUIREMENTS-MATRIX.md) enlaza los requisitos de la especificación con el código y las pruebas.
+
 - `desktop/` contiene el cliente, sus pruebas y la compilación nativa.
 - `backend/` contiene la API, el dominio, la generación de PDF y las herramientas de operación.
 - `database/` contiene el esquema y las migraciones.
