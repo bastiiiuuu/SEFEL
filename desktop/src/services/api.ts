@@ -902,3 +902,31 @@ export async function reviewWorker(id: number, action: WorkerAction, role?: Work
 export async function hasInstallationOwner() {
   return (await call<boolean>('has_installation_owner', [])).data;
 }
+
+export interface ProjectAssignment {
+  worker_id: number;
+  first_name: string;
+  last_name: string;
+  assigned: 0 | 1;
+}
+
+export async function getProjectAssignments(pid: number) {
+  const { data, headers } = await call<ProjectAssignment[]>('project_assignments', [pid]);
+  return { rows: data, revision: headers.get('X-SEFEL-Revision') };
+}
+
+export async function setProjectAssignment(
+  pid: number,
+  workerId: number,
+  assigned: boolean,
+  revision: string
+) {
+  return (
+    await call<boolean>(
+      'set_project_assignment',
+      [pid, workerId, assigned],
+      {},
+      { ifMatch: revision }
+    )
+  ).data;
+}
