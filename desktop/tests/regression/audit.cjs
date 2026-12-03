@@ -22,7 +22,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       const body = route.request().postDataJSON();
       const method = body?.method || endpoint;
       calls.push(method);
-      const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1 };
+      const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
       if (expired) return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
@@ -36,7 +36,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await page.locator('#username').fill('auditoria');
       await page.locator('#password').fill('solo-fixture');
       await page.locator('button[type=submit]').click();
-      await page.waitForURL(config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
+      await page.waitForURL(config.role === 'Administrador' ? '**/admin' : config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
       await test(page, calls, () => { expired = true; });
       console.log('OBSERVADO ' + name);
     } catch (error) {
@@ -103,6 +103,31 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Nuevo Recurso');
     assert(!calls.includes('save_resource'));
   });
+  await run('Administración retiene el foco y cancela los formularios con Escape', async (page, calls) => {
+    for (const [openerName, title, field] of [
+      ['Registrar Trabajador', 'Registrar trabajador o cuenta', '#new-user-name'],
+      ['Bloquear IP Manualmente', 'Bloquear dirección IP', '#block-ip-address'],
+    ]) {
+      if (field === '#new-user-name') {
+        await page.getByRole('button', { name: /Cuentas y bloqueos/i }).click();
+      } else {
+        await page.getByRole('button', { name: /Protección de red/i }).click();
+      }
+      const opener = page.getByRole('button', { name: openerName, exact: true });
+      await opener.click();
+      const dialog = page.getByRole('dialog', { name: title });
+      await dialog.locator(field).waitFor();
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press('Tab');
+        assert(await dialog.evaluate(node => node.contains(document.activeElement)));
+      }
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
+    }
+    assert(!calls.includes('create_account'));
+    assert(!calls.includes('block_ip'));
+  }, { role: 'Administrador', replies: { has_installation_owner: false } });
   await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
     await page.locator('nav a[href="/reports"]').click();
     const row = page.getByRole('row').filter({ hasText: fixture.name });
