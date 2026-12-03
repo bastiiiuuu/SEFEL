@@ -301,3 +301,12 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-005 · API de monitoreo y contrato A-005/B-005 (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b005` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Cambios realizados:**
+  - `backend/src/api_server.py`: Agregado método RPC `system_metrics` en `EXTRA` restringido a permiso `security` (`Administrador`/`Administrador principal`). Reporta métricas reales del proceso (`service`, `database`, `sessions`, `backup` si `SEFEL_BACKUP_DIR` es legible) y representa explícitamente como `unavailable` las métricas ausentes o reservadas al operador VPS (`host_resources`).
+  - `API-CONTRACT.md`: Documentado contrato completo para `A-005` / `B-005`.
+  - `backend/src/test_monitoring.py`: Agregadas pruebas de permisos (`401`/`403`/`422`/`200`), conteos reales y representación de ausencia/disponibilidad de respaldos.
+- **Siguiente paso:** Pasar a B-006 (calidad, documentación y rendimiento de MariaDB).

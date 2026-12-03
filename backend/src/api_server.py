@@ -9,6 +9,7 @@ import inspect
 import ipaddress
 import json
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 import secrets
 import sqlite3
@@ -33,7 +34,7 @@ ALLOWED=frozenset('allowed role budget_summaries resources save_resource items s
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
 BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
 ALLOWED = ALLOWED | {'active_project_financials'}
-EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
+EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo','system_metrics'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
 ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment'}
@@ -262,6 +263,59 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         if data.args:raise HTTPException(422,'Argumentos inválidos.')
                         return finish(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
                     store.guard('security')
+                    if data.method=='system_metrics':
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        now_ts = clock()
+                        audit_rev = store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision']
+                        users_count = store.db.execute('SELECT COUNT(*) AS total FROM users').fetchone()['total']
+                        locked_accounts = store.db.execute('SELECT COUNT(*) AS total FROM users WHERE locked_until>?', (time.time(),)).fetchone()['total']
+                        drafts = store.db.execute("SELECT COUNT(*) AS total FROM budgets WHERE status='En elaboración'").fetchone()['total']
+                        issued = store.db.execute("SELECT COUNT(*) AS total FROM budgets WHERE status='Emitido'").fetchone()['total']
+                        projects_count = store.db.execute('SELECT COUNT(*) AS total FROM projects').fetchone()['total']
+                        with state_connection(state_path) as state:
+                            active_sessions = state.execute('SELECT COUNT(*) FROM sessions WHERE expires>?', (now_ts,)).fetchone()[0]
+                            blocked_ips = state.execute('SELECT COUNT(*) FROM ip_attempts WHERE until>?', (now_ts,)).fetchone()[0]
+                        backup_dir = os.environ.get('SEFEL_BACKUP_DIR', '').strip()
+                        backup_metric = {'status': 'unavailable', 'reason': 'Directorio de respaldos no configurado o inaccesible para el proceso API.'}
+                        if backup_dir:
+                            bpath = Path(backup_dir)
+                            if bpath.is_dir():
+                                files = sorted(bpath.glob('SEFEL-*.sqlite3'), key=lambda p: p.stat().st_mtime, reverse=True)
+                                if files:
+                                    latest = files[0]
+                                    stat = latest.stat()
+                                    backup_metric = {
+                                        'status': 'available',
+                                        'latest_file': latest.name,
+                                        'size_bytes': stat.st_size,
+                                        'sha256_present': latest.with_suffix('.sha256').is_file(),
+                                        'modified_epoch': int(stat.st_mtime),
+                                    }
+                                else:
+                                    backup_metric = {'status': 'unavailable', 'reason': 'No hay respaldos registrados en el directorio configurado.'}
+                        engine_name = 'mariadb' if store.__class__.__name__ == 'MariaStore' else 'sqlite'
+                        return finish({
+                            'service': {'status': 'available', 'version': VERSION, 'engine': engine_name},
+                            'database': {
+                                'status': 'available',
+                                'audit_revision': audit_rev,
+                                'users': users_count,
+                                'locked_accounts': locked_accounts,
+                                'draft_budgets': drafts,
+                                'issued_budgets': issued,
+                                'projects': projects_count,
+                            },
+                            'sessions': {
+                                'status': 'available',
+                                'active_sessions': active_sessions,
+                                'blocked_ips': blocked_ips,
+                            },
+                            'backup': backup_metric,
+                            'host_resources': {
+                                'status': 'unavailable',
+                                'reason': 'Métricas de infraestructura VPS reservadas al operador A.',
+                            },
+                        })
                     if data.method=='ip_blocks':
                         if data.args:raise HTTPException(422,'Argumentos inválidos.')
                         with state_connection(state_path) as state:

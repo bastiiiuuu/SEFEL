@@ -404,3 +404,15 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 ### Acuerdos entre A y B
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
+
+### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
+
+- **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
+- **Permiso:** Exclusivo de perfiles administrativos (`security`: `Administrador` o `Administrador principal`). Otros perfiles reciben HTTP `403`.
+- **Respuesta (200):** Cada bloque incluye explícitamente `"status": "available" | "unavailable"` (cuando un dato externo no está disponible o no corresponde al proceso restringido, se informa `"unavailable"` y `"reason"` sin inventar valores):
+  - `service`: `{ status, version, engine }`
+  - `database`: `{ status, audit_revision, users, locked_accounts, draft_budgets, issued_budgets, projects }`
+  - `sessions`: `{ status, active_sessions, blocked_ips }`
+  - `backup`: `{ status: "available", latest_file, size_bytes, sha256_present, modified_epoch }` o `{ status: "unavailable", reason }`
+  - `host_resources`: `{ status: "unavailable", reason }` (métricas de VPS reservadas al operador A)
+- **Errores:** `401` sesión inválida, `403` sin permiso `security`, `422` argumentos inesperados.
