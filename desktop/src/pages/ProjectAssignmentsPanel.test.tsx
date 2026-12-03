@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
+import type * as api from '../services/api';
 import { APIError, getProjectAssignments, setProjectAssignment } from '../services/api';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../services/api')>()),
+  ...(await importOriginal<typeof api>()),
   getProjectAssignments: vi.fn(),
   setProjectAssignment: vi.fn(),
 }));
