@@ -329,3 +329,9 @@ La tarea diaria terminó con código 0. Su código de salida no demuestra que cu
 El 3 de diciembre ambas rutas de salud volvieron a responder HTTP 200 con verificación TLS. El certificado observado vence a las 07:16:40 UTC del 7 de diciembre. Renovación automática aún sin acreditar.
 
 El registro privado de una restauración comercial aislada muestra 23 tablas, 10 disparadores, esquema versión 6 y cero PDF con SHA-256 incorrecto. Registró diez definidores faltantes. Un ensayo funcional separado demostró emisión y rechazo de edición y borrado, pero corresponde a otra copia. A-002 requiere reunir restauración, resolución de definidores y pruebas funcionales para una misma copia identificada antes de acreditar su recuperación. Evidencia sanitizada adicional en el PR #23.
+
+## A-007 · Validación de firma de ensayo en Windows · 2026-12-03
+
+El firmador oficial de Tauri generó una firma con versión 2.0.0 para una copia del instalador de staging ya compilado. Una verificación independiente con minisign-verify aceptó el original y rechazó una variante con un byte cambiado. La clave privada de ensayo se retiró tras firmar. El instalador, la firma, la clave pública y el verificador permanecen en almacenamiento local fuera del repositorio. Sin nueva release ni actualización instalada.
+
+Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin con un manifiesto HTTPS de staging, rechazar metadatos incompatibles, instalar desde una versión anterior con la misma identidad y verificar rollback. Referencia: [Tauri Updater](https://v2.tauri.app/plugin/updater/).
