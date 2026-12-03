@@ -122,3 +122,7 @@ Los cambios rápidos de ruta aún pueden producir intervalos mayores de 25 ms. P
 ## Decisiones de homologación y distribución pendientes · 2026-12-03
 
 Los PR #15 y #16 están integrados en main. Para declararlos comerciales falta verificar desde un segundo Windows el instalador de ese árbol, el backend compatible, sesión autenticada, permisos y rollback. Esta sesión no consultó la VPS. La auditoría de escritorio usa una API simulada, por lo que su resultado no acredita acceso comercial.
+
+## Continuación del rol A · 2026-12-03
+
+El PR #17 quedó integrado como f3ddaf6. La homologación comercial A-001 sigue dependiendo de un segundo Windows, el acceso privado del propietario y un candidato coordinado con B. A-002 requiere autorización específica de VPS. A-003 queda a la espera de confirmar el contrato de lectura y escritura con B-002; la propuesta consta en API-CONTRACT. El trabajo local de Richard permanece separado.
