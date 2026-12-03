@@ -319,3 +319,9 @@ Con autorización de auditoría de solo lectura, desde la red móvil se observar
 SSH 2222 agotó el tiempo de espera tras el cambio de IP móvil. Se preparó un inventario sanitizado de solo lectura para la consola VPS. Quedan pendientes terminación y renovación efectivas, reglas y ACL internas, identidad/grants de MariaDB, configuración FastAPI, respaldo periódico y registros. Se mantuvo la documentación de validación y reversión en PUESTA-EN-MARCHA. No hubo cambios en la VPS.
 
 A-007: GitHub aún marca 131d11d como última versión comercial. Authenticode del instalador local 31e8705 devolvió NotSigned. Quedaron separados checksum, firma del editor y verificación del actualizador en la guía operativa. Siguiente acción local: diseñar y ensayar firma del actualizador en staging con clave de ensayo sin publicar.
+
+## Inventario interno A-002 · 2026-12-03
+
+El inventario autorizado confirmó que Caddy escucha en HTTPS con su interfaz administrativa desactivada. FastAPI y MariaDB escuchan en loopback. Comercial y presentación usan esquemas separados, credenciales no root y configuración TOTP presente. La revisión de ACL no encontró entradas de permiso para los grupos amplios comprobados en los archivos inspeccionados. Los servicios SEFEL observados usan Local Service y disparadores de arranque. En el tramo de 200 líneas inspeccionado no hubo coincidencias de error comercial. Presentación requiere revisar sus errores por separado.
+
+La tarea diaria terminó con código 0. Su código de salida no demuestra que cubra el esquema activo. Se observaron carpetas de respaldo comercial verificado. Falta identificar el destino de la tarea, cotejar alcance real de grants e identidades, comprobar renovación TLS y verificar restauración con disparadores. Sin cambios de configuración en la VPS. Inventario íntegro conservado de forma privada.
