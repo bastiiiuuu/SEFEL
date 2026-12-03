@@ -107,5 +107,25 @@ class APITests(unittest.TestCase):
         self.assertEqual(result.status_code,409)
         self.assertFalse(any(r['code']=='STALE' for r in self.call('resources').json()))
 
+    def test_session_inactivity_boundary_and_concurrent_session_limit(self):
+        t0=self.clock[0]
+        self.clock[0]=t0+1799
+        self.assertEqual(self.call('role').status_code,200)
+        self.clock[0]=t0+1800
+        self.assertEqual(self.call('role').status_code,401)
+
+        tokens=[]
+        for offset in range(6):
+            self.clock[0]=t0+2000+offset
+            resp=self.client.post('/v1/login',json={'name':'manager','password':'testing-password-2026'})
+            self.assertEqual(resp.status_code,200,resp.text)
+            tokens.append({'Authorization':'Bearer '+resp.json()['token']})
+        self.assertEqual(self.call('role',headers=tokens[0]).status_code,401)
+        for idx in range(1,6):
+            self.assertEqual(self.call('role',headers=tokens[idx]).status_code,200)
+        self.assertEqual(self.client.post('/v1/logout',headers=tokens[5]).status_code,200)
+        self.assertEqual(self.call('role',headers=tokens[5]).status_code,401)
+        self.assertEqual(self.call('role',headers=tokens[4]).status_code,200)
+
 
 if __name__=='__main__':unittest.main()

@@ -301,3 +301,13 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-001 · Identidad, sesiones, TOTP y revocación ya autenticada (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b001` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Verificación ejecutada:**
+  - `test_workers.py`: 9 pruebas SQLite/FastAPI aprobadas (`test_authenticated_session_revocation_on_role_change_disable_and_revoke_sessions` agregada: valida revocación inmediata con HTTP 401 ante `revoke_sessions`, cambio de `role` y `disable` sobre sesiones ya autenticadas). 9 pruebas `MariaWorkerTests` omitidas por ausencia de instancia MariaDB local configurada.
+  - `test_api.py`: 9 pruebas aprobadas (`test_session_inactivity_boundary_and_concurrent_session_limit` agregada: valida frontera exacta de expiración a 1800s, límite máximo de 5 sesiones concurrentes con desalojo de la más antigua y cierre individual en `/v1/logout`).
+  - `test_admin_totp.py`: 2 pruebas aprobadas (incluye expiración de ventana de reintento 60s y código de recuperación de un solo uso).
+- **Riesgos residuales / Bloqueos:** MariaDB 11.4 local no está instalada en este host (`SEFEL_MARIA_TEST_CONFIG` no configurada); las pruebas `MariaWorkerTests` quedan pendientes de ejecución en entorno MariaDB aislado. No se tocó la VPS ni la copia de trabajo de A.
+- **Siguiente paso:** Pasar a B-002 (alcance de Jefe de Terreno y contrato de asignación por proyecto).
