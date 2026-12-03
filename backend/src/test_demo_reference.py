@@ -1,10 +1,20 @@
 import json
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from core import Store,PROJECT_STATES
 from demo_data import populate
-from sodimac_reference import refresh,validate_url,price_of,SafeRedirect
+from sodimac_reference import (
+    ControlledSampleSource,
+    PriceHistoryStore,
+    SafeRedirect,
+    evaluate_price_impact,
+    normalize_unit_price,
+    price_of,
+    refresh,
+    validate_url,
+)
 
 class DemoReferenceTests(unittest.TestCase):
     def test_population_idempotent_and_four_states(self):
@@ -41,5 +51,70 @@ class DemoReferenceTests(unittest.TestCase):
         for url in ['http://www.sodimac.cl','https://evil.test','https://www.sodimac.cl.evil.test','https://user@www.sodimac.cl','https://www.sodimac.cl:9999']:
             with self.subTest(url=url),self.assertRaises(ValueError):validate_url(url)
         with self.assertRaises(ValueError):SafeRedirect().redirect_request(None,None,302,'',{},'https://evil.test')
+
+    def test_controlled_sample_normalization_history_and_impact_preserves_issued(self):
+        url = 'https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa'
+        sample = ControlledSampleSource({
+            url: [{'productId': '110276936', 'skuId': '110276939', 'sellerId': 'SODIMAC_CHILE',
+                   'prices': [{'type': 'internetPrice', 'price': ['2.590']}]}]
+        })
+        snap = {
+            'consultado_en': '2026-01-01',
+            'ofertas': [{'url_fuente': url, 'producto_id': '110276936', 'sku_id': '110276939',
+                         'precio_publicado_clp': 2000, 'consultado_en': '2026-01-01'}],
+        }
+        updated, count = refresh(snap, fetch=sample.fetch)
+        self.assertEqual(count, 1)
+        self.assertEqual(updated['ofertas'][0]['precio_publicado_clp'], 2590)
+
+        # Normalización de saco 25 kg -> kg
+        unit_price = normalize_unit_price(2590, 25, 'kg', 'kg')
+        self.assertEqual(unit_price, Decimal('103.6000'))
+        with self.assertRaises(ValueError):
+            normalize_unit_price(2590, 0, 'kg', 'kg')
+        with self.assertRaises(ValueError):
+            normalize_unit_price(2590, 25, 'l', 'kg')
+
+        with tempfile.TemporaryDirectory() as td:
+            hist = PriceHistoryStore(Path(td) / 'history.sqlite3')
+            try:
+                hist.record(resource_code='REC-001', source='sodimac', product_id='110276936',
+                            sku_id='110276939', url=url, package_quantity=25, package_unit='kg',
+                            target_unit='kg', price_clp=2400, observed_at='2026-11-01T10:00:00+00:00')
+                hist.record(resource_code='REC-001', source='sodimac', product_id='110276936',
+                            sku_id='110276939', url=url, package_quantity=25, package_unit='kg',
+                            target_unit='kg', price_clp=2590, observed_at='2026-12-01T10:00:00+00:00')
+                rows = hist.history('REC-001')
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(rows[0]['price_clp'], 2590)
+                self.assertEqual(rows[1]['price_clp'], 2400)
+            finally:
+                hist.close()
+
+            s = Store(Path(td) / 'biz.sqlite3')
+            try:
+                s.db.execute("INSERT INTO users(name,salt,digest,iterations,role) VALUES('owner',x'00',x'00',1000,'Cargo Mayor')")
+                s.db.commit()
+                s.actor = 'owner'
+                rid = s.save_resource('REC-001', 'Arena gruesa', 'Material', 'kg', '90')
+                iid = s.save_item('PAR-001', 'Radier', 'Radier prueba', 'm²', create_apu=False)
+                aid = s.save_apu('APU-001', 'APU Radier', 'm²')
+                s.set_apu_component(aid, rid, '10')
+                s.link_apu(iid, aid, '1')
+                bid_issued = s.save_budget('PRE-E', '2026-11-01', 'Emitido', 'Cliente')
+                s.add_line(bid_issued, iid, '2')
+                s.issue(bid_issued)
+                issued_total_before = s.total(bid_issued)
+                bid_draft = s.save_budget('PRE-B', '2026-12-01', 'Borrador', 'Cliente')
+                s.add_line(bid_draft, iid, '2')
+
+                impact = evaluate_price_impact(s, rid, unit_price)
+                self.assertEqual(impact['delta'], Decimal('13.6000'))
+                self.assertEqual(len(impact['affected_apus']), 1)
+                self.assertEqual([b['code'] for b in impact['affected_draft_budgets']], ['PRE-B'])
+                self.assertEqual(impact['issued_budgets_modified'], 0)
+                self.assertEqual(s.total(bid_issued), issued_total_before)
+            finally:
+                s.close()
 
 if __name__=='__main__':unittest.main()

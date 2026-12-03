@@ -301,3 +301,12 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-004 · Comparador Sodimac con muestras controladas, historial y evaluación de impacto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b004` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Cambios realizados:**
+  - `backend/src/sodimac_reference.py`: Incorporados `ControlledSampleSource` (sin red), `normalize_unit_price` (`Decimal` con escala a 4 decimales), `PriceHistoryStore` (historial SQLite sin alterar maestros ni emitidos) y `evaluate_price_impact` (calcula delta, APUs y borradores afectados manteniendo `issued_budgets_modified = 0`).
+  - `backend/src/test_demo_reference.py`: Agregada prueba `test_controlled_sample_normalization_history_and_impact_preserves_issued`.
+- **Restricción respetada:** No se activaron consultas automatizadas permanentes contra `www.sodimac.cl`.
+- **Siguiente paso:** Pasar a B-005 (contrato y API de monitoreo).
