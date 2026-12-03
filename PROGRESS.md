@@ -301,3 +301,12 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-003 · Verificación de D-01, H09, PDF y bloqueo por reglas institucionales (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b003` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Verificación ejecutada:**
+  - `test_budget_concurrency`, `test_document_layout`, `test_academic_features`, `test_stabilization`: 24 pruebas aprobadas (11 pruebas `MariaBudgetConcurrencyTests` omitidas por ausencia de MariaDB local).
+  - Confirmado cumplimiento vigente de D-01 (64 dígitos de cálculo, redondeo `ROUND_HALF_UP` al total final, formato `$ 0,49` y subcentavos), H09 (`If-Match` por presupuesto) e inmutabilidad de PDF/totales emitidos.
+- **Bloqueo documentado:** No se modificó el esquema ni se inventaron tasas (gastos generales, utilidades, IVA, vigencia de cotización) porque dependen de las reglas institucionales exactas aprobadas por el propietario y de su validación posterior en MariaDB 11.4.
+- **Siguiente paso:** Pasar a B-004 (infraestructura local de comparador/normalización Sodimac con muestras controladas).
