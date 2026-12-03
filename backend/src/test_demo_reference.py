@@ -1,9 +1,17 @@
 import json
+import os
+import secrets
 import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from api_server import create_app
 from core import Store,PROJECT_STATES
+from wire import decode
 from demo_data import populate
 from sodimac_reference import (
     ControlledSampleSource,
@@ -116,5 +124,107 @@ class DemoReferenceTests(unittest.TestCase):
                 self.assertEqual(s.total(bid_issued), issued_total_before)
             finally:
                 s.close()
+
+    def test_api_price_reference_and_impact_endpoints(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db_path = root / 'api-ref.sqlite3'
+            state_path = root / 'sessions.sqlite3'
+            s = Store(db_path)
+            try:
+                with patch('core.ITERATIONS', 1000):
+                    s.create_admin('mayor', 'clave-ficticia-mayor-2026')
+                    s.login('mayor', 'clave-ficticia-mayor-2026')
+                    rid = s.save_resource('REC-API', 'Arena', 'Material', 'kg', '90')
+                    s.db.execute(
+                        "INSERT INTO users(name,salt,digest,iterations,role) "
+                        "SELECT 'terreno',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='mayor'"
+                    )
+                    s.db.commit()
+            finally:
+                s.close()
+            self._run_api_price_reference_flow(lambda: Store(db_path), db_path, state_path, rid)
+
+    def _run_api_price_reference_flow(self, store_factory, db_path, state_path, rid):
+        app = create_app(db_path, state_path, store_factory=store_factory, trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            mayor = {'Authorization': 'Bearer ' + client.post('/v1/login', json={'name': 'mayor', 'password': 'clave-ficticia-mayor-2026'}).json()['token']}
+            terreno = {'Authorization': 'Bearer ' + client.post('/v1/login', json={'name': 'terreno', 'password': 'clave-ficticia-mayor-2026'}).json()['token']}
+            url = 'https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa'
+            rev = client.post('/v1/call', headers=mayor, json={'method': 'revision'}).headers['X-SEFEL-Revision']
+
+            # Jefe de Terreno no puede registrar referencias (catalog)
+            self.assertEqual(
+                client.post('/v1/call', headers={**terreno, 'If-Match': rev},
+                            json={'method': 'record_price_reference',
+                                  'args': [rid, 'sodimac', '110276936', '110276939', url, '25', 'kg', 2590]}).status_code,
+                403,
+            )
+            # URL externa no permitida -> 422
+            self.assertEqual(
+                client.post('/v1/call', headers={**mayor, 'If-Match': rev},
+                            json={'method': 'record_price_reference',
+                                  'args': [rid, 'sodimac', '110276936', '110276939', 'https://evil.test/x', '25', 'kg', 2590]}).status_code,
+                422,
+            )
+            created = client.post(
+                '/v1/call',
+                headers={**mayor, 'If-Match': rev},
+                json={'method': 'record_price_reference',
+                      'args': [rid, 'sodimac', '110276936', '110276939', url, '25', 'kg', 2590]},
+            )
+            self.assertEqual(created.status_code, 200, created.text)
+            self.assertEqual(decode(created.json())['normalized_unit_price'], Decimal('103.6000'))
+
+            refs = client.post('/v1/call', headers=terreno, json={'method': 'price_references', 'args': [rid]})
+            self.assertEqual(refs.status_code, 200, refs.text)
+            self.assertEqual(len(refs.json()), 1)
+            self.assertEqual(refs.json()[0]['sku_id'], '110276939')
+
+            impact = client.post('/v1/call', headers=terreno, json={'method': 'evaluate_price_impact', 'args': [rid, '103.6000']})
+            self.assertEqual(impact.status_code, 200, impact.text)
+            payload = decode(impact.json())
+            self.assertEqual(payload['delta'], Decimal('13.6000'))
+            self.assertEqual(payload['issued_budgets_modified'], 0)
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
+class MariaDemoReferenceTests(DemoReferenceTests):
+    def test_api_price_reference_and_impact_endpoints(self):
+        import pymysql
+        from maria_store import MariaStore
+        from migrate_to_maria import migrate
+
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config.get('host'), '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_ref_' + secrets.token_hex(6)
+        admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                password=config['password'], autocommit=True)
+        try:
+            with admin.cursor() as cursor:
+                cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+        finally:
+            admin.close()
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db_path = root / 'source.sqlite3'
+            state_path = root / 'sessions.sqlite3'
+            s = Store(db_path)
+            try:
+                with patch('core.ITERATIONS', 1000):
+                    s.create_admin('mayor', 'clave-ficticia-mayor-2026')
+                    s.login('mayor', 'clave-ficticia-mayor-2026')
+                    rid = s.save_resource('REC-MARIA', 'Arena Maria', 'Material', 'kg', '90')
+                    s.db.execute(
+                        "INSERT INTO users(name,salt,digest,iterations,role) "
+                        "SELECT 'terreno',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='mayor'"
+                    )
+                    s.db.commit()
+            finally:
+                s.close()
+            migrate(db_path, config, root / 'migration.json')
+            self._run_api_price_reference_flow(lambda: MariaStore(config, root / 'cache'), db_path, state_path, rid)
 
 if __name__=='__main__':unittest.main()

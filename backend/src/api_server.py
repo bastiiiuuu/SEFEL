@@ -36,8 +36,8 @@ ALLOWED = ALLOWED | {'active_project_financials'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
-ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment'}
-WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment'}
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'price_references', 'evaluate_price_impact', 'record_price_reference'}
+WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference'}
 BODY_LIMIT=65_536
 
 

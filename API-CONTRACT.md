@@ -404,3 +404,28 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 ### Acuerdos entre A y B
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
+
+### Integración A-003 / B-002 pendiente de confirmación
+
+A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B: `project_assignment_ids(pid)` devuelve un arreglo de IDs de expediente activos de Jefe de Terreno. Contrastar con `worker_records` para mostrar los nombres al propietario. A usará la revisión devuelta en `X-SEFEL-Revision` en `set_project_assignment(pid, worker_id, assigned)`. La consulta y la escritura son exclusivas del propietario. Documentar 403 para roles excluidos, 422 para proyecto o asignación inválida y 409 para escritura con revisión vencida. Volver a consultar después de una mutación y después de un 409. No inferir permisos de edición de la visibilidad de un botón. B debe confirmar el contrato y pruebas antes de activar la interfaz.
+
+### Contrato de Comparador y Referencias de Precios (`B-004`)
+
+- **Consultar historial de precios referenciales (`POST /v1/call`, `method: "price_references"`)**
+  - **Permiso:** `business`.
+  - **Argumentos:** `args: [resource_id]` (`int`).
+  - **Respuesta (200):** Lista ordenada por `observed_at DESC, id DESC` con `{ id, resource_id, source, product_id, sku_id, url, package_quantity, package_unit, target_unit, price_clp, normalized_unit_price, observed_at }`.
+- **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
+  - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
+  - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
+  - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
+  - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
+- **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
+  - **Permiso:** `business`.
+  - **Argumentos:** `args: [resource_id, candidate_unit_price]`.
+  - **Respuesta (200):** `{ resource_id, resource_code, current_master_price, candidate_unit_price, delta, affected_apus, affected_draft_budgets, issued_budgets_modified: 0 }`.
+- **Errores:** `401`, `403` sin permiso, `409` revisión obsoleta, `422` URL/unidad/precio/recurso inválido.
+
+### Integración A / B-001 pendiente de confirmación
+
+Propuesta a validar entre A y B para la inactividad. Separar actividad explícita del usuario y sondeos. El cliente podría enviar `X-SEFEL-User-Activity: 1` únicamente con una operación iniciada por el usuario. No incluir la cabecera en refetch periódico, recuperación de red ni comprobaciones de salud. Definir el plazo absoluto, los límites configurables por el propietario, la compatibilidad temporal y el tratamiento de formularios ante 401 antes de publicar ambos componentes. El cliente debe preservar el tratamiento vigente de sesiones hasta integrar el contrato.
