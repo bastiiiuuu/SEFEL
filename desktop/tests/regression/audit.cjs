@@ -73,6 +73,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     });
     await page.waitForURL('**/projects');
   }, { role: 'Jefe de Terreno' });
+  await run('Recursos mantiene el foco en el formulario y lo devuelve al cerrar con Escape', async (page, calls) => {
+    await page.locator('nav a[href="/resources"]').click();
+    const opener = page.getByRole('button', { name: 'Nuevo Recurso', exact: true });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Nuevo Recurso / Insumo' });
+    await dialog.waitFor();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      assert(await dialog.evaluate((node) => node.contains(document.activeElement)));
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Nuevo Recurso');
+    assert(!calls.includes('save_resource'));
+  });
   await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
     await page.locator('nav a[href="/reports"]').click();
     const row = page.getByRole('row').filter({ hasText: fixture.name });

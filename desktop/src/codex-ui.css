@@ -281,6 +281,54 @@ body {
 .cx-motion-dialog::backdrop {
   background: transparent;
 }
+.cx-form-dialog[data-state='open'] {
+  animation: cx-form-in 220ms var(--cx-ease) both;
+}
+.cx-form-dialog[data-state='closed'] {
+  animation: cx-form-out 220ms var(--cx-ease) both;
+}
+.cx-form-overlay[data-state='open'] {
+  animation: cx-form-fade-in 220ms var(--cx-ease) both;
+}
+.cx-form-overlay[data-state='closed'] {
+  animation: cx-form-fade-out 220ms var(--cx-ease) both;
+}
+@keyframes cx-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cx-form-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes cx-form-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cx-form-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 .cx-motion-backdrop {
   position: fixed;
   inset: 0;

@@ -1,11 +1,13 @@
-import { Fragment, type ReactNode, useEffect, useCallback } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { fluidMotion, useReducedAppMotion } from '../../theme/motion';
 
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title?: string;
+  title: string;
   description?: string;
   children: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -13,6 +15,14 @@ export interface ModalProps {
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
 }
+
+const sizes = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-xl',
+  full: 'max-w-4xl',
+};
 
 export function Modal({
   isOpen,
@@ -25,94 +35,68 @@ export function Modal({
   closeOnOverlayClick = true,
   closeOnEscape = true,
 }: ModalProps) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && closeOnEscape) {
-        onClose();
-      }
-    },
-    [closeOnEscape, onClose]
-  );
-
-  useEffect(() => {
-    if (!isOpen) return;
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleKeyDown]);
-
-  if (!isOpen) return null;
-
-  const sizes = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    full: 'max-w-4xl',
-  };
-
-  const handleOverlayClick = () => {
-    if (closeOnOverlayClick) {
-      onClose();
-    }
-  };
+  const opener = useRef<HTMLElement | null>(null);
+  const id = useId();
+  const reduced = useReducedAppMotion();
+  const duration = reduced ? '0ms' : `${fluidMotion.dialog}s`;
 
   return (
-    <Fragment>
-      <div
-        className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center p-4 duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? 'modal-title' : undefined}
-        aria-describedby={description ? 'modal-description' : undefined}
-      >
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity"
-          onClick={handleOverlayClick}
-          aria-hidden="true"
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay
+          style={{ animationDuration: duration }}
+          className="cx-form-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
         />
-        <div
+        <Dialog.Content
+          style={{ animationDuration: duration }}
+          aria-describedby={description ? id : undefined}
           className={cn(
-            'relative z-10 w-full overflow-hidden rounded-2xl border shadow-2xl transition-all',
-            'dark:border-white/12 border-slate-200 bg-white/95 dark:bg-slate-900/95',
-            'text-gray-900 backdrop-blur-2xl dark:text-gray-100',
+            'cx-form-dialog fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-5 text-[var(--cx-ink)] shadow-2xl',
             sizes[size]
           )}
-          role="document"
+          onOpenAutoFocus={() => {
+            opener.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current?.isConnected) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            if (!closeOnOverlayClick) event.preventDefault();
+          }}
+          onEscapeKeyDown={(event) => {
+            if (!closeOnEscape) event.preventDefault();
+          }}
         >
-          {(title || showCloseButton) && (
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-white/10">
-              <div>
-                {title && (
-                  <h2
-                    id="modal-title"
-                    className="text-lg font-semibold text-gray-900 dark:text-white"
-                  >
-                    {title}
-                  </h2>
-                )}
-                {description && (
-                  <p
-                    id="modal-description"
-                    className="mt-1 text-sm text-gray-500 dark:text-gray-400"
-                  >
-                    {description}
-                  </p>
-                )}
-              </div>
-              {showCloseButton && (
-                <button
-                  onClick={onClose}
-                  className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
-                  aria-label="Cerrar"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+          <header className="mb-4 flex items-start justify-between gap-4 border-b border-[var(--cx-line)] pb-3">
+            <div>
+              <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+              {description && (
+                <Dialog.Description id={id} className="mt-1 text-sm text-[var(--cx-muted)]">
+                  {description}
+                </Dialog.Description>
               )}
             </div>
-          )}
-          <div className="max-h-[calc(100vh-200px)] overflow-y-auto p-6">{children}</div>
-        </div>
-      </div>
-    </Fragment>
+            {showCloseButton && (
+              <Dialog.Close
+                aria-label="Cerrar diálogo"
+                className="rounded-md p-1.5 text-[var(--cx-muted)] transition-colors hover:bg-[var(--cx-glow)] hover:text-[var(--cx-ink)]"
+              >
+                <X size={18} />
+              </Dialog.Close>
+            )}
+          </header>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
