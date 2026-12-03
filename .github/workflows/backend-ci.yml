@@ -30,18 +30,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sefel-pip-cache
-          key: pip-${{ runner.os }}-${{ runner.arch }}-python3.13-slim-${{ hashFiles('backend/requirements-test.txt') }}
+          key: pip-v2-${{ runner.os }}-${{ runner.arch }}-python3.13-slim-${{ hashFiles('backend/requirements-test.txt') }}
       - name: Run backend and MariaDB suite
         env:
           MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
         run: |
           mkdir -p "$RUNNER_TEMP/sefel-pip-cache"
           docker run --rm --network "container:$MARIADB_CONTAINER" \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp \
             --volume "$RUNNER_TEMP/sefel-pip-cache:/pip-cache" \
             --env PIP_CACHE_DIR=/pip-cache \
             --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo python:3.13-slim sh -ec '
               export SEFEL_MARIA_TEST_CONFIG=/tmp/sefel-maria-ci.json
-              python -m pip install -r backend/requirements-test.txt
+              python -m venv /tmp/sefel-ci-venv
+              /tmp/sefel-ci-venv/bin/python -m pip install -r backend/requirements-test.txt
               printf "%s\n" "{\"host\":\"127.0.0.1\",\"port\":3306,\"database\":\"sefel_test_ci\",\"user\":\"root\",\"password\":\"\"}" > "$SEFEL_MARIA_TEST_CONFIG"
-              python backend/tools/run_tests.py
+              /tmp/sefel-ci-venv/bin/python backend/tools/run_tests.py
             '
