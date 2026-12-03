@@ -330,6 +330,12 @@ El 3 de diciembre ambas rutas de salud volvieron a responder HTTP 200 con verifi
 
 El registro privado de una restauración comercial aislada muestra 23 tablas, 10 disparadores, esquema versión 6 y cero PDF con SHA-256 incorrecto. Registró diez definidores faltantes. Un ensayo funcional separado demostró emisión y rechazo de edición y borrado, pero corresponde a otra copia. A-002 requiere reunir restauración, resolución de definidores y pruebas funcionales para una misma copia identificada antes de acreditar su recuperación. Evidencia sanitizada adicional en el PR #23.
 
+## Seguimiento de CI de A · 2026-12-03
+
+El PR #20 quedó integrado en e79f6dc. Su último SHA c1d3a27 aprobó las siete comprobaciones, incluidas compilaciones comercial y staging. El lint histórico se corrigió con una importación estática de tipo en 3c3a60e. La variante backend sigue en revisión en PR #29; la comprobación con dos clientes nativos y MariaDB permanece pendiente.
+
+El registro histórico muestra que ambos recorridos se detuvieron antes del login, mientras Playwright esperaba estabilidad del botón. El inicio de sesión compartido usa Enter desde el campo de contraseña para evitar esa dependencia y comprobar el envío por teclado. El caso de presupuesto fija la fecha y verifica el payload completo de save_budget. El caso de sesión reproduce el 401 sobre la consulta de recursos, sin depender de que cesen todas las solicitudes de la página. AGENTS indica cómo seguir los controles por SHA, corregir fallos y registrar dependencias.
+
 ## B-002 · Alcance de Terreno y contrato de asignación por proyecto (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b002` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
