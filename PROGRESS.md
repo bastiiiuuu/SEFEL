@@ -289,3 +289,9 @@ El candidato 64f85b6 coincide con el código cliente y servidor de main en 52e54
 Corregido el contraste de las tablas en ambos temas, el recorte horizontal de Administración y la separación de importes y cubicaciones en Presupuestos. TypeScript, ESLint y 46 pruebas Vitest aprobados. Pendiente inspección en el cliente nativo.
 
 
+
+## Operación colaborativa y primera comprobación local de A · 2026-12-03
+
+Base `1a11d49`. PR #15 y #16 integrados, ningún PR abierto al inicio. Los cuatro workflows observados en main concluyeron correctamente. GitHub muestra la release comercial 131d11d y las prepublicaciones de presentación y homologación. A-001: `npm run test:regression` completó ocho escenarios con API simulada. Se cotejaron identificador comercial `cl.sefel.desktop`, NSIS, origen HTTPS y CSP en la configuración Tauri y el script de distribución. Instalación física, acceso y actualización firmada continúan sin acreditar. El build advierte por tamaño del bundle y una importación dinámica redundante.
+
+Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arriba, ajustes de documentación y tablero. A continúa con entrega y regresión nativa local en A-001 y A-004. B puede iniciar B-001 y B-002 en copia separada. A-002 espera autorización específica para VPS. El commit y el diff final se identifican en el PR de esta rama.

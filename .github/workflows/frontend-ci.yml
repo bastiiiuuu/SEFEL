@@ -29,6 +29,9 @@ jobs:
         working-directory: desktop
         run: npm ci
 
+      - name: Verify SEFEL governance references
+        run: node tools/check-governance.mjs
+
       - name: Typecheck
         working-directory: desktop
         run: npm run typecheck

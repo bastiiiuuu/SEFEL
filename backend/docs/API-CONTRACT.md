@@ -1,4 +1,6 @@
-# Contrato API RC5 — obtenido de la fuente
+# Referencia histórica de API RC5
+
+> Para integración vigente usa el [contrato compartido](../../API-CONTRACT.md).
 No es un contrato inventado para SEFEL 2.0. Swagger público está deshabilitado por la implementación original.
 
 GET /health: {"service":"SEFEL","version":"1.8.0-rc5"} en esta fuente; sin autenticación.

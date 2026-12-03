@@ -1,6 +1,6 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
-> Documentado desde `api_server.py` (RC5). **No se inventan endpoints**.
+> Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
 > Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
 
 ---
@@ -12,7 +12,8 @@
 ```json
 {
   "name": "string (1-60 chars)",
-  "password": "string (max 128 chars)"
+  "password": "string (max 128 chars)",
+  "second_factor": "string opcional (máximo 32 caracteres)"
 }
 ```
 **Response (200):**
@@ -394,3 +395,12 @@ Todas las operaciones de negocio usan este endpoint único.
 - 409: conflicto de concurrencia (`If-Match` no coincide)
 - 422: argumentos inválidos (`ValueError` en backend)
 - 500: error interno servidor
+## Registro y alcance por proyecto
+
+`POST /v1/register` recibe `rut`, `first_name`, `last_name`, `email` y `password`. El RUT requiere guion y dígito verificador. La respuesta 202 es un acuse genérico, sin credenciales de sesión ni confirmación de la existencia de una cuenta. Administración verifica solicitudes mediante `worker_records` y resuelve con `review_worker`. El campo legado `invitation` sigue aceptado para compatibilidad. Un error de validación devuelve 422 y el límite de solicitudes devuelve 429.
+
+Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren un código vigente o uno de recuperación. Un rechazo de segundo factor devuelve 401. Las escrituras administrativas requieren revisión vigente y autorización del servidor. La asignación de proyectos se gestiona con `set_project_assignment`. Terreno se filtra por alcance de proyecto incluso si conoce el identificador. Confirmar argumentos y casos negativos en `test_workers.py`, `test_admin_totp.py` y `test_project_costs.py` antes de cambiar el contrato.
+
+### Acuerdos entre A y B
+
+En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.

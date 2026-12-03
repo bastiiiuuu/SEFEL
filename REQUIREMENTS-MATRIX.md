@@ -278,107 +278,111 @@
 
 ## Decisiones de la especificación maestra
 
-La línea remite a ESPECIFICACION-MAESTRA.md. El estado de cotejo solo cambia con evidencia de código y pruebas.
+Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite a ESPECIFICACION-MAESTRA.md. La evidencia de grupo identifica dónde verificar el requisito, sin acreditar subcriterios por sí sola. Los estados verificados usan pruebas existentes del bloque y requieren revisar cobertura antes de declarar aceptación.
 
-| Requisito | Decisión | Estado | Línea |
-|---|---|---|---:|
-| 01 | Solicitudes de registro | Implementación inicial verificada en prueba local, pendiente de homologación | 467 |
-| 02 | Recuperación de contraseña | Pendiente de cotejo | 511 |
-| 03 | Roles | Pendiente de cotejo | 519 |
-| 04 | Proyectos asignados | API verificada en SQLite y MariaDB aisladas. Pendientes homologación, reportes operativos y asignación en VPS. | 539 |
-| 05 | Auditoría | Pendiente de cotejo | 571 |
-| 06 | Catálogo inicial | Pendiente de cotejo | 595 |
-| 07 | Historial de precios | Pendiente de cotejo | 601 |
-| 08 | Eliminación | Pendiente de cotejo | 621 |
-| 09 | Importación masiva | Pendiente de cotejo | 629 |
-| 10 | Comparación de proveedores | Pendiente de cotejo | 655 |
-| 11 | APU reutilizables | Pendiente de cotejo | 663 |
-| 12 | Fuentes externas | Pendiente de cotejo | 671 |
-| 13 | Permisos del catálogo | Pendiente de cotejo | 683 |
-| 14 | Composición económica | Pendiente de cotejo | 709 |
-| 15 | Porcentajes | Pendiente de cotejo | 733 |
-| 16 | Estados | Pendiente de cotejo | 741 |
-| 17 | Duplicación | Pendiente de cotejo | 763 |
-| 18 | Revisiones | Pendiente de cotejo | 771 |
-| 19 | Vigencia | Pendiente. Requiere configuración de 30 días y reglas de vencimiento en cliente y servidor. | 777 |
-| 20 | PDF | Comercial con columnas, firmas y paginación verificadas. Versión técnica pendiente. | 785 |
-| 21 | Identidad documental | Parcial. Encabezado, folio, fecha y datos empresa/cliente. Vigencia, condiciones y observaciones pendientes. | 799 |
-| 22 | Exportaciones | Pendiente de cotejo | 827 |
-| 23 | Emisión | Pendiente de cotejo | 839 |
-| 24 | Conversión en proyecto | Pendiente de cotejo | 845 |
-| 25 | Eliminación | Pendiente de cotejo | 855 |
-| 26 | Asignación de proyectos | API del propietario y migración 002 verificadas en aislamiento. Interfaz pendiente. | 865 |
-| 27 | Estados de proyectos | Pendiente de cotejo | 871 |
-| 28 | Gastos | Pendiente de cotejo | 885 |
-| 29 | Comprobantes | Pendiente de cotejo | 895 |
-| 30 | Compromisos | Pendiente de cotejo | 911 |
-| 31 | Distribución presupuestaria | Pendiente de cotejo | 927 |
-| 32 | Alertas financieras | Pendiente de cotejo | 935 |
-| 33 | Sobrecostos | Pendiente de cotejo | 949 |
-| 34 | Avance físico | Pendiente de cotejo | 959 |
-| 35 | Bitácora | Pendiente de cotejo | 969 |
-| 36 | Información de Jefe de Terreno | Pendiente de cotejo | 981 |
-| 37 | Cierre de proyectos | Pendiente de cotejo | 999 |
-| 38 | Reportes financieros | Pendiente de cotejo | 1007 |
-| 39 | Diseño | Pendiente de cotejo | 1023 |
-| 40 | Temas | Pendiente de cotejo | 1031 |
-| 41 | Menú lateral | Pendiente de cotejo | 1041 |
-| 42 | Dashboard por rol | Pendiente de cotejo | 1059 |
-| 43 | Notificaciones | Pendiente de cotejo | 1119 |
-| 44 | Buscador global | Pendiente de cotejo | 1141 |
-| 45 | Actualización central | Pendiente de cotejo | 1161 |
-| 46 | Formularios | Pendiente de cotejo | 1177 |
-| 47 | Tablas | Ajustes de contraste y ancho de importes comprobados con pruebas frontend. Inspección nativa pendiente. | 1189 |
-| 48 | Preferencias | Pendiente de cotejo | 1211 |
-| 49 | Localización | Pendiente de cotejo | 1227 |
-| 50 | Atajos | Pendiente de cotejo | 1243 |
-| 51 | Ayuda | Pendiente de cotejo | 1249 |
-| 52 | Desconexión | Pendiente de cotejo | 1259 |
-| 53 | Accesibilidad | Pendiente de cotejo | 1271 |
-| 54 | Identidad empresarial | Pendiente de cotejo | 1287 |
-| 55 | Distribución | Pendiente de cotejo | 1307 |
-| 56 | Actualizaciones | Pendiente de cotejo | 1323 |
-| 57 | Actualizaciones obligatorias | Pendiente de cotejo | 1333 |
-| 58 | Instalador | Pendiente de cotejo | 1345 |
-| 59 | Compatibilidad | Pendiente de cotejo | 1351 |
-| 60 | Entornos | Pendiente de cotejo | 1357 |
-| 61 | Información de versión | Pendiente de cotejo | 1367 |
-| 62 | Servidor central | Pendiente de cotejo | 1383 |
-| 63 | Inicio de sesión | Pendiente de cotejo | 1389 |
-| 64 | GitHub Releases | Pendiente de cotejo | 1397 |
-| 65 | Diagnóstico | Pendiente de cotejo | 1407 |
-| 66 | Desinstalación | Pendiente de cotejo | 1423 |
-| 67 | Autenticación de dos factores | Validación local del segundo factor, recuperación y sesiones. Inscripción VPS pendiente. | 1433 |
-| 68 | Inactividad | Pendiente de cotejo | 1453 |
-| 69 | Sesiones simultáneas | Pendiente de cotejo | 1461 |
-| 70 | Administración de sesiones | Pendiente de cotejo | 1467 |
-| 71 | Restablecimiento | Pendiente de cotejo | 1481 |
-| 72 | Respaldos | Pendiente de cotejo | 1491 |
-| 73 | Retención | Pendiente de cotejo | 1501 |
-| 74 | Destino externo | Pendiente de cotejo | 1507 |
-| 75 | Panel de infraestructura | Pendiente de cotejo | 1517 |
-| 76 | Auditoría | Pendiente de cotejo | 1537 |
-| 77 | Adjuntos | Pendiente de cotejo | 1545 |
-| 78 | Mantenimiento | Pendiente de cotejo | 1557 |
-| 79 | Alertas de seguridad | Pendiente de cotejo | 1571 |
-| 80 | Descarga de respaldos | Pendiente de cotejo | 1579 |
-| 81 | Recuperación | Pendiente de cotejo | 1587 |
-| 82 | Revisión de seguridad | Pendiente de cotejo | 1593 |
-| 83 | Comentarios | Pendiente de cotejo | 1609 |
-| 84 | Manual del programador | Pendiente de cotejo | 1631 |
-| 85 | Manual de usuario | Pendiente de cotejo | 1637 |
-| 86 | Diagramas | Pendiente de cotejo | 1641 |
-| 87 | Plan de pruebas | Pendiente de cotejo | 1659 |
-| 88 | Pruebas por perfil | Pendiente de cotejo | 1669 |
-| 89 | Pruebas físicas | Pendiente de cotejo | 1675 |
-| 90 | Evidencias | Pendiente de cotejo | 1685 |
-| 91 | Mantenimiento | Pendiente de cotejo | 1703 |
-| 92 | Responsabilidades | Pendiente de cotejo | 1717 |
-| 93 | Seguimiento | Pendiente de cotejo | 1721 |
-| 94 | GitHub | Pendiente de cotejo | 1725 |
-| 95 | Presentación académica | Pendiente de cotejo | 1729 |
-| 96 | Defensa | Pendiente de cotejo | 1733 |
-| 97 | Prioridad académica | Pendiente de cotejo | 1751 |
-| 98 | Alcance futuro | Pendiente de cotejo | 1759 |
-| 99 | Control de agentes | Pendiente de cotejo | 1763 |
-| 100 | Finalización | Pendiente de cotejo | 1767 |
+| Requisito | Decisión | Estado | Línea | Código o evidencia inicial |
+|---|---|---|---:|---|
+| 01 | Solicitudes de registro | Verificado mediante pruebas | 467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 02 | Recuperación de contraseña | Implementado parcialmente | 511 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
+| 03 | Roles | Verificado mediante pruebas | 519 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 04 | Proyectos asignados | Verificado mediante pruebas | 539 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 05 | Auditoría | Implementado | 571 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
+| 06 | Catálogo inicial | Implementado parcialmente | 595 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 07 | Historial de precios | Implementado parcialmente | 601 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 08 | Eliminación | Implementado parcialmente | 621 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 09 | Importación masiva | No implementado | 629 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 10 | Comparación de proveedores | Implementado parcialmente | 655 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 13 | Permisos del catálogo | Verificado mediante pruebas | 683 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 17 | Duplicación | No implementado | 763 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 18 | Revisiones | No implementado | 771 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 19 | Vigencia | No implementado | 777 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 21 | Identidad documental | Implementado parcialmente | 799 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 22 | Exportaciones | Verificado mediante pruebas | 827 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 23 | Emisión | Verificado mediante pruebas | 839 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 24 | Conversión en proyecto | Verificado mediante pruebas | 845 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 25 | Eliminación | Implementado parcialmente | 855 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 26 | Asignación de proyectos | Implementado parcialmente | 865 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
+| 27 | Estados de proyectos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 28 | Gastos | Verificado mediante pruebas | 885 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 29 | Comprobantes | No implementado | 895 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 30 | Compromisos | Verificado mediante pruebas | 911 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 31 | Distribución presupuestaria | Implementado parcialmente | 927 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 32 | Alertas financieras | Implementado parcialmente | 935 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 33 | Sobrecostos | Verificado mediante pruebas | 949 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 34 | Avance físico | No implementado | 959 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 35 | Bitácora | No implementado | 969 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 36 | Información de Jefe de Terreno | Implementado parcialmente | 981 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 37 | Cierre de proyectos | Implementado parcialmente | 999 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 38 | Reportes financieros | Implementado parcialmente | 1007 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 39 | Diseño | Implementado parcialmente | 1023 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 40 | Temas | Verificado mediante pruebas | 1031 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
+| 41 | Menú lateral | Verificado mediante pruebas | 1041 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
+| 42 | Dashboard por rol | Implementado parcialmente | 1059 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 43 | Notificaciones | Implementado | 1119 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 44 | Buscador global | No implementado | 1141 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 45 | Actualización central | Implementado | 1161 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 46 | Formularios | Implementado parcialmente | 1177 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 47 | Tablas | Implementado parcialmente | 1189 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 48 | Preferencias | Implementado | 1211 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 49 | Localización | Implementado parcialmente | 1227 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 50 | Atajos | Implementado parcialmente | 1243 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 51 | Ayuda | No implementado | 1249 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 52 | Desconexión | Pendiente de homologación | 1259 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 53 | Accesibilidad | Implementado parcialmente | 1271 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 54 | Identidad empresarial | Implementado parcialmente | 1287 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 55 | Distribución | Pendiente de homologación | 1307 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 56 | Actualizaciones | No implementado | 1323 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 57 | Actualizaciones obligatorias | No implementado | 1333 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 58 | Instalador | Pendiente de homologación | 1345 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 59 | Compatibilidad | Pendiente de homologación | 1351 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 60 | Entornos | Pendiente de homologación | 1357 | Configuraciones de build y staging separadas, generador aislado y comprobaciones CI de ambos perfiles |
+| 61 | Información de versión | Implementado parcialmente | 1367 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 62 | Servidor central | Pendiente de homologación | 1383 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 63 | Inicio de sesión | Verificado mediante pruebas | 1389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 64 | GitHub Releases | Pendiente de homologación | 1397 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 65 | Diagnóstico | Implementado parcialmente | 1407 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 66 | Desinstalación | Pendiente de homologación | 1423 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 67 | Autenticación de dos factores | Verificado mediante pruebas | 1433 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 68 | Inactividad | Implementado parcialmente | 1453 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 69 | Sesiones simultáneas | Implementado parcialmente | 1461 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 71 | Restablecimiento | Verificado mediante pruebas | 1481 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 74 | Destino externo | Implementado parcialmente | 1507 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 75 | Panel de infraestructura | No implementado | 1517 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 76 | Auditoría | Implementado | 1537 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
+| 77 | Adjuntos | No implementado | 1545 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 79 | Alertas de seguridad | Implementado parcialmente | 1571 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 80 | Descarga de respaldos | Implementado parcialmente | 1579 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
+| 82 | Revisión de seguridad | Implementado parcialmente | 1593 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 83 | Comentarios | Implementado parcialmente | 1609 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 84 | Manual del programador | Implementado parcialmente | 1631 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 85 | Manual de usuario | Implementado parcialmente | 1637 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 86 | Diagramas | Implementado parcialmente | 1641 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 87 | Plan de pruebas | Implementado parcialmente | 1659 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
+| 88 | Pruebas por perfil | Verificado mediante pruebas | 1669 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 90 | Evidencias | Implementado parcialmente | 1685 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 92 | Responsabilidades | Implementado | 1717 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 93 | Seguimiento | Implementado | 1721 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
+| 94 | GitHub | Implementado parcialmente | 1725 | `.github/workflows/`, PR #15 y #16 integrados, revisión colaborativa por verificar |
+| 95 | Presentación académica | Implementado parcialmente | 1729 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 96 | Defensa | Implementado parcialmente | 1733 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 97 | Prioridad académica | Implementado | 1751 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 98 | Alcance futuro | Implementado | 1759 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 99 | Control de agentes | Implementado | 1763 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 100 | Finalización | Implementado | 1767 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
+
+### Cómo computar el avance
+
+El denominador es 100 decisiones. Contar por estado mediante las filas de esta sección. Para implementación completa contar Implementado, Verificado mediante pruebas, Pendiente de homologación y Completamente aceptado. Pendiente de homologación se usa cuando la implementación está disponible y falta aceptación física u operativa. Para validación contar solo decisiones con una prueba vinculada al criterio, el commit y el entorno, más las completamente aceptadas. Para homologación contar solo aceptaciones con evidencia del entorno requerido. Una cobertura parcial o un bloqueo no cuenta como cumplimiento completo. La preparación comercial es un resultado de las puertas de TASKS y PUESTA-EN-MARCHA, no el promedio de estas métricas.

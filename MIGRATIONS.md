@@ -4,7 +4,7 @@
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
 
-Reversión histórica representativa: **bloqueada por A / infraestructura** hasta recibir versión exacta de backend/esquema, DDL sanitizado, índices, restricciones, triggers e historial de migraciones. No se requieren credenciales, acceso remoto ni datos reales. El ensayo sintético prueba el mecanismo, no la instalación real. Véanse RESTORE-RUNBOOK.md e INTEGRATION-ACCEPTANCE.md.
+Reversión histórica representativa: **bloqueada por A / infraestructura** hasta recibir versión exacta de backend/esquema, DDL sanitizado, índices, restricciones, triggers e historial de migraciones. No se requieren credenciales, acceso remoto ni datos reales. El ensayo sintético prueba el mecanismo, no la instalación real. Véanse RESTORE-RUNBOOK.md y REQUIREMENTS-MATRIX.md.
 
 La fuente canónica para el esquema 6 es `schema_from_sqlite` y `protection_triggers` en `backend/src/maria_store.py`, con las tablas de `core.py` y `academic_features.py`. `backend/schema/` documenta el DDL derivado. `database/schema_v6_clean.sql` es una referencia histórica RC2. Para importarla se selecciona explícitamente un esquema vacío. Carece de selección automática de una base operativa.
 
