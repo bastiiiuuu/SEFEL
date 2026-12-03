@@ -295,6 +295,34 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.rpc(token3, 'role').status_code, 401)
         self.assertEqual(self.login('12.345.678-5', 'clave-ficticia-trabajador').status_code, 401)
 
+    def test_owner_session_policy_and_remote_session_revocation(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
+        self.submit(invitation)
+        worker_id = self.rpc(self.owner, 'worker_records').json()[0]['id']
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'approve',
+                                  'Cargo Mayor', write=True).status_code, 200)
+        worker_token = self.client.post(
+            '/v1/login',
+            json={'name': '12.345.678-5', 'password': 'clave-ficticia-trabajador'},
+            headers={'X-SEFEL-Device': 'Notebook-Obra'},
+        ).json()['token']
+
+        # Solo el propietario configura la política de inactividad (300..1800s)
+        self.assertEqual(self.rpc(worker_token, 'session_policy').json()['idle_seconds'], 900)
+        rev_w = self.rpc(worker_token, 'revision').headers['X-SEFEL-Revision']
+        self.assertEqual(self.client.post('/v1/call', headers={'Authorization': 'Bearer ' + worker_token, 'If-Match': rev_w},
+                                          json={'method': 'set_session_policy', 'args': [600]}).status_code, 403)
+        self.assertEqual(self.rpc(self.owner, 'set_session_policy', 120, write=True).status_code, 422)
+        self.assertEqual(self.rpc(self.owner, 'set_session_policy', 600, write=True).status_code, 200)
+        self.assertEqual(self.rpc(self.owner, 'session_policy').json()['idle_seconds'], 600)
+
+        # Administración de sesiones activas y revocación remota sin exponer tokens
+        sessions = self.rpc(self.owner, 'active_sessions').json()
+        target = next(s for s in sessions if s['device'] == 'Notebook-Obra')
+        self.assertEqual(len(target['session_id']), 12)
+        self.assertEqual(self.rpc(self.owner, 'revoke_session', target['session_id'], write=True).status_code, 200)
+        self.assertEqual(self.rpc(worker_token, 'role').status_code, 401)
+
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MariaWorkerTests(WorkerTests):

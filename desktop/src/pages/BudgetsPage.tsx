@@ -19,6 +19,7 @@ import {
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
+import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 import { exportFile } from '../services/fileExport';
 import type { NativeExportResult } from '../services/fileExport';
@@ -812,6 +813,19 @@ export function BudgetsPage() {
 
   const isIssued = budgetDetail?.status === 'Emitido';
 
+  const conflictDialog = (
+    <GlassDialog
+      isOpen={concurrencyConflict.isOpen}
+      onClose={() => setConcurrencyConflict({ isOpen: false, message: '' })}
+      onConfirm={() => void handleReloadServerData()}
+      title="Conflicto de Concurrencia (HTTP 409)"
+      description={concurrencyConflict.message || 'El presupuesto fue modificado por otro usuario en otra sesión. Sus cambios en el formulario se han conservado.'}
+      variant="warning"
+      confirmText="Recargar datos del servidor"
+      cancelText="Conservar cambios locales"
+    />
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner Actions & Summary */}
@@ -991,153 +1005,145 @@ export function BudgetsPage() {
         </div>
       </GlassCard>
 
-      {/* Modal Crear Presupuesto */}
-      {isCreateModalOpen && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-lg rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-4">
-              <h3 className="text-base font-bold text-white">
-                {editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
-              </h3>
-              <button
-                onClick={handleCloseCreateModal}
-                className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {createError && (
-              <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>{createError}</span>
-              </div>
-            )}
-
-            {createSuccess && (
-              <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
-                <span>{createSuccess}</span>
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                void handleCreateBudget(e);
-              }}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label
-                      htmlFor="budget-code"
-                      className="block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                    >
-                      Código
-                    </label>
-                    <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
-                      {editingBudgetId ? 'Asignado' : 'Automático'}
-                    </span>
-                  </div>
-                  <input
-                    id="budget-code"
-                    type="text"
-                    value={
-                      editingBudgetId
-                        ? createFormData.code
-                        : 'El código se generará automáticamente al guardar'
-                    }
-                    readOnly
-                    disabled
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 font-mono text-sm text-gray-300 focus:outline-none cursor-not-allowed opacity-80"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="budget-date"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                  >
-                    Fecha *
-                  </label>
-                  <input
-                    id="budget-date"
-                    type="date"
-                    value={createFormData.date}
-                    onChange={(e) => updateFormField('date', e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="budget-project"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Nombre del Proyecto u Obra *
-                </label>
-                <input
-                  id="budget-project"
-                  type="text"
-                  value={createFormData.project}
-                  onChange={(e) => updateFormField('project', e.target.value)}
-                  placeholder="ej. Construcción Galpón Industrial Lote 4"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
-                  Cliente o Razón Social (opcional en borrador)
-                </span>
-                {clients && clients.length > 0 && (
-                  <div className="mb-2">
-                    <GlassSelect
-                      options={clientOptions}
-                      value={createFormData.clientId}
-                      onValueChange={handleClientSelectChange}
-                      placeholder="Seleccionar cliente guardado..."
-                    />
-                  </div>
-                )}
-                <input
-                  id="budget-client"
-                  type="text"
-                  value={createFormData.client}
-                  onChange={(e) => updateFormField('client', e.target.value)}
-                  placeholder="O ingrese nombre de cliente manualmente..."
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
-                <button
-                  type="button"
-                  onClick={handleCloseCreateModal}
-                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
-                  disabled={saveBudgetMutation.isPending}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
-                  disabled={saveBudgetMutation.isPending}
-                >
-                  {saveBudgetMutation.isPending
-                    ? 'Guardando...'
-                    : editingBudgetId
-                      ? 'Guardar Cambios'
-                      : 'Crear Presupuesto'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={handleCloseCreateModal}
+        title={editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
+        size="lg"
+        closeOnOverlayClick={false}
+        closeOnEscape={!saveBudgetMutation.isPending && !concurrencyConflict.isOpen}
+        showCloseButton={!saveBudgetMutation.isPending}
+      >
+        {createError && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <span>{createError}</span>
           </div>
-        </div>
-      )}
+        )}
+
+        {createSuccess && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+            <span>{createSuccess}</span>
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            void handleCreateBudget(e);
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="budget-code"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+                >
+                  Código
+                </label>
+                <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                  {editingBudgetId ? 'Asignado' : 'Automático'}
+                </span>
+              </div>
+              <input
+                id="budget-code"
+                type="text"
+                value={
+                  editingBudgetId
+                    ? createFormData.code
+                    : 'El código se generará automáticamente al guardar'
+                }
+                readOnly
+                disabled
+                className="w-full rounded-lg border border-[var(--cx-line)] bg-slate-900/60 px-3 py-2 font-mono text-sm text-[var(--cx-muted)] focus:outline-none cursor-not-allowed opacity-80"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="budget-date"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+              >
+                Fecha *
+              </label>
+              <input
+                id="budget-date"
+                type="date"
+                value={createFormData.date}
+                onChange={(e) => updateFormField('date', e.target.value)}
+                className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="budget-project"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Nombre del Proyecto u Obra *
+            </label>
+            <input
+              id="budget-project"
+              type="text"
+              value={createFormData.project}
+              onChange={(e) => updateFormField('project', e.target.value)}
+              placeholder="ej. Construcción Galpón Industrial Lote 4"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
+              Cliente o Razón Social (opcional en borrador)
+            </span>
+            {clients && clients.length > 0 && (
+              <div className="mb-2">
+                <GlassSelect
+                  options={clientOptions}
+                  value={createFormData.clientId}
+                  onValueChange={handleClientSelectChange}
+                  placeholder="Seleccionar cliente guardado..."
+                />
+              </div>
+            )}
+            <input
+              id="budget-client"
+              type="text"
+              value={createFormData.client}
+              onChange={(e) => updateFormField('client', e.target.value)}
+              placeholder="O ingrese nombre de cliente manualmente..."
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 border-t border-[var(--cx-line)] pt-4">
+            <button
+              type="button"
+              onClick={handleCloseCreateModal}
+              className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-[var(--cx-ink)]"
+              disabled={saveBudgetMutation.isPending}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
+              disabled={saveBudgetMutation.isPending}
+            >
+              {saveBudgetMutation.isPending
+                ? 'Guardando...'
+                : editingBudgetId
+                  ? 'Guardar Cambios'
+                  : 'Crear Presupuesto'}
+            </button>
+          </div>
+        </form>
+        {conflictDialog}
+      </Modal>
 
       {/* Modal Detalle Completo de Presupuesto (Líneas, Emisión, PDF, Envío) */}
       {selectedBudgetId && budgetDetail && (
@@ -1481,17 +1487,7 @@ export function BudgetsPage() {
         confirmText={confirmDialog.confirmText}
       />
 
-      {/* Concurrency Conflict GlassDialog (H09) */}
-      <GlassDialog
-        isOpen={concurrencyConflict.isOpen}
-        onClose={() => setConcurrencyConflict({ isOpen: false, message: '' })}
-        onConfirm={() => void handleReloadServerData()}
-        title="Conflicto de Concurrencia (HTTP 409)"
-        description={concurrencyConflict.message || 'El presupuesto fue modificado por otro usuario en otra sesión. Sus cambios en el formulario se han conservado.'}
-        variant="warning"
-        confirmText="Recargar datos del servidor"
-        cancelText="Conservar cambios locales"
-      />
+      {!isCreateModalOpen && conflictDialog}
 
       {/* Export Confirmation Dialog with SHA-256 */}
       <ExportConfirmationDialog
