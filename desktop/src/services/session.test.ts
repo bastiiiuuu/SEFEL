@@ -14,13 +14,15 @@ describe('sesión expirada', () => {
     vi.restoreAllMocks();
   });
   it('solo marca las escrituras explícitas y conserva If-Match', async () => {
-    const fetch = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json(1));
+    const fetch = vi
+      .spyOn(window, 'fetch')
+      .mockImplementation(() => Promise.resolve(Response.json(1)));
     setAuthToken('token-ficticio');
     await getResources();
     await saveBudget('', '2026-12-03', 'Obra ficticia', '', 7, undefined, { ifMatch: '18' });
     expect(
       fetch.mock.calls.map(([, init]) => ({
-        method: JSON.parse(String(init?.body)).method,
+        method: (JSON.parse(String(init?.body)) as { method: string }).method,
         activity: new Headers(init?.headers).get('X-SEFEL-User-Activity'),
         revision: new Headers(init?.headers).get('If-Match'),
       }))
