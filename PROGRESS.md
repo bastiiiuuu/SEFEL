@@ -302,6 +302,17 @@ Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vi
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
 
+<<<<<<< HEAD
+## B-002 · Alcance de Terreno y contrato de asignación por proyecto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b002` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Cambios realizados:**
+  - `backend/src/core.py`: Agregado método `project_assignments(pid)` (exclusivo del propietario) para listar trabajadores `Jefe de Terreno` activos con su estado `assigned` (`0` o `1`), y reforzado `mark_sent(bid)` con `guard_commercial()`.
+  - `backend/src/api_server.py`: Expuesto `project_assignments` en `ALLOWED`.
+  - `API-CONTRACT.md`: Documentado contrato completo `A-003` / `B-002` (`project_assignments` y `set_project_assignment`, argumentos, respuestas, permisos y errores).
+  - `backend/src/test_workers.py`: Ampliada prueba de aislamiento de `Jefe de Terreno` por proyecto y objeto (`cost_summary`, `expenses`, `commitments`, `add_expense`, `void_expense`, `add_commitment`, `close_commitment`, rechazo 403 de `advance_project`, `set_allocations`, `mark_sent`, `budgets`, `budget_summaries`, documentos PDF, y revocación inmediata en sesión activa).
+- **Siguiente paso:** Pasar a B-003 (integridad económica, D-01, H09 y presupuestos emitidos).
+=======
 ## Continuación local de A · 2026-12-03
 
 GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
@@ -341,3 +352,11 @@ El registro histórico muestra que ambos recorridos se detuvieron antes del logi
 El firmador oficial de Tauri generó una firma con versión 2.0.0 para una copia del instalador de staging ya compilado. Una verificación independiente con minisign-verify aceptó el original y rechazó una variante con un byte cambiado. La clave privada de ensayo se retiró tras firmar. El instalador, la firma, la clave pública y el verificador permanecen en almacenamiento local fuera del repositorio. Sin nueva release ni actualización instalada.
 
 Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin con un manifiesto HTTPS de staging, rechazar metadatos incompatibles, instalar desde una versión anterior con la misma identidad y verificar rollback. Referencia: [Tauri Updater](https://v2.tauri.app/plugin/updater/).
+## B-002 · Alcance de Terreno y contrato de asignación por proyecto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b002` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py`: Agregados `project_assignments(pid)` y `project_assignment_ids(pid)` (exclusivos del propietario) y reforzado `mark_sent(bid)` con `guard_commercial()`.
+  - `backend/src/api_server.py`: Expuestos `project_assignments` y `project_assignment_ids` en `ALLOWED`.
+  - `API-CONTRACT.md`: Confirmado contrato `A-003` / `B-002` (`project_assignment_ids`, `project_assignments` y `set_project_assignment`).
+  - `backend/src/test_workers.py`: Pruebas de aislamiento de `Jefe de Terreno` por objeto y revocación inmediata en sesión activa.
