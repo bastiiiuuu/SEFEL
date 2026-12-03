@@ -126,3 +126,7 @@ Los PR #15 y #16 están integrados en main. Para declararlos comerciales falta v
 ## Continuación del rol A · 2026-12-03
 
 El PR #17 quedó integrado como f3ddaf6. La homologación comercial A-001 sigue dependiendo de un segundo Windows, el acceso privado del propietario y un candidato coordinado con B. A-002 requiere autorización específica de VPS. A-003 queda a la espera de confirmar el contrato de lectura y escritura con B-002; la propuesta consta en API-CONTRACT. El trabajo local de Richard permanece separado.
+
+## A-002 · acceso de solo lectura y vigencia TLS
+
+El 3 de diciembre el HTTPS respondió con certificado válido hasta el 7 de diciembre, pero el acceso SSH por 2222 expiró desde la nueva IP móvil. Resolver mediante la consola administrativa o acceso existente autorizado. La renovación queda sin acreditar. Priorizar esa verificación y aprovechar el inventario sanitizado de SEFEL antes de proponer cambios.
