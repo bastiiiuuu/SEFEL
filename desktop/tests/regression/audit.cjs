@@ -128,6 +128,23 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert(!calls.includes('create_account'));
     assert(!calls.includes('block_ip'));
   }, { role: 'Administrador', replies: { has_installation_owner: false } });
+  await run('Proyectos mantiene y devuelve el foco al cancelar un gasto', async (page, calls) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    const opener = page.getByRole('button', { name: 'Registrar Gasto Real' });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    await dialog.waitFor();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      assert(await dialog.evaluate(node => node.contains(document.activeElement)));
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
+    assert(!calls.includes('add_expense'));
+  }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
   await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
     await page.locator('nav a[href="/reports"]').click();
     const row = page.getByRole('row').filter({ hasText: fixture.name });

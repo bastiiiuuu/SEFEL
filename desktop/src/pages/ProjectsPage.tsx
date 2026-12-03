@@ -32,6 +32,7 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
 import { GlassDialog } from '../components/ui/GlassDialog';
+import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 
 const projectStateOptions = [
@@ -931,123 +932,117 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {/* Modal Registrar Gasto Real */}
-      {isExpenseModalOpen && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-white">Registrar Gasto Real</h3>
-              <button
-                onClick={() => setIsExpenseModalOpen(false)}
-                className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                void handleAddExpense(e);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
-                  Categoría:
-                </span>
-                <GlassSelect
-                  options={categoryOptions}
-                  value={expenseForm.category}
-                  onValueChange={(val) => setExpenseForm({ ...expenseForm, category: val })}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="expense-date"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Fecha del Gasto:
-                </label>
-                <input
-                  id="expense-date"
-                  type="date"
-                  value={expenseForm.date}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="expense-desc"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Descripción:
-                </label>
-                <input
-                  id="expense-desc"
-                  type="text"
-                  value={expenseForm.description}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
-                  placeholder="ej. Compra perfiles de fierro para techumbre"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="expense-val"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Monto CLP:
-                </label>
-                <input
-                  id="expense-val"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={expenseForm.value}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, value: e.target.value })}
-                  placeholder="ej. 150000"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="expense-ref"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Referencia / N° Factura:
-                </label>
-                <input
-                  id="expense-ref"
-                  type="text"
-                  value={expenseForm.reference}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, reference: e.target.value })}
-                  placeholder="ej. FACT-2026-904"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                />
-              </div>
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsExpenseModalOpen(false)}
-                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={addExpenseMutation.isPending}
-                  className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
-                >
-                  {addExpenseMutation.isPending ? 'Guardando...' : 'Registrar Gasto'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isExpenseModalOpen}
+        onClose={() => setIsExpenseModalOpen(false)}
+        title="Registrar gasto real"
+        size="lg"
+        closeOnOverlayClick={false}
+        closeOnEscape={!addExpenseMutation.isPending}
+        showCloseButton={!addExpenseMutation.isPending}
+      >
+        <form
+          onSubmit={(e) => {
+            void handleAddExpense(e);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
+              Categoría:
+            </span>
+            <GlassSelect
+              options={categoryOptions}
+              value={expenseForm.category}
+              onValueChange={(val) => setExpenseForm({ ...expenseForm, category: val })}
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label
+              htmlFor="expense-date"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Fecha del Gasto:
+            </label>
+            <input
+              id="expense-date"
+              type="date"
+              value={expenseForm.date}
+              onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="expense-desc"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Descripción:
+            </label>
+            <input
+              id="expense-desc"
+              type="text"
+              value={expenseForm.description}
+              onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
+              placeholder="ej. Compra perfiles de fierro para techumbre"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="expense-val"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Monto CLP:
+            </label>
+            <input
+              id="expense-val"
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={expenseForm.value}
+              onChange={(e) => setExpenseForm({ ...expenseForm, value: e.target.value })}
+              placeholder="ej. 150000"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="expense-ref"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Referencia / N° Factura:
+            </label>
+            <input
+              id="expense-ref"
+              type="text"
+              value={expenseForm.reference}
+              onChange={(e) => setExpenseForm({ ...expenseForm, reference: e.target.value })}
+              placeholder="ej. FACT-2026-904"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-[var(--cx-line)] pt-3">
+            <button
+              type="button"
+              onClick={() => setIsExpenseModalOpen(false)}
+              className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-white"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={addExpenseMutation.isPending}
+              className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
+            >
+              {addExpenseMutation.isPending ? 'Guardando...' : 'Registrar Gasto'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Anular Gasto */}
       {voidingExpenseId && (
