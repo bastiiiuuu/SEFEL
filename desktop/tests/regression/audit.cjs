@@ -25,7 +25,9 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
-      if (expired) return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
+      if (expired && method === 'resources') {
+        return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
+      }
       if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [] });
       return route.abort();
     });
@@ -35,7 +37,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await page.goto(origin + '/login');
       await page.locator('#username').fill('auditoria');
       await page.locator('#password').fill('solo-fixture');
-      await page.locator('button[type=submit]').click();
+      await page.locator('#password').press('Enter');
       await page.waitForURL(config.role === 'Administrador' ? '**/admin' : config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
       await test(page, calls, () => { expired = true; });
       console.log('OBSERVADO ' + name);
@@ -49,8 +51,15 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
   await run('Borrador sin cliente enviado a save_budget', async (page, calls) => {
     await page.locator('nav a[href="/budgets"]').click();
     await page.getByRole('button', { name: 'Nuevo Presupuesto' }).click();
-    await page.locator('#budget-project').fill('Obra ficticia Ñuble');
-    await Promise.all([page.waitForResponse(response => response.request().postData()?.includes('save_budget') === true), page.getByRole('button', { name: /Crear Presupuesto/i }).click()]);
+    const dialog = page.getByRole('dialog', { name: 'Nuevo Presupuesto' });
+    await dialog.locator('#budget-project').fill('Obra ficticia Ñuble');
+    await dialog.locator('#budget-date').fill('2026-12-03');
+    const [response] = await Promise.all([
+      page.waitForResponse(response => response.request().postDataJSON()?.method === 'save_budget'),
+      dialog.getByRole('button', { name: 'Crear Presupuesto', exact: true }).click(),
+    ]);
+    assert.equal(response.status(), 200);
+    assert.deepEqual(response.request().postDataJSON().args, ['', '2026-12-03', 'Obra ficticia Ñuble', '']);
     assert(calls.includes('save_budget'));
   });
   await run('Presupuestos mantiene el foco y permite cerrar sin guardar', async (page, calls) => {
@@ -70,10 +79,9 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
   });
   await run('Token en memoria y cierre de interfaz tras 401', async (page, calls, expire) => {
     assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
-    await page.waitForLoadState('networkidle');
     await page.clock.install({ time: new Date(Date.now() + 301000) });
     expire();
-    await Promise.all([page.waitForResponse(response => response.status() === 401, { timeout: 8000 }), page.locator('nav a[href="/resources"]').click()]);
+    await Promise.all([page.waitForResponse(response => response.status() === 401 && response.request().postDataJSON()?.method === 'resources'), page.locator('nav a[href="/resources"]').click()]);
     await page.locator('#username').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
   });
