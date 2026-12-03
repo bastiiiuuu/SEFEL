@@ -333,7 +333,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 49 | Localización | Implementado parcialmente | 1227 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 50 | Atajos | Implementado parcialmente | 1243 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 51 | Ayuda | No implementado | 1249 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 52 | Desconexión | Pendiente de homologación | 1259 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 52 | Desconexión | Pendiente de homologación | 1259 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
 | 53 | Accesibilidad | Implementado parcialmente | 1271 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 54 | Identidad empresarial | Implementado parcialmente | 1287 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 55 | Distribución | Pendiente de homologación | 1307 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
@@ -343,7 +343,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 59 | Compatibilidad | Pendiente de homologación | 1351 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
 | 60 | Entornos | Pendiente de homologación | 1357 | Configuraciones de build y staging separadas, generador aislado y comprobaciones CI de ambos perfiles |
 | 61 | Información de versión | Implementado parcialmente | 1367 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 62 | Servidor central | Pendiente de homologación | 1383 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 62 | Servidor central | Pendiente de homologación | 1383 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
 | 63 | Inicio de sesión | Verificado mediante pruebas | 1389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 64 | GitHub Releases | Pendiente de homologación | 1397 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
 | 65 | Diagnóstico | Implementado parcialmente | 1407 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
@@ -370,7 +370,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 86 | Diagramas | Implementado parcialmente | 1641 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 87 | Plan de pruebas | Implementado parcialmente | 1659 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
 | 88 | Pruebas por perfil | Verificado mediante pruebas | 1669 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, pruebas de conexión y acceso en segundo equipo pendientes |
+| 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
 | 90 | Evidencias | Implementado parcialmente | 1685 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 92 | Responsabilidades | Implementado | 1717 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
