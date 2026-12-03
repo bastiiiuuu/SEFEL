@@ -301,3 +301,11 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-006 · Respaldo sanitizado, carga concurrente y bloqueo MariaDB (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b006` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Cambios realizados:**
+  - `backend/src/test_performance_backup.py`: Agregadas pruebas de respaldo de negocio sanitizado (`sanitize_business_backup` verificando limpieza de `users`, `installation_owner`, `worker_enrollment`, `project_assignments` y `audit`, `PRAGMA integrity_check` y restauración) y prueba de carga concurrente multiusuario (30 lecturas en 10 hilos + escritura con `If-Match`).
+- **Bloqueo documentado:** El host local no tiene instalada una instancia de MariaDB 11.4; las mediciones reales sobre MariaDB (`SEFEL_MARIA_TEST_CONFIG`) quedan pendientes de ejecución en el entorno de B.
+- **Siguiente paso:** Pasar a B-007 (mapeo de gastos generales, proveedores, contratos y pagos).
