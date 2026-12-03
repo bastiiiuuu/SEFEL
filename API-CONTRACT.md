@@ -399,7 +399,22 @@ Todas las operaciones de negocio usan este endpoint único.
 
 `POST /v1/register` recibe `rut`, `first_name`, `last_name`, `email` y `password`. El RUT requiere guion y dígito verificador. La respuesta 202 es un acuse genérico, sin credenciales de sesión ni confirmación de la existencia de una cuenta. Administración verifica solicitudes mediante `worker_records` y resuelve con `review_worker`. El campo legado `invitation` sigue aceptado para compatibilidad. Un error de validación devuelve 422 y el límite de solicitudes devuelve 429.
 
-Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren un código vigente o uno de recuperación. Un rechazo de segundo factor devuelve 401. Las escrituras administrativas requieren revisión vigente y autorización del servidor. La asignación de proyectos se gestiona con `set_project_assignment`. Terreno se filtra por alcance de proyecto incluso si conoce el identificador. Confirmar argumentos y casos negativos en `test_workers.py`, `test_admin_totp.py` y `test_project_costs.py` antes de cambiar el contrato.
+Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren un código vigente o uno de recuperación. Un rechazo de segundo factor devuelve 401. Las escrituras administrativas requieren revisión vigente y autorización del servidor. La asignación de proyectos se gestiona con `set_project_assignment` y se consulta con `project_assignments`. Terreno se filtra por alcance de proyecto incluso si conoce el identificador. Confirmar argumentos y casos negativos en `test_workers.py`, `test_admin_totp.py` y `test_project_costs.py` antes de cambiar el contrato.
+
+### Contrato de Asignación de Proyectos (`A-003` / `B-002`)
+
+1. **Consultar asignaciones de un proyecto (`POST /v1/call`, `method: "project_assignments"`)**
+   - **Permiso:** Exclusivo del propietario (`Administrador principal`). Cualquier otro perfil recibe HTTP `403`.
+   - **Argumentos:** `args: [pid]` (`pid`: entero positivo de proyecto).
+   - **Respuesta (200):** Lista ordenada de trabajadores activos con perfil `Jefe de Terreno`:
+     `[{ "worker_id": int, "rut": str, "first_name": str, "last_name": str, "email": str, "account": str, "assigned": 0 | 1 }]`
+   - **Errores:** `401` sesión inválida, `403` sin permiso de propietario, `422` `pid` inválido o proyecto inexistente.
+
+2. **Asignar o revocar acceso a proyecto (`POST /v1/call`, `method: "set_project_assignment"`)**
+   - **Permiso:** Exclusivo del propietario (`Administrador principal`) + cabecera `If-Match` vigente.
+   - **Argumentos:** `args: [pid, worker_id, assigned]` (`pid: int`, `worker_id: int`, `assigned: bool`).
+   - **Respuesta (200):** `true`. Revoca o habilita de forma inmediata en sesiones ya autenticadas del trabajador.
+   - **Errores:** `403` sin permiso, `409` revisión `If-Match` obsoleta, `422` trabajador inactivo o no perteneciente al rol `Jefe de Terreno`.
 
 ### Acuerdos entre A y B
 
