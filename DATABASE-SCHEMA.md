@@ -452,27 +452,8 @@ INSERT INTO `sefel_metadata` VALUES (6);
 
 ---
 
-### `project_allocations` (Presupuesto interno manual por categoría)
-```sql
-CREATE TABLE `project_allocations` (
-  `project_id` BIGINT NOT NULL,
-  `category` VARCHAR(60) NOT NULL CHECK (category IN ('Material','Mano de obra','Equipo','Herramienta')),
-  `amount` VARCHAR(60) NOT NULL CHECK (CAST(`amount` AS DECIMAL(30,8)) >= 0),
-  PRIMARY KEY (`project_id`, `category`),
-  FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
-```
-  `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
-  `code` VARCHAR(60) NOT NULL UNIQUE,
-  `name` VARCHAR(180) NOT NULL,
-  `category` VARCHAR(60) NOT NULL CHECK (category IN ('Material','Mano de obra','Equipo','Herramienta')),
-  `unit` VARCHAR(60) NOT NULL,
-  `price` VARCHAR(60) NOT NULL CHECK (CAST(`price` AS DECIMAL(30,8)) >= 0),
-  `active` TINYINT(1) NOT NULL CHECK (active IN (0,1)),
-  `supplier_id` BIGINT,
-  FOREIGN KEY (`supplier_id`) REFERENCES `contacts`(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+### Asignaciones y control por proyecto
 
-CREATE INDEX `idx_resources_category_active` ON `resources` (`category`, `active`);
-CREATE INDEX `idx_resources_supplier` ON `resources` (`supplier_id`);
-```
+`project_allocations` tiene clave primaria compuesta por proyecto y categoría y guarda un importe decimal no negativo. El DDL completo vive en [mariadb-schema6.sql](backend/schema/mariadb-schema6.sql). Las ampliaciones de identidad y de alcance cruzan `worker_enrollment`, `installation_owner` y `project_assignments`. Consultar [migración 001](database/001_worker_identity.sql) y [migración 002](database/002_project_assignments.sql).
+
+La base SQLite de estado API es separada de MariaDB comercial. Su esquema de sesiones y segundo factor se inicia desde `api_server.py` y `admin_totp.py`. Sus archivos y configuración privada se custodian según [SECURITY.md](SECURITY.md).

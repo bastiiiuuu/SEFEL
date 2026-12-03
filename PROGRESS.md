@@ -289,3 +289,15 @@ El candidato 64f85b6 coincide con el código cliente y servidor de main en 52e54
 Corregido el contraste de las tablas en ambos temas, el recorte horizontal de Administración y la separación de importes y cubicaciones en Presupuestos. TypeScript, ESLint y 46 pruebas Vitest aprobados. Pendiente inspección en el cliente nativo.
 
 
+
+## Operación colaborativa y primera comprobación local de A · 2026-12-03
+
+Base `1a11d49`. PR #15 y #16 integrados, ningún PR abierto al inicio. Los cuatro workflows observados en main concluyeron correctamente. GitHub muestra la release comercial 131d11d y las prepublicaciones de presentación y homologación. A-001: `npm run test:regression` completó ocho escenarios con API simulada. Se cotejaron identificador comercial `cl.sefel.desktop`, NSIS, origen HTTPS y CSP en la configuración Tauri y el script de distribución. Instalación física, acceso y actualización firmada continúan sin acreditar. El build advierte por tamaño del bundle y una importación dinámica redundante.
+
+Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arriba, ajustes de documentación y tablero. A continúa con entrega y regresión nativa local en A-001 y A-004. B puede iniciar B-001 y B-002 en copia separada. A-002 espera autorización específica para VPS. El commit y el diff final se identifican en el PR de esta rama.
+
+### Validación local posterior · A-001 y A-004
+
+Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
+
+Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.

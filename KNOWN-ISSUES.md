@@ -118,3 +118,7 @@ El informe de la copia comercial restaurada contó diez definidores ausentes. El
 ## Rendimiento de navegación · 2026-12-01
 
 Los cambios rápidos de ruta aún pueden producir intervalos mayores de 25 ms. Para reproducir, abrir el staging con datos aislados y pulsar Recursos, APU, Proyectos y Vista general consecutivamente. Falta probar el escalado del sistema operativo de forma física y extender los diálogos animados compartidos a los formularios con overlays propios.
+
+## Decisiones de homologación y distribución pendientes · 2026-12-03
+
+Los PR #15 y #16 están integrados en main. Para declararlos comerciales falta verificar desde un segundo Windows el instalador de ese árbol, el backend compatible, sesión autenticada, permisos y rollback. Esta sesión no consultó la VPS. La auditoría de escritorio usa una API simulada, por lo que su resultado no acredita acceso comercial.

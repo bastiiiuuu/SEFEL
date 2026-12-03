@@ -2,7 +2,7 @@
 
 ## Publicación
 
-Usar un remoto privado vacío. Configurar solo ese repositorio como `origin` después de verificar su URL, propietario, visibilidad y ramas. Publicar `main`, `develop/frontend` y `develop/backend` mediante push normal. Revisar los resultados de CI antes de configurar las comprobaciones obligatorias de `main`.
+El remoto oficial es https://github.com/bastiiiuuu/SEFEL. Solo A publica versiones oficiales. Usar el commit integrado aprobado, un único identificador comercial, manifiesto SHA-256 y evidencia de instalación nativa. Vincular la versión del cliente con el binario del backend, la API y las migraciones aplicadas. No usar la etiqueta de versión del endpoint como prueba de identidad del binario.
 
 ## Sustitución de la base
 
@@ -20,3 +20,7 @@ El historial anterior incluye dos archivos SQLite históricos, uno de sesiones. 
 ## Respaldo operativo
 
 Usar `server_main.py backup --help` con la cuenta y el destino privados aprobados. Programar la ejecución según el sistema operativo del servidor. Comprobar diariamente el marcador de último respaldo, disco, salud HTTPS y estado del servicio. Ensayar periódicamente una restauración en un esquema vacío aislado y verificar registros, usuarios, presupuestos y PDF. Definir la retención antes de automatizar la eliminación.
+
+## Entrega operativa de B a A
+
+Registrar tarea, commit, alcance SEFEL, prerrequisitos, comandos, rutas privadas como marcadores, impacto, respaldo, restauración comprobada, reversión, criterios para abortar y comprobaciones posteriores. A verifica la identidad del servicio y el esquema en el host autorizado antes de ejecutar. B continúa sus tareas locales mientras espera el resultado sanitizado. No consultar otros servicios alojados en la VPS.

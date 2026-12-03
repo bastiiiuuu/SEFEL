@@ -467,3 +467,9 @@ Las tablas consumen los colores del tema para conservar contraste. Las columnas 
 ## Movimiento por capas · 2026-12-01
 
 Separar el ancho de layout del desplazamiento visual al cambiar el menú. Mantener su interpolación física en el indicador y bloquear interacción y foco de la ruta saliente. La preferencia del sistema se observa en vivo junto con la preferencia de SEFEL. La caché autenticada y los permisos conservan su ciclo de vida habitual.
+
+## Organización de dos desarrolladores · 2026-12-03
+
+Bastián (A) y Richard (B) tienen límites técnicos y operativos complementarios. AGENTS es la entrada canónica. TASKS dirige la ejecución y la matriz registra trazabilidad. Solo A administra VPS y publica. La evidencia pública se mantiene sanitizada. Se conservan un único producto y un contrato API compartido.
+
+La protección observada de main exige siete controles, deshabilita force push y borrado y configura cero aprobaciones. Mantenerla. Propuesta para A: cuando se confirme que ambos colaboradores pueden revisar y que no se bloquean las intervenciones urgentes, evaluar una aprobación en cambios conjuntos de contrato, datos o seguridad. Registrar la decisión y aplicar cambios de permisos o reglas únicamente con autorización específica.
