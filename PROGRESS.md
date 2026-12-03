@@ -312,6 +312,15 @@ Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas,
   - `API-CONTRACT.md`: Documentado contrato completo `A-003` / `B-002` (`project_assignments` y `set_project_assignment`, argumentos, respuestas, permisos y errores).
   - `backend/src/test_workers.py`: Ampliada prueba de aislamiento de `Jefe de Terreno` por proyecto y objeto (`cost_summary`, `expenses`, `commitments`, `add_expense`, `void_expense`, `add_commitment`, `close_commitment`, rechazo 403 de `advance_project`, `set_allocations`, `mark_sent`, `budgets`, `budget_summaries`, documentos PDF, y revocación inmediata en sesión activa).
 - **Siguiente paso:** Pasar a B-003 (integridad económica, D-01, H09 y presupuestos emitidos).
+## B-001 · Identidad, sesiones, TOTP y revocación ya autenticada (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b001` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Verificación ejecutada:**
+  - `test_workers.py`: 9 pruebas SQLite/FastAPI aprobadas (`test_authenticated_session_revocation_on_role_change_disable_and_revoke_sessions` agregada: valida revocación inmediata con HTTP 401 ante `revoke_sessions`, cambio de `role` y `disable` sobre sesiones ya autenticadas). 9 pruebas `MariaWorkerTests` omitidas por ausencia de instancia MariaDB local configurada.
+  - `test_api.py`: 9 pruebas aprobadas (`test_session_inactivity_boundary_and_concurrent_session_limit` agregada: valida frontera exacta de expiración a 1800s, límite máximo de 5 sesiones concurrentes con desalojo de la más antigua y cierre individual en `/v1/logout`).
+  - `test_admin_totp.py`: 2 pruebas aprobadas (incluye expiración de ventana de reintento 60s y código de recuperación de un solo uso).
+- **Riesgos residuales / Bloqueos:** MariaDB 11.4 local no está instalada en este host (`SEFEL_MARIA_TEST_CONFIG` no configurada); las pruebas `MariaWorkerTests` quedan pendientes de ejecución en entorno MariaDB aislado. No se tocó la VPS ni la copia de trabajo de A.
+- **Siguiente paso:** Pasar a B-002 (alcance de Jefe de Terreno y contrato de asignación por proyecto).
 =======
 ## Continuación local de A · 2026-12-03
 
@@ -360,3 +369,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/src/api_server.py`: Expuestos `project_assignments` y `project_assignment_ids` en `ALLOWED`.
   - `API-CONTRACT.md`: Confirmado contrato `A-003` / `B-002` (`project_assignment_ids`, `project_assignments` y `set_project_assignment`).
   - `backend/src/test_workers.py`: Pruebas de aislamiento de `Jefe de Terreno` por objeto y revocación inmediata en sesión activa.
+## B-001 · Política real de inactividad, administración de sesiones y revocación (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b001` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/api_server.py`: Política de inactividad real de 15 minutos iniciales (`900s`), configurable por el propietario entre `300s` y `1800s` (`set_session_policy`), renovable únicamente ante actividad explícita (`X-SEFEL-User-Activity: 1`) y acotada al plazo absoluto (`1800s`). Agregados endpoints `session_policy`, `set_session_policy`, `active_sessions` y `revoke_session` sin exponer digests ni tokens.
+  - `API-CONTRACT.md`: Confirmado contrato `A / B-001` para inactividad y administración de sesiones.
+  - `backend/src/test_api.py`, `test_workers.py`, `test_admin_totp.py`: Pruebas de inactividad 900s, renovación por actividad, tope absoluto 1800s, límite de 5 sesiones, administración/revocación remota, TOTP y revocación inmediata en sesión autenticada.
