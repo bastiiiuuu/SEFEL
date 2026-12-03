@@ -269,9 +269,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         audit_rev = store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision']
                         users_count = store.db.execute('SELECT COUNT(*) AS total FROM users').fetchone()['total']
                         locked_accounts = store.db.execute('SELECT COUNT(*) AS total FROM users WHERE locked_until>?', (time.time(),)).fetchone()['total']
-                        drafts = store.db.execute("SELECT COUNT(*) AS total FROM budgets WHERE status='En elaboración'").fetchone()['total']
-                        issued = store.db.execute("SELECT COUNT(*) AS total FROM budgets WHERE status='Emitido'").fetchone()['total']
-                        projects_count = store.db.execute('SELECT COUNT(*) AS total FROM projects').fetchone()['total']
+                        pending_workers = store.db.execute("SELECT COUNT(*) AS total FROM worker_enrollment WHERE state='pending'").fetchone()['total']
                         with state_connection(state_path) as state:
                             active_sessions = state.execute('SELECT COUNT(*) FROM sessions WHERE expires>?', (now_ts,)).fetchone()[0]
                             blocked_ips = state.execute('SELECT COUNT(*) FROM ip_attempts WHERE until>?', (now_ts,)).fetchone()[0]
@@ -301,9 +299,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                                 'audit_revision': audit_rev,
                                 'users': users_count,
                                 'locked_accounts': locked_accounts,
-                                'draft_budgets': drafts,
-                                'issued_budgets': issued,
-                                'projects': projects_count,
+                                'pending_workers': pending_workers,
                             },
                             'sessions': {
                                 'status': 'available',

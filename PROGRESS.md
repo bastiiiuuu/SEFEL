@@ -302,11 +302,38 @@ Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vi
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
 
-## B-005 · API de monitoreo y contrato A-005/B-005 (Rol B temporal) · 2026-12-03
+## Continuación local de A · 2026-12-03
 
-- **Rama:** `develop/backend-b005` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
+
+A-001: cotejados el identificador comercial único, la CSP aislada de staging y los hashes publicados en su manifiesto local anterior. Sigue pendiente la instalación comercial en el segundo Windows y validar TOTP y permisos contra backend compatible. A-002 continúa bloqueada por autorización de VPS. A-003: propuesta de contrato de asignaciones e inactividad documentada en `eaa8b3d`; falta confirmar con B.
+
+A-004: `0af00bc` corrige el contraste del catálogo APU en tema claro y usa el diálogo compartido con bloqueo del fondo y retorno de foco en Recursos. TypeScript, ESLint, 47 Vitest y nueve casos Playwright pasaron. Staging Tauri compilado localmente. Prueba WebView2 con fixture de loopback verificó apertura, ciclo de Tab, Escape, restauración de foco y visualización de APU. Evidencia privada en Staging-Frontend-Continuidad-A con manifiesto, capturas y salida nativa. Próxima tarea local: cotejar los diálogos de Presupuestos, Proyectos y Administración con el mismo criterio.
+
+## Auditoría A-002 y coordinación de ramas · 2026-12-03
+
+PR #18 integrado como `da2da2d` después de confirmar siete controles obligatorios para `e4bc046`. Durante el relevo temporal, Antigravity ocupa el rol B bajo las mismas reglas de AGENTS y el mismo contrato API. Los ficheros locales de B no se modificaron.
+
+Con autorización de auditoría de solo lectura, desde la red móvil se observaron HTTP 200 en salud comercial y presentación y TLS 1.2/1.3 con validación de confianza. El certificado servido por Let's Encrypt incluye el SAN esperado y vence el 7 de diciembre de 2026 a las 04:16:40 en Chile. El puerto HTTP 80 no respondió desde la red de prueba. No se alcanzaron los puertos TCP 3307, 8769 y 18767 desde esa red. Estas observaciones no prueban disponibilidad sostenida, renovación automática ni exposición desde otras redes.
+
+SSH 2222 agotó el tiempo de espera tras el cambio de IP móvil. Se preparó un inventario sanitizado de solo lectura para la consola VPS. Quedan pendientes terminación y renovación efectivas, reglas y ACL internas, identidad/grants de MariaDB, configuración FastAPI, respaldo periódico y registros. Se mantuvo la documentación de validación y reversión en PUESTA-EN-MARCHA. No hubo cambios en la VPS.
+
+A-007: GitHub aún marca 131d11d como última versión comercial. Authenticode del instalador local 31e8705 devolvió NotSigned. Quedaron separados checksum, firma del editor y verificación del actualizador en la guía operativa. Siguiente acción local: diseñar y ensayar firma del actualizador en staging con clave de ensayo sin publicar.
+
+## Inventario interno A-002 · 2026-12-03
+
+El inventario autorizado confirmó que Caddy escucha en HTTPS con su interfaz administrativa desactivada. FastAPI y MariaDB escuchan en loopback. Comercial y presentación usan esquemas separados, credenciales no root y configuración TOTP presente. La revisión de ACL no encontró entradas de permiso para los grupos amplios comprobados en los archivos inspeccionados. Los servicios SEFEL observados usan Local Service y disparadores de arranque. En el tramo de 200 líneas inspeccionado no hubo coincidencias de error comercial. Presentación requiere revisar sus errores por separado.
+
+La tarea diaria terminó con código 0. Su código de salida no demuestra que cubra el esquema activo. Se observaron carpetas de respaldo comercial verificado. Falta identificar el destino de la tarea, cotejar alcance real de grants e identidades, comprobar renovación TLS y verificar restauración con disparadores. Sin cambios de configuración en la VPS. Inventario íntegro conservado de forma privada.
+
+El 3 de diciembre ambas rutas de salud volvieron a responder HTTP 200 con verificación TLS. El certificado observado vence a las 07:16:40 UTC del 7 de diciembre. Renovación automática aún sin acreditar.
+
+El registro privado de una restauración comercial aislada muestra 23 tablas, 10 disparadores, esquema versión 6 y cero PDF con SHA-256 incorrecto. Registró diez definidores faltantes. Un ensayo funcional separado demostró emisión y rechazo de edición y borrado, pero corresponde a otra copia. A-002 requiere reunir restauración, resolución de definidores y pruebas funcionales para una misma copia identificada antes de acreditar su recuperación. Evidencia sanitizada adicional en el PR #23.
+
+## B-005 · API de monitoreo sin conteos comerciales y pruebas MariaDB (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b005` (sincronizada con `origin/main` `e79f6dc`).
 - **Cambios realizados:**
-  - `backend/src/api_server.py`: Agregado método RPC `system_metrics` en `EXTRA` restringido a permiso `security` (`Administrador`/`Administrador principal`). Reporta métricas reales del proceso (`service`, `database`, `sessions`, `backup` si `SEFEL_BACKUP_DIR` es legible) y representa explícitamente como `unavailable` las métricas ausentes o reservadas al operador VPS (`host_resources`).
-  - `API-CONTRACT.md`: Documentado contrato completo para `A-005` / `B-005`.
-  - `backend/src/test_monitoring.py`: Agregadas pruebas de permisos (`401`/`403`/`422`/`200`), conteos reales y representación de ausencia/disponibilidad de respaldos.
-- **Siguiente paso:** Pasar a B-006 (calidad, documentación y rendimiento de MariaDB).
+  - `backend/src/api_server.py`: Ajustado `system_metrics` según observación de A en `A-005`: se retiraron conteos comerciales de presupuestos y proyectos, manteniendo métricas técnicas reales (`service`, `database`: `audit_revision`, `users`, `locked_accounts`, `pending_workers`; `sessions`: `active_sessions`, `blocked_ips`; `backup`: `available`/`unavailable`; `host_resources`: `unavailable`).
+  - `API-CONTRACT.md`: Actualizado contrato `A-005` / `B-005`.
+  - `backend/src/test_monitoring.py`: Agregada `MariaMonitoringApiTests` para ejecución real contra MariaDB 11.4 en CI y aserción explícita de ausencia de conteos comerciales (`draft_budgets`, `issued_budgets`, `projects`).

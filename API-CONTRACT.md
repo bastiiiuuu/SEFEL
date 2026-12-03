@@ -409,10 +409,19 @@ En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfi
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
 - **Permiso:** Exclusivo de perfiles administrativos (`security`: `Administrador` o `Administrador principal`). Otros perfiles reciben HTTP `403`.
+- **Regla de aislamiento comercial:** El endpoint **no** incluye conteos comerciales de proyectos ni de presupuestos para no exponer información comercial al perfil `Administrador` técnico.
 - **Respuesta (200):** Cada bloque incluye explícitamente `"status": "available" | "unavailable"` (cuando un dato externo no está disponible o no corresponde al proceso restringido, se informa `"unavailable"` y `"reason"` sin inventar valores):
   - `service`: `{ status, version, engine }`
-  - `database`: `{ status, audit_revision, users, locked_accounts, draft_budgets, issued_budgets, projects }`
+  - `database`: `{ status, audit_revision, users, locked_accounts, pending_workers }`
   - `sessions`: `{ status, active_sessions, blocked_ips }`
   - `backup`: `{ status: "available", latest_file, size_bytes, sha256_present, modified_epoch }` o `{ status: "unavailable", reason }`
   - `host_resources`: `{ status: "unavailable", reason }` (métricas de VPS reservadas al operador A)
 - **Errores:** `401` sesión inválida, `403` sin permiso `security`, `422` argumentos inesperados.
+
+### Integración A-003 / B-002 pendiente de confirmación
+
+A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B: `project_assignment_ids(pid)` devuelve un arreglo de IDs de expediente activos de Jefe de Terreno. Contrastar con `worker_records` para mostrar los nombres al propietario. A usará la revisión devuelta en `X-SEFEL-Revision` en `set_project_assignment(pid, worker_id, assigned)`. La consulta y la escritura son exclusivas del propietario. Documentar 403 para roles excluidos, 422 para proyecto o asignación inválida y 409 para escritura con revisión vencida. Volver a consultar después de una mutación y después de un 409. No inferir permisos de edición de la visibilidad de un botón. B debe confirmar el contrato y pruebas antes de activar la interfaz.
+
+### Integración A / B-001 pendiente de confirmación
+
+Propuesta a validar entre A y B para la inactividad. Separar actividad explícita del usuario y sondeos. El cliente podría enviar `X-SEFEL-User-Activity: 1` únicamente con una operación iniciada por el usuario. No incluir la cabecera en refetch periódico, recuperación de red ni comprobaciones de salud. Definir el plazo absoluto, los límites configurables por el propietario, la compatibilidad temporal y el tratamiento de formularios ante 401 antes de publicar ambos componentes. El cliente debe preservar el tratamiento vigente de sesiones hasta integrar el contrato.

@@ -1,4 +1,6 @@
+import json
 import os
+import secrets
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,6 +70,9 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(data['service']['status'], 'available')
         self.assertEqual(data['service']['engine'], 'sqlite')
         self.assertEqual(data['database']['users'], 3)
+        self.assertEqual(data['database']['pending_workers'], 0)
+        for commercial_key in ('draft_budgets', 'issued_budgets', 'projects'):
+            self.assertNotIn(commercial_key, data['database'])
         self.assertEqual(data['sessions']['active_sessions'], 3)
         self.assertEqual(data['backup']['status'], 'unavailable')
         self.assertEqual(data['host_resources']['status'], 'unavailable')
@@ -85,6 +90,51 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(binfo['status'], 'available')
         self.assertEqual(binfo['latest_file'], snap.name)
         self.assertTrue(binfo['sha256_present'])
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
+class MariaMonitoringApiTests(unittest.TestCase):
+    def test_system_metrics_on_mariadb(self):
+        import pymysql
+        from maria_store import MariaStore
+        from migrate_to_maria import migrate
+
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config.get('host'), '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_mon_' + secrets.token_hex(6)
+        admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                password=config['password'], autocommit=True)
+        try:
+            with admin.cursor() as cursor:
+                cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+        finally:
+            admin.close()
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db_path = root / 'source.sqlite3'
+            state_path = root / 'state.sqlite3'
+            store = Store(db_path)
+            try:
+                with patch('core.ITERATIONS', 1000):
+                    store.create_admin('admin', 'clave-ficticia-admin-2026')
+                    with store.db:
+                        store.db.execute("UPDATE users SET role='Administrador' WHERE name='admin'")
+            finally:
+                store.close()
+            migrate(db_path, config, root / 'migration.json')
+            app = create_app(db_path, state_path, store_factory=lambda: MariaStore(config, root / 'cache'),
+                             trusted_hosts=('testserver',))
+            with TestClient(app) as client:
+                token = client.post('/v1/login', json={'name': 'admin', 'password': 'clave-ficticia-admin-2026'}).json()['token']
+                res = client.post('/v1/call', headers={'Authorization': 'Bearer ' + token},
+                                  json={'method': 'system_metrics'})
+                self.assertEqual(res.status_code, 200, res.text)
+                data = res.json()
+                self.assertEqual(data['service']['engine'], 'mariadb')
+                self.assertEqual(data['database']['users'], 1)
+                self.assertNotIn('projects', data['database'])
 
 
 if __name__ == '__main__':

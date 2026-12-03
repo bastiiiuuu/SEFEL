@@ -7,7 +7,6 @@ import {
   Unlock,
   AlertCircle,
   CheckCircle2,
-  X,
   History,
   ShieldAlert,
   UserCheck,
@@ -29,6 +28,7 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassDialog } from '../components/ui/GlassDialog';
+import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 import { formatRut, validateRut } from '../utils/rut';
 
@@ -668,185 +668,179 @@ export function AdminPage() {
         )}
       </GlassCard>
 
-      {/* Modal Crear Trabajador / Cuenta con validación RUT */}
-      {isModalOpen && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-4">
-              <h3 className="text-base font-bold text-white">Registrar Trabajador / Cuenta</h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {formError && (
-              <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            {formSuccess && (
-              <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
-                <span>{formSuccess}</span>
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                void handleCreateAccount(e);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label
-                  htmlFor="new-user-name"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Nombre de Usuario *
-                </label>
-                <input
-                  id="new-user-name"
-                  type="text"
-                  value={newUser.name}
-                  onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                  placeholder="ej. j.perez"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="new-user-rut"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  RUT del Trabajador (Opcional, con formato chileno)
-                </label>
-                <input
-                  id="new-user-rut"
-                  type="text"
-                  value={newUser.rut}
-                  onChange={(e) => setNewUser({ ...newUser, rut: formatRut(e.target.value) })}
-                  placeholder="ej. 12.345.678-5"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                />
-              </div>
-
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
-                  Perfil del sistema *
-                </span>
-                <GlassSelect
-                  options={roleOptions}
-                  value={newUser.role}
-                  onValueChange={(val) => setNewUser({ ...newUser, role: val as UserRole })}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="new-user-password"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Contraseña (Mínimo 12 caracteres) *
-                </label>
-                <input
-                  id="new-user-password"
-                  type="password"
-                  value={newUser.password}
-                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                  placeholder="••••••••••••"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                  minLength={12}
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={createAccountMutation.isPending}
-                  className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
-                >
-                  {createAccountMutation.isPending ? 'Creando...' : 'Crear Cuenta'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Registrar trabajador o cuenta"
+        size="md"
+        closeOnOverlayClick={false}
+        closeOnEscape={!createAccountMutation.isPending}
+        showCloseButton={!createAccountMutation.isPending}
+      >
+        {formError && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <span>{formError}</span>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Modal Bloquear IP */}
-      {isIpModalOpen && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-sm rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
-            <h3 className="mb-2 text-base font-bold text-white">Bloquear Dirección IP</h3>
-            <p className="mb-4 text-xs text-gray-400">
-              La dirección IP será rechazada en todas las solicitudes a la API por 8 horas.
-            </p>
-
-            {ipFormError && (
-              <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-300">
-                {ipFormError}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                void handleBlockIp(e);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label
-                  htmlFor="block-ip-address"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
-                >
-                  Dirección IP IPv4
-                </label>
-                <input
-                  id="block-ip-address"
-                  type="text"
-                  value={newIp}
-                  onChange={(e) => setNewIp(e.target.value)}
-                  placeholder="ej. 192.168.1.100"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                  required
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsIpModalOpen(false)}
-                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={blockIpMutation.isPending}
-                  className="rounded-lg border border-red-500/40 bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:bg-red-500 disabled:opacity-50"
-                >
-                  {blockIpMutation.isPending ? 'Bloqueando...' : 'Confirmar Bloqueo'}
-                </button>
-              </div>
-            </form>
+        {formSuccess && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+            <span>{formSuccess}</span>
           </div>
-        </div>
-      )}
+        )}
+
+        <form
+          onSubmit={(e) => {
+            void handleCreateAccount(e);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label
+              htmlFor="new-user-name"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Nombre de Usuario *
+            </label>
+            <input
+              id="new-user-name"
+              type="text"
+              value={newUser.name}
+              onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+              placeholder="ej. j.perez"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="new-user-rut"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              RUT del Trabajador (Opcional, con formato chileno)
+            </label>
+            <input
+              id="new-user-rut"
+              type="text"
+              value={newUser.rut}
+              onChange={(e) => setNewUser({ ...newUser, rut: formatRut(e.target.value) })}
+              placeholder="ej. 12.345.678-5"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
+              Perfil del sistema *
+            </span>
+            <GlassSelect
+              options={roleOptions}
+              value={newUser.role}
+              onValueChange={(val) => setNewUser({ ...newUser, role: val as UserRole })}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="new-user-password"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Contraseña (Mínimo 12 caracteres) *
+            </label>
+            <input
+              id="new-user-password"
+              type="password"
+              value={newUser.password}
+              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              placeholder="••••••••••••"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+              minLength={12}
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 border-t border-[var(--cx-line)] pt-4">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-white"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={createAccountMutation.isPending}
+              className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
+            >
+              {createAccountMutation.isPending ? 'Creando...' : 'Crear Cuenta'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isIpModalOpen}
+        onClose={() => setIsIpModalOpen(false)}
+        title="Bloquear dirección IP"
+        size="sm"
+        closeOnOverlayClick={false}
+        closeOnEscape={!blockIpMutation.isPending}
+        showCloseButton={!blockIpMutation.isPending}
+      >
+        <p className="mb-4 text-xs text-[var(--cx-muted)]">La dirección IP será rechazada en todas las solicitudes a la API por 8 horas.</p>
+
+        {ipFormError && (
+          <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-300">
+            {ipFormError}
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            void handleBlockIp(e);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label
+              htmlFor="block-ip-address"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
+            >
+              Dirección IP IPv4
+            </label>
+            <input
+              id="block-ip-address"
+              type="text"
+              value={newIp}
+              onChange={(e) => setNewIp(e.target.value)}
+              placeholder="ej. 192.168.1.100"
+              className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              required
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsIpModalOpen(false)}
+              className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-white"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={blockIpMutation.isPending}
+              className="rounded-lg border border-red-500/40 bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:bg-red-500 disabled:opacity-50"
+            >
+              {blockIpMutation.isPending ? 'Bloqueando...' : 'Confirmar Bloqueo'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Confirmation GlassDialog */}
       <GlassDialog
         isOpen={confirmDialog.isOpen}
