@@ -53,6 +53,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await Promise.all([page.waitForResponse(response => response.request().postData()?.includes('save_budget') === true), page.getByRole('button', { name: /Crear Presupuesto/i }).click()]);
     assert(calls.includes('save_budget'));
   });
+  await run('Presupuestos mantiene el foco y permite cerrar sin guardar', async (page, calls) => {
+    await page.locator('nav a[href="/budgets"]').click();
+    const opener = page.getByRole('button', { name: 'Nuevo Presupuesto', exact: true });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Nuevo Presupuesto' });
+    await dialog.waitFor();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      assert(await dialog.evaluate(node => node.contains(document.activeElement)));
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Nuevo Presupuesto');
+    assert(!calls.includes('save_budget'));
+  });
   await run('Token en memoria y cierre de interfaz tras 401', async (page, calls, expire) => {
     assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
     await page.waitForLoadState('networkidle');
