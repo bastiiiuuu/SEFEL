@@ -309,3 +309,13 @@ GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones
 A-001: cotejados el identificador comercial único, la CSP aislada de staging y los hashes publicados en su manifiesto local anterior. Sigue pendiente la instalación comercial en el segundo Windows y validar TOTP y permisos contra backend compatible. A-002 continúa bloqueada por autorización de VPS. A-003: propuesta de contrato de asignaciones e inactividad documentada en `eaa8b3d`; falta confirmar con B.
 
 A-004: `0af00bc` corrige el contraste del catálogo APU en tema claro y usa el diálogo compartido con bloqueo del fondo y retorno de foco en Recursos. TypeScript, ESLint, 47 Vitest y nueve casos Playwright pasaron. Staging Tauri compilado localmente. Prueba WebView2 con fixture de loopback verificó apertura, ciclo de Tab, Escape, restauración de foco y visualización de APU. Evidencia privada en Staging-Frontend-Continuidad-A con manifiesto, capturas y salida nativa. Próxima tarea local: cotejar los diálogos de Presupuestos, Proyectos y Administración con el mismo criterio.
+
+## Auditoría A-002 y coordinación de ramas · 2026-12-03
+
+PR #18 integrado como `da2da2d` después de confirmar siete controles obligatorios para `e4bc046`. Durante el relevo temporal, Antigravity ocupa el rol B bajo las mismas reglas de AGENTS y el mismo contrato API. Los ficheros locales de B no se modificaron.
+
+Con autorización de auditoría de solo lectura, desde la red móvil se observaron HTTP 200 en salud comercial y presentación y TLS 1.2/1.3 con validación de confianza. El certificado servido por Let's Encrypt incluye el SAN esperado y vence el 7 de diciembre de 2026 a las 04:16:40 en Chile. El puerto HTTP 80 no respondió desde la red de prueba. No se alcanzaron los puertos TCP 3307, 8769 y 18767 desde esa red. Estas observaciones no prueban disponibilidad sostenida, renovación automática ni exposición desde otras redes.
+
+SSH 2222 agotó el tiempo de espera tras el cambio de IP móvil. Se preparó un inventario sanitizado de solo lectura para la consola VPS. Quedan pendientes terminación y renovación efectivas, reglas y ACL internas, identidad/grants de MariaDB, configuración FastAPI, respaldo periódico y registros. Se mantuvo la documentación de validación y reversión en PUESTA-EN-MARCHA. No hubo cambios en la VPS.
+
+A-007: GitHub aún marca 131d11d como última versión comercial. Authenticode del instalador local 31e8705 devolvió NotSigned. Quedaron separados checksum, firma del editor y verificación del actualizador en la guía operativa. Siguiente acción local: diseñar y ensayar firma del actualizador en staging con clave de ensayo sin publicar.
