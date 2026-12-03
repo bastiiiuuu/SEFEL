@@ -1,3 +1,5 @@
+import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
+import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
 import {
   Plus,
@@ -53,6 +55,7 @@ const categoryOptions = [
 const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 
 export function ProjectsPage() {
+  const owner = useAuth().user?.role === 'Administrador principal';
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('Todos');
 
@@ -60,7 +63,9 @@ export function ProjectsPage() {
 
   // Project Detail Drawer / Modal
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments'>('costs');
+  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments'>(
+    'costs'
+  );
 
   // Selected project queries
   const currentPid = selectedProject?.id ?? 0;
@@ -548,7 +553,7 @@ export function ProjectsPage() {
             )}
 
             {/* Tabs */}
-            <div className="mt-4 flex flex-shrink-0 items-center gap-6 border-b border-white/10">
+            <div className="mt-4 flex flex-shrink-0 flex-wrap items-center gap-6 border-b border-white/10">
               <button
                 onClick={() => setActiveTab('costs')}
                 className={`flex items-center gap-2 border-b-2 pb-3 text-xs font-semibold transition-colors ${
@@ -582,7 +587,21 @@ export function ProjectsPage() {
                 <Wallet className="h-4 w-4" />
                 <span>Compromisos ({commitments?.length ?? 0})</span>
               </button>
+              {owner && (
+                <button
+                  type="button"
+                  aria-pressed={activeTab === 'assignments'}
+                  onClick={() => setActiveTab('assignments')}
+                  className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'assignments' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
+                >
+                  Asignaciones
+                </button>
+              )}
             </div>
+
+            {owner && activeTab === 'assignments' && (
+              <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
+            )}
 
             {/* Tab 1: Cost Control Matrix & Chart */}
             {activeTab === 'costs' && (
