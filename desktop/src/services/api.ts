@@ -942,3 +942,35 @@ export async function setProjectAssignment(
     )
   ).data;
 }
+
+interface SessionPolicy {
+  idle_seconds: number;
+  min_idle_seconds: number;
+  max_idle_seconds: number;
+  absolute_seconds: number;
+}
+
+interface ActiveSession {
+  session_id: string;
+  account: string;
+  last_activity: number | null;
+  device: string | null;
+}
+
+export async function getSessionPolicy() {
+  const { data, headers } = await call<SessionPolicy>('session_policy');
+  return { value: data, revision: headers.get('X-SEFEL-Revision') };
+}
+
+export async function getActiveSessions() {
+  const { data, headers } = await call<ActiveSession[]>('active_sessions');
+  return { rows: data, revision: headers.get('X-SEFEL-Revision') };
+}
+
+export async function setSessionPolicy(idleSeconds: number, revision: string) {
+  await mutate('set_session_policy', [idleSeconds], {}, { ifMatch: revision });
+}
+
+export async function revokeSession(sessionId: string, revision: string) {
+  await mutate('revoke_session', [sessionId], {}, { ifMatch: revision });
+}

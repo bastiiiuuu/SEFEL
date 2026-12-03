@@ -28,7 +28,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       if (expired && method === 'resources') {
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
-      if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [] });
+      if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [], headers: config.rpcHeaders });
       return route.abort();
     });
     const page = await context.newPage();
@@ -153,6 +153,27 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
     assert(!calls.includes('add_expense'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Administrador revoca una sesión con la revisión de la lista', async (page, calls) => {
+    await page.getByRole('button', { name: 'Sesiones', exact: true }).click();
+    await page.getByText('cuenta-sintetica', { exact: true }).waitFor();
+    assert(!calls.includes('session_policy'));
+    assert.equal(await page.getByRole('button', { name: 'Guardar inactividad' }).count(), 0);
+    await page.getByRole('button', { name: 'Revocar sesión', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancelar revocación' }).click();
+    assert(!calls.includes('revoke_session'));
+    await page.getByRole('button', { name: 'Revocar sesión', exact: true }).click();
+    const [reply] = await Promise.all([
+      page.waitForResponse(response => response.request().postDataJSON()?.method === 'revoke_session'),
+      page.getByRole('button', { name: 'Confirmar revocación' }).click(),
+    ]);
+    assert.equal(reply.status(), 200);
+    assert.deepEqual(reply.request().postDataJSON().args, ['0123456789ab']);
+    assert.equal(reply.request().headers()['if-match'], '43');
+    assert.equal(reply.request().headers()['x-sefel-user-activity'], '1');
+  }, { role: 'Administrador', rpcHeaders: { 'X-SEFEL-Revision': '43', 'Access-Control-Expose-Headers': 'X-SEFEL-Revision' }, replies: {
+    active_sessions: [{ session_id: '0123456789ab', account: 'cuenta-sintetica', last_activity: 1796325363, device: 'Windows' }],
+    revoke_session: true,
+  } });
   await run('CSV conserva 0.49 y descripción con tilde, ñ y coma, pantalla muestra $ 0,49', async (page) => {
     await page.locator('nav a[href="/reports"]').click();
     const row = page.getByRole('row').filter({ hasText: fixture.name });
