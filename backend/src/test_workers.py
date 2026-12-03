@@ -118,16 +118,41 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(call('active_project_financials').json()['active_projects'], 1)
         expense = ['Material', '2026-11-30', 'Compra de insumos', '5']
         self.assertEqual(call('add_expense', [2, *expense]).status_code, 403)
-        self.assertEqual(call('add_expense', [1, *expense]).status_code, 200)
+        eid = call('add_expense', [1, *expense]).json()
+        self.assertIsInstance(eid, int)
+        self.assertEqual(call('void_expense', [2, eid, 'Sin alcance']).status_code, 403)
+        self.assertEqual(call('void_expense', [1, eid, 'Corrección terreno']).status_code, 200)
+        self.assertEqual(call('add_commitment', [2, 'Material', 'Bloqueado', '10']).status_code, 403)
+        cid = call('add_commitment', [1, 'Material', 'Compra permitida', '10']).json()
+        self.assertIsInstance(cid, int)
+        self.assertEqual(call('close_commitment', [2, cid, 'Sin alcance']).status_code, 403)
+        self.assertEqual(call('close_commitment', [1, cid, 'Cierre terreno']).status_code, 200)
+        self.assertEqual(call('advance_project', [1, 'Proyecto en Ejecución']).status_code, 403)
+        self.assertEqual(call('set_allocations', [1, {'Material': '1', 'Mano de obra': '1', 'Equipo': '1', 'Subcontrato': '1'}]).status_code, 403)
+        self.assertEqual(call('project_assignments', [1]).status_code, 403)
         self.assertEqual(call('set_project_assignment', [2, worker_id, True]).status_code, 403)
-        for method, args in [('budgets', []), ('budget', [1]), ('lines', [2]),
-                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2])]:
+        for method, args in [('budgets', []), ('budget_summaries', []), ('budget', [1]), ('lines', [2]),
+                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2]), ('mark_sent', [1])]:
             self.assertEqual(call(method, args).status_code, 403, method)
+        for method, args in [('resources', []), ('items', []), ('apus', [])]:
+            self.assertEqual(call(method, args).status_code, 200, method)
+
+        owner_headers = {'Authorization': 'Bearer ' + self.owner}
+        assignments = self.client.post('/v1/call', headers=owner_headers,
+                                       json={'method': 'project_assignments', 'args': [1]}).json()
+        self.assertEqual([(a['worker_id'], a['assigned']) for a in assignments], [(worker_id, 1)])
 
         assign(False)
 
         self.assertEqual(call('projects').json(), [])
         self.assertEqual(call('cost_summary', [1]).status_code, 403)
+        self.assertEqual(call('expenses', [1]).status_code, 403)
+        self.assertEqual(call('commitments', [1]).status_code, 403)
+        self.assertEqual(call('add_expense', [1, *expense]).status_code, 403)
+        self.assertEqual(call('add_commitment', [1, 'Material', 'Revocado', '10']).status_code, 403)
+        assignments_after = self.client.post('/v1/call', headers=owner_headers,
+                                             json={'method': 'project_assignments', 'args': [1]}).json()
+        self.assertEqual([(a['worker_id'], a['assigned']) for a in assignments_after], [(worker_id, 0)])
 
     def test_private_initialization_binds_owner_identity(self):
         path = Path(self.tmp.name) / 'fresh-installation.sqlite3'

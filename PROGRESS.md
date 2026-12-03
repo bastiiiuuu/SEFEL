@@ -301,3 +301,13 @@ Punto de continuación: rama `develop/operacion-colaborativa`, base indicada arr
 Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vitest. La compilación Tauri staging generó EXE, NSIS y SHA-256 fuera del repositorio. El ejecutable abrió y autenticó contra FastAPI de loopback con SQLite sintética. En WebView2, cambiar el APU conservó la instancia ECharts, y Recursos → Proyectos → Dashboard terminó con una sola ruta activa. La identificación del instalador staging es `cl.sefel.desktop.staging`, separada de `cl.sefel.desktop`. El enlazador GNU emitió una advertencia sobre manifiestos. El SHA-256 del instalador staging probado como artefacto es `D5D105995C8FADB94677E7D6CD6D77E998E5D3E9056F9CB3585A912B5CA6FDF4`. La prueba abrió el EXE portable. Queda por ejecutar el instalador y la actualización en otro Windows.
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
+
+## B-002 · Alcance de Terreno y contrato de asignación por proyecto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b002` (copia independiente `SEFEL-DevB` desde `origin/main` `f3ddaf6`).
+- **Cambios realizados:**
+  - `backend/src/core.py`: Agregado método `project_assignments(pid)` (exclusivo del propietario) para listar trabajadores `Jefe de Terreno` activos con su estado `assigned` (`0` o `1`), y reforzado `mark_sent(bid)` con `guard_commercial()`.
+  - `backend/src/api_server.py`: Expuesto `project_assignments` en `ALLOWED`.
+  - `API-CONTRACT.md`: Documentado contrato completo `A-003` / `B-002` (`project_assignments` y `set_project_assignment`, argumentos, respuestas, permisos y errores).
+  - `backend/src/test_workers.py`: Ampliada prueba de aislamiento de `Jefe de Terreno` por proyecto y objeto (`cost_summary`, `expenses`, `commitments`, `add_expense`, `void_expense`, `add_commitment`, `close_commitment`, rechazo 403 de `advance_project`, `set_allocations`, `mark_sent`, `budgets`, `budget_summaries`, documentos PDF, y revocación inmediata en sesión activa).
+- **Siguiente paso:** Pasar a B-003 (integridad económica, D-01, H09 y presupuestos emitidos).
