@@ -40,3 +40,18 @@ A ejecuta `tools/audit-sefel-vps.ps1` desde la consola autorizada de la VPS, con
 La Release comercial que GitHub marca como última es `v2.0.0-131d11d`. El instalador local 31e8705 consultado con Authenticode figura sin firma. El cliente auditado carece de configuración Tauri para actualizar automáticamente. SHA-256 permite comprobar integridad del archivo distribuido, pero no sustituye firma del editor o autenticidad de las actualizaciones.
 
 En staging, ensayar una actualización desde una versión anterior con el mismo identificador, una clave de firma de ensayo separada y una API compatible. Verificar que un artefacto alterado se rechaza antes de instalar, que una interrupción conserva la instalación utilizable y que los datos y ajustes sobreviven. Para producción, confirmar el canal de distribución y custodiar la clave fuera de Git. A autoriza la publicación y mantiene el instalador anterior verificable para reversión. La prueba cruzada en un segundo Windows sigue pendiente.
+
+## Homologación de dos clientes Windows (A-006)
+
+Registrar en una ficha privada la fecha, commit de cada cliente, SHA-256 del instalador, versión de backend y migración, entorno, perfiles, pasos, resultados y enlaces a la evidencia. Usar dos computadores y cuentas independientes. Las escrituras de ensayo se ejecutan en MariaDB aislada con datos sintéticos.
+
+| Caso | Criterio observable | Evidencia |
+|---|---|---|
+| Instalación y actualización | Instalar y actualizar desde la versión anterior, conservar identidad y ajustes, iniciar por HTTPS desde otra red y comprobar el procedimiento de reversión | Versiones, SHA-256, resultado de instalación y conexión |
+| Identidad y perfiles | Verificar inicio de sesión por RUT, TOTP cuando corresponda, aprobación y revocación. Comprobar un proyecto asignado y otro ajeno con la misma sesión | Casos permitidos y rechazados, sin nombres ni credenciales en evidencia pública |
+| Sincronización y H09 | Editar un recurso compartido y medir cuándo lo observa el segundo cliente. Abrir el mismo presupuesto en ambos, guardar en A y comprobar HTTP 409 y conservación de los cambios locales en B. Reconciliar y comprobar que otro presupuesto conserva su revisión | Tiempos medidos, revisión previa y nueva, rechazo y reconciliación |
+| D-01 | Verificar precio 0,0049 con consumo y factor 1,000001, costo unitario exacto 0,0049000098000049 y subtotal de $0,49 para cantidad 100 | Comparar API, cliente, CSV y PDF |
+| Emisión histórica | Emitir el caso de $55.000,00, guardar el SHA-256 del PDF y cambiar el precio maestro. El PDF histórico conserva bytes y monto | SHA-256 antes y después, nuevo precio y resultado observado |
+| Accesibilidad nativa | Verificar Bloq Mayús y Bloq Num en login y registro, ambos temas, Tab, foco y Escape, escalado Windows 100 % y 125 % si está disponible | Resultado por equipo, tema y escala efectiva |
+
+Los resultados Playwright con API simulada, dos instancias en un único equipo y las pruebas unitarias aportan evidencia de sus respectivos casos. La aceptación física requiere ambos equipos.
