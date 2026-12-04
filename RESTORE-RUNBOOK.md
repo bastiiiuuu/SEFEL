@@ -8,7 +8,7 @@
 - Respaldar infraestructura por separado: MariaDB nativa con triggers, rutinas/eventos si existen, usuarios/grants, configuración, certificados y servicio. El snapshot SQLite NO es un dump nativo ni conserva todo el servidor. Comandos y recuperación PITR dependen del inventario, binlogs y ensayo de A.
 - Restaurar en destino aislado vacío; verificar usuarios/roles, login, conteos, totales congelados y bytes/SHA-256 del PDF. El respaldo empresarial solo no restaura cuentas.
 - Conservar entorno Python/configuración anterior. Rollback de aplicación: detener nueva versión y recuperar artefacto/configuración anterior compatible; no degradar esquema 6 automáticamente.
-- Restaurar datos solo con autorización y plan para escrituras posteriores al respaldo. Preferir nueva base validada antes de cambiar destino. Las sesiones temporales no están en el snapshot; decidir revocación explícita.
+- Restaurar datos solo con autorización y plan para escrituras posteriores al respaldo. Preferir una base nueva validada. Revocar las sesiones del estado de la API antes de conectar el backend a la base recuperada.
 - Después: health/versión, TLS, los tres perfiles, permisos, DEMO 403, códigos, H09, emitidos/PDF y conciliación financiera. Registrar evidencias sanitizadas y aceptación de A/B.
 
 Comandos de servicio/proxy y ejecución en producción: bloqueados por inventario y autorización de A. B no accedió a la VPS.
@@ -27,6 +27,16 @@ python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqli
 ```
 
 Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
+
+### Revocación de sesiones durante la recuperación
+
+Con todas las instancias de la API detenidas, ejecutar el comando sobre cada archivo activo `--state` que vaya a utilizarse al arrancar. Mantener este archivo y la misma clave `--admin-totp-key` para conservar las inscripciones del segundo factor, el estado de los códigos de recuperación, los bloqueos de IP y la política de inactividad.
+
+```powershell
+python backend/tools/revoke_all_sessions.py --state runtime/estado-api.sqlite3
+```
+
+El JSON indica cuántas sesiones se revocaron. Volver a ejecutar el comando devuelve cero si el servicio sigue detenido y nadie ha iniciado sesión. Si falla, revisar el archivo antes de abrir el servicio. En el ensayo verificar un `401` con una sesión anterior y un ingreso nuevo con TOTP. Si se cambia nuevamente de base durante la reversión, repetir el procedimiento sobre el estado que usará la API para que las sesiones de la etapa intermedia también queden revocadas.
 
 ## Homologación comercial del árbol integrado
 

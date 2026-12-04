@@ -351,7 +351,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 67 | Autenticación de dos factores | Verificado mediante pruebas | 1433 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 68 | Inactividad | Implementado parcialmente | 1453 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 69 | Sesiones simultáneas | Implementado parcialmente | 1461 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
-| 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `backend/src/test_recovery_session_revocation.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 71 | Restablecimiento | Verificado mediante pruebas | 1481 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |

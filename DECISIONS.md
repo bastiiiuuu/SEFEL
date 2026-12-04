@@ -473,3 +473,7 @@ Separar el ancho de layout del desplazamiento visual al cambiar el menú. Manten
 Bastián (A) y Richard (B) tienen límites técnicos y operativos complementarios. AGENTS es la entrada canónica. TASKS dirige la ejecución y la matriz registra trazabilidad. Solo A administra VPS y publica. La evidencia pública se mantiene sanitizada. Se conservan un único producto y un contrato API compartido.
 
 La protección observada de main exige siete controles, deshabilita force push y borrado y configura cero aprobaciones. Mantenerla. Propuesta para A: cuando se confirme que ambos colaboradores pueden revisar y que no se bloquean las intervenciones urgentes, evaluar una aprobación en cambios conjuntos de contrato, datos o seguridad. Registrar la decisión y aplicar cambios de permisos o reglas únicamente con autorización específica.
+
+## Estado de seguridad durante la recuperación · 2026-12-04
+
+Conservar el estado de la API y la clave del segundo factor al volver a abrir el servicio con otra base MariaDB. Revocar de forma transaccional las sesiones del archivo de estado antes del arranque. El proceso conserva las inscripciones, la política de inactividad, las restricciones de IP y el consumo de códigos de recuperación. Aplicar el mismo procedimiento si se revierte el cambio de base.
