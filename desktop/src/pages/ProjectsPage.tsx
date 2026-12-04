@@ -421,7 +421,7 @@ export function ProjectsPage() {
                 <th className="px-4 py-3 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-[var(--cx-line)]">
               {loadingProjects ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-400">
@@ -637,9 +637,9 @@ export function ProjectsPage() {
                   />
                 </div>
 
-                <div className="flex-1 overflow-x-auto rounded-xl border border-white/10 bg-slate-900/40">
+                <div className="flex-1 overflow-x-auto rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)]">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                    <thead className="sticky top-0 border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                       <tr>
                         <th className="px-3 py-2.5">Categoría</th>
                         <th className="px-3 py-2.5 text-right">Planificado CLP</th>
@@ -649,7 +649,7 @@ export function ProjectsPage() {
                         <th className="px-3 py-2.5 text-right">Disponible CLP</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5">
+                    <tbody className="divide-y divide-[var(--cx-line)]">
                       {loadingCosts ? (
                         <tr>
                           <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
@@ -662,21 +662,23 @@ export function ProjectsPage() {
                           const isNegative = avail.isNegative();
                           return (
                             <tr key={row.category} className="transition-colors hover:bg-white/5">
-                              <td className="px-3 py-3 font-semibold text-white">{row.category}</td>
-                              <td className="px-3 py-3 text-right font-mono tabular-nums text-gray-300">
+                              <td className="px-3 py-3 font-semibold text-[var(--cx-ink)]">
+                                {row.category}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums text-[var(--cx-muted)]">
                                 {formatMoney(row.planned)}
                               </td>
-                              <td className="px-3 py-3 text-right font-mono font-medium tabular-nums text-amber-400">
+                              <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-medium tabular-nums text-amber-700 dark:text-amber-400">
                                 {formatMoney(row.actual)}
                               </td>
-                              <td className="px-3 py-3 text-right font-mono tabular-nums text-gray-300">
+                              <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums text-[var(--cx-muted)]">
                                 {formatMoney(row.balance)}
                               </td>
-                              <td className="px-3 py-3 text-right font-mono tabular-nums text-indigo-400">
+                              <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">
                                 {formatMoney(row.committed)}
                               </td>
                               <td
-                                className={`px-3 py-3 text-right font-mono font-bold tabular-nums ${isNegative ? 'bg-red-950/20 text-red-400' : 'text-emerald-400'}`}
+                                className={`whitespace-nowrap px-3 py-3 text-right font-mono font-bold tabular-nums ${isNegative ? 'bg-red-500/10 text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}
                               >
                                 {formatMoney(row.available)}
                               </td>
@@ -707,9 +709,9 @@ export function ProjectsPage() {
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-auto rounded-xl border border-white/10 bg-slate-900/40">
+                <div className="flex-1 overflow-auto rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)]">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                    <thead className="sticky top-0 border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                       <tr>
                         <th className="px-3 py-2">Fecha</th>
                         <th className="px-3 py-2">Categoría</th>
@@ -721,7 +723,7 @@ export function ProjectsPage() {
                         <th className="px-3 py-2 text-center">Acción</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5">
+                    <tbody className="divide-y divide-[var(--cx-line)]">
                       {loadingExpenses ? (
                         <tr>
                           <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
@@ -749,13 +751,13 @@ export function ProjectsPage() {
                                 </span>
                               </td>
                               <td
-                                className="max-w-xs truncate px-3 py-2 font-medium text-white"
+                                className="max-w-xs truncate px-3 py-2 font-medium text-[var(--cx-ink)]"
                                 title={e.description}
                               >
                                 {e.description}
                               </td>
                               <td className="px-3 py-2 text-gray-400">{e.reference || '-'}</td>
-                              <td className="px-3 py-2 text-right font-mono font-bold tabular-nums text-white">
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold tabular-nums text-[var(--cx-ink)]">
                                 {formatMoney(e.amount)}
                               </td>
                               <td className="px-3 py-2 text-gray-400">{e.account}</td>
@@ -803,9 +805,9 @@ export function ProjectsPage() {
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-auto rounded-xl border border-white/10 bg-slate-900/40">
+                <div className="flex-1 overflow-auto rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)]">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-white/10 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                    <thead className="sticky top-0 border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                       <tr>
                         <th className="px-3 py-2">Categoría</th>
                         <th className="px-3 py-2">Descripción</th>
@@ -816,7 +818,7 @@ export function ProjectsPage() {
                         <th className="px-3 py-2 text-center">Acción</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5">
+                    <tbody className="divide-y divide-[var(--cx-line)]">
                       {loadingCommitments ? (
                         <tr>
                           <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
@@ -840,18 +842,18 @@ export function ProjectsPage() {
                                 </span>
                               </td>
                               <td
-                                className="max-w-xs truncate px-3 py-2 font-medium text-white"
+                                className="max-w-xs truncate px-3 py-2 font-medium text-[var(--cx-ink)]"
                                 title={c.description}
                               >
                                 {c.description}
                               </td>
-                              <td className="px-3 py-2 text-right font-mono tabular-nums text-gray-300">
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-[var(--cx-muted)]">
                                 {formatMoney(c.amount)}
                               </td>
-                              <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-400">
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                                 {formatMoney(c.paid)}
                               </td>
-                              <td className="px-3 py-2 text-right font-mono font-bold tabular-nums text-indigo-400">
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold tabular-nums text-indigo-700 dark:text-indigo-400">
                                 {formatMoney(c.outstanding)}
                               </td>
                               <td className="px-3 py-2">

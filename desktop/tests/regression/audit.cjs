@@ -168,6 +168,35 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
     assert(!calls.includes('add_expense'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Material' });
+    const amount = row.getByRole('cell').last();
+    await amount.waitFor();
+    assert.match(await amount.innerText(), /999/);
+    assert.equal(await amount.evaluate(node => getComputedStyle(node).whiteSpace), 'nowrap');
+    const colors = await row.getByRole('cell').first().evaluate(node => {
+      const root = document.documentElement;
+      const previous = root.classList.contains('dark');
+      const colorFor = dark => {
+        root.classList.toggle('dark', dark);
+        return getComputedStyle(node).color;
+      };
+      try {
+        return [colorFor(false), colorFor(true)];
+      } finally {
+        root.classList.toggle('dark', previous);
+      }
+    });
+    assert.notEqual(...colors);
+  }, { viewport: { width: 900, height: 620 }, replies: {
+    projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }],
+    cost_summary: [{
+      category: 'Material', planned: money('999999999.99'), actual: money('0'),
+      balance: money('999999999.99'), committed: money('0'), available: money('999999999.99'),
+    }],
+  } });
   await run('Administrador revoca una sesión con la revisión de la lista', async (page, calls) => {
     await page.getByRole('button', { name: 'Sesiones', exact: true }).click();
     await page.getByText('cuenta-sintetica', { exact: true }).waitFor();
