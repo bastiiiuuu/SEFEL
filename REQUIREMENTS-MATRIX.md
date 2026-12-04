@@ -233,7 +233,7 @@
 |---------------|---------|--------------|--------------|--------|
 | Respaldar negocio (SQLite local) | `backup` (Cargo Mayor+) | `Store.backup(path)` | `call: backup` (bytes SQLite) | `test_core.py::test_backup_reopens` |
 | Respaldar central (MariaDB → SQLite) | `backup` (Cargo Mayor+) | `MariaStore._export_snapshot()` | `call: backup` | `test_maria_store.py::test_migration_workflow_backup_and_immutability` |
-| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py` |
+| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py`, `test_backup_completeness.py` (MariaDB aislada, escritura concurrente y restauración) |
 | Migración SQLite → MariaDB | — | `migrate_to_maria.migrate()` | (offline, CLI) | `test_maria_store.py` |
 | Provisión BD runtime (usuario limitado) | — | `provision_maria.provision()` | (offline, CLI) | `test_maria_store.py` |
 | Cargar datos DEMO | `catalog` (Cargo Mayor+) | `Store.seed_demo()` / `populate()` | `call: load_demo` | `test_core.py`, `test_api.py` |
@@ -295,13 +295,13 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
 | 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 13 | Permisos del catálogo | Verificado mediante pruebas | 683 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
-| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
 | 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 17 | Duplicación | No implementado | 763 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
 | 18 | Revisiones | No implementado | 771 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
 | 19 | Vigencia | No implementado | 777 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_migration_issued_integrity.py` |
 | 21 | Identidad documental | Implementado parcialmente | 799 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 22 | Exportaciones | Verificado mediante pruebas | 827 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
 | 23 | Emisión | Verificado mediante pruebas | 839 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
@@ -362,7 +362,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 79 | Alertas de seguridad | Implementado parcialmente | 1571 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 80 | Descarga de respaldos | Implementado parcialmente | 1579 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
+| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md` |
 | 82 | Revisión de seguridad | Implementado parcialmente | 1593 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 83 | Comentarios | Implementado parcialmente | 1609 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 84 | Manual del programador | Implementado parcialmente | 1631 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
@@ -372,7 +372,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 88 | Pruebas por perfil | Verificado mediante pruebas | 1669 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
 | 90 | Evidencias | Implementado parcialmente | 1685 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `backend/src/test_migration_artifacts.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 92 | Responsabilidades | Implementado | 1717 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
 | 93 | Seguimiento | Implementado | 1721 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
 | 94 | GitHub | Implementado parcialmente | 1725 | `.github/workflows/`, PR #15 y #16 integrados, revisión colaborativa por verificar |

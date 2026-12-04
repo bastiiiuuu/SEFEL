@@ -15,10 +15,13 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 
 - `backup` por RPC entrega el respaldo empresarial. Elimina usuarios y auditoría, compacta y verifica integridad y claves foráneas. Está limitado a 20 MB. Sirve para datos empresariales, sin recuperación de identidad.
 - `server_main.py backup` crea un snapshot SQLite completo de las tablas de negocio y autenticación y un archivo `.sha256`. Tratar ambos como material privado. Las sesiones temporales están en otra SQLite y no se restauran con el snapshot.
+- Las filas InnoDB se leen desde una única transacción de solo lectura con snapshot consistente. La copia escribe las filas de forma incremental y el cálculo de SHA-256 lee el archivo por bloques. Programar las migraciones de esquema en una ventana separada del respaldo.
 - En esquema 6, el exportador exige que todas las tablas obligatorias sean visibles para la cuenta que realiza el respaldo. Si informa tablas faltantes, comprobar en una copia aislada que se apuntó al esquema correcto, que se aplicaron sus migraciones y que la identidad de respaldo tiene acceso autorizado. El intento fallido no deja un SQLite ni un SHA-256 para restaurar. Mantener el último respaldo comprobado. El snapshot previo a la migración histórica 5→6 conserva sus reglas de compatibilidad.
 - El snapshot recupera el dominio SEFEL. Para recuperación completa de infraestructura, A debe respaldar por separado configuración de servicio y MariaDB, y evaluar un respaldo nativo cuando se necesite recuperación a un punto en el tiempo o conservación de objetos fuera de SEFEL.
 
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
+
+Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.
 
 ```powershell
 python backend/src/server_main.py backup --config runtime/origen-privado.json --destination runtime/backups
@@ -30,11 +33,21 @@ Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del 
 
 ## Homologación comercial del árbol integrado
 
+El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Tras una importación aceptada, comprobar la apertura del PDF restaurado y cotejar los importes con el respaldo original.
+
 El candidato 64f85b6 corresponde al código del cliente y el servidor de main en 52e5495. La consulta /health informa 1.8.0-rc5 tanto en el servidor anterior como en el candidato. Identificar el binario mediante el manifiesto SHA-256, la ruta del servicio y su puerto antes de cambiar tráfico.
 
 ### Restauración nativa
 
 El informe de restauración comercial anterior contiene diez definidores ausentes aunque las tablas y los disparadores se importaron. En la instancia aislada, recrear la identidad local del definidor con inicio de sesión bloqueado y permisos SELECT y TRIGGER sobre budgets, budget_lines, customer_documents e issued_totals. Confirmar diez disparadores y cero definidores ausentes. Sobre un presupuesto emitido sintético comprobar el rechazo SQLSTATE 45000 y preservar el hash del PDF. Guardar el resultado y el SHA-256 del respaldo en almacenamiento privado.
+
+Después de importar el volcado en `sefel_test_*` sobre `127.0.0.1`, ejecutar la comprobación de solo lectura con una configuración privada del operador de ensayo. Sustituir la cuenta de ejemplo por el definidor dedicado que debe conservar el volcado. La identidad de diagnóstico necesita visibilidad de `TRIGGERS`, `TABLE_PRIVILEGES`, el marcador `sefel_metadata` y el estado de bloqueo en `mysql.global_priv`.
+
+```powershell
+python backend/tools/check_native_restore.py --maria-config runtime/destino-privado.json --definer-user sefel_fixture_definer --definer-host localhost
+```
+
+El código `0` confirma los diez disparadores previstos, las definiciones, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre las cuatro tablas protegidas. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional descrita arriba con el emitido sintético y comparar el PDF recuperado.
 
 El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó migración, retroceso de esquema 5 a 6 con verificación de cambios e inmutabilidad. Un respaldo nativo sintético restauró diez disparadores y un PDF. Un segundo ensayo con definidor bloqueado rechazó la edición del presupuesto emitido con SQLSTATE 45000. El nuevo EXE del backend importó la base de ensayo y la API devolvió HTTP 200 para el catálogo autenticado. Falta volver a ejecutar la restauración del respaldo comercial en la VPS y verificar el cliente en otro computador.
 
