@@ -37,6 +37,22 @@ class MigrationArtifactTests(unittest.TestCase):
             cursor.execute(f"CREATE DATABASE `{self.config['database']}`")
         return dict(self.config)
 
+    def test_restore_verifies_destination_with_streamed_rows(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'origen.sqlite3'
+            with closing(Store(source)) as store, store.db:
+                store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa sintética')")
+
+            read = Connection.stream_rows
+            with patch.object(Connection, 'stream_rows', autospec=True, side_effect=read) as streamed:
+                report = migrate(source, config, root / 'restore.json')
+            self.assertEqual({call.args[1] for call in streamed.call_args_list},
+                             {f'SELECT * FROM `{name}`' for name in report['tables']})
+            self.assertEqual(report['tables']['company']['count'], 1)
+            self.assertTrue(report['tables']['company']['matched'])
+
     def test_rejects_report_paths_that_are_already_occupied(self):
         config = self.empty_database()
         with tempfile.TemporaryDirectory() as directory:

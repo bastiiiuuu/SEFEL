@@ -11,6 +11,10 @@ Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11
 
 B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
 
+## B-046 · Memoria al restaurar adjuntos · 2026-12-04
+
+B reprodujo el pico en `2bf07c2`: la restauración retenía todos los BLOB de origen y destino de una tabla durante la verificación. `d2b041c`, rama `develop/backend-streaming-restore`, importa y verifica las filas de forma incremental con las mismas huellas canónicas y recuentos. En MariaDB 11.4.13 aislada, un SQLite sintético de 46.317.568 bytes con cuatro comprobantes y un documento pasó de 74.321.926 a 2.611.818 bytes de pico de asignaciones Python según `tracemalloc`. Los cinco archivos se recuperaron byte por byte y coincidió la huella de los 144 bloques. Pasaron 34 pruebas de migración, MariaDB, adjuntos, revisiones y precios. La revisión en GitHub y la homologación de A siguen pendientes.
+
 ## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
 
 - **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.

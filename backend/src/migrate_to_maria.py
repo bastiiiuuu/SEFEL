@@ -36,12 +36,34 @@ def validate_source_schema(source):
 
 
 def fingerprint(rows):
+    _, digest = _fingerprint_and_count(rows)
+    return digest
+
+
+def _fingerprint_and_count(rows):
     def normalize(value):
-        if isinstance(value,bytes):return {'bytes_sha256':hashlib.sha256(value).hexdigest(),'length':len(value)}
+        if isinstance(value, bytes):
+            return {'bytes_sha256': hashlib.sha256(value).hexdigest(), 'length': len(value)}
         return value
-    normalized=[{k:normalize(v) for k,v in row.items()} for row in rows]
-    serial=sorted(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(',',':')) for r in normalized)
-    return hashlib.sha256('\n'.join(serial).encode()).hexdigest()
+
+    serialized = sorted(json.dumps({key: normalize(value) for key, value in row.items()},
+                                   sort_keys=True, ensure_ascii=False, separators=(',', ':')) for row in rows)
+    digest = hashlib.sha256()
+    for index, row in enumerate(serialized):
+        if index:
+            digest.update(b'\n')
+        digest.update(row.encode('utf-8'))
+    return len(serialized), digest.hexdigest()
+
+
+def _insert_source_rows(source, target, table):
+    with closing(source.execute(f'SELECT * FROM {table}')) as rows:
+        columns = ','.join(f'`{column[0]}`' for column in rows.description)
+        parameters = ','.join('?' for _ in rows.description)
+        insert = f'INSERT INTO `{table}` ({columns}) VALUES ({parameters})'
+        for row in rows:
+            target.execute(insert, tuple(row)).close()
+            yield dict(row)
 
 
 @contextmanager
@@ -102,14 +124,13 @@ def import_snapshot(source_path, config, report_file):
         report={'captured_utc':datetime.now(timezone.utc).isoformat(),'target_database':config['database'],'schema':6,'tables':{}}
         with target:
             for table in order:
-                rows=[dict(r) for r in source.execute('SELECT * FROM '+table)]
-                for row in rows:
-                    names=list(row)
-                    target.execute('INSERT INTO `'+table+'` ('+','.join('`'+n+'`' for n in names)+') VALUES ('+','.join('?' for _ in names)+')',list(row.values()))
-                actual=target.execute('SELECT * FROM `'+table+'`').fetchall()
-                expected_hash=fingerprint(rows);actual_hash=fingerprint(actual)
-                if len(rows)!=len(actual) or expected_hash!=actual_hash:raise ValueError('Diferencia en la migración de '+table)
-                report['tables'][table]={'count':len(rows),'sha256':expected_hash,'matched':True}
+                count, expected_hash = _fingerprint_and_count(_insert_source_rows(source, target, table))
+                with target.stream_rows(f'SELECT * FROM `{table}`') as rows:
+                    columns = [column[0] for column in rows.description]
+                    actual_count, actual_hash = _fingerprint_and_count(dict(zip(columns, row)) for row in rows)
+                if count != actual_count or expected_hash != actual_hash:
+                    raise ValueError('Diferencia en la migración de ' + table)
+                report['tables'][table] = {'count': count, 'sha256': expected_hash, 'matched': True}
         for statement in protection_triggers():target.execute(statement)
         target.execute('CREATE TABLE sefel_metadata(schema_version BIGINT PRIMARY KEY)')
         target.execute('INSERT INTO sefel_metadata VALUES(6)')
