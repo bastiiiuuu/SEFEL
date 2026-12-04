@@ -21,6 +21,8 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
 
+Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.
+
 ```powershell
 python backend/src/server_main.py backup --config runtime/origen-privado.json --destination runtime/backups
 Get-FileHash -Algorithm SHA256 -LiteralPath runtime/backups/RESPALDO.sqlite3

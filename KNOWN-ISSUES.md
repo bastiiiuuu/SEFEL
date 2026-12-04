@@ -22,6 +22,10 @@ En el backend base un esquema 6 con una tabla obligatoria ausente podía produci
 
 ---
 
+## B-026 · Riesgo de reemplazar el origen con el informe de migración
+
+En `af91220`, pasar el SQLite de origen también como ruta de informe lo reemplazaba con un JSON después de importar. En consulta posterior, la base sintética de destino tenía 25 tablas. El cambio `8593730` rechaza salidas ocupadas antes de crear tablas y conserva copias anteriores aunque coincida el segundo de inicio.
+
 ## 2. Dependencias de Ejecución en Windows
 
 ### 2.1 Carga Dinámica de WebView2 (`WebView2Loader.dll`)

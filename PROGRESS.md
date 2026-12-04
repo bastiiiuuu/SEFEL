@@ -128,6 +128,10 @@ Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`.
 
 ---
 
+## B-026 · Archivos protegidos durante la migración · 2026-12-04
+
+Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `8593730`. En MariaDB 11.4.13, se reprodujo con un origen sintético la sustitución del SQLite por el informe. Con la corrección, la CLI rechazó la ruta ocupada, el origen conservó su huella y el destino siguió vacío. La CLI completó la importación con un archivo nuevo y verificó 24 tablas de dominio. La regresión confirmó dos copias previas distintas en el mismo segundo y la protección de los archivos de provisión. Falta homologar el candidato integrado.
+
 ## Archivos creados (Fase 0-1)
 - `AGENTS.md` — Instrucciones obligatorias del proyecto
 - `PROGRESS.md` — Este archivo

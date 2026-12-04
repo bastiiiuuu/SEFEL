@@ -372,7 +372,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 88 | Pruebas por perfil | Verificado mediante pruebas | 1669 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
 | 90 | Evidencias | Implementado parcialmente | 1685 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `backend/src/test_migration_artifacts.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 92 | Responsabilidades | Implementado | 1717 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
 | 93 | Seguimiento | Implementado | 1721 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
 | 94 | GitHub | Implementado parcialmente | 1725 | `.github/workflows/`, PR #15 y #16 integrados, revisión colaborativa por verificar |
