@@ -23,5 +23,7 @@
 1. **Gastos Generales institucionales:** Porcentaje o desglose de gastos generales de obra/empresa en presupuestos (depende de reglas institucionales exactas en `B-003`).
 2. **Contratos formales con proveedor:** Vínculo directo opcional de `project_commitments` con `contacts(kind='Proveedor')` (actualmente `project_commitments` registra categoría y descripción textual sin FK a `contacts`).
 3. **Estados de pago / hitos de contrato:** No existe entidad separada de hitos contractuales ni retenciones; los pagos parciales se registran vía `add_expense(..., commitment_id=...)`.
+4. **Aprobación de gastos de Terreno (requisito 28):** Los gastos ingresados por Jefe de Terreno deben quedar pendientes y excluirse del gasto real hasta que Propietario o Cargo Mayor los aprueben. Falta incorporar el estado y el control de aprobación de operaciones propias.
+5. **Comprobantes privados (requisito 29):** Falta acreditar la carga de fotografías y PDF en almacenamiento privado y la autorización de acceso por proyecto.
 
 > No se altera el esquema ni se agregan tablas nuevas hasta aprobar las definiciones empresariales de `B-003` y `B-007`.
