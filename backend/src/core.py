@@ -1207,6 +1207,7 @@ class Store(AcademicFeatures, Workers):
             existing = self.db.execute(f'SELECT id FROM {scope.table} WHERE {scope.scope_key}=? AND sha256=?',
                                        (owner_id, digest)).fetchone()
             if existing is not None:
+                self._attachment(pid, scope, owner_id, existing['id'])
                 return existing['id']
             attachment_id = self.db.execute(
                 f'INSERT INTO {scope.table}({scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at) '
