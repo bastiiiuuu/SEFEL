@@ -411,3 +411,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-020 · Auditoría de dominio en respaldos lógicos · 2026-12-03
+
+B desarrolla en `develop/backend-snapshot-domain-audit` desde `820a365`. El diagnóstico ahora detecta sobrepago de compromisos e inconsistencias de las extensiones que estén presentes. En una copia lógica de MariaDB 11.4.13, el diagnóstico previo dejó pasar un pago excedido y un segmento de documento fuera de orden. El diagnóstico ampliado detectó ambas inconsistencias y el SHA-256 del archivo examinado se mantuvo. La copia limpia conservó el PDF, el comprobante y el documento de obra.
