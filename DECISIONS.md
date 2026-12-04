@@ -433,6 +433,10 @@ Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta
 
 En la importación SQLite a MariaDB, comprobar los subtotales congelados y la huella de los PDF guardados antes del DDL. Preservar el historial y las cotizaciones cuyo PDF sigue pendiente de generación.
 
+## Definiciones del destino de una restauración lógica · 2026-12-04
+
+B-040 utiliza el esquema de instalación de SEFEL para crear las tablas MariaDB. Las tablas, columnas y referencias del SQLite se validan como datos de origen. Los índices, valores por defecto y restricciones adicionales de una instalación local no se reproducen en el destino. La copia original conserva esas definiciones para una revisión posterior.
+
 ## Especificación maestra · 2026-11-30
 
 ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustituye decisiones anteriores incompatibles. La visibilidad pública, el registro sin invitación con aprobación y las restricciones por proyecto se registran como objetivos de aceptación hasta que se compruebe su aplicación.
