@@ -1,5 +1,9 @@
 # KNOWN-ISSUES.md — Registro de Consideraciones y Estado Operativo
 
+## B-022 · Definidor ausente en una restauración nativa
+
+La presencia de las diez definiciones en un volcado importado solo acredita su inventario. En MariaDB 11.4.13 aislada, el primer intento de escribir en el presupuesto sintético devolvió 1449 al faltar la cuenta ejecutora. La comprobación de B-022 distingue ese estado de una restauración con el definidor bloqueado y los permisos previstos.
+
 ## B-008 · Copia incompleta aceptada como respaldo
 
 En el backend base un esquema 6 con una tabla obligatoria ausente podía producir un SQLite aparentemente íntegro. La plantilla SQLite creaba la tabla vacía y la exportación omitía el origen faltante. Se reprodujo en MariaDB aislada al retirar temporalmente la tabla de asignaciones de un esquema sintético. La corrección `3f99ae8` rechaza el respaldo y retira el archivo de ese intento. Pendiente la revisión del PR. Véase `RESTORE-RUNBOOK.md`.
