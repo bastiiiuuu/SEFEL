@@ -453,6 +453,10 @@ El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una
 
 Validar el actor y la cuenta objetivo en la misma transacción que modifica el bloqueo. Con una instalación que tiene propietario, reservarle la gestión de bloqueos administrativos. En una instalación histórica sin propietario, conservar la delegación existente al perfil de seguridad.
 
+## Decimales de celdas numéricas de Excel · 2026-12-04
+
+Convertir las celdas numéricas a texto decimal antes de aplicar la validación de dominio. Mantener las escalas fijadas para precios, consumos y factores. La importación rechaza las filas que exceden esas escalas y presenta sus errores en la vista previa.
+
 ## Compatibilidad de registro · 2026-11-30
 
 El cliente actualizado no genera ni pide invitaciones. La API mantiene temporalmente el contrato anterior para clientes existentes y conserva la aprobación administrativa.

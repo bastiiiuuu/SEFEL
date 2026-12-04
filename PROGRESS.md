@@ -147,6 +147,10 @@ Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `859373
 
 Rama `develop/backend-restore-issued-integrity`, base `af91220`, código `5f95822`. En MariaDB 11.4.13, el importador anterior marcó como coincidente la tabla que contenía un PDF con huella inválida. La API del destino rechazó el documento. Con el nuevo control, la CLI devuelve el diagnóstico antes de crear tablas y el origen conserva sus bytes. También se probaron subtotales ausentes o inválidos y una restauración limpia que conservó importes, PDF y emitidos pendientes de PDF. Pendiente de revisión e integración por A.
 
+## B-031 · Celdas decimales de Excel · 2026-12-04
+
+Rama `develop/backend-excel-decimal-import`, base `2bf07c2`, cambio `7629dfe`. La vista previa rechazaba las celdas numéricas válidas con consumo o factor `0,000001`. La conversión recupera el decimal antes de aplicar la validación de escala. Las pruebas de importación comprueban el costo exacto en SQLite y MariaDB, el rechazo de un séptimo decimal y la atomicidad al confirmar. Pendiente de integración por A.
+
 ## Comandos ejecutados (esta sesión)
 ```bash
 # Verificación entorno
