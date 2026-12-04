@@ -92,6 +92,10 @@ El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guar
 
 El escenario de pérdida de cambios al reutilizar una revisión global reciente está reproducido. Se añadieron pruebas del comportamiento esperado del servidor con la revisión original, aprobadas con SQLite y MariaDB. La corrección completa depende de que el cliente conserve la precondición por formulario; pendiente de autorización o integración de A. El detalle de los pasos y la aceptación está en backend/docs/H09-CONCURRENCIA.md.
 
+## B-028 · Jerarquía de roles al desbloquear cuentas
+
+En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regla de administración para cuentas privilegiadas. `a54cb60` unifica la comprobación de permisos dentro de la transacción. Verificado en FastAPI con ambos motores locales. Pendiente la integración.
+
 ## Puesta en marcha central · 2026-11-30
 
 La auditoría autenticada detectó entradas duplicadas y texto con codificación incorrecta. Se conserva la evidencia fuera del repositorio. Sigue pendiente verificar la corrección, la restauración con disparadores, el estado de CI y la homologación nativa con dos clientes.

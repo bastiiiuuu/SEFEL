@@ -249,6 +249,10 @@ Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esq
 
 Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.
 
+## B-028 · Gestión de bloqueos según el rol · 2026-12-04
+
+Rama `develop/backend-account-lock-hierarchy`, base `af91220`, cambio `a54cb60`. FastAPI con SQLite y MariaDB 11.4.13 valida que el perfil técnico conserve la gestión de bloqueos de trabajadores y que el propietario gestione los de perfiles administrativos. En los dos entornos se comprobó que un rechazo conserva el bloqueo existente y que la operación autorizada permite volver a iniciar sesión. Queda pendiente la integración por A.
+
 ## Línea base de consolidación · 2026-11-30
 
 Base local 131d11d y API central RC5 confirmada por HTTPS. La auditoría del catálogo identificó 27 recursos y 10 partidas con sus APU. La corrección está preparada y su aplicación en producción sigue pendiente de evidencia.

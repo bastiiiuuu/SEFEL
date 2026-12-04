@@ -5,6 +5,8 @@ La extensión `database/001_worker_identity.sql` añade dos tablas a una base 6 
 
 El propietario tiene permisos comerciales y de seguridad. Administrador técnico conserva seguridad sin permiso comercial. Los perfiles comerciales de trabajador siguen siendo Cargo Mayor y Jefe de Terreno. Solo el propietario puede asignar el rol de administrador técnico o gestionar una cuenta con ese rol. Los cambios de perfil, desactivación y revocación avanzan la versión de autenticación en MariaDB. Los archivos de sesión solo conservan el digest del token.
 
+Las operaciones de bloqueo y desbloqueo aplican la misma jerarquía dentro de la transacción. Los administradores técnicos pueden gestionar los bloqueos de trabajadores. El propietario gestiona las cuentas administrativas. La recuperación del propietario bloqueado se realiza desde la consola privada.
+
 Administración genera una invitación de 24 horas que se entrega por un canal privado. La solicitud requiere RUT, invitación, nombres, apellidos, correo y contraseña. El servidor normaliza el RUT y consume la invitación dentro de la transacción. Solo una aprobación crea una cuenta. Las contraseñas se guardan con PBKDF2-HMAC-SHA256 y sal individual. El registro público devuelve un mensaje uniforme para invitaciones incorrectas o inexistentes. El respaldo de negocio excluye expedientes, credenciales, propietario y auditoría.
 
 Staging usa 127.0.0.1:18766 e identificador separado. Aprobar un destino HTTPS comercial requiere configurar el host en Vite, la CSP y la capacidad de red de Tauri.
