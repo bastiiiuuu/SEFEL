@@ -2,9 +2,11 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import tempfile
+from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
@@ -38,24 +40,51 @@ def fingerprint(rows):
     return hashlib.sha256('\n'.join(serial).encode()).hexdigest()
 
 
-def migrate(source_path,config,report_path):
-    if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
-    if not Path(source_path).is_file():raise ValueError('No existe la base de origen.')
-    source=sqlite3.connect('file:'+Path(source_path).resolve().as_posix()+'?mode=ro',uri=True)
-    source.row_factory=sqlite3.Row
-    target=Connection(config)
+@contextmanager
+def reserve_output(path):
+    path = Path(path)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            yield stream
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def backup_source(source, path):
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    fd, name = tempfile.mkstemp(prefix=f'{path.stem}-antes-mariadb-{stamp}-', suffix='.sqlite3', dir=path.parent)
+    os.close(fd)
+    backup = Path(name)
+    try:
+        with closing(sqlite3.connect(backup)) as copy:
+            source.backup(copy)
+    except BaseException:
+        backup.unlink(missing_ok=True)
+        raise
+
+
+def migrate(source_path,config,report_path):
+    with reserve_output(report_path) as report_file:
+        return import_snapshot(source_path, config, report_file)
+
+
+def import_snapshot(source_path, config, report_file):
+    if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
+    source_path = Path(source_path)
+    if not source_path.is_file():raise ValueError('No existe la base de origen.')
+    with ExitStack() as resources:
+        source = resources.enter_context(closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True)))
+        source.row_factory = sqlite3.Row
+        target = resources.enter_context(closing(Connection(config)))
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         validate_source_schema(source)
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
-        stamp=datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
-        backup=Path(source_path).with_name(Path(source_path).stem+'-antes-mariadb-'+stamp+'.sqlite3')
-        copy=sqlite3.connect(backup)
-        try:source.backup(copy)
-        finally:copy.close()
+        backup_source(source, source_path)
         for statement in schema_from_sqlite(source):target.execute(statement)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional
@@ -77,9 +106,8 @@ def migrate(source_path,config,report_path):
         target.execute('CREATE TABLE sefel_metadata(schema_version BIGINT PRIMARY KEY)')
         target.execute('INSERT INTO sefel_metadata VALUES(6)')
         report['status']='IMPORTED_VERIFIED_NOT_CUTOVER'
-        Path(report_path).write_text(json.dumps(report,indent=2),encoding='utf-8')
+        json.dump(report, report_file, indent=2)
         return report
-    finally:source.close();target.close()
 
 
 def main():
@@ -89,6 +117,8 @@ def main():
     try:
         result=migrate(args.source,json.loads(args.config.read_text(encoding='utf-8-sig')),args.report)
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
+    except FileExistsError:
+        raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
 
