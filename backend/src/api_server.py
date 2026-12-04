@@ -28,6 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from core import Store,LOCKOUT_SECONDS,VERSION,now
 from wire import encode,decode
 from admin_totp import ADMIN_ROLES, SCHEMA as TOTP_SCHEMA, allow_factor_attempt, consume_factor
+from backup_monitoring import backup_metric
 
 ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitments'
 ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
@@ -343,24 +344,6 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         with state_connection(state_path) as state:
                             active_sessions = state.execute('SELECT COUNT(*) FROM sessions WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?)', (now_ts, now_ts)).fetchone()[0]
                             blocked_ips = state.execute('SELECT COUNT(*) FROM ip_attempts WHERE until>?', (now_ts,)).fetchone()[0]
-                        backup_dir = os.environ.get('SEFEL_BACKUP_DIR', '').strip()
-                        backup_metric = {'status': 'unavailable', 'reason': 'Directorio de respaldos no configurado o inaccesible para el proceso API.'}
-                        if backup_dir:
-                            bpath = Path(backup_dir)
-                            if bpath.is_dir():
-                                files = sorted(bpath.glob('SEFEL-*.sqlite3'), key=lambda p: p.stat().st_mtime, reverse=True)
-                                if files:
-                                    latest = files[0]
-                                    stat = latest.stat()
-                                    backup_metric = {
-                                        'status': 'available',
-                                        'latest_file': latest.name,
-                                        'size_bytes': stat.st_size,
-                                        'sha256_present': latest.with_suffix('.sha256').is_file(),
-                                        'modified_epoch': int(stat.st_mtime),
-                                    }
-                                else:
-                                    backup_metric = {'status': 'unavailable', 'reason': 'No hay respaldos registrados en el directorio configurado.'}
                         engine_name = 'mariadb' if store.__class__.__name__ == 'MariaStore' else 'sqlite'
                         return finish({
                             'service': {'status': 'available', 'version': VERSION, 'engine': engine_name},
@@ -376,7 +359,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                                 'active_sessions': active_sessions,
                                 'blocked_ips': blocked_ips,
                             },
-                            'backup': backup_metric,
+                            'backup': backup_metric(os.environ.get('SEFEL_BACKUP_DIR', '').strip()),
                             'host_resources': {
                                 'status': 'unavailable',
                                 'reason': 'Métricas de infraestructura VPS reservadas al operador A.',
