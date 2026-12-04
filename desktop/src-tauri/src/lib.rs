@@ -841,7 +841,10 @@ pub fn run() {
         ])
         .setup(|app| {
             #[cfg(feature = "staging-updater")]
-            if app.config().identifier == "cl.sefel.desktop.staging" {
+            if matches!(
+                app.config().identifier.as_str(),
+                "cl.sefel.desktop.staging" | "cl.sefel.desktop.staging.a007"
+            ) {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
                 run_staging_update_trial(app.handle());
