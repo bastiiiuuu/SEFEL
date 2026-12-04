@@ -38,6 +38,10 @@ En `af91220`, pasar el SQLite de origen también como ruta de informe lo reempla
 
 ---
 
+## B-036 · Éxito anticipado del respaldo programado
+
+Una falla de lectura al calcular la huella podía dejar una copia sin marca SHA-256 y un evento de respaldo exitoso. También se podía sustituir una marca que ya existía. La corrección publica la huella con creación exclusiva y registra el evento cuando el SQLite y su SHA-256 ya están verificados. Pendiente de integración.
+
 ## 3. Arquitectura Centralizada vs Modo Desconectado
 
 ### 3.1 Política de Almacenamiento Local
