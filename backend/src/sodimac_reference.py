@@ -142,7 +142,8 @@ def evaluate_price_impact(store, resource_id, candidate_unit_price):
     ]
     apu_ids = [a['id'] for a in affected_apus]
     affected_draft_budgets = []
-    if apu_ids:
+    # Drafts are commercial records. Terreno can still see catalog cost and APUs.
+    if apu_ids and store.role() != 'Jefe de Terreno':
         placeholders = ','.join('?' for _ in apu_ids)
         drafts = store.db.execute(
             f'''SELECT DISTINCT b.id, b.code, b.project

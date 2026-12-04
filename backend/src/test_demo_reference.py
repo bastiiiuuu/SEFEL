@@ -146,6 +146,15 @@ class DemoReferenceTests(unittest.TestCase):
             self._run_api_price_reference_flow(lambda: Store(db_path), db_path, state_path, rid)
 
     def _run_api_price_reference_flow(self, store_factory, db_path, state_path, rid):
+        store = store_factory()
+        try:
+            store.login('mayor', 'clave-ficticia-mayor-2026')
+            iid = store.save_item(None, 'Partida de ensayo', 'Fixture de alcance', 'm²')
+            store.set_component(iid, rid, '1')
+            bid = store.save_budget(None, '2026-12-03', 'Presupuesto ficticio')
+            store.add_line(bid, iid, '1')
+        finally:
+            store.close()
         app = create_app(db_path, state_path, store_factory=store_factory, trusted_hosts=('testserver',))
         with TestClient(app) as client:
             mayor = {'Authorization': 'Bearer ' + client.post('/v1/login', json={'name': 'mayor', 'password': 'clave-ficticia-mayor-2026'}).json()['token']}
@@ -199,7 +208,13 @@ class DemoReferenceTests(unittest.TestCase):
             self.assertEqual(impact.status_code, 200, impact.text)
             payload = decode(impact.json())
             self.assertEqual(payload['delta'], Decimal('13.6000'))
+            self.assertEqual(len(payload['affected_apus']), 1)
+            self.assertEqual(payload['affected_draft_budgets'], [])
             self.assertEqual(payload['issued_budgets_modified'], 0)
+            commercial = client.post('/v1/call', headers=mayor,
+                                     json={'method': 'evaluate_price_impact', 'args': [rid, '103.6000']})
+            self.assertEqual(commercial.status_code, 200)
+            self.assertEqual([row['id'] for row in commercial.json()['affected_draft_budgets']], [bid])
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
