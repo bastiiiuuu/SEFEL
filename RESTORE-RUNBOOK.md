@@ -21,6 +21,8 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
 
+El respaldo programado registra el evento de éxito después de verificar el SQLite y escribir su SHA-256. Si falla esa publicación, retira los archivos creados por el intento y conserva los que ya existían. Si falla el registro del evento después de publicar el par, el comando informa el error y la copia verificada queda disponible para restauración.
+
 Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.
 
 ```powershell
