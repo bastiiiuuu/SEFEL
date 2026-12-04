@@ -15,7 +15,7 @@ from issued_snapshot_validation import IssuedSnapshotError, validate_issued_reco
 
 
 def validate_source_schema(source):
-    """Reject unexpected identifiers/types before constructing any target DDL."""
+    """Validate compatible source data and return DDL from the application schema."""
     with tempfile.TemporaryDirectory() as directory:
         reference=Store(Path(directory)/'schema.sqlite3')
         try:
@@ -29,6 +29,7 @@ def validate_source_schema(source):
                 expected={(r[2],r[3],r[4]) for r in reference.db.execute('PRAGMA foreign_key_list('+table+')')}
                 actual={(r[2],r[3],r[4]) for r in source.execute('PRAGMA foreign_key_list('+table+')')}
                 if expected!=actual:raise ValueError('Las referencias del origen no coinciden con el esquema esperado.')
+            return schema_from_sqlite(reference.db)
         finally:reference.close()
 
 
@@ -78,22 +79,22 @@ def import_snapshot(source_path, config, report_file):
     with ExitStack() as resources:
         source = resources.enter_context(closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True)))
         source.row_factory = sqlite3.Row
-        target = resources.enter_context(closing(Connection(config)))
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
-        validate_source_schema(source)
+        table_definitions = validate_source_schema(source)
         validate_issued_records(source)
-        if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
-        backup_source(source, source_path)
-        for statement in schema_from_sqlite(source):target.execute(statement)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional
         # but contacts must exist before resources, budgets and documents.
         order=['company','users','installation_owner','worker_enrollment','contacts','resources','items','apus','components','budgets','budget_lines','projects','project_assignments','customer_documents','audit','project_allocations','project_expenses','expense_receipts','expense_receipt_chunks','apu_catalog','apu_components','item_apus','issued_totals','project_commitments','expense_commitments','price_reference_history']
         order.extend(('project_log_entries', 'project_documents', 'project_document_chunks', 'budget_revisions'))
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
+        target = resources.enter_context(closing(Connection(config)))
+        if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
+        backup_source(source, source_path)
+        for statement in table_definitions:target.execute(statement)
         report={'captured_utc':datetime.now(timezone.utc).isoformat(),'target_database':config['database'],'schema':6,'tables':{}}
         with target:
             for table in order:

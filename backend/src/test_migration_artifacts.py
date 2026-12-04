@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pymysql
 
 from core import Store
-from maria_store import Connection
+from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from provision_maria import provision
 
@@ -59,6 +59,32 @@ class MigrationArtifactTests(unittest.TestCase):
             self.assertFalse(incomplete.exists())
             with closing(Connection(config)) as db:
                 self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+    def test_restore_uses_supported_constraints_instead_of_local_indexes(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'origen.sqlite3'
+            password = secrets.token_urlsafe(20)
+            email = 'contacto@example.test'
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', password)
+                store.actor = 'fixture_owner'
+                first = store.save_contact('Cliente', 'CLI-ORIG', 'Contacto original', email=email)
+                with store.db:
+                    store.db.execute('CREATE UNIQUE INDEX local_contact_email ON contacts(email)')
+            original = source.read_bytes()
+
+            report = migrate(source, config, root / 'restore.json')
+            self.assertEqual(report['tables']['contacts']['count'], 1)
+            self.assertEqual(source.read_bytes(), original)
+
+            with closing(MariaStore(config, root / 'cache')) as store:
+                store.login('fixture_owner', password)
+                second = store.save_contact('Cliente', 'CLI-NUEVO', 'Segundo contacto', email=email)
+                contacts = store.contacts('Cliente')
+                self.assertEqual({row['id']: row['email'] for row in contacts},
+                                 {first: email, second: email})
 
     def test_preserves_both_source_backups_when_the_timestamp_matches(self):
         first = self.empty_database()
