@@ -415,6 +415,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `API-CONTRACT.md`: Confirmado contrato `A / B-001` para inactividad y administración de sesiones.
   - `backend/src/test_api.py`, `test_workers.py`, `test_admin_totp.py`: Pruebas de inactividad 900s, renovación por actividad, tope absoluto 1800s, límite de 5 sesiones, administración/revocación remota, TOTP y revocación inmediata en sesión autenticada.
 
+## B-044 · Conciliación de compromisos durante la restauración · 2026-12-04
+
+En `2bf07c2` se reprodujo la aceptación de copias con sobrepagos o con un pago asignado a un compromiso de otro proyecto o categoría. El commit `d86e91d` usa la conciliación exacta del auditor del PR #66 antes de crear la copia previa y las tablas. Conserva la suma de los abonos válidos y excluye gastos anulados del saldo. La copia original se mantiene intacta al rechazar datos incoherentes. Pendiente de controles de GitHub e integración.
+
 ## B-005 · API de monitoreo sin conteos comerciales y pruebas MariaDB (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b005` (sincronizada con `origin/main` `e79f6dc`).

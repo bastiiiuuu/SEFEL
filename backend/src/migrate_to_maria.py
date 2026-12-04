@@ -11,8 +11,8 @@ from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
-from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
+from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 
 
 def validate_source_schema(source):
