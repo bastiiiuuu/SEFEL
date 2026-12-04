@@ -565,6 +565,26 @@ class Store(AcademicFeatures, Workers):
             self.event('gestionar asignación de proyecto', detail=f'{pid}: {worker_id}: {assigned}')
         return True
 
+    def project_assignments(self, pid):
+        if not self.is_installation_owner(self.actor):
+            raise PermissionError('Solo el propietario puede consultar asignaciones.')
+        if type(pid) is not int:
+            raise ValueError('Proyecto inválido.')
+        self.cost_project(pid)
+        return self.rows(
+            'SELECT w.id AS worker_id, w.rut, w.first_name, w.last_name, w.email, w.account, '
+            'CASE WHEN a.account IS NOT NULL THEN 1 ELSE 0 END AS assigned '
+            'FROM worker_enrollment w '
+            'JOIN users u ON u.name = w.account '
+            'LEFT JOIN project_assignments a ON a.project_id = ? AND a.account = w.account '
+            'WHERE w.state = ? AND u.role = ? '
+            'ORDER BY w.first_name, w.last_name, w.id',
+            (pid, 'active', 'Jefe de Terreno'),
+        )
+
+    def project_assignment_ids(self, pid):
+        return [row['worker_id'] for row in self.project_assignments(pid) if row['assigned']]
+
     def budgets(self):
         self.guard_commercial()
         return self.rows('SELECT * FROM budgets ORDER BY id DESC')
@@ -717,7 +737,7 @@ class Store(AcademicFeatures, Workers):
         return rows
 
     def mark_sent(self,bid):
-        self.guard()
+        self.guard_commercial()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')

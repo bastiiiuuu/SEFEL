@@ -9,6 +9,8 @@ import inspect
 import ipaddress
 import json
 import logging
+import re
+import os
 from logging.handlers import RotatingFileHandler
 import secrets
 import sqlite3
@@ -33,12 +35,16 @@ ALLOWED=frozenset('allowed role budget_summaries resources save_resource items s
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
 BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
 ALLOWED = ALLOWED | {'active_project_financials'}
-EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo'))
-WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo'.split())
+EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo','session_policy','set_session_policy','active_sessions','revoke_session','system_metrics'))
+WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo set_session_policy revoke_session'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
-ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'price_references', 'evaluate_price_impact', 'record_price_reference'}
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'project_assignments', 'project_assignment_ids', 'price_references', 'evaluate_price_impact', 'record_price_reference'}
 WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference'}
 BODY_LIMIT=65_536
+DEFAULT_IDLE_SECONDS = 900
+MIN_IDLE_SECONDS = 300
+MAX_IDLE_SECONDS = 1800
+ABSOLUTE_SESSION_SECONDS = 1800
 
 
 @contextmanager
@@ -83,13 +89,22 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
     registrations=deque()
     with state_connection(state_path) as db:
         db.executescript('''CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,account TEXT NOT NULL,expires REAL NOT NULL);
-          CREATE TABLE IF NOT EXISTS ip_attempts(ip TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,until REAL NOT NULL DEFAULT 0);''')
+          CREATE TABLE IF NOT EXISTS ip_attempts(ip TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,until REAL NOT NULL DEFAULT 0);
+          CREATE TABLE IF NOT EXISTS session_settings(id INTEGER PRIMARY KEY CHECK(id=1),idle_seconds INTEGER NOT NULL DEFAULT 900);''')
         db.executescript(TOTP_SCHEMA)
         db.execute('BEGIN IMMEDIATE')
-        if 'second_factor' not in {row[1] for row in db.execute('PRAGMA table_info(sessions)')}:
+        cols = {row[1] for row in db.execute('PRAGMA table_info(sessions)')}
+        if 'second_factor' not in cols:
             db.execute('ALTER TABLE sessions ADD COLUMN second_factor INTEGER NOT NULL DEFAULT 0')
-        if 'auth_epoch' not in {row[1] for row in db.execute('PRAGMA table_info(sessions)')}:
+        if 'auth_epoch' not in cols:
             db.execute('ALTER TABLE sessions ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0')
+        if 'absolute_expires' not in cols:
+            db.execute('ALTER TABLE sessions ADD COLUMN absolute_expires REAL NOT NULL DEFAULT 0')
+        if 'last_activity' not in cols:
+            db.execute('ALTER TABLE sessions ADD COLUMN last_activity REAL NOT NULL DEFAULT 0')
+        if 'device' not in cols:
+            db.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''")
+        db.execute('INSERT OR IGNORE INTO session_settings(id,idle_seconds) VALUES(1,?)', (DEFAULT_IDLE_SECONDS,))
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=list(trusted_hosts))
 
@@ -131,15 +146,20 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         response.headers['X-Content-Type-Options']='nosniff'
         return response
 
+    def current_idle_seconds(db):
+        row = db.execute('SELECT idle_seconds FROM session_settings WHERE id=1').fetchone()
+        return int(row[0]) if row else DEFAULT_IDLE_SECONDS
+
     def session(request):
         auth=request.headers.get('authorization','')
         if not auth.startswith('Bearer ') or len(auth)>150:raise HTTPException(401,'Inicia sesión nuevamente.')
         digest=hashlib.sha256(auth[7:].encode()).hexdigest()
+        now_ts = clock()
         with state_connection(state_path) as db:
             blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
-            if blocked and blocked[0]>clock():raise HTTPException(403,'La IP de esta conexión está bloqueada.')
-            row=db.execute('SELECT account,expires,auth_epoch,second_factor FROM sessions WHERE digest=?',(digest,)).fetchone()
-        if not row or row[1]<=clock():raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
+            if blocked and blocked[0]>now_ts:raise HTTPException(403,'La IP de esta conexión está bloqueada.')
+            row=db.execute('SELECT account,expires,auth_epoch,second_factor,absolute_expires FROM sessions WHERE digest=?',(digest,)).fetchone()
+        if not row or row[1]<=now_ts or (row[4] and row[4]<=now_ts):raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
         return digest,row[0],row[2],bool(row[3])
 
     @app.get('/health')
@@ -200,10 +220,15 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     if requires_factor and not consume_factor(state, totp_cipher, store.actor,
                                                               data.second_factor, clock()):
                         raise HTTPException(401, 'Se requiere un código de autenticación o de recuperación válido.')
-                    state.execute('DELETE FROM sessions WHERE expires<=?',(clock(),))
+                    now_ts = clock()
+                    idle_seconds = current_idle_seconds(state)
+                    absolute_expires = now_ts + ABSOLUTE_SESSION_SECONDS
+                    idle_expires = min(absolute_expires, now_ts + idle_seconds)
+                    device = re.sub(r'[^A-Za-z0-9._ -]', '', request.headers.get('x-sefel-device', ''))[:60].strip()
+                    state.execute('DELETE FROM sessions WHERE expires<=? OR (absolute_expires>0 AND absolute_expires<=?)',(now_ts, now_ts))
                     state.execute('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE account=? ORDER BY expires DESC LIMIT -1 OFFSET 4)',(store.actor,))
-                    state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch,second_factor) VALUES(?,?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,clock()+1800,store.worker_epoch(store.actor),int(requires_factor)))
-                return {'token':token,'account':store.actor,'expires_in':1800}
+                    state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch,second_factor,absolute_expires,last_activity,device) VALUES(?,?,?,?,?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,idle_expires,store.worker_epoch(store.actor),int(requires_factor),absolute_expires,now_ts,device))
+                return {'token':token,'account':store.actor,'expires_in':idle_seconds,'idle_timeout':idle_seconds,'absolute_expires_in':ABSOLUTE_SESSION_SECONDS}
             finally:store.close()
 
     @app.post('/v1/logout')
@@ -216,8 +241,16 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
     @app.post('/v1/call')
     def call(data:Call,request:Request,response:Response):
         with lock:
-            _,account,auth_epoch,second_factor=session(request)
+            digest,account,auth_epoch,second_factor=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
+            if request.headers.get('x-sefel-user-activity') == '1':
+                now_ts = clock()
+                with state_connection(state_path) as state:
+                    idle_seconds = current_idle_seconds(state)
+                    row = state.execute('SELECT absolute_expires FROM sessions WHERE digest=?', (digest,)).fetchone()
+                    cap = row[0] if row and row[0] else (now_ts + ABSOLUTE_SESSION_SECONDS)
+                    state.execute('UPDATE sessions SET expires=?, last_activity=? WHERE digest=?',
+                                  (min(cap, now_ts + idle_seconds), now_ts, digest))
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
                 snapshot = [store.budget(bid), store.lines(bid)]
@@ -261,7 +294,94 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         store.guard()
                         if data.args:raise HTTPException(422,'Argumentos inválidos.')
                         return finish(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                    if data.method=='session_policy':
+                        store.guard()
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        with state_connection(state_path) as state:
+                            return finish({'idle_seconds': current_idle_seconds(state), 'min_idle_seconds': MIN_IDLE_SECONDS, 'max_idle_seconds': MAX_IDLE_SECONDS, 'absolute_seconds': ABSOLUTE_SESSION_SECONDS})
+                    if data.method=='set_session_policy':
+                        if not store.is_installation_owner(account):
+                            raise PermissionError('Solo el propietario puede configurar la inactividad de sesiones.')
+                        if len(data.args)!=1 or type(data.args[0]) is not int or not (MIN_IDLE_SECONDS <= data.args[0] <= MAX_IDLE_SECONDS):
+                            raise ValueError(f'El tiempo de inactividad debe estar entre {MIN_IDLE_SECONDS} y {MAX_IDLE_SECONDS} segundos.')
+                        with state_connection(state_path) as state:
+                            state.execute('UPDATE session_settings SET idle_seconds=? WHERE id=1', (data.args[0],))
+                        with store.db:
+                            store.event('configurar inactividad de sesión', detail=f'{data.args[0]}s')
+                        return finish({'idle_seconds': data.args[0], 'absolute_seconds': ABSOLUTE_SESSION_SECONDS})
                     store.guard('security')
+                    if data.method=='active_sessions':
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        now_ts = clock()
+                        with state_connection(state_path) as state:
+                            rows = state.execute(
+                                'SELECT substr(digest,1,12) AS session_id, account, last_activity, expires, device FROM sessions '
+                                'WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?) ORDER BY last_activity DESC',
+                                (now_ts, now_ts),
+                            ).fetchall()
+                        return finish([{'session_id': r[0], 'account': r[1], 'last_activity': r[2], 'expires': r[3], 'device': r[4]} for r in rows])
+                    if data.method=='revoke_session':
+                        if len(data.args)!=1 or not isinstance(data.args[0], str) or not re.fullmatch(r'[0-9a-f]{12}', data.args[0]):
+                            raise HTTPException(422,'Identificador de sesión inválido.')
+                        with state_connection(state_path) as state:
+                            target = state.execute('SELECT digest, account FROM sessions WHERE substr(digest,1,12)=?', (data.args[0],)).fetchone()
+                            if not target:
+                                raise ValueError('Sesión no encontrada.')
+                            if target[1] != account and store.is_installation_owner(target[1]) and not store.is_installation_owner(account):
+                                raise PermissionError('Solo el propietario puede revocar sesiones propietarias.')
+                            state.execute('DELETE FROM sessions WHERE digest=?', (target[0],))
+                        with store.db:
+                            store.event('revocar sesión remota', detail=target[1])
+                        return finish(True)
+                    if data.method=='system_metrics':
+                        if data.args:raise HTTPException(422,'Argumentos inválidos.')
+                        now_ts = clock()
+                        audit_rev = store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision']
+                        users_count = store.db.execute('SELECT COUNT(*) AS total FROM users').fetchone()['total']
+                        locked_accounts = store.db.execute('SELECT COUNT(*) AS total FROM users WHERE locked_until>?', (time.time(),)).fetchone()['total']
+                        pending_workers = store.db.execute("SELECT COUNT(*) AS total FROM worker_enrollment WHERE state='pending'").fetchone()['total']
+                        with state_connection(state_path) as state:
+                            active_sessions = state.execute('SELECT COUNT(*) FROM sessions WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?)', (now_ts, now_ts)).fetchone()[0]
+                            blocked_ips = state.execute('SELECT COUNT(*) FROM ip_attempts WHERE until>?', (now_ts,)).fetchone()[0]
+                        backup_dir = os.environ.get('SEFEL_BACKUP_DIR', '').strip()
+                        backup_metric = {'status': 'unavailable', 'reason': 'Directorio de respaldos no configurado o inaccesible para el proceso API.'}
+                        if backup_dir:
+                            bpath = Path(backup_dir)
+                            if bpath.is_dir():
+                                files = sorted(bpath.glob('SEFEL-*.sqlite3'), key=lambda p: p.stat().st_mtime, reverse=True)
+                                if files:
+                                    latest = files[0]
+                                    stat = latest.stat()
+                                    backup_metric = {
+                                        'status': 'available',
+                                        'latest_file': latest.name,
+                                        'size_bytes': stat.st_size,
+                                        'sha256_present': latest.with_suffix('.sha256').is_file(),
+                                        'modified_epoch': int(stat.st_mtime),
+                                    }
+                                else:
+                                    backup_metric = {'status': 'unavailable', 'reason': 'No hay respaldos registrados en el directorio configurado.'}
+                        engine_name = 'mariadb' if store.__class__.__name__ == 'MariaStore' else 'sqlite'
+                        return finish({
+                            'service': {'status': 'available', 'version': VERSION, 'engine': engine_name},
+                            'database': {
+                                'status': 'available',
+                                'audit_revision': audit_rev,
+                                'users': users_count,
+                                'locked_accounts': locked_accounts,
+                                'pending_workers': pending_workers,
+                            },
+                            'sessions': {
+                                'status': 'available',
+                                'active_sessions': active_sessions,
+                                'blocked_ips': blocked_ips,
+                            },
+                            'backup': backup_metric,
+                            'host_resources': {
+                                'status': 'unavailable',
+                                'reason': 'Métricas de infraestructura VPS reservadas al operador A.',
+                            },
+                        })
                     if data.method=='ip_blocks':
                         if data.args:raise HTTPException(422,'Argumentos inválidos.')
                         with state_connection(state_path) as state:
