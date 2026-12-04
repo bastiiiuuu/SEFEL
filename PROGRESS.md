@@ -308,6 +308,10 @@ Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esq
 
 Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.
 
+## B-041 · Comprobación de adjuntos antes de restaurar · 2026-12-04
+
+En `2bf07c2` se aceptaban copias con adjuntos cuyos bytes, tamaño o numeración de fragmentos no coincidían con el registro. El commit `23b95c5` comprueba los dos tipos de adjuntos antes de crear la copia previa y las tablas de destino. Recupera el método de verificación incremental del PR #66 como función compartida. Los tres casos inválidos se rechazan en MariaDB aislada y la copia íntegra conserva los bytes de ambos adjuntos. Pendiente de integración.
+
 ## B-028 · Gestión de bloqueos según el rol · 2026-12-04
 
 Rama `develop/backend-account-lock-hierarchy`, base `af91220`, cambio `a54cb60`. FastAPI con SQLite y MariaDB 11.4.13 valida que el perfil técnico conserve la gestión de bloqueos de trabajadores y que el propietario gestione los de perfiles administrativos. En los dos entornos se comprobó que un rechazo conserva el bloqueo existente y que la operación autorizada permite volver a iniciar sesión. Queda pendiente la integración por A.

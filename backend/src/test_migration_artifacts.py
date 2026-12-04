@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import secrets
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pymysql
+from PIL import Image
 
 from core import Store
 from maria_store import Connection, MariaStore
@@ -113,6 +115,58 @@ class MigrationArtifactTests(unittest.TestCase):
                 with closing(sqlite3.connect(path)) as copy:
                     names.add(copy.execute('SELECT name FROM company WHERE id=1').fetchone()[0])
             self.assertEqual(names, {'Primer estado', 'Segundo estado'})
+
+    def test_restore_rejects_incomplete_or_changed_attachments_before_ddl(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory, io.BytesIO() as image:
+            root = Path(directory)
+            source = root / 'adjuntos.sqlite3'
+            report = root / 'restore.json'
+            Image.new('RGB', (2, 2)).save(image, format='PNG')
+            content = image.getvalue()
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+                store.actor = 'fixture_owner'
+                store.seed_demo()
+                budget = store.save_budget(None, '2026-12-04', 'Proyecto sintético', 'Cliente sintético')
+                store.add_line(budget, store.items()[0]['id'], '1')
+                store.issue(budget)
+                store.document_bytes(budget, b'%PDF-fixture')
+                store.mark_sent(budget)
+                project = store.projects()[0]['id']
+                store.advance_project(project, 'Proyecto Aprobado')
+                expense = store.add_expense(project, 'Material', '2026-12-04', 'Ensayo', '12')
+                receipt = store.add_expense_receipt(project, expense, 'comprobante.png', content)
+                document = store.add_project_document(project, 'documento.png', content)
+
+            cases = (
+                ('changed-receipt', 'comprobante', 'UPDATE expense_receipt_chunks SET content=?', (b'x' * len(content),)),
+                ('missing-fragment', 'documento de proyecto', 'DELETE FROM project_document_chunks', ()),
+                ('numbered-fragment', 'documento de proyecto', 'UPDATE project_document_chunks SET part_number=1', ()),
+            )
+            for index, (name, error, statement, values) in enumerate(cases):
+                with self.subTest(case=name):
+                    self.config['database'] = f"{config['database']}_{index}"
+                    invalid_config = self.empty_database()
+                    invalid_report = root / f'{name}-report.json'
+                    corrupted = root / f'{name}.sqlite3'
+                    corrupted.write_bytes(source.read_bytes())
+                    with closing(sqlite3.connect(corrupted)) as snapshot, snapshot:
+                        snapshot.execute(statement, values)
+                    stored = corrupted.read_bytes()
+                    with self.assertRaisesRegex(ValueError, error):
+                        migrate(corrupted, invalid_config, invalid_report)
+                    self.assertFalse(invalid_report.exists())
+                    self.assertFalse(list(root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                    self.assertEqual(corrupted.read_bytes(), stored)
+                    with closing(Connection(invalid_config)) as connection:
+                        self.assertFalse(connection.execute('SHOW TABLES').fetchall())
+
+            migrate(source, config, report)
+            with closing(MariaStore(config, root / 'cache')) as store:
+                store.actor = 'fixture_owner'
+                self.assertEqual(store.expense_receipt(project, expense, receipt)['content'], content)
+                self.assertEqual(store.project_document(project, document)['content'], content)
 
     def test_provision_rejects_conflicting_files_before_creating_a_database(self):
         with tempfile.TemporaryDirectory() as directory:
