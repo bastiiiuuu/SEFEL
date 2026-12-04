@@ -30,6 +30,34 @@ class BackupCompletenessTests(unittest.TestCase):
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
         return config
 
+    def test_backup_rejects_domain_tables_from_a_newer_schema_revision(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            with closing(Connection(config)) as connection:
+                connection.execute('CREATE VIEW project_overview AS SELECT id FROM projects')
+            previous = backup(config, destination)
+            marker = previous.with_suffix('.sha256')
+            expected = marker.read_text(encoding='ascii')
+
+            with closing(Connection(config)) as connection:
+                connection.execute('CREATE TABLE newer_project_ledger(id INT PRIMARY KEY, amount INT NOT NULL)')
+                connection.execute('INSERT INTO newer_project_ledger VALUES(1,200)')
+
+            with self.assertRaisesRegex(ValueError, 'newer_project_ledger'):
+                backup(config, destination)
+            self.assertEqual(set(destination.iterdir()), {previous, marker})
+            self.assertEqual(marker.read_text(encoding='ascii'), expected)
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
+            with closing(Connection(config)) as connection:
+                self.assertEqual(connection.execute('SELECT amount FROM newer_project_ledger').fetchone(),
+                                 {'amount': 200})
+
     def test_backup_rejects_schema_six_missing_mandatory_table(self):
         config = self.isolated_database()
         with tempfile.TemporaryDirectory() as directory:
