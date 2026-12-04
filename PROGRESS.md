@@ -4,6 +4,13 @@
 
 Sobre `82056dc`, B cotejó los requisitos 28 y 71 con el flujo y los casos ejecutados. Las pruebas de gasto real y recuperación privada acreditan partes del requisito. La aprobación de gastos de Terreno y el restablecimiento de contraseña por código temporal siguen pendientes. Corrección de trazabilidad en `docs/backend-audit-traceability`; criterios de aceptación para el siguiente tramo en `backend/docs/AUDITORIA-ALCANCE-B.md`. La implementación de ampliaciones espera el cierre de la consolidación.
 
+## B-008 · Auditoría independiente de respaldos · 2026-12-03
+
+Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11.4.13 falló en el comportamiento previo y aprobó con `3f99ae8`. La tabla obligatoria ausente ya no produce un snapshot ni un SHA-256. Tras restaurar la tabla en el mismo esquema de prueba, el respaldo vuelve a generarse y su hash coincide. El cambio es distinto de la cobertura de carga y restauración en el PR #36. Sus ramas permanecen bajo la coordinación de A.
+## B-009 · Inventario administrativo de sesiones · 2026-12-03
+
+B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
@@ -319,6 +326,10 @@ El registro privado de una restauración comercial aislada muestra 23 tablas, 10
   - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
 - **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
 
+### B-010 · Validación del comparador integrado
+
+La auditoría de B reprodujo respuestas internas y persistencia de una cantidad no finita en datos sintéticos. La corrección `8f61141` valida los decimales de referencia y traduce al error RPC 422 las conversiones fuera de la precisión calculable. Las pruebas de SQLite y MariaDB acreditan que las entradas inválidas no cambian el historial ni la revisión. Se mantiene la normalización a cuatro decimales, sin uso de red.
+
 GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
 
 A-001: cotejados el identificador comercial único, la CSP aislada de staging y los hashes publicados en su manifiesto local anterior. Sigue pendiente la instalación comercial en el segundo Windows y validar TOTP y permisos contra backend compatible. A-002 continúa bloqueada por autorización de VPS. A-003: propuesta de contrato de asignaciones e inactividad documentada en `eaa8b3d`; falta confirmar con B.
@@ -403,3 +414,19 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Rama:** `develop/backend-b006` (sincronizada con `origin/main` `e79f6dc`).
 - **Cambios realizados:**
   - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
+
+## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).
+- **Trabajo realizado:**
+  - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
+  - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
+- **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## A-005 y A-008 · Monitoreo y revocación en Windows · 2026-12-03
+
+En Windows, el cliente de staging compilado desde `82056dc` abrió en WebView2 y autenticó a un Administrador técnico contra FastAPI en loopback con SQLite sintética. El cliente mostró Monitoreo y Sesiones, y el menú omitió Presupuestos. Una segunda instancia nativa con un perfil WebView2 independiente inició como Cargo Mayor. El Administrador técnico revocó esa sesión desde la interfaz y el segundo cliente volvió al inicio de sesión al realizar una consulta.
+
+Pasaron 50 pruebas de frontend, incluida H09. Para el ensayo se utilizó un puerto local alternativo y se ajustaron únicamente la URL, la CSP y las capacidades de staging en la copia de compilación. La evidencia privada, los SHA-256 y el guion se conservaron fuera de Git. Quedan pendientes la validación con MariaDB y dos computadores, las métricas de la VPS y la instalación y reversión del cliente.
+
+La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 tablas sintéticas y FastAPI usó una cuenta limitada al esquema de ensayo. En dos instancias WebView2 del mismo Windows, el Administrador técnico consultó Monitoreo y revocó la sesión de Cargo Mayor. El segundo cliente volvió al inicio de sesión al consultar datos. Sigue pendiente la prueba en dos computadores.

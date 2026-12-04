@@ -3,12 +3,12 @@ import json
 import re
 import sqlite3
 from datetime import datetime,timezone
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+from decimal import Decimal, DecimalException, ROUND_HALF_UP, localcontext
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request,build_opener,HTTPRedirectHandler
 
-from business_rules import CALCULATION_PRECISION
+from business_rules import CALCULATION_PRECISION, decimal_sum
 
 MAX_BYTES=8_000_000
 ALLOWED_UNITS = {'kg', 'g', 'un', 'm', 'm²', 'm³', 'l', 'saco'}
@@ -38,20 +38,34 @@ class ControlledSampleSource:
         return json.loads(json.dumps(self._samples[url]))
 
 
+def positive_reference_decimal(value, label):
+    text = str(value)
+    message = f'{label}: ingresa un decimal finito mayor a cero.'
+    # Use the same text bound as the persisted reference fields in MariaDB.
+    if len(text) > 1000:
+        raise ValueError(message)
+    try:
+        number = Decimal(text)
+    except DecimalException:
+        raise ValueError(message) from None
+    if not number.is_finite() or number <= 0:
+        raise ValueError(message)
+    return number
+
+
 def normalize_unit_price(price_clp, package_quantity, package_unit, target_unit):
     """Normaliza un precio referencial de envase a la unidad técnica del recurso."""
-    with localcontext(prec=CALCULATION_PRECISION):
-        price = Decimal(str(price_clp))
-        qty = Decimal(str(package_quantity))
-        if price <= 0 or qty <= 0:
-            raise ValueError('El precio y la cantidad de presentación deben ser mayores a cero.')
-        src = str(package_unit).strip()
-        dst = str(target_unit).strip()
-        if (src, dst) not in UNIT_CONVERSIONS:
-            raise ValueError(f'Conversión de unidad no soportada: {src} -> {dst}.')
-        converted_qty = qty * UNIT_CONVERSIONS[(src, dst)]
-        unit_price = (price / converted_qty).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
-        return unit_price
+    price = positive_reference_decimal(price_clp, 'Precio publicado')
+    qty = positive_reference_decimal(package_quantity, 'Cantidad de presentación')
+    units = (str(package_unit).strip(), str(target_unit).strip())
+    if units not in UNIT_CONVERSIONS:
+        raise ValueError('Conversión de unidad no soportada.')
+    try:
+        with localcontext(prec=CALCULATION_PRECISION):
+            converted_qty = qty * UNIT_CONVERSIONS[units]
+            return (price / converted_qty).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+    except DecimalException:
+        raise ValueError('El precio de referencia queda fuera del rango de cálculo.') from None
 
 
 class PriceHistoryStore:
@@ -114,10 +128,11 @@ def evaluate_price_impact(store, resource_id, candidate_unit_price):
     if not resource:
         raise ValueError('Recurso no encontrado.')
     current_price = Decimal(resource['price'])
-    candidate = Decimal(str(candidate_unit_price))
-    if candidate <= 0:
-        raise ValueError('El precio referencial debe ser positivo.')
-    delta = candidate - current_price
+    candidate = positive_reference_decimal(candidate_unit_price, 'Precio referencial')
+    try:
+        delta = decimal_sum((candidate, current_price.copy_negate()))
+    except DecimalException:
+        raise ValueError('El precio de referencia queda fuera del rango de cálculo.') from None
     affected_apus = [
         dict(r) for r in store.db.execute(
             'SELECT a.id, a.code, a.name, c.consumption FROM apu_components c '
@@ -127,7 +142,8 @@ def evaluate_price_impact(store, resource_id, candidate_unit_price):
     ]
     apu_ids = [a['id'] for a in affected_apus]
     affected_draft_budgets = []
-    if apu_ids:
+    # Drafts are commercial records. Terreno can still see catalog cost and APUs.
+    if apu_ids and store.role() != 'Jefe de Terreno':
         placeholders = ','.join('?' for _ in apu_ids)
         drafts = store.db.execute(
             f'''SELECT DISTINCT b.id, b.code, b.project
@@ -151,6 +167,8 @@ def evaluate_price_impact(store, resource_id, candidate_unit_price):
     }
 
 def validate_url(url):
+    if not isinstance(url, str) or len(url) > 1000:
+        raise ValueError('Fuente de Sodimac no permitida.')
     parsed=urlparse(url)
     if parsed.scheme!='https' or parsed.hostname!='www.sodimac.cl' or parsed.port not in (None,443) or parsed.username or parsed.password:
         raise ValueError('Fuente de Sodimac no permitida.')
