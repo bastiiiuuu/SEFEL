@@ -476,6 +476,10 @@ Se asigna un color estable a cada categoría canónica de recurso. Las leyendas 
 
 Reservar rutas exclusivas para informes y archivos privados de provisión antes de crear estructuras en MariaDB. Crear cada copia previa SQLite mediante un nombre único. Conservar una copia previa terminada aunque después falle la importación. Eliminar el informe reservado si la operación termina con error.
 
+## Integridad de un adjunto al confirmar un reenvío · 2026-12-04
+
+Comprobar el tamaño y SHA-256 del archivo almacenado antes de confirmar un reenvío idéntico. Si difiere, devolver un error de integridad y conservar los datos para revisión.
+
 ## Definidores en restauración nativa · 2026-11-30
 
 La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.

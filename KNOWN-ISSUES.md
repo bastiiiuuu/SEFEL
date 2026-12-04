@@ -135,6 +135,10 @@ El esquema 6 previo convertía el costo de partida a `DECIMAL(30,8)` para valida
 
 Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
 
+## B-032 · Reenvío de comprobantes y adjuntos con contenido incompleto
+
+En `2bf07c2` el identificador previo se devolvía aunque faltaran bytes del archivo. La corrección usa la comprobación de integridad de la descarga antes de confirmar el reenvío. Pendiente de integración.
+
 ## Homologación comercial de 64f85b6 · 2026-11-30
 
 Falta iniciar sesión con TOTP y verificar los permisos con el nuevo candidato en un segundo equipo Windows. El HTTPS comercial sigue operativo y declara 1.8.0-rc5. El paquete actualizado se compiló y su CLI se verificó localmente. Quedan pendientes la homologación del paquete contra MariaDB y la transición con rollback antes de publicar.

@@ -483,6 +483,10 @@ B desarrolla en `develop/backend-private-receipts` desde `1984b24`. El servicio 
 
 B amplió el PR #58 desde `820a365`. Los documentos de obra usan el mismo flujo de validación, comprobación de integridad y almacenamiento segmentado que los comprobantes. Conservan su ámbito de proyecto y se consultan con la asignación actual. El ensayo de restauración verifica ambos tipos de archivo y conserva el PDF anterior. Queda pendiente el contrato HTTP del issue #57.
 
+## B-032 · Integridad al reenviar comprobantes y adjuntos · 2026-12-04
+
+Rama `develop/backend-attachment-retry-integrity`, base `2bf07c2`, cambio `ec8d6be`. En `main` un reenvío idéntico podía recibir el ID de un adjunto incompleto. Las pruebas de SQLite y MariaDB comprobaron que el reenvío sano conserva su ID y que el archivo incompleto devuelve un error, con metadatos y costos intactos. Pendiente de revisión e integración por A.
+
 ## B-015 · Revisiones de presupuestos · 2026-12-03
 
 B desarrolla en `develop/backend-budget-revisions` desde `1984b24`. El servicio crea una corrección a partir del emitido, conserva el precio unitario y la composición al corregir cantidades y registra el vínculo al padre y al original. El presupuesto original conserva sus datos, importes y PDF. El registro de envío protege la relación de un solo proyecto por familia. Permanecen en revisión el contrato del issue #51, el código visible y la aplicación de una revisión sobre una obra vinculada.
