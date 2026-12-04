@@ -104,6 +104,10 @@ El escenario de pérdida de cambios al reutilizar una revisión global reciente 
 
 En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regla de administración para cuentas privilegiadas. `a54cb60` unifica la comprobación de permisos dentro de la transacción. Verificado en FastAPI con ambos motores locales. Pendiente la integración.
 
+## B-041 · Adjuntos inconsistentes aceptados al restaurar
+
+Una copia SQLite con un comprobante modificado o un documento de proyecto incompleto podía superar las verificaciones generales y copiarse a MariaDB. La corrección verifica secuencia, tamaño y SHA-256 antes de crear el destino. Pendiente de integración.
+
 ## Puesta en marcha central · 2026-11-30
 
 La auditoría autenticada detectó entradas duplicadas y texto con codificación incorrecta. Se conserva la evidencia fuera del repositorio. Sigue pendiente verificar la corrección, la restauración con disparadores, el estado de CI y la homologación nativa con dos clientes.
