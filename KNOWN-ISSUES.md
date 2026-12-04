@@ -152,6 +152,10 @@ La base auditada podía crear un proyecto asociado a un PDF cuyo SHA-256 no coin
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
 
+## B-043 · Familias inconsistentes aceptadas al restaurar
+
+Una copia podía superar las claves foráneas aunque una revisión apuntara a otra raíz, su padre estuviera en borrador o una familia tuviera dos proyectos. La validación aplica las reglas vigentes de linaje y proyecto antes del DDL. Pendiente de integración.
+
 ## Validación visual de Administración · 2026-11-30
 
 Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
