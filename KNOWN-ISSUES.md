@@ -47,6 +47,10 @@ En `af91220`, pasar el SQLite de origen también como ruta de informe lo reempla
 
 ---
 
+## B-039 · Respaldo lógico ante un esquema adelantado
+
+Una versión del backend podía generar una copia lógica verificable que omitía tablas de una migración aditiva posterior. La corrección cancela el intento e identifica las tablas visibles que faltan o que todavía no soporta. Pendiente de integración.
+
 ## 4. Validación de RUT Chileno y Reglas de Negocio
 
 ### 4.1 Algoritmo Módulo 11
