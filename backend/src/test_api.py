@@ -10,6 +10,47 @@ from core import Store
 from wire import encode,decode
 
 
+class SessionStateMigrationTests(unittest.TestCase):
+    def test_legacy_deadlines_are_bounded_and_preserved_on_restart(self):
+        for existing_column in (False, True):
+            with self.subTest(existing_absolute_deadline_column=existing_column), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                state = root / 'legacy-sessions.sqlite3'
+                business = root / 'business.sqlite3'
+                now = 1000000
+                if existing_column:
+                    with state_connection(state) as db:
+                        db.execute('CREATE TABLE sessions(digest TEXT PRIMARY KEY, account TEXT, expires REAL, '
+                                   'absolute_expires REAL NOT NULL DEFAULT 0)')
+                        db.execute('INSERT INTO sessions VALUES(?,?,?,?)',
+                                   ('existing-row', 'fixture', now + 350, now + 500))
+                else:
+                    with state_connection(state) as db:
+                        db.execute('CREATE TABLE sessions(digest TEXT PRIMARY KEY, account TEXT, expires REAL)')
+                with state_connection(state) as db:
+                    db.executemany('INSERT INTO sessions(digest,account,expires) VALUES(?,?,?)', (
+                        ('expired-row', 'fixture', now - 1),
+                        ('short-row', 'fixture', now + 200),
+                        ('long-row', 'fixture', now + 2500),
+                    ))
+
+                expected = {
+                    'expired-row': (now - 1, now - 1),
+                    'short-row': (now + 200, now + 200),
+                    'long-row': (now + 1800, now + 1800),
+                }
+                if existing_column:
+                    expected['existing-row'] = (now + 350, now + 500)
+
+                for started_at in (now, now + 40):
+                    create_app(business, state, clock=lambda: started_at)
+                    with state_connection(state) as db:
+                        deadlines = {digest: (idle, absolute) for digest, idle, absolute in db.execute(
+                            'SELECT digest,expires,absolute_expires FROM sessions'
+                        )}
+                    self.assertEqual(deadlines, expected)
+
+
 class APITests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'business.sqlite3';self.state=Path(self.tmp.name)/'sessions.sqlite3'
