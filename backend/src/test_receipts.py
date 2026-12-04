@@ -153,12 +153,73 @@ class ReceiptCases:
         with self.assertRaisesRegex(ValueError, 'finalizado'):
             store.add_expense_receipt(pid, expense, 'otra.png', sample_image())
 
+    def test_project_documents_check_scope_on_upload_list_and_download(self):
+        store = self.store
+        pid, expense = self.projects[0]
+        other, _ = self.projects[1]
+        payload = sample_image()
+        before = store.cost_summary(pid)
+        foreign = store.add_project_document(other, 'otra-obra.png', payload)
+        receipt = store.add_expense_receipt(pid, expense, 'boleta.png', payload)
+        with store.db:
+            store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'site'))
+        store.actor = 'site'
+        document = store.add_project_document(pid, 'respaldo.png', payload)
+        self.assertEqual(store.add_project_document(pid, 'reenvío.png', payload), document)
+        metadata, = store.project_documents(pid)
+        self.assertEqual((metadata['project_id'], metadata['file_name'], metadata['uploader']),
+                         (pid, 'respaldo.png', 'site'))
+        self.assertNotIn('content', metadata)
+        self.assertEqual(store.project_document(pid, document)['content'], payload)
+        self.assertEqual(store.expense_receipt(pid, expense, receipt)['file_name'], 'boleta.png')
+        with self.assertRaises(ValueError):
+            store.project_document(pid, foreign)
+        for action in (lambda: store.project_documents(other),
+                       lambda: store.project_document(other, foreign),
+                       lambda: store.add_project_document(other, 'fuera-de-alcance.png', payload)):
+            with self.assertRaises(PermissionError):
+                action()
+        with store.db:
+            store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid, 'site'))
+        with self.assertRaises(PermissionError):
+            store.project_document(pid, document)
+        store.actor = 'technical'
+        with self.assertRaises(PermissionError):
+            store.project_documents(pid)
+        store.actor = 'manager'
+        self.assertEqual(store.cost_summary(pid), before)
+
+    def test_project_document_failure_is_atomic_and_finalized_files_are_readable(self):
+        store = self.store
+        pid, _ = self.projects[0]
+        payload = sample_pdf()
+        with self.assertRaisesRegex(ValueError, 'extensión'):
+            store.add_project_document(pid, 'documento.png', payload)
+        with patch.object(store, 'event', side_effect=RuntimeError('Fallo sintético después de escribir')):
+            with self.assertRaises(RuntimeError):
+                store.add_project_document(pid, 'respaldo.pdf', payload)
+        self.assertEqual(store.project_documents(pid), [])
+        chunks = store.db.execute('SELECT COUNT(*) AS total FROM project_document_chunks').fetchone()
+        self.assertEqual(chunks['total'], 0)
+        document = store.add_project_document(pid, 'respaldo.pdf', payload)
+        for state in PROJECT_STATES[2:]:
+            store.advance_project(pid, state)
+        self.assertEqual(store.project_document(pid, document)['content'], payload)
+        with self.assertRaisesRegex(ValueError, 'finalizado'):
+            store.add_project_document(pid, 'posterior.png', sample_image())
+        with store.db:
+            store.db.execute('DELETE FROM project_document_chunks WHERE document_id=?', (document,))
+        with self.assertRaisesRegex(ValueError, 'integridad'):
+            store.project_document(pid, document)
+
 
 class SQLiteReceiptTests(ReceiptCases, unittest.TestCase):
     def open_store(self, source):
         with source.db:
             source.db.execute('DROP TABLE expense_receipt_chunks')
             source.db.execute('DROP TABLE expense_receipts')
+            source.db.execute('DROP TABLE project_document_chunks')
+            source.db.execute('DROP TABLE project_documents')
         upgraded = Store(source.path)
         self.addCleanup(upgraded.close)
         return upgraded
@@ -219,3 +280,33 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         chunks = self.store.db.execute('SELECT COUNT(*) AS total FROM expense_receipt_chunks WHERE receipt_id=?',
                                        (receipt,)).fetchone()
         self.assertGreater(chunks['total'], 1)
+        document = self.store.add_project_document(pid, 'documento-obra.png', content)
+        self.assertEqual(self.store.project_document(pid, document)['content'], content)
+        chunks = self.store.db.execute('SELECT COUNT(*) AS total FROM project_document_chunks WHERE document_id=?',
+                                       (document,)).fetchone()
+        self.assertGreater(chunks['total'], 1)
+
+    def test_project_document_migration_preserves_existing_receipts_and_backup(self):
+        store = self.store
+        pid, expense = self.projects[0]
+        payload = sample_image('JPEG')
+        receipt = store.add_expense_receipt(pid, expense, 'boleta.jpg', payload)
+        with store.db:
+            store.db.execute('DROP TABLE project_document_chunks')
+            store.db.execute('DROP TABLE project_documents')
+        migration = Path(__file__).resolve().parents[2] / 'database' / '010_project_documents.sql'
+        statements = [statement for statement in migration.read_text(encoding='utf-8').split(';')
+                      if statement.strip()]
+        for statement in statements:
+            store.db.execute(statement)
+        document = store.add_project_document(pid, 'documento-obra.jpg', payload)
+        for statement in statements:
+            store.db.execute(statement)
+        backup = self.root / 'project-documents.sqlite3'
+        store.backup(backup)
+        restored = Store(backup)
+        self.addCleanup(restored.close)
+        restored.actor = 'manager'
+        self.assertEqual(restored.project_document(pid, document)['content'], payload)
+        self.assertEqual(restored.expense_receipt(pid, expense, receipt)['content'], payload)
+        self.assertEqual(restored.cost_summary(pid), store.cost_summary(pid))
