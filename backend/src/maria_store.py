@@ -8,6 +8,7 @@ import re
 import secrets
 import socket
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 import pymysql
 from core import Store
@@ -43,6 +44,26 @@ class Connection:
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
+
+    @contextmanager
+    def read_snapshot(self):
+        if self.depth:
+            raise RuntimeError('El respaldo requiere una conexión sin transacción activa.')
+        with self.raw.cursor() as cursor:
+            cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+            cursor.execute('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY')
+        self.depth += 1
+        try:
+            yield
+        finally:
+            self.depth -= 1
+            self.raw.rollback()
+
+    @contextmanager
+    def stream_rows(self, query):
+        with self.raw.cursor(pymysql.cursors.SSCursor) as cursor:
+            cursor.execute(query)
+            yield cursor
 
     def __enter__(self):
         if self.depth==0:self.raw.begin()
@@ -90,7 +111,8 @@ class MariaStore(Store):
         try:
             target = Store(path)
             target.close()
-            self._copy_snapshot_tables(path)
+            with self.db.read_snapshot():
+                self._copy_snapshot_tables(path)
         except Exception:
             path.unlink(missing_ok=True)
             raise
@@ -117,16 +139,16 @@ class MariaStore(Store):
                 for table in tables:
                     if not re.fullmatch('[a-z_]+', table):
                         raise ValueError('Tabla no admitida.')
-                    rows = self.db.execute('SELECT * FROM ' + table).fetchall()
-                    for row in rows:
-                        columns = list(row)
-                        db.execute('INSERT INTO ' + table + '(' + ','.join(columns) + ') VALUES('
-                                   + ','.join('?' for _ in columns) + ')', [row[c] for c in columns])
+                    with self.db.stream_rows('SELECT * FROM ' + table) as rows:
+                        names = [column[0] for column in rows.description]
+                        columns = ','.join('"' + name.replace('"', '""') + '"' for name in names)
+                        placeholders = ','.join('?' for _ in names)
+                        db.executemany(f'INSERT INTO {table} ({columns}) VALUES ({placeholders})', rows)
             if schema_version == 5:
                 for event in ('insert', 'update', 'delete'):
                     db.execute('DROP TRIGGER IF EXISTS frozen_totals_' + event)
                 db.execute('PRAGMA user_version=5')
-            if db.execute('PRAGMA foreign_key_check').fetchall():
+            if db.execute('PRAGMA foreign_key_check').fetchone():
                 raise ValueError('El respaldo no conserva todas las referencias.')
         finally:
             db.close()

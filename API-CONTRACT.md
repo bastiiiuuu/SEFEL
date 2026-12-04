@@ -1,5 +1,13 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
+## Propuesta para revisión de A · Duplicación de presupuestos
+
+- `duplicate_budget(source_bid: int, date: string)` se propone como método nuevo de `POST /v1/call`. Requiere sesión de Propietario o Cargo Mayor y `If-Match` con la revisión global vigente. La fecha nueva es explícita y usa `YYYY-MM-DD`. Respuesta 200 con el ID entero del borrador.
+- Genera un código institucional nuevo, conserva obra y cantidades y toma una fotografía de los APU y precios de catálogo vigentes. Si existe un cliente enlazado, usa sus datos vigentes y exige que siga activo. Si el origen tenía nombre libre, lo conserva. La copia omite estado de emisión, PDF, totales congelados y vínculo al proyecto. No es una revisión documental.
+- Una partida, APU, recurso o cliente enlazado que ya no esté disponible devuelve 422 y revierte todo el borrador. Se devuelve 403 si el rol no tiene alcance comercial y 409 si la revisión global es obsoleta. Si se pierde la respuesta, verificar si la copia existe antes de reenviar.
+
+Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. A debe revisar las decisiones sobre fecha explícita y catálogos inactivos antes de integrar el cliente.
+
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
 > Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
 
@@ -446,11 +454,13 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
   - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
   - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
+  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión no cabe en la precisión de cálculo del comparador, se devuelve `422` sin crear historial.
   - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
   - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
 - **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
   - **Permiso:** `business`.
   - **Argumentos:** `args: [resource_id, candidate_unit_price]`.
+  - **Validación:** El precio candidato debe ser un decimal finito y positivo. Entradas inválidas o fuera del rango calculable reciben `422`.
   - **Respuesta (200):** `{ resource_id, resource_code, current_master_price, candidate_unit_price, delta, affected_apus, affected_draft_budgets, issued_budgets_modified: 0 }`.
   - **Alcance:** Jefe de Terreno recibe los datos de catálogo y APU. Su campo `affected_draft_budgets` es una lista vacía. Los perfiles con alcance comercial pueden consultar los borradores afectados.
 - **Errores:** `401`, `403` sin permiso, `409` revisión obsoleta, `422` URL/unidad/precio/recurso inválido.
@@ -463,5 +473,14 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
   - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
-  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
+  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens). Excluye sesiones vencidas, revocadas por identidad, de cuentas inhabilitadas o bloqueadas y las que requieren un segundo factor ausente. El conteo de `system_metrics()` usa la misma selección.
   - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.
+## Propuesta para revisión de A · Importación de catálogos
+
+El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, Partidas y APU. La interfaz HTTP queda pendiente de coordinación con A.
+
+- Propuesta de transporte. `GET /v1/catalog/import/{catalog}/{format}/template` serviría la plantilla y `POST /v1/catalog/import/{catalog}/{format}/preview` recibiría los bytes del archivo. `POST /v1/catalog/import/{catalog}/{format}/confirm` recibiría los mismos bytes, el resumen SHA-256 devuelto por la vista previa y `If-Match` de esa respuesta. Cada ruta de carga aplicaría el límite de archivo dedicado.
+- Formatos iniciales `csv` UTF-8 y `xlsx` de una sola hoja, hasta 1 MiB y 500 filas de datos. Los encabezados de Recursos son `nombre`, `categoría`, `unidad`, `precio`. Los de APU son `referencia`, `nombre`, `unidad`, `código recurso`, `consumo`. Los de Partidas son `referencia`, `nombre`, `descripción`, `unidad`, `código apu`, `factor`. La referencia de APU o Partida identifica un grupo dentro del archivo. El servidor asigna los códigos institucionales definitivos.
+- Importar primero Recursos, luego APU y luego Partidas. Cada fila de APU apunta a un recurso activo. Cada fila de Partida apunta a un APU activo con la misma unidad. El servicio valida consumos y factores con las escalas vigentes. Una referencia puede agrupar varias relaciones. Las fórmulas o referencias inválidas se informan por número de fila.
+- La vista previa devuelve filas o grupos normalizados, relaciones resueltas, errores por fila y el resumen de confirmación. La confirmación vuelve a validar dentro de una transacción y vincula el resumen a los identificadores resueltos. Un lote con errores se rechaza completo. El resultado de un lote válido identifica los registros, códigos y filas relacionadas que quedaron guardados. La detección de duplicados compara recursos sin proveedor asociado y coincidencias de datos y relaciones en APU y Partidas.
+- Permiso de catálogo para acceder a la vista previa y confirmar. Respuestas propuestas `401` sin sesión, `403` fuera del permiso, `409` con revisión obsoleta y `422` para archivo o confirmación inválidos. Quedan por acordar transporte, presentación de los informes y el tratamiento de recursos con proveedor.
