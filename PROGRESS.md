@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-013 · Bitácora de proyectos · 2026-12-03
+
+B desarrolla el servicio en `develop/backend-project-log` desde `1984b24`. El backend registra observaciones con autor y fecha de servidor, aplica el alcance de proyectos vigente y preserva las entradas mediante disparadores. Las operaciones se documentan para su revisión en el issue #53. La habilitación en la API y el cliente se coordina con A. El issue #55 registra los límites de fechas y transiciones que faltan acordar para cotizaciones vencidas.

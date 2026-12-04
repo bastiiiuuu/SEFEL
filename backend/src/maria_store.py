@@ -40,6 +40,8 @@ class Connection:
             cursor.close();raise sqlite3.IntegrityError('Restricción de integridad.') from exc
         except pymysql.OperationalError as exc:
             cursor.close()
+            if exc.args == (1644, 'Entrada de bitácora inmutable'):
+                raise ValueError('Entrada de bitácora inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -149,6 +151,9 @@ def schema_from_sqlite(source):
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'project_log_entries':
+            definitions.extend(('CHECK (CHAR_LENGTH(body) BETWEEN 1 AND 1000)',
+                                'KEY project_log_history (project_id, id)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'
@@ -171,4 +176,10 @@ def protection_triggers():
       'frozen_update':('issued_totals','UPDATE','TRUE'),
       'frozen_delete':('issued_totals','DELETE','TRUE'),
       'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'")}
-    return [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    statements = [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    for event in ('UPDATE', 'DELETE'):
+        statements.append(
+            f'CREATE TRIGGER keep_project_log_{event.lower()} BEFORE {event} ON project_log_entries FOR EACH ROW '
+            "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Entrada de bitácora inmutable'",
+        )
+    return statements
