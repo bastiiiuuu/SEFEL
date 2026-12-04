@@ -283,12 +283,12 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | Requisito | Decisión | Estado | Línea | Código o evidencia inicial |
 |---|---|---|---:|---|
 | 01 | Solicitudes de registro | Verificado mediante pruebas | 467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 02 | Recuperación de contraseña | Implementado parcialmente | 511 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
+| 02 | Recuperación de contraseña | Implementado parcialmente | 511 | Emisión y canje de un código de un solo uso, revocación de sesiones y exclusión de códigos pendientes del respaldo lógico, comprobados en `backend/src/test_password_recovery.py`. Pendientes las rutas de emisión y canje y su integración con el cliente. |
 | 03 | Roles | Verificado mediante pruebas | 519 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 04 | Proyectos asignados | Verificado mediante pruebas | 539 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 05 | Auditoría | Implementado | 571 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
 | 06 | Catálogo inicial | Implementado parcialmente | 595 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
-| 07 | Historial de precios | Implementado parcialmente | 601 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 07 | Historial de precios | Implementado parcialmente | 601 | Historial persistente, registro controlado y evaluación de impacto comprobados por RPC en `backend/src/test_demo_reference.py`. Pendiente integrar la consulta y el registro en el cliente. |
 | 08 | Eliminación | Implementado parcialmente | 621 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 09 | Importación masiva | Implementado parcialmente | 629 | Plantillas, validación y confirmación de Recursos, APU y Partidas en `backend/src/test_resource_import.py` y `backend/src/test_catalog_import.py`. Pendiente el flujo integrado por HTTP y cliente. |
 | 10 | Comparación de proveedores | Implementado parcialmente | 655 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
@@ -298,8 +298,8 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
 | 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 17 | Duplicación | No implementado | 763 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 18 | Revisiones | No implementado | 771 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 17 | Duplicación | Implementado parcialmente | 763 | El RPC `duplicate_budget` crea un borrador con precios vigentes y preserva el original y sus bytes, según `backend/src/test_budget_concurrency.py`. Pendiente la acción en el cliente. |
+| 18 | Revisiones | Implementado parcialmente | 771 | El dominio crea revisiones vinculadas, conserva precios y PDF emitidos y prueba restauración en `backend/src/test_budget_revisions.py`. Pendiente habilitar los RPC y el cliente, según [#51](https://github.com/bastiiiuuu/SEFEL/issues/51). |
 | 19 | Vigencia | No implementado | 777 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
 | 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_migration_issued_integrity.py` |
 | 21 | Identidad documental | Implementado parcialmente | 799 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
@@ -316,7 +316,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 32 | Alertas financieras | Implementado parcialmente | 935 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 33 | Sobrecostos | Verificado mediante pruebas | 949 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 34 | Avance físico | No implementado | 959 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 35 | Bitácora | No implementado | 969 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 35 | Bitácora | Implementado parcialmente | 969 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. Pendiente exponer lectura y escritura y conectarlas al cliente, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
 | 36 | Información de Jefe de Terreno | Implementado parcialmente | 981 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 37 | Cierre de proyectos | Implementado parcialmente | 999 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 38 | Reportes financieros | Implementado parcialmente | 1007 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
