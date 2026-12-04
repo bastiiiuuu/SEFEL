@@ -40,6 +40,8 @@ class Connection:
             cursor.close();raise sqlite3.IntegrityError('Restricción de integridad.') from exc
         except pymysql.OperationalError as exc:
             cursor.close()
+            if exc.args == (1644, 'Historial de revisión de gasto inmutable'):
+                raise ValueError('Historial de revisión de gasto inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -152,7 +154,7 @@ def schema_from_sqlite(source):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
-            if pk and len(primary)==1 and kind=='INTEGER' and table!='installation_owner':part+=' NOT NULL AUTO_INCREMENT'
+            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'expense_reviews'):part+=' NOT NULL AUTO_INCREMENT'
             elif notnull or pk:part+=' NOT NULL'
             if default is not None:part+=' DEFAULT '+str(default)
             definitions.append(part)
@@ -170,6 +172,10 @@ def schema_from_sqlite(source):
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'expense_reviews':
+            definitions.append("CHECK ((status='pendiente' AND reviewed_by IS NULL AND reviewed_at IS NULL AND reason='') "
+                               "OR (status IN ('aprobado','rechazado') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL "
+                               "AND (status='aprobado' OR CHAR_LENGTH(reason)>0)))")
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'
@@ -192,4 +198,12 @@ def protection_triggers():
       'frozen_update':('issued_totals','UPDATE','TRUE'),
       'frozen_delete':('issued_totals','DELETE','TRUE'),
       'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'")}
-    return [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    statements = [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    for action, predicate in (
+        ('UPDATE', "OLD.status<>'pendiente' OR NEW.status='pendiente' OR NEW.expense_id<>OLD.expense_id"),
+        ('DELETE', 'TRUE'),
+    ):
+        statements.append(f'CREATE TRIGGER keep_expense_review_{action.lower()} BEFORE {action} ON expense_reviews '
+                          f"FOR EACH ROW BEGIN IF {predicate} THEN SIGNAL SQLSTATE '45000' "
+                          "SET MESSAGE_TEXT='Historial de revisión de gasto inmutable'; END IF; END")
+    return statements

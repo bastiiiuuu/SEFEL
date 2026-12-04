@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 009 · Revisión de gastos de Terreno
+
+Aplicar `database/009_expense_reviews.sql` al esquema 6 existente antes de desplegar el backend de revisión. Ejecutar el archivo con un cliente MariaDB que interprete `DELIMITER`. Añade la tabla de revisión y dos disparadores de protección. Las cifras históricas se conservan y la migración no atribuye revisiones retrospectivas. SQLite añade la tabla al abrirse y las instalaciones MariaDB nuevas la reciben durante la importación.
+
+Ensayar la aplicación repetida y una restauración en otra instancia MariaDB. Verificar la conservación de gastos pendientes, decisiones, costo real, saldo de compromisos y definidores de los disparadores. Tras crear pendientes, volver a un backend anterior requiere una revisión previa de datos. Las versiones anteriores pueden contar esas filas como costo real. Conservar las tablas y un respaldo completo para que los estados puedan recuperarse.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.

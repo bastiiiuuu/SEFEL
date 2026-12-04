@@ -411,3 +411,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-018 · Revisión de gastos de Terreno · 2026-12-03
+
+B desarrolla en `develop/backend-expense-approval` desde `820a365`. Los gastos nuevos de Terreno quedan pendientes. Los resúmenes y pagos de compromisos solo incluyen movimientos reconocidos o aprobados. La revisión exige una cuenta distinta del autor, deja historial y revalida el saldo al aprobar. El issue #59 registra las decisiones pendientes sobre reservas, contrato RPC y despliegue coordinado con A.

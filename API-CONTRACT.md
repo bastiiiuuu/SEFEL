@@ -107,8 +107,8 @@ Todas las operaciones de negocio usan este endpoint único.
 | `mark_sent` | `[bid]` | — | `business` | Registrar envío → crea proyecto |
 | `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
 | `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
-| `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto real |
-| `void_expense` | `[pid, eid, reason]` | — | `business` | Anular gasto (conserva historial) |
+| `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto. Las solicitudes de Terreno quedan pendientes |
+| `void_expense` | `[pid, eid, reason]` | — | `business` | Retirar un pendiente propio de Terreno o anular un gasto con permiso comercial |
 | `add_commitment` | `[pid, category, description, value]` | — | `business` | Registrar compromiso |
 | `close_commitment` | `[pid, cid, reason]` | — | `business` | Cerrar compromiso |
 | `save_contact` | `[kind, code, name, tax_id?, email?, phone?, address?, active?, cid?]` | — | `catalog` | Crear/editar contacto |
@@ -419,6 +419,14 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 ### Acuerdos entre A y B
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
+
+## Propuesta para revisión de A · Aprobación de gastos de Terreno
+
+El requisito 28 excluye los gastos pendientes del costo real. `expenses(pid)` conserva sus campos y añade `review_status`, `reviewed_by`, `reviewed_at`, `review_reason` y `commitment_id`. El estado es `registrado` para movimientos reconocidos sin etapa de revisión, `pendiente`, `aprobado`, `rechazado` o `anulado`.
+
+- La operación propuesta `review_expense(pid, eid, decision, reason)` acepta `aprobado` o `rechazado` y devuelve el resultado de la revisión. El rechazo exige motivo. Requiere Propietario o Cargo Mayor, una cuenta distinta del autor del gasto y la revisión vigente en `If-Match`. Una decisión se registra una sola vez y conserva autor y fecha.
+- El saldo del compromiso se consulta al ingresar y se valida de nuevo dentro de la transacción de aprobación. Mientras el gasto está pendiente no suma al gasto real ni se cuenta como pago. Las reglas de reserva para pendientes se coordinan en el issue #59. La obra conserva lectura del historial. Para finalizarla se resuelven sus gastos pendientes.
+- Respuestas propuestas `403` fuera de permiso o al intentar revisar un gasto propio, `409` para `If-Match` obsoleto y `422` si el gasto o compromiso ya no admite la decisión. El RPC de revisión queda pendiente de acuerdo con A. La puesta en servicio necesita una interfaz que muestre los estados y permita resolver la cola.
 
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 

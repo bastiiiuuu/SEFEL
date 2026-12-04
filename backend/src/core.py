@@ -140,6 +140,23 @@ class Store(AcademicFeatures, Workers):
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
             )""")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS expense_reviews (
+                    expense_id INTEGER PRIMARY KEY REFERENCES project_expenses(id),
+                    status TEXT NOT NULL CHECK(status IN ('pendiente','aprobado','rechazado')),
+                    reviewed_by TEXT,
+                    reviewed_at TEXT,
+                    reason TEXT NOT NULL DEFAULT '',
+                    CHECK ((status='pendiente' AND reviewed_by IS NULL AND reviewed_at IS NULL AND reason='')
+                        OR (status IN ('aprobado','rechazado') AND reviewed_by IS NOT NULL
+                            AND reviewed_at IS NOT NULL AND (status='aprobado' OR length(reason)>0)))
+                );
+                CREATE TRIGGER IF NOT EXISTS keep_expense_review_update BEFORE UPDATE ON expense_reviews
+                    WHEN OLD.status<>'pendiente' OR NEW.status='pendiente' OR NEW.expense_id<>OLD.expense_id
+                    BEGIN SELECT RAISE(ABORT,'Historial de revisión de gasto inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_expense_review_delete BEFORE DELETE ON expense_reviews
+                    BEGIN SELECT RAISE(ABORT,'Historial de revisión de gasto inmutable'); END;
+            """)
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -753,6 +770,11 @@ class Store(AcademicFeatures, Workers):
             if not row:raise ValueError('Proyecto no encontrado.')
             current=PROJECT_STATES.index(row['state'])
             if current==len(PROJECT_STATES)-1 or new_state!=PROJECT_STATES[current+1]:raise ValueError('El proyecto debe avanzar al siguiente estado del flujo.')
+            if new_state == PROJECT_STATES[-1] and self.db.execute(
+                "SELECT 1 FROM expense_reviews r JOIN project_expenses e ON e.id=r.expense_id "
+                "WHERE e.project_id=? AND r.status='pendiente' AND e.void_reason IS NULL LIMIT 1", (pid,),
+            ).fetchone():
+                raise ValueError('Resuelve los gastos pendientes antes de finalizar el proyecto.')
             self.db.execute('UPDATE projects SET state=?,updated_at=? WHERE id=?',(new_state,now(),pid))
             self.event('cambiar estado de proyecto',detail=f'{pid}: {new_state}')
 
@@ -779,7 +801,8 @@ class Store(AcademicFeatures, Workers):
             planned[row['category']]=Decimal(row['amount'])
         spent={category:Decimal(0) for category in CATEGORIES}
         for row in self.expenses(pid):
-            if row['void_reason'] is None:spent[row['category']]+=Decimal(row['amount'])
+            if row['review_status'] in ('registrado', 'aprobado'):
+                spent[row['category']] += Decimal(row['amount'])
         committed={c:Decimal(0) for c in CATEGORIES}
         for row in self.commitments(pid):committed[row['category']]+=row['outstanding']
         result = []
@@ -815,7 +838,33 @@ class Store(AcademicFeatures, Workers):
 
     def expenses(self,pid):
         self.cost_project(pid)
-        return self.rows('SELECT * FROM project_expenses WHERE project_id=? ORDER BY date DESC,id DESC',(pid,))
+        return self.rows(
+            "SELECT e.*, CASE WHEN e.void_reason IS NOT NULL THEN 'anulado' "
+            "ELSE COALESCE(r.status,'registrado') END AS review_status, "
+            'r.reviewed_by,r.reviewed_at,r.reason AS review_reason,l.commitment_id '
+            'FROM project_expenses e LEFT JOIN expense_reviews r ON r.expense_id=e.id '
+            'LEFT JOIN expense_commitments l ON l.expense_id=e.id '
+            'WHERE e.project_id=? ORDER BY e.date DESC,e.id DESC', (pid,),
+        )
+
+    def _validate_expense_commitment(self, pid, commitment_id, category, value):
+        if commitment_id is None:
+            return
+        commitment = next((row for row in self.commitments(pid) if row['id'] == commitment_id), None)
+        if not commitment or commitment['closed_reason'] is not None or commitment['category'] != category:
+            raise ValueError('Selecciona un compromiso abierto de la misma categoría y proyecto.')
+        if value > commitment['outstanding']:
+            raise ValueError('El pago supera el compromiso pendiente. Registra el exceso como gasto sin compromiso.')
+
+    def _expense_for_review(self, pid, eid):
+        row = self.db.execute(
+            'SELECT e.account,e.amount,e.category,e.void_reason,r.status,l.commitment_id '
+            'FROM project_expenses e LEFT JOIN expense_reviews r ON r.expense_id=e.id '
+            'LEFT JOIN expense_commitments l ON l.expense_id=e.id WHERE e.id=? AND e.project_id=?', (eid, pid),
+        ).fetchone()
+        if row is None:
+            raise ValueError('Gasto no disponible en este proyecto.')
+        return row
 
     def add_expense(self,pid,category,date,description,value,reference='',commitment_id=None):
         self.guard()
@@ -827,27 +876,62 @@ class Store(AcademicFeatures, Workers):
         value=rounded(amount(value,positive=True))
         if value<=0:raise ValueError('El gasto debe ser de al menos $0,01.')
         with self.db:
-            self.db.execute('BEGIN IMMEDIATE');self.cost_project(pid,write=True)
-            if commitment_id is not None:
-                commitment=next((r for r in self.commitments(pid) if r['id']==commitment_id),None)
-                if not commitment or commitment['closed_reason'] is not None or commitment['category']!=category:
-                    raise ValueError('Selecciona un compromiso abierto de la misma categoría y proyecto.')
-                if value>commitment['outstanding']:raise ValueError('El pago supera el compromiso pendiente. Registra el exceso como gasto sin compromiso.')
-            if self.cost_project(pid)['state']==PROJECT_STATES[0]:raise ValueError('Aprueba el proyecto antes de registrar gastos reales.')
+            self.db.execute('BEGIN IMMEDIATE')
+            project = self.cost_project(pid, write=True)
+            self._validate_expense_commitment(pid, commitment_id, category, value)
+            if project['state']==PROJECT_STATES[0]:raise ValueError('Aprueba el proyecto antes de registrar gastos reales.')
             eid=self.db.execute('''INSERT INTO project_expenses(project_id,category,date,description,reference,amount,account,created_at)
               VALUES(?,?,?,?,?,?,?,?)''',(pid,category,date,description,reference,str(value),self.actor,now())).lastrowid
             if commitment_id is not None:self.db.execute('INSERT INTO expense_commitments VALUES(?,?)',(eid,commitment_id))
-            self.event('registrar costo real',detail=f'{pid}: {eid}: {value}')
+            if self.role() == 'Jefe de Terreno':
+                self.db.execute("INSERT INTO expense_reviews(expense_id,status) VALUES(?,'pendiente')", (eid,))
+                self.event('registrar gasto pendiente', detail=f'{pid}: {eid}: {value}')
+            else:
+                self.event('registrar costo real',detail=f'{pid}: {eid}: {value}')
         return eid
+
+    def review_expense(self, pid, eid, decision, reason=''):
+        self.guard_commercial()
+        if decision not in ('aprobado', 'rechazado'):
+            raise ValueError('Selecciona aprobar o rechazar el gasto.')
+        if decision == 'rechazado' or reason != '':
+            reason = required(reason, 'Motivo de revisión', 250)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid, write=True)
+            expense = self._expense_for_review(pid, eid)
+            if expense['status'] != 'pendiente' or expense['void_reason'] is not None:
+                raise ValueError('El gasto ya no está pendiente de revisión.')
+            if expense['account'] == self.actor:
+                raise PermissionError('La revisión requiere una cuenta distinta de quien registró el gasto.')
+            if decision == 'aprobado':
+                self._validate_expense_commitment(pid, expense['commitment_id'], expense['category'],
+                                                  Decimal(expense['amount']))
+            reviewed_at = now()
+            changed = self.db.execute(
+                "UPDATE expense_reviews SET status=?,reviewed_by=?,reviewed_at=?,reason=? "
+                "WHERE expense_id=? AND status='pendiente'", (decision, self.actor, reviewed_at, reason, eid),
+            ).rowcount
+            if changed != 1:
+                raise ValueError('El gasto ya no está pendiente de revisión.')
+            self.event('revisar gasto de terreno', detail=f'{pid}: {eid}: {decision}')
+        return {'id': eid, 'review_status': decision, 'reviewed_by': self.actor,
+                'reviewed_at': reviewed_at, 'review_reason': reason}
 
     def void_expense(self,pid,eid,reason):
         self.guard();reason=required(reason,'Motivo',250)
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.cost_project(pid,write=True)
+            expense = self._expense_for_review(pid, eid)
+            if self.role() == 'Jefe de Terreno' and (expense['account'] != self.actor or expense['status'] != 'pendiente'):
+                raise PermissionError('Solo puedes retirar tus propios gastos pendientes.')
+            if expense['status'] == 'rechazado':
+                raise ValueError('Un gasto rechazado conserva su revisión.')
             changed=self.db.execute('UPDATE project_expenses SET void_reason=?,voided_at=? WHERE id=? AND project_id=? AND void_reason IS NULL',
                                     (reason,now(),eid,pid)).rowcount
             if not changed:raise ValueError('El gasto no existe en este proyecto o ya fue anulado.')
-            self.event('anular costo real',detail=f'{pid}: {eid}: {reason}')
+            self.event('retirar gasto pendiente' if expense['status'] == 'pendiente' else 'anular costo real',
+                       detail=f'{pid}: {eid}: {reason}')
 
     def seed_demo(self):
         self.guard('catalog')
