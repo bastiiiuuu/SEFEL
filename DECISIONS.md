@@ -460,6 +460,8 @@ Se asigna un color estable a cada categoría canónica de recurso. Las leyendas 
 
 La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.
 
+El 4 de diciembre, B-022 añadió una comprobación de solo lectura sobre la copia restaurada. El resultado distingue la integridad de las definiciones y la preparación de sus cuentas. La prueba funcional del emitido sigue formando parte de la aceptación del procedimiento.
+
 ## Tablas de Presupuestos y Administración · 2026-11-30
 
 Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.

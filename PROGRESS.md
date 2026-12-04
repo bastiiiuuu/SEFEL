@@ -30,6 +30,10 @@ B revisó la rama `develop/backend-session-inventory`. La API rechazaba correcta
 
 ---
 
+## B-022 · Comprobación del volcado nativo MariaDB · 2026-12-04
+
+B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramienta de solo lectura `backend/tools/check_native_restore.py` verificó un volcado sintético de MariaDB 11.4.13 restaurado en una instancia nueva. Se cotejaron las huellas de 25 tablas y se observaron 10 disparadores. La herramienta devolvió 1 con el definidor ausente y 0 al restaurar la cuenta bloqueada con los permisos directos previstos. El rechazo del cambio al presupuesto emitido se comprobó por separado. Se conservaron el total de 49,00 de ensayo y los bytes del PDF. Cambio `3997dd3`. Queda pendiente la homologación del candidato integrado por A.
+
 ## Fases completadas
 
 | Fase | Estado | Commit | Archivos modificados | Pruebas | Observaciones |

@@ -37,6 +37,14 @@ El candidato 64f85b6 corresponde al código del cliente y el servidor de main en
 
 El informe de restauración comercial anterior contiene diez definidores ausentes aunque las tablas y los disparadores se importaron. En la instancia aislada, recrear la identidad local del definidor con inicio de sesión bloqueado y permisos SELECT y TRIGGER sobre budgets, budget_lines, customer_documents e issued_totals. Confirmar diez disparadores y cero definidores ausentes. Sobre un presupuesto emitido sintético comprobar el rechazo SQLSTATE 45000 y preservar el hash del PDF. Guardar el resultado y el SHA-256 del respaldo en almacenamiento privado.
 
+Después de importar el volcado en `sefel_test_*` sobre `127.0.0.1`, ejecutar la comprobación de solo lectura con una configuración privada del operador de ensayo. Sustituir la cuenta de ejemplo por el definidor dedicado que debe conservar el volcado. La identidad de diagnóstico necesita visibilidad de `TRIGGERS`, `TABLE_PRIVILEGES`, el marcador `sefel_metadata` y el estado de bloqueo en `mysql.global_priv`.
+
+```powershell
+python backend/tools/check_native_restore.py --maria-config runtime/destino-privado.json --definer-user sefel_fixture_definer --definer-host localhost
+```
+
+El código `0` confirma los diez disparadores previstos, las definiciones, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre las cuatro tablas protegidas. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional descrita arriba con el emitido sintético y comparar el PDF recuperado.
+
 El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó migración, retroceso de esquema 5 a 6 con verificación de cambios e inmutabilidad. Un respaldo nativo sintético restauró diez disparadores y un PDF. Un segundo ensayo con definidor bloqueado rechazó la edición del presupuesto emitido con SQLSTATE 45000. El nuevo EXE del backend importó la base de ensayo y la API devolvió HTTP 200 para el catálogo autenticado. Falta volver a ejecutar la restauración del respaldo comercial en la VPS y verificar el cliente en otro computador.
 
 ### Cambio de tráfico y reversión
