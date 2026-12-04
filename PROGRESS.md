@@ -112,6 +112,10 @@ Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
 Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`. La restricción anterior rechazó con 1264 una partida que el dominio podía calcular con las escalas admitidas. En MariaDB 11.4.13 aislada, la migración 012 se aplicó dos veces. Una prueba conservó un costo compuesto de 16 decimales y restauró el PDF nuevo y el histórico con bytes idénticos. Falta homologar la migración con el candidato integrado.
 
+## B-033 · Integridad del PDF al registrar el envío · 2026-12-04
+
+En `2bf07c2`, el registro de envío de una revisión comprobaba que existiera una fila del PDF, aunque la descarga rechazara sus bytes por una huella incorrecta. La regresión falló en SQLite antes de corregir el backend. El commit `4383de9` reutiliza la verificación SHA-256 dentro de la transacción que crea el proyecto. La prueba pasó en SQLite y MariaDB 11.4 aislada. Verifica el rechazo por ausencia o huella incorrecta, la ausencia de proyecto y evento en ambos casos y la creación de ambos con el PDF válido. Quedan los controles de GitHub y la revisión de A.
+
 ## Estado del Binario Nativo Tauri y Pendientes para Codex
 
 1. **Bloqueo de compilación del ejecutable Tauri (`SEFEL.exe`)**:

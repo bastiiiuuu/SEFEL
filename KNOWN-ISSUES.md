@@ -120,6 +120,10 @@ Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignacione
 
 En `af91220` la comparación de tablas podía confirmar que se copiaron correctamente los bytes de un PDF cuya huella almacenada era inválida. La API del destino rechazó abrirlo. B-027 detecta ese problema y los subtotales congelados faltantes o inválidos antes de crear tablas.
 
+## B-033 · PDF inconsistente al registrar el envío
+
+La base auditada podía crear un proyecto asociado a un PDF cuyo SHA-256 no coincidía con los bytes almacenados. La corrección valida la huella antes de registrar el envío y conserva el rechazo previo cuando todavía falta el PDF. Regresión aprobada en SQLite y MariaDB aislada con datos sintéticos. Pendiente de integración.
+
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.

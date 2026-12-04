@@ -441,6 +441,10 @@ ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustitu
 
 Guardar en MariaDB una huella por trabajador activo. Consumir el código, cambiar la contraseña y avanzar la versión de autenticación en la misma transacción. Mantener los códigos fuera del respaldo lógico SQLite. Conservar la recuperación por consola del propietario y acordar el contrato de acceso con A antes de habilitar rutas HTTP.
 
+## Integridad documental al registrar un envío · 2026-12-04
+
+B-033 comparte la comprobación SHA-256 entre la descarga del PDF emitido y el registro de su envío. La lectura y verificación se ejecutan en la transacción que registra el envío, antes de crear el proyecto y escribir el evento. Se conserva el RPC existente y la etapa comercial en que se crea el proyecto.
+
 ## Autorización de proyectos asignados · 2026-11-30
 
 Se comprueba la asignación vigente en el servidor al listar y al operar por identificador. Solo el propietario asigna o retira proyectos. Los datos de identidad de las asignaciones se excluyen de la exportación comercial.
