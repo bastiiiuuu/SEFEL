@@ -302,7 +302,18 @@ Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vi
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
 
-## Continuación local de A · 2026-12-03
+El registro privado de una restauración comercial aislada muestra 23 tablas, 10 disparadores, esquema versión 6 y cero PDF con SHA-256 incorrecto. Registró diez definidores faltantes. Un ensayo funcional separado demostró emisión y rechazo de edición y borrado, pero corresponde a otra copia. A-002 requiere reunir restauración, resolución de definidores y pruebas funcionales para una misma copia identificada antes de acreditar su recuperación. Evidencia sanitizada adicional en el PR #23.
+
+## B-004 · Comparador Sodimac con persistencia central MariaDB, API, historial e impacto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b004` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py` y `backend/src/migrate_to_maria.py`: Agregada tabla `price_reference_history` compatible con SQLite y migración a MariaDB (`schema_from_sqlite`), junto con los métodos `record_price_reference`, `price_references` y `evaluate_price_impact`.
+  - `backend/src/api_server.py`: Expuestos `price_references`, `evaluate_price_impact` (`business`) y `record_price_reference` (`catalog` + `If-Match`).
+  - `backend/src/sodimac_reference.py`: `ControlledSampleSource` (sin red), `normalize_unit_price`, `PriceHistoryStore` y `evaluate_price_impact` sin alterar maestros ni emitidos.
+  - `API-CONTRACT.md`: Documentado contrato API de B-004.
+  - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
+- **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
 
 GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
 
@@ -371,3 +382,14 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Verificación ejecutada:**
   - `test_budget_concurrency`, `test_document_layout`, `test_academic_features`, `test_stabilization`: 24 pruebas SQLite/PDF aprobadas localmente y 11 pruebas `MariaBudgetConcurrencyTests` habilitadas para CI MariaDB 11.4.
 - **Bloqueo documentado:** No se modificó el esquema ni se inventaron tasas (gastos generales, utilidades, IVA, vigencia) porque dependen de reglas institucionales exactas aprobadas por el propietario.
+
+## B-004 · Comparador Sodimac con persistencia central MariaDB, API, historial e impacto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b004` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py` y `backend/src/migrate_to_maria.py`: Agregada tabla `price_reference_history` compatible con SQLite y migración a MariaDB (`schema_from_sqlite`), junto con los métodos `record_price_reference`, `price_references` y `evaluate_price_impact`.
+  - `backend/src/api_server.py`: Expuestos `price_references`, `evaluate_price_impact` (`business`) y `record_price_reference` (`catalog` + `If-Match`).
+  - `backend/src/sodimac_reference.py`: `ControlledSampleSource` (sin red), `normalize_unit_price`, `PriceHistoryStore` y `evaluate_price_impact` sin alterar maestros ni emitidos.
+  - `API-CONTRACT.md`: Documentado contrato API de B-004.
+  - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
+- **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.

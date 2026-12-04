@@ -140,6 +140,20 @@ class Store(AcademicFeatures, Workers):
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
             )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                resource_id INTEGER NOT NULL REFERENCES resources(id),
+                source TEXT NOT NULL,
+                product_id TEXT NOT NULL,
+                sku_id TEXT NOT NULL,
+                url TEXT NOT NULL,
+                package_quantity TEXT NOT NULL,
+                package_unit TEXT NOT NULL,
+                target_unit TEXT NOT NULL,
+                price_clp INTEGER NOT NULL,
+                normalized_unit_price TEXT NOT NULL,
+                observed_at TEXT NOT NULL
+            )""")
         except Exception:
             self.db.close()
             raise
@@ -396,6 +410,51 @@ class Store(AcademicFeatures, Workers):
         return self.rows('''SELECT * FROM resources WHERE
           (instr(lower(code),lower(?))>0 OR instr(lower(name),lower(?))>0)
           AND (?='Todas' OR category=?) ORDER BY code''', (search,search,category,category))
+
+    def price_references(self, resource_id):
+        self.guard('business')
+        if type(resource_id) is not int or resource_id <= 0:
+            raise ValueError('Recurso inválido.')
+        return self.rows(
+            'SELECT * FROM price_reference_history WHERE resource_id=? ORDER BY observed_at DESC, id DESC',
+            (resource_id,),
+        )
+
+    def record_price_reference(self, resource_id, source, product_id, sku_id, url,
+                               package_quantity, package_unit, price_clp):
+        from sodimac_reference import normalize_unit_price, validate_url
+        self.guard('catalog')
+        if type(resource_id) is not int or resource_id <= 0:
+            raise ValueError('Recurso inválido.')
+        source = required(source, 'Fuente', 60)
+        product_id = required(product_id, 'Producto', 60)
+        sku_id = required(sku_id, 'SKU', 60)
+        validate_url(url)
+        if type(price_clp) is not int or not (0 < price_clp <= 1_000_000_000):
+            raise ValueError('Precio referencial inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.guard('catalog')
+            resource = self.db.execute('SELECT id, unit FROM resources WHERE id=?', (resource_id,)).fetchone()
+            if not resource:
+                raise ValueError('Recurso no encontrado.')
+            normalized = normalize_unit_price(price_clp, package_quantity, package_unit, resource['unit'])
+            observed_at = now()
+            rid = self.db.execute(
+                'INSERT INTO price_reference_history(resource_id,source,product_id,sku_id,url,'
+                'package_quantity,package_unit,target_unit,price_clp,normalized_unit_price,observed_at) '
+                'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                (resource_id, source, product_id, sku_id, url, str(package_quantity),
+                 str(package_unit), resource['unit'], price_clp, str(normalized), observed_at),
+            ).lastrowid
+            self.event('registrar referencia de precio', detail=f'{resource_id}: {sku_id}: {normalized}')
+        return {'id': rid, 'resource_id': resource_id, 'normalized_unit_price': normalized, 'observed_at': observed_at}
+
+    def evaluate_price_impact(self, resource_id, candidate_unit_price):
+        from sodimac_reference import evaluate_price_impact as _evaluate
+        if type(resource_id) is not int or resource_id <= 0:
+            raise ValueError('Recurso inválido.')
+        return _evaluate(self, resource_id, candidate_unit_price)
 
     def save_resource(self, code, name, category, unit, price, active=True, rid=None, supplier_id=None):
         self.guard('catalog')
