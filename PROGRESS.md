@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-016 · Comparador manual de proveedores · 2026-12-03
+
+B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofertas quedan registradas por proveedor y recurso. El servicio compara dentro de la misma moneda y base, verifica la unidad, calcula el impacto y exige confirmación para cambiar un costo maestro. La edición manual y la selección conservan historial. La evidencia usa datos sintéticos en MariaDB aislada. La activación en la interfaz queda coordinada en el issue #54.

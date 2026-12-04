@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 007 · Comparación manual e historial de costos
+
+Aplicar `database/007_supplier_pricing.sql` al esquema 6 existente antes de desplegar este backend. Agrega las tablas de ofertas manuales e historial de precios, con índices por recurso y disparadores que preservan sus registros. El cambio pasa a registrar las ediciones de precio y unidad mediante la edición habitual del catálogo. Los presupuestos y precios existentes se conservan. Las instalaciones SQLite incorporan las tablas al abrir y los destinos MariaDB nuevos las reciben al importar.
+
+El DDL admite una segunda ejecución en la misma base. Ensayar antes del despliegue la repetición de la migración y la restauración con una oferta aplicada, una edición manual y un PDF emitido. Verificar los definidores de los disparadores. Para revertir la aplicación, mantener las tablas y el respaldo nativo que conserva las ofertas y el historial.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
