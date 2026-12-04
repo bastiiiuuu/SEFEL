@@ -11,6 +11,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
 
 MAX_RECEIPT_BYTES = 10_000_000
+RECEIPT_CHUNK_BYTES = 256 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_PDF_OBJECTS = 20_000
 FORMATS = {'JPEG': 'image/jpeg', 'PNG': 'image/png'}

@@ -153,8 +153,10 @@ def schema_from_sqlite(source):
         if table == 'expense_receipts':
             definitions.extend(("CHECK (media_type IN ('application/pdf','image/jpeg','image/png'))",
                                 'CHECK (size_bytes BETWEEN 1 AND 10000000)',
-                                'CHECK (CHAR_LENGTH(sha256)=64)',
-                                'CHECK (OCTET_LENGTH(content)=size_bytes)'))
+                                'CHECK (CHAR_LENGTH(sha256)=64)'))
+        if table == 'expense_receipt_chunks':
+            definitions.extend(('CHECK (part_number BETWEEN 0 AND 38)',
+                                'CHECK (OCTET_LENGTH(content) BETWEEN 1 AND 262144)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'

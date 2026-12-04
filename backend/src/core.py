@@ -149,8 +149,13 @@ class Store(AcademicFeatures, Workers):
                 sha256 TEXT NOT NULL CHECK(length(sha256)=64),
                 uploader TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                content BLOB NOT NULL CHECK(length(content)=size_bytes),
                 UNIQUE(expense_id, sha256)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipt_chunks (
+                receipt_id INTEGER NOT NULL REFERENCES expense_receipts(id),
+                part_number INTEGER NOT NULL CHECK(part_number BETWEEN 0 AND 38),
+                content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
+                PRIMARY KEY (receipt_id, part_number)
             )""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -884,14 +889,16 @@ class Store(AcademicFeatures, Workers):
         if row is None:
             raise ValueError('Comprobante no disponible para este gasto.')
         receipt = dict(row)
-        content = bytes(receipt['content'])
+        parts = self.db.execute('SELECT content FROM expense_receipt_chunks WHERE receipt_id=? ORDER BY part_number',
+                                (receipt_id,)).fetchall()
+        content = b''.join(part['content'] for part in parts)
         if len(content) != receipt['size_bytes'] or hashlib.sha256(content).hexdigest() != receipt['sha256']:
             raise ValueError('El comprobante almacenado no supera la verificación de integridad.')
         receipt['content'] = content
         return receipt
 
     def add_expense_receipt(self, pid, expense_id, file_name, content):
-        from receipts import validate_receipt
+        from receipts import RECEIPT_CHUNK_BYTES, validate_receipt
 
         self._receipt_expense(pid, expense_id, write=True)
         file_name, media_type = validate_receipt(file_name, content)
@@ -904,10 +911,13 @@ class Store(AcademicFeatures, Workers):
             if existing is not None:
                 return existing['id']
             receipt_id = self.db.execute(
-                'INSERT INTO expense_receipts(expense_id,file_name,media_type,size_bytes,sha256,uploader,created_at,content) '
-                'VALUES(?,?,?,?,?,?,?,?)',
-                (expense_id, file_name, media_type, len(content), digest, self.actor, now(), content),
+                'INSERT INTO expense_receipts(expense_id,file_name,media_type,size_bytes,sha256,uploader,created_at) '
+                'VALUES(?,?,?,?,?,?,?)',
+                (expense_id, file_name, media_type, len(content), digest, self.actor, now()),
             ).lastrowid
+            for number, offset in enumerate(range(0, len(content), RECEIPT_CHUNK_BYTES)):
+                self.db.execute('INSERT INTO expense_receipt_chunks(receipt_id,part_number,content) VALUES(?,?,?)',
+                                (receipt_id, number, content[offset:offset + RECEIPT_CHUNK_BYTES]))
             self.event('adjuntar comprobante', detail=f'{pid}: {expense_id}: {receipt_id}')
         return receipt_id
 

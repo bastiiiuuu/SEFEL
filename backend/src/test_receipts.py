@@ -135,7 +135,8 @@ class ReceiptCases:
         with store.db:
             altered = payload[:-1] + b' '
             self.assertNotEqual(altered, payload)
-            store.db.execute('UPDATE expense_receipts SET content=? WHERE id=?', (altered, receipt))
+            store.db.execute('UPDATE expense_receipt_chunks SET content=? WHERE receipt_id=? AND part_number=0',
+                             (altered, receipt))
         with self.assertRaisesRegex(ValueError, 'integridad'):
             store.expense_receipt(pid, expense, receipt)
 
@@ -156,6 +157,7 @@ class ReceiptCases:
 class SQLiteReceiptTests(ReceiptCases, unittest.TestCase):
     def open_store(self, source):
         with source.db:
+            source.db.execute('DROP TABLE expense_receipt_chunks')
             source.db.execute('DROP TABLE expense_receipts')
         upgraded = Store(source.path)
         self.addCleanup(upgraded.close)
@@ -184,13 +186,17 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         store = self.store
         pid, expense = self.projects[0]
         with store.db:
+            store.db.execute('DROP TABLE expense_receipt_chunks')
             store.db.execute('DROP TABLE expense_receipts')
         migration = Path(__file__).resolve().parents[2] / 'database' / '005_expense_receipts.sql'
-        statement = migration.read_text(encoding='utf-8')
-        store.db.execute(statement)
+        statements = [statement for statement in migration.read_text(encoding='utf-8').split(';')
+                      if statement.strip()]
+        for statement in statements:
+            store.db.execute(statement)
         payload = sample_image('JPEG')
         receipt = store.add_expense_receipt(pid, expense, 'factura.jpg', payload)
-        store.db.execute(statement)
+        for statement in statements:
+            store.db.execute(statement)
         self.assertEqual(store.expense_receipt(pid, expense, receipt)['content'], payload)
         backup = self.root / 'backup.sqlite3'
         store.backup(backup)
@@ -210,3 +216,6 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         pid, expense = self.projects[0]
         receipt = self.store.add_expense_receipt(pid, expense, 'escaneo.png', content)
         self.assertEqual(self.store.expense_receipt(pid, expense, receipt)['content'], content)
+        chunks = self.store.db.execute('SELECT COUNT(*) AS total FROM expense_receipt_chunks WHERE receipt_id=?',
+                                       (receipt,)).fetchone()
+        self.assertGreater(chunks['total'], 1)
