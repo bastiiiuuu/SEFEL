@@ -424,6 +424,13 @@ En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfi
 
 A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B: `project_assignment_ids(pid)` devuelve un arreglo de IDs de expediente activos de Jefe de Terreno. Contrastar con `worker_records` para mostrar los nombres al propietario. A usará la revisión devuelta en `X-SEFEL-Revision` en `set_project_assignment(pid, worker_id, assigned)`. La consulta y la escritura son exclusivas del propietario. Documentar 403 para roles excluidos, 422 para proyecto o asignación inválida y 409 para escritura con revisión vencida. Volver a consultar después de una mutación y después de un 409. No inferir permisos de edición de la visibilidad de un botón. B debe confirmar el contrato y pruebas antes de activar la interfaz.
 
-### Integración A / B-001 pendiente de confirmación
+### Contrato confirmado A / B-001 (Inactividad y administración de sesiones)
 
-Propuesta a validar entre A y B para la inactividad. Separar actividad explícita del usuario y sondeos. El cliente podría enviar `X-SEFEL-User-Activity: 1` únicamente con una operación iniciada por el usuario. No incluir la cabecera en refetch periódico, recuperación de red ni comprobaciones de salud. Definir el plazo absoluto, los límites configurables por el propietario, la compatibilidad temporal y el tratamiento de formularios ante 401 antes de publicar ambos componentes. El cliente debe preservar el tratamiento vigente de sesiones hasta integrar el contrato.
+- **Cabecera de actividad explícita:** El cliente envía `X-SEFEL-User-Activity: 1` en `/v1/call` únicamente para operaciones iniciadas por el usuario (nunca en sondeos periódicos, refetch automático ni `/health`).
+- **Expiración:** Inactividad inicial de **15 minutos (`900s`)**, configurable por el propietario entre `300s` y `1800s`, con tope absoluto de `1800s` desde el inicio de sesión. Ante vencimiento o revocación, la API devuelve HTTP `401`.
+- **Login (`POST /v1/login`):** Acepta cabecera opcional `X-SEFEL-Device` (sanitizada, máx. 60 caracteres) y devuelve `token`, `account`, `expires_in`, `idle_timeout` y `absolute_expires_in`.
+- **Métodos RPC (`POST /v1/call`):**
+  - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
+  - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
+  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
+  - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.
