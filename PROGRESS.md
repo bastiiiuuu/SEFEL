@@ -393,3 +393,9 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `API-CONTRACT.md`: Documentado contrato API de B-004.
   - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
 - **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
+
+## B-006 · Respaldo, restauración, carga concurrente y pruebas MariaDB 11.4 (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b006` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
