@@ -1,5 +1,9 @@
 # PROGRESS.md — Estado de avance SEFEL 2.0
 
+## B-008 · Auditoría independiente de respaldos · 2026-12-03
+
+Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11.4.13 falló en el comportamiento previo y aprobó con `3f99ae8`. La tabla obligatoria ausente ya no produce un snapshot ni un SHA-256. Tras restaurar la tabla en el mismo esquema de prueba, el respaldo vuelve a generarse y su hash coincide. El cambio es distinto de la cobertura de carga y restauración en el PR #36. Sus ramas permanecen bajo la coordinación de A.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
@@ -393,3 +397,17 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `API-CONTRACT.md`: Documentado contrato API de B-004.
   - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
 - **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
+
+## B-006 · Respaldo, restauración, carga concurrente y pruebas MariaDB 11.4 (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b006` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
+
+## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).
+- **Trabajo realizado:**
+  - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
+  - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
+- **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
