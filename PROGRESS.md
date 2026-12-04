@@ -400,6 +400,14 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Cambios realizados:**
   - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
 
+## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).
+- **Trabajo realizado:**
+  - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
+  - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
+- **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
 ## A-005 y A-008 · Monitoreo y revocación en Windows · 2026-12-03
 
 En Windows, el cliente de staging compilado desde `82056dc` abrió en WebView2 y autenticó a un Administrador técnico contra FastAPI en loopback con SQLite sintética. El cliente mostró Monitoreo y Sesiones, y el menú omitió Presupuestos. Una segunda instancia nativa con un perfil WebView2 independiente inició como Cargo Mayor. El Administrador técnico revocó esa sesión desde la interfaz y el segundo cliente volvió al inicio de sesión al realizar una consulta.
