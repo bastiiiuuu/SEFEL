@@ -447,6 +447,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Cambios realizados:**
   - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
 
+## B-038 · Referencias positivas fuera de la escala decimal · 2026-12-04
+
+En `2bf07c2`, una conversión positiva que redondeaba a cero podía persistirse como referencia y la evaluación de impacto la rechazaba. El commit `bf577b0` valida el resultado de HALF_UP antes de registrar la referencia. La prueba del umbral conserva `0.0001` cuando corresponde. La prueba RPC comprueba el error 422, la ausencia de nueva entrada y la conservación de la revisión global en SQLite y MariaDB. Quedan los controles de GitHub y la revisión de A.
+
 ## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).

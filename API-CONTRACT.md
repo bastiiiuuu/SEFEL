@@ -482,7 +482,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
   - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
   - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
-  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión no cabe en la precisión de cálculo del comparador, se devuelve `422` sin crear historial.
+  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión excede la precisión de cálculo o redondea a cero con cuatro decimales, se devuelve `422` sin crear historial.
   - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
   - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
 - **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
