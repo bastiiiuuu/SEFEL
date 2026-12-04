@@ -302,7 +302,18 @@ Sobre el mismo árbol de aplicación de `1a11d49` pasaron ESLint y 47 pruebas Vi
 
 Los formularios de Recursos, Contactos, Administración, Presupuestos, Partidas, Proyectos y APU usan overlays propios que todavía requieren cotejo de foco y cierre. Seguir con A-004 en esas vistas y usar los resultados de QA para separar fallas de accesibilidad de preferencias visuales. Los datos de producción, la VPS y las Releases quedan fuera de esta ejecución.
 
-## Continuación local de A · 2026-12-03
+El registro privado de una restauración comercial aislada muestra 23 tablas, 10 disparadores, esquema versión 6 y cero PDF con SHA-256 incorrecto. Registró diez definidores faltantes. Un ensayo funcional separado demostró emisión y rechazo de edición y borrado, pero corresponde a otra copia. A-002 requiere reunir restauración, resolución de definidores y pruebas funcionales para una misma copia identificada antes de acreditar su recuperación. Evidencia sanitizada adicional en el PR #23.
+
+## B-004 · Comparador Sodimac con persistencia central MariaDB, API, historial e impacto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b004` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py` y `backend/src/migrate_to_maria.py`: Agregada tabla `price_reference_history` compatible con SQLite y migración a MariaDB (`schema_from_sqlite`), junto con los métodos `record_price_reference`, `price_references` y `evaluate_price_impact`.
+  - `backend/src/api_server.py`: Expuestos `price_references`, `evaluate_price_impact` (`business`) y `record_price_reference` (`catalog` + `If-Match`).
+  - `backend/src/sodimac_reference.py`: `ControlledSampleSource` (sin red), `normalize_unit_price`, `PriceHistoryStore` y `evaluate_price_impact` sin alterar maestros ni emitidos.
+  - `API-CONTRACT.md`: Documentado contrato API de B-004.
+  - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
+- **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
 
 GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
 
@@ -341,6 +352,54 @@ El registro histórico muestra que ambos recorridos se detuvieron antes del logi
 El firmador oficial de Tauri generó una firma con versión 2.0.0 para una copia del instalador de staging ya compilado. Una verificación independiente con minisign-verify aceptó el original y rechazó una variante con un byte cambiado. La clave privada de ensayo se retiró tras firmar. El instalador, la firma, la clave pública y el verificador permanecen en almacenamiento local fuera del repositorio. Sin nueva release ni actualización instalada.
 
 Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin con un manifiesto HTTPS de staging, rechazar metadatos incompatibles, instalar desde una versión anterior con la misma identidad y verificar rollback. Referencia: [Tauri Updater](https://v2.tauri.app/plugin/updater/).
+## B-002 · Alcance de Terreno y contrato de asignación por proyecto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b002` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py`: Agregados `project_assignments(pid)` y `project_assignment_ids(pid)` (exclusivos del propietario) y reforzado `mark_sent(bid)` con `guard_commercial()`.
+  - `backend/src/api_server.py`: Expuestos `project_assignments` y `project_assignment_ids` en `ALLOWED`.
+  - `API-CONTRACT.md`: Confirmado contrato `A-003` / `B-002` (`project_assignment_ids`, `project_assignments` y `set_project_assignment`).
+  - `backend/src/test_workers.py`: Pruebas de aislamiento de `Jefe de Terreno` por objeto y revocación inmediata en sesión activa.
+## B-001 · Política real de inactividad, administración de sesiones y revocación (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b001` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/api_server.py`: Política de inactividad real de 15 minutos iniciales (`900s`), configurable por el propietario entre `300s` y `1800s` (`set_session_policy`), renovable únicamente ante actividad explícita (`X-SEFEL-User-Activity: 1`) y acotada al plazo absoluto (`1800s`). Agregados endpoints `session_policy`, `set_session_policy`, `active_sessions` y `revoke_session` sin exponer digests ni tokens.
+  - `API-CONTRACT.md`: Confirmado contrato `A / B-001` para inactividad y administración de sesiones.
+  - `backend/src/test_api.py`, `test_workers.py`, `test_admin_totp.py`: Pruebas de inactividad 900s, renovación por actividad, tope absoluto 1800s, límite de 5 sesiones, administración/revocación remota, TOTP y revocación inmediata en sesión autenticada.
+
+## B-005 · API de monitoreo sin conteos comerciales y pruebas MariaDB (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b005` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/api_server.py`: Ajustado `system_metrics` según observación de A en `A-005`: se retiraron conteos comerciales de presupuestos y proyectos, manteniendo métricas técnicas reales (`service`, `database`: `audit_revision`, `users`, `locked_accounts`, `pending_workers`; `sessions`: `active_sessions`, `blocked_ips`; `backup`: `available`/`unavailable`; `host_resources`: `unavailable`).
+  - `API-CONTRACT.md`: Actualizado contrato `A-005` / `B-005`.
+  - `backend/src/test_monitoring.py`: Agregada `MariaMonitoringApiTests` para ejecución real contra MariaDB 11.4 en CI y aserción explícita de ausencia de conteos comerciales (`draft_budgets`, `issued_budgets`, `projects`).
+
+## B-003 · Verificación de D-01, H09, PDF y bloqueo por reglas institucionales (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b003` (sincronizada con `origin/main` `e79f6dc`).
+- **Verificación ejecutada:**
+  - `test_budget_concurrency`, `test_document_layout`, `test_academic_features`, `test_stabilization`: 24 pruebas SQLite/PDF aprobadas localmente y 11 pruebas `MariaBudgetConcurrencyTests` habilitadas para CI MariaDB 11.4.
+- **Bloqueo documentado:** No se modificó el esquema ni se inventaron tasas (gastos generales, utilidades, IVA, vigencia) porque dependen de reglas institucionales exactas aprobadas por el propietario.
+
+## B-004 · Comparador Sodimac con persistencia central MariaDB, API, historial e impacto (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b004` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/core.py` y `backend/src/migrate_to_maria.py`: Agregada tabla `price_reference_history` compatible con SQLite y migración a MariaDB (`schema_from_sqlite`), junto con los métodos `record_price_reference`, `price_references` y `evaluate_price_impact`.
+  - `backend/src/api_server.py`: Expuestos `price_references`, `evaluate_price_impact` (`business`) y `record_price_reference` (`catalog` + `If-Match`).
+  - `backend/src/sodimac_reference.py`: `ControlledSampleSource` (sin red), `normalize_unit_price`, `PriceHistoryStore` y `evaluate_price_impact` sin alterar maestros ni emitidos.
+  - `API-CONTRACT.md`: Documentado contrato API de B-004.
+  - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
+- **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
+
+## B-006 · Respaldo, restauración, carga concurrente y pruebas MariaDB 11.4 (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b006` (sincronizada con `origin/main` `e79f6dc`).
+- **Cambios realizados:**
+  - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
+
 ## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).

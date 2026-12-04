@@ -118,16 +118,44 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(call('active_project_financials').json()['active_projects'], 1)
         expense = ['Material', '2026-11-30', 'Compra de insumos', '5']
         self.assertEqual(call('add_expense', [2, *expense]).status_code, 403)
-        self.assertEqual(call('add_expense', [1, *expense]).status_code, 200)
+        eid = call('add_expense', [1, *expense]).json()
+        self.assertIsInstance(eid, int)
+        self.assertEqual(call('void_expense', [2, eid, 'Sin alcance']).status_code, 403)
+        self.assertEqual(call('void_expense', [1, eid, 'Corrección terreno']).status_code, 200)
+        self.assertEqual(call('add_commitment', [2, 'Material', 'Bloqueado', '10']).status_code, 403)
+        cid = call('add_commitment', [1, 'Material', 'Compra permitida', '10']).json()
+        self.assertIsInstance(cid, int)
+        self.assertEqual(call('close_commitment', [2, cid, 'Sin alcance']).status_code, 403)
+        self.assertEqual(call('close_commitment', [1, cid, 'Cierre terreno']).status_code, 200)
+        self.assertEqual(call('advance_project', [1, 'Proyecto en Ejecución']).status_code, 403)
+        self.assertEqual(call('set_allocations', [1, {'Material': '1', 'Mano de obra': '1', 'Equipo': '1', 'Subcontrato': '1'}]).status_code, 403)
+        self.assertEqual(call('project_assignments', [1]).status_code, 403)
         self.assertEqual(call('set_project_assignment', [2, worker_id, True]).status_code, 403)
-        for method, args in [('budgets', []), ('budget', [1]), ('lines', [2]),
-                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2])]:
+        for method, args in [('budgets', []), ('budget_summaries', []), ('budget', [1]), ('lines', [2]),
+                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2]), ('mark_sent', [1])]:
             self.assertEqual(call(method, args).status_code, 403, method)
+        for method, args in [('resources', []), ('items', []), ('apus', [])]:
+            self.assertEqual(call(method, args).status_code, 200, method)
+
+        owner_headers = {'Authorization': 'Bearer ' + self.owner}
+        assignments = self.client.post('/v1/call', headers=owner_headers,
+                                       json={'method': 'project_assignments', 'args': [1]}).json()
+        self.assertEqual([(a['worker_id'], a['assigned']) for a in assignments], [(worker_id, 1)])
+        assignment_ids = self.client.post('/v1/call', headers=owner_headers,
+                                          json={'method': 'project_assignment_ids', 'args': [1]}).json()
+        self.assertEqual(assignment_ids, [worker_id])
 
         assign(False)
 
         self.assertEqual(call('projects').json(), [])
         self.assertEqual(call('cost_summary', [1]).status_code, 403)
+        self.assertEqual(call('expenses', [1]).status_code, 403)
+        self.assertEqual(call('commitments', [1]).status_code, 403)
+        self.assertEqual(call('add_expense', [1, *expense]).status_code, 403)
+        self.assertEqual(call('add_commitment', [1, 'Material', 'Revocado', '10']).status_code, 403)
+        assignments_after = self.client.post('/v1/call', headers=owner_headers,
+                                             json={'method': 'project_assignments', 'args': [1]}).json()
+        self.assertEqual([(a['worker_id'], a['assigned']) for a in assignments_after], [(worker_id, 0)])
 
     def test_private_initialization_binds_owner_identity(self):
         path = Path(self.tmp.name) / 'fresh-installation.sqlite3'
@@ -256,6 +284,72 @@ class WorkerTests(unittest.TestCase):
                                   'Administrador', write=True).status_code, 422)
         self.assertEqual(self.rpc(tech, 'review_worker', target['id'], 'approve',
                                   'Jefe de Terreno', write=True).status_code, 200)
+
+    def test_authenticated_session_revocation_on_role_change_disable_and_revoke_sessions(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
+        self.submit(invitation)
+        worker_id = self.rpc(self.owner, 'worker_records').json()[0]['id']
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'approve',
+                                  'Cargo Mayor', write=True).status_code, 200)
+
+        token1 = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        self.assertEqual(self.rpc(token1, 'role').json(), 'Cargo Mayor')
+        self.assertEqual(self.rpc(token1, 'resources').status_code, 200)
+
+        # Revocación explícita de sesiones de un usuario ya autenticado
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'revoke_sessions', write=True).status_code, 200)
+        self.assertEqual(self.rpc(token1, 'role').status_code, 401)
+        self.assertEqual(self.rpc(token1, 'resources').status_code, 401)
+
+        # Nuevo inicio de sesión válido y cambio de rol inmediato
+        token2 = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        self.assertEqual(self.rpc(token2, 'role').json(), 'Cargo Mayor')
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'role',
+                                  'Jefe de Terreno', write=True).status_code, 200)
+        self.assertEqual(self.rpc(token2, 'role').status_code, 401)
+
+        token3 = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        self.assertEqual(self.rpc(token3, 'role').json(), 'Jefe de Terreno')
+        rev = self.rpc(token3, 'revision').headers['X-SEFEL-Revision']
+        resp = self.client.post(
+            '/v1/call',
+            headers={'Authorization': 'Bearer ' + token3, 'If-Match': rev},
+            json={'method': 'save_resource', 'args': [None, 'Arena', 'Material', 'm3', '100']},
+        )
+        self.assertEqual(resp.status_code, 403)
+
+        # Deshabilitación inmediata de sesión ya autenticada
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'disable', write=True).status_code, 200)
+        self.assertEqual(self.rpc(token3, 'role').status_code, 401)
+        self.assertEqual(self.login('12.345.678-5', 'clave-ficticia-trabajador').status_code, 401)
+
+    def test_owner_session_policy_and_remote_session_revocation(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
+        self.submit(invitation)
+        worker_id = self.rpc(self.owner, 'worker_records').json()[0]['id']
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'approve',
+                                  'Cargo Mayor', write=True).status_code, 200)
+        worker_token = self.client.post(
+            '/v1/login',
+            json={'name': '12.345.678-5', 'password': 'clave-ficticia-trabajador'},
+            headers={'X-SEFEL-Device': 'Notebook-Obra'},
+        ).json()['token']
+
+        # Solo el propietario configura la política de inactividad (300..1800s)
+        self.assertEqual(self.rpc(worker_token, 'session_policy').json()['idle_seconds'], 900)
+        rev_w = self.rpc(worker_token, 'revision').headers['X-SEFEL-Revision']
+        self.assertEqual(self.client.post('/v1/call', headers={'Authorization': 'Bearer ' + worker_token, 'If-Match': rev_w},
+                                          json={'method': 'set_session_policy', 'args': [600]}).status_code, 403)
+        self.assertEqual(self.rpc(self.owner, 'set_session_policy', 120, write=True).status_code, 422)
+        self.assertEqual(self.rpc(self.owner, 'set_session_policy', 600, write=True).status_code, 200)
+        self.assertEqual(self.rpc(self.owner, 'session_policy').json()['idle_seconds'], 600)
+
+        # Administración de sesiones activas y revocación remota sin exponer tokens
+        sessions = self.rpc(self.owner, 'active_sessions').json()
+        target = next(s for s in sessions if s['device'] == 'Notebook-Obra')
+        self.assertEqual(len(target['session_id']), 12)
+        self.assertEqual(self.rpc(self.owner, 'revoke_session', target['session_id'], write=True).status_code, 200)
+        self.assertEqual(self.rpc(worker_token, 'role').status_code, 401)
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')

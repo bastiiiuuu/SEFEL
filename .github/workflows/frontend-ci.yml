@@ -3,12 +3,13 @@ name: Frontend CI
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - 'develop/**'
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   typecheck-and-lint:
@@ -27,7 +28,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Verify SEFEL governance references
         run: node tools/check-governance.mjs
@@ -56,7 +57,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Run Vitest
         working-directory: desktop
@@ -78,7 +79,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Install Playwright Browsers
         working-directory: desktop
@@ -97,6 +98,15 @@ jobs:
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Run Cargo Test
         working-directory: desktop/src-tauri
@@ -119,7 +129,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Build Production
         working-directory: desktop

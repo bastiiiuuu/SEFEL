@@ -1,8 +1,8 @@
 # B-007 — Mapeo de Gastos Generales, Proveedores, Contratos y Pagos
 
-**Fecha:** 2026-12-03  
-**Rama:** `develop/backend-b007`  
-**Dependencias:** `B-003` (reglas institucionales de tasas/formatos) y definiciones empresariales aprobadas.
+- **Fecha:** 2026-12-03
+- **Rama:** `develop/backend-b007`
+- **Dependencias:** `B-003` (reglas institucionales de tasas/formatos) y definiciones empresariales aprobadas.
 
 ---
 

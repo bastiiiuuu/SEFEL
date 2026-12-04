@@ -107,5 +107,46 @@ class APITests(unittest.TestCase):
         self.assertEqual(result.status_code,409)
         self.assertFalse(any(r['code']=='STALE' for r in self.call('resources').json()))
 
+    def test_session_inactivity_boundary_and_concurrent_session_limit(self):
+        t0=self.clock[0]
+        # Sin cabecera X-SEFEL-User-Activity: 1, vence por inactividad inicial a los 900s (15 min)
+        self.clock[0]=t0+899
+        self.assertEqual(self.call('role').status_code,200)
+        self.clock[0]=t0+900
+        self.assertEqual(self.call('role').status_code,401)
+
+        # Con X-SEFEL-User-Activity: 1, renueva ventana de 900s acotada al tope absoluto de 1800s
+        self.login()
+        t1=self.clock[0]
+        self.clock[0]=t1+600
+        self.assertEqual(self.client.post('/v1/call',headers={**self.headers,'X-SEFEL-User-Activity':'1'},json={'method':'role'}).status_code,200)
+        self.clock[0]=t1+1499
+        self.assertEqual(self.call('role').status_code,200)
+        self.clock[0]=t1+1500
+        self.assertEqual(self.call('role').status_code,401)
+
+        self.login()
+        t2=self.clock[0]
+        self.clock[0]=t2+800
+        self.assertEqual(self.client.post('/v1/call',headers={**self.headers,'X-SEFEL-User-Activity':'1'},json={'method':'role'}).status_code,200)
+        self.clock[0]=t2+1400
+        self.assertEqual(self.client.post('/v1/call',headers={**self.headers,'X-SEFEL-User-Activity':'1'},json={'method':'role'}).status_code,200)
+        self.clock[0]=t2+1800
+        self.assertEqual(self.call('role').status_code,401)
+
+        tokens=[]
+        for offset in range(6):
+            self.clock[0]=t2+2000+offset
+            resp=self.client.post('/v1/login',json={'name':'manager','password':'testing-password-2026'},headers={'X-SEFEL-Device':f'Caja-{offset}'})
+            self.assertEqual(resp.status_code,200,resp.text)
+            self.assertEqual(resp.json()['idle_timeout'],900)
+            tokens.append({'Authorization':'Bearer '+resp.json()['token']})
+        self.assertEqual(self.call('role',headers=tokens[0]).status_code,401)
+        for idx in range(1,6):
+            self.assertEqual(self.call('role',headers=tokens[idx]).status_code,200)
+        self.assertEqual(self.client.post('/v1/logout',headers=tokens[5]).status_code,200)
+        self.assertEqual(self.call('role',headers=tokens[5]).status_code,401)
+        self.assertEqual(self.call('role',headers=tokens[4]).status_code,200)
+
 
 if __name__=='__main__':unittest.main()
