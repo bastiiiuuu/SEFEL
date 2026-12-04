@@ -425,6 +425,10 @@ El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guar
 
 Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta. Se conserva el contrato existente y se incorpora su prueba con dos instancias y dos sesiones. El cliente debe capturar la revisión junto a los datos del formulario. La implementación en archivos de A queda sujeta a su coordinación o autorización expresa del usuario. Referencia de integración en backend/docs/H09-CONCURRENCIA.md.
 
+## Validación de emitidos antes de restaurar · 2026-12-04
+
+En la importación SQLite a MariaDB, comprobar los subtotales congelados y la huella de los PDF guardados antes del DDL. Preservar el historial y las cotizaciones cuyo PDF sigue pendiente de generación.
+
 ## Especificación maestra · 2026-11-30
 
 ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustituye decisiones anteriores incompatibles. La visibilidad pública, el registro sin invitación con aprobación y las restricciones por proyecto se registran como objetivos de aceptación hasta que se compruebe su aplicación.

@@ -100,6 +100,10 @@ La auditoría autenticada detectó entradas duplicadas y texto con codificación
 
 Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignaciones, los reportes operativos de Terreno y la homologación de dos clientes sobre HTTPS. La instancia de presentación permanece en loopback.
 
+## B-027 · Integridad de los emitidos durante la importación de respaldo
+
+En `af91220` la comparación de tablas podía confirmar que se copiaron correctamente los bytes de un PDF cuya huella almacenada era inválida. La API del destino rechazó abrirlo. B-027 detecta ese problema y los subtotales congelados faltantes o inválidos antes de crear tablas.
+
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
