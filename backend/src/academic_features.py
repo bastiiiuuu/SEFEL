@@ -96,6 +96,10 @@ class AcademicFeatures:
         self.guard()
         return self.rows('SELECT * FROM apu_catalog ORDER BY code')
 
+    def _insert_apu(self, code, name, unit, active=True):
+        return self.db.execute('INSERT INTO apu_catalog(code,name,unit,active) VALUES(?,?,?,?)',
+                               (code, name, unit, int(active))).lastrowid
+
     def save_apu(self, code, name, unit, active=True, aid=None):
         from core import required
         self.guard('catalog')
@@ -104,7 +108,7 @@ class AcademicFeatures:
             self.db.execute('BEGIN IMMEDIATE')
             code = self.validated_code(code, 'apu_catalog', 'APU', aid)
             if aid is None:
-                aid = self.db.execute('INSERT INTO apu_catalog(code,name,unit,active) VALUES(?,?,?,?)', (code,name,unit,int(active))).lastrowid
+                aid = self._insert_apu(code, name, unit, active)
             else:
                 linked = self.db.execute('SELECT COUNT(*) AS n FROM item_apus WHERE apu_id=?', (aid,)).fetchone()['n']
                 old = self.db.execute('SELECT unit FROM apu_catalog WHERE id=?', (aid,)).fetchone()
@@ -134,8 +138,12 @@ class AcademicFeatures:
                 raise ValueError('Selecciona una partida y un APU activos.')
             if item['unit'].strip().casefold() != apu['unit'].strip().casefold():
                 raise ValueError('La unidad del APU debe coincidir con la unidad de la partida.')
-            self.db.execute('INSERT INTO item_apus VALUES(?,?,?) ON CONFLICT(item_id,apu_id) DO UPDATE SET factor=excluded.factor', (iid,aid,factor))
+            self._write_item_apu(iid, aid, factor)
             self.event('asociar APU a partida', detail=f'{iid}: {aid}: {factor}')
+
+    def _write_item_apu(self, iid, aid, factor):
+        self.db.execute('INSERT INTO item_apus VALUES(?,?,?) ON CONFLICT(item_id,apu_id) DO UPDATE SET factor=excluded.factor',
+                        (iid, aid, factor))
 
     def unlink_apu(self, iid, aid):
         self.guard('catalog')
@@ -163,8 +171,12 @@ class AcademicFeatures:
             resource = self.db.execute('SELECT active FROM resources WHERE id=?', (rid,)).fetchone()
             if not apu or not resource or not apu['active'] or not resource['active']:
                 raise ValueError('Solo puedes modificar APU activos e incorporar recursos activos.')
-            self.db.execute('INSERT INTO apu_components VALUES(?,?,?) ON CONFLICT(apu_id,resource_id) DO UPDATE SET consumption=excluded.consumption', (aid,rid,consumption))
+            self._write_apu_component(aid, rid, consumption)
             self.event('guardar recurso de APU', detail=f'{aid}: {rid}')
+
+    def _write_apu_component(self, aid, rid, consumption):
+        self.db.execute('INSERT INTO apu_components VALUES(?,?,?) ON CONFLICT(apu_id,resource_id) DO UPDATE SET consumption=excluded.consumption',
+                        (aid, rid, consumption))
 
     def remove_apu_component(self, aid, rid):
         self.guard('catalog')
