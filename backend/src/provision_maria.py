@@ -4,9 +4,10 @@ import hashlib
 import json
 import re
 import secrets
+from contextlib import ExitStack, closing
 from pathlib import Path
 import pymysql
-from migrate_to_maria import migrate
+from migrate_to_maria import import_snapshot, reserve_output
 from maria_store import MariaStore
 
 
@@ -17,16 +18,20 @@ def provision(source,admin_config,database,runtime_path,report_path):
     if admin_config.get('host','127.0.0.1') not in ('127.0.0.1','localhost'):raise ValueError('Ejecuta la provisión dentro del servidor.')
     user='sefel_app_'+hashlib.sha256(database.encode()).hexdigest()[:10]
     password=secrets.token_urlsafe(36)
-    connection=pymysql.connect(host=admin_config.get('host','127.0.0.1'),port=int(admin_config.get('port',3306)),
-                              user=admin_config['user'],password=admin_config['password'],autocommit=True,charset='utf8mb4')
-    try:
+    runtime_path.parent.mkdir(parents=True,exist_ok=True)
+    with ExitStack() as resources:
+        runtime_file = resources.enter_context(reserve_output(runtime_path))
+        report_file = resources.enter_context(reserve_output(report_path))
+        connection = resources.enter_context(closing(pymysql.connect(
+            host=admin_config.get('host','127.0.0.1'), port=int(admin_config.get('port',3306)),
+            user=admin_config['user'], password=admin_config['password'], autocommit=True, charset='utf8mb4')))
         with connection.cursor() as cursor:
             cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s',(database,))
             if cursor.fetchone():raise ValueError('La base ya existe. No se modificó.')
             cursor.execute('SELECT 1 FROM mysql.user WHERE User=%s',(user,))
             if cursor.fetchone():raise ValueError('La identidad ya existe. No se modificó.')
             cursor.execute('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
-        migrate(source,{**admin_config,'database':database},report_path)
+        import_snapshot(source, {**admin_config, 'database':database}, report_file)
         with connection.cursor() as cursor:
             for host in ('127.0.0.1','localhost'):
                 cursor.execute('CREATE USER %s@%s IDENTIFIED BY %s',(user,host,password))
@@ -35,10 +40,8 @@ def provision(source,admin_config,database,runtime_path,report_path):
         check=MariaStore(runtime,runtime_path.parent/'cache')
         try:check.db.execute('SELECT COUNT(*) AS count FROM budgets').fetchone()
         finally:check.close()
-        runtime_path.parent.mkdir(parents=True,exist_ok=True)
-        with runtime_path.open('x',encoding='utf-8') as file:json.dump(runtime,file,indent=2)
+        json.dump(runtime, runtime_file, indent=2)
         return database
-    finally:connection.close()
 
 
 def main():
