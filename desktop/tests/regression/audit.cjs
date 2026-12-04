@@ -170,7 +170,11 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
-    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    const opener = page.getByRole('button', { name: 'Control Financiero' });
+    await opener.click();
+    const panel = page.getByRole('dialog', { name: 'Obra ficticia' });
+    const close = panel.getByRole('button', { name: 'Cerrar control financiero' });
+    assert(await close.evaluate(node => node === document.activeElement));
     const row = page.getByRole('row').filter({ hasText: 'Material' });
     const amount = row.getByRole('cell').last();
     await amount.waitFor();
@@ -190,6 +194,9 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       }
     });
     assert.notEqual(...colors);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    assert(await opener.evaluate(node => node === document.activeElement));
   }, { viewport: { width: 900, height: 620 }, replies: {
     projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }],
     cost_summary: [{

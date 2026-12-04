@@ -13,7 +13,7 @@ import {
   Receipt,
   FileSpreadsheet,
 } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Decimal } from 'decimal.js';
 import type { EChartsOption } from 'echarts';
 import {
@@ -63,6 +63,14 @@ export function ProjectsPage() {
 
   // Project Detail Drawer / Modal
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const projectOpener = useRef<HTMLButtonElement>(null);
+  const projectCloseButton = useRef<HTMLButtonElement>(null);
+  const projectPanelOpen = selectedProject !== null;
+
+  useLayoutEffect(() => {
+    if (projectPanelOpen) projectCloseButton.current?.focus();
+    else projectOpener.current?.focus();
+  }, [projectPanelOpen]);
   const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments'>(
     'costs'
   );
@@ -463,7 +471,8 @@ export function ProjectsPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <button
-                        onClick={() => {
+                        onClick={(event) => {
+                          projectOpener.current = event.currentTarget;
                           setSelectedProject(p);
                           setActionError('');
                           setActionSuccess('');
@@ -486,7 +495,17 @@ export function ProjectsPage() {
       {/* Modal / Panel de Control de Proyecto */}
       {selectedProject && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div
+            role="dialog"
+            aria-labelledby="project-financial-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setSelectedProject(null);
+              }
+            }}
+            className="glass-card border-white/12 flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl"
+          >
             {/* Header */}
             <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -507,7 +526,9 @@ export function ProjectsPage() {
                   >
                     {selectedProject.state}
                   </span>
-                  <h3 className="text-base font-bold text-white">{selectedProject.project}</h3>
+                  <h3 id="project-financial-title" className="text-base font-bold text-white">
+                    {selectedProject.project}
+                  </h3>
                 </div>
                 <p className="mt-1 text-xs text-gray-400">
                   Cliente:{' '}
@@ -530,6 +551,9 @@ export function ProjectsPage() {
                   </button>
                 )}
                 <button
+                  ref={projectCloseButton}
+                  type="button"
+                  aria-label="Cerrar control financiero"
                   onClick={() => setSelectedProject(null)}
                   className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
                 >
