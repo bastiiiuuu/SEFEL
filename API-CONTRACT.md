@@ -465,5 +465,5 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
   - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
-  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
+  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens). Excluye sesiones vencidas, revocadas por identidad, de cuentas inhabilitadas o bloqueadas y las que requieren un segundo factor ausente. El conteo de `system_metrics()` usa la misma selección.
   - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.

@@ -288,10 +288,13 @@ class Store(AcademicFeatures, Workers):
 
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
-        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(self.actor,)).fetchone()
-        if not user or self.worker_is_disabled(self.actor):raise PermissionError('La cuenta de la sesión no existe.')
+        return self._role_for_account(self.actor)
+
+    def _role_for_account(self, account):
+        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(account,)).fetchone()
+        if not user or self.worker_is_disabled(account):raise PermissionError('La cuenta de la sesión no existe.')
         if user['locked_until']>time.time():raise PermissionError('Esta cuenta está bloqueada. Vuelve a iniciar sesión cuando sea habilitada.')
-        return 'Administrador principal' if self.is_installation_owner(self.actor) else user['role']
+        return 'Administrador principal' if self.is_installation_owner(account) else user['role']
 
     def allowed(self,permission='business'):
         try:role=self.role()
