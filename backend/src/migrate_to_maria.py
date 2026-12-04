@@ -14,6 +14,22 @@ from core import Store
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 
 
+class RestoreInProgress(ValueError):
+    pass
+
+
+@contextmanager
+def locked_restore_destination(config):
+    database = config['database'].casefold()
+    lock_name = 'sefel:restore:' + hashlib.sha256(database.encode('utf-8')).hexdigest()[:48]
+    with closing(Connection({**config, 'database': None})) as target:
+        with closing(target.execute('SELECT GET_LOCK(?, 0) AS acquired', (lock_name,))) as cursor:
+            if cursor.fetchone()['acquired'] != 1:
+                raise RestoreInProgress('El destino ya tiene otra restauración o provisión en curso.')
+        # MariaDB conserva el bloqueo durante los commits de DDL y lo libera al cerrar esta conexión.
+        yield target
+
+
 def validate_source_schema(source):
     """Reject unexpected identifiers/types before constructing any target DDL."""
     with tempfile.TemporaryDirectory() as directory:
@@ -71,20 +87,22 @@ def migrate(source_path,config,report_path):
         return import_snapshot(source_path, config, report_file)
 
 
-def import_snapshot(source_path, config, report_file):
+def import_snapshot(source_path, config, report_file, *, target=None):
     if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
     source_path = Path(source_path)
     if not source_path.is_file():raise ValueError('No existe la base de origen.')
     with ExitStack() as resources:
         source = resources.enter_context(closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True)))
         source.row_factory = sqlite3.Row
-        target = resources.enter_context(closing(Connection(config)))
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         validate_source_schema(source)
         validate_issued_records(source)
+        if target is None:
+            target = resources.enter_context(locked_restore_destination(config))
+        target.raw.select_db(config['database'])
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
         backup_source(source, source_path)
         for statement in schema_from_sqlite(source):target.execute(statement)
@@ -126,6 +144,8 @@ def main():
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
+    except RestoreInProgress as error:
+        raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
 

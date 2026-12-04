@@ -4,10 +4,9 @@ import hashlib
 import json
 import re
 import secrets
-from contextlib import ExitStack, closing
+from contextlib import ExitStack
 from pathlib import Path
-import pymysql
-from migrate_to_maria import import_snapshot, reserve_output
+from migrate_to_maria import RestoreInProgress, import_snapshot, locked_restore_destination, reserve_output
 from maria_store import MariaStore
 
 
@@ -22,17 +21,16 @@ def provision(source,admin_config,database,runtime_path,report_path):
     with ExitStack() as resources:
         runtime_file = resources.enter_context(reserve_output(runtime_path))
         report_file = resources.enter_context(reserve_output(report_path))
-        connection = resources.enter_context(closing(pymysql.connect(
-            host=admin_config.get('host','127.0.0.1'), port=int(admin_config.get('port',3306)),
-            user=admin_config['user'], password=admin_config['password'], autocommit=True, charset='utf8mb4')))
-        with connection.cursor() as cursor:
+        config = {**admin_config, 'database': database}
+        connection = resources.enter_context(locked_restore_destination(config))
+        with connection.raw.cursor() as cursor:
             cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s',(database,))
             if cursor.fetchone():raise ValueError('La base ya existe. No se modificó.')
             cursor.execute('SELECT 1 FROM mysql.user WHERE User=%s',(user,))
             if cursor.fetchone():raise ValueError('La identidad ya existe. No se modificó.')
             cursor.execute('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
-        import_snapshot(source, {**admin_config, 'database':database}, report_file)
-        with connection.cursor() as cursor:
+        import_snapshot(source, config, report_file, target=connection)
+        with connection.raw.cursor() as cursor:
             for host in ('127.0.0.1','localhost'):
                 cursor.execute('CREATE USER %s@%s IDENTIFIED BY %s',(user,host,password))
                 cursor.execute('GRANT SELECT,INSERT,UPDATE,DELETE ON `'+database+'`.* TO %s@%s',(user,host))
@@ -50,6 +48,7 @@ def main():
     parser.add_argument('--runtime-config',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args()
     try:provision(args.source,json.loads(args.admin_config.read_text(encoding='utf-8-sig')),args.database,args.runtime_config,args.report)
+    except RestoreInProgress as error:raise SystemExit(str(error)) from None
     except Exception:raise SystemExit('Provisión no completada. Conserva el origen y revisa el destino aislado. No se modificó FiveM.') from None
     print('Base SEFEL importada y configuración privada creada. No se publicaron puertos ni se activó el servicio.')
 

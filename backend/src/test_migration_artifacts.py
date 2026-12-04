@@ -4,9 +4,11 @@ import secrets
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 import pymysql
@@ -19,6 +21,55 @@ from provision_maria import provision
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MigrationArtifactTests(unittest.TestCase):
+    def test_restore_rejects_a_second_import_to_the_same_destination_before_copying(self):
+        from migrate_to_maria import backup_source
+
+        for provisioning in (False, True):
+            with self.subTest(provisioning=provisioning), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                config = {**self.config, 'database': self.config['database'] + ('_new' if provisioning else '')}
+                if not provisioning:
+                    self.empty_database()
+                first, second = root / 'primero.sqlite3', root / 'segundo.sqlite3'
+                for source, name in ((first, 'Primera empresa'), (second, 'Segunda empresa')):
+                    with closing(Store(source)) as store, store.db:
+                        store.db.execute('INSERT INTO company(id,name) VALUES(1,?)', (name,))
+                waiting, resume = Event(), Event()
+
+                def hold_first(source, path):
+                    if path == first:
+                        waiting.set()
+                        if not resume.wait(30):
+                            raise RuntimeError('La prueba no reanudó la primera importación.')
+                    return backup_source(source, path)
+
+                report = root / 'primero.json'
+                with patch('migrate_to_maria.backup_source', side_effect=hold_first), ThreadPoolExecutor() as pool:
+                    if provisioning:
+                        winner = pool.submit(provision, first, config, config['database'], root / 'runtime.json', report)
+                    else:
+                        winner = pool.submit(migrate, first, config, report)
+                    try:
+                        self.assertTrue(waiting.wait(15), 'La primera importación no llegó a leer el destino.')
+                        with self.assertRaisesRegex(ValueError, 'otra restauración o provisión'):
+                            migrate(second, config, root / 'segundo.json')
+                        with self.assertRaisesRegex(ValueError, 'otra restauración o provisión'):
+                            provision(second, config, config['database'], root / 'otro-runtime.json',
+                                      root / 'otra-provision.json')
+                    finally:
+                        resume.set()
+                    winner.result(timeout=40)
+
+                self.assertFalse((root / 'segundo.json').exists())
+                self.assertFalse((root / 'otro-runtime.json').exists())
+                self.assertFalse((root / 'otra-provision.json').exists())
+                self.assertEqual(list(root.glob('segundo-antes-mariadb-*.sqlite3')), [])
+                self.assertEqual(json.loads(report.read_text(encoding='utf-8'))['tables']['company']['count'], 1)
+                with closing(Connection(config)) as db:
+                    self.assertEqual(db.execute('SELECT name FROM company').fetchone()['name'], 'Primera empresa')
+                with self.assertRaisesRegex(ValueError, 'destino debe estar vacía'):
+                    migrate(second, config, root / 'reintento.json')
+
     def setUp(self):
         self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(self.config['host'], '127.0.0.1')
