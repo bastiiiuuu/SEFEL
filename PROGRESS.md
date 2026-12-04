@@ -30,6 +30,10 @@ B revisó la rama `develop/backend-session-inventory`. La API rechazaba correcta
 
 ---
 
+## B-047 · Una restauración por destino MariaDB · 2026-12-04
+
+En `2bf07c2`, dos conexiones podían superar la comprobación de destino vacío y la segunda terminar la importación mientras la primera esperaba antes de crear tablas. El ensayo aislado lo reprodujo con una restauración y con una provisión como primera operación. `5e9570c`, rama `develop/backend-restore-destination-lock`, mantiene un bloqueo nombrado de MariaDB por destino. La otra operación se rechaza antes de copiar el SQLite o crear estructuras. La primera conserva su informe y datos. Una vez liberado el bloqueo, un reintento sobre el destino importado vuelve a recibir el rechazo habitual por esquema ocupado. Queda pendiente la revisión del PR y la homologación de A.
+
 ## B-022 · Comprobación del volcado nativo MariaDB · 2026-12-04
 
 B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramienta de solo lectura `backend/tools/check_native_restore.py` verificó un volcado sintético de MariaDB 11.4.13 restaurado en una instancia nueva. Se cotejaron las huellas de 25 tablas y se observaron 10 disparadores. La herramienta devolvió 1 con el definidor ausente y 0 al restaurar la cuenta bloqueada con los permisos directos previstos. El rechazo del cambio al presupuesto emitido se comprobó por separado. Se conservaron el total de 49,00 de ensayo y los bytes del PDF. Cambio `3997dd3`. Queda pendiente la homologación del candidato integrado por A.
