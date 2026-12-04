@@ -872,8 +872,11 @@ class Store(AcademicFeatures, Workers):
             line = self.db.execute('SELECT id FROM budget_lines WHERE id=? AND budget_id=?', (line_id, bid)).fetchone()
             if line is None:
                 raise ValueError('La línea no pertenece a esta revisión.')
-            self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
-            self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
+            self._set_revision_line_quantity(bid, line_id, quantity)
+
+    def _set_revision_line_quantity(self, bid, line_id, quantity):
+        self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
+        self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
 
     def duplicate_budget(self, source_bid, date):
         self.guard_commercial()
@@ -901,6 +904,13 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
+            revision_line = self.db.execute(
+                'SELECT l.id FROM budget_lines l JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? AND l.item_id=?', (bid, iid),
+            ).fetchone()
+            if revision_line is not None:
+                self._set_revision_line_quantity(bid, revision_line['id'], quantity)
+                return
             self._write_budget_line(bid, iid, quantity)
             self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
