@@ -1,4 +1,4 @@
-"""Read a resource template and validate its rows without changing the catalog."""
+"""Read catalogue templates and validate resource rows without writing records."""
 
 import csv
 import io
@@ -9,7 +9,9 @@ from zipfile import BadZipFile, ZipFile
 from defusedxml.ElementTree import fromstring
 from defusedxml.common import DefusedXmlException
 from openpyxl import Workbook, load_workbook
-from openpyxl.utils.exceptions import InvalidFileException
+from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
+from openpyxl.utils.exceptions import CellCoordinatesException, InvalidFileException
+from openpyxl.xml.constants import SHEET_MAIN_NS
 
 from business_rules import decimal_text
 from core import CATEGORIES, amount, required
@@ -21,15 +23,19 @@ MAX_ROWS = 500
 
 
 def resource_template(file_format):
+    return import_template(file_format, HEADERS, 'Recursos')
+
+
+def import_template(file_format, headers, sheet_title):
     if file_format == 'csv':
         buffer = io.StringIO(newline='')
-        csv.writer(buffer, delimiter=';').writerow(HEADERS)
+        csv.writer(buffer, delimiter=';').writerow(headers)
         return buffer.getvalue().encode('utf-8-sig')
     if file_format == 'xlsx':
         buffer = io.BytesIO()
         workbook = Workbook()
-        workbook.active.title = 'Recursos'
-        workbook.active.append(HEADERS)
+        workbook.active.title = sheet_title
+        workbook.active.append(headers)
         workbook.save(buffer)
         return buffer.getvalue()
     raise ValueError('Usa una plantilla CSV o Excel XLSX.')
@@ -39,14 +45,14 @@ def resource_identity(name, category, unit, price):
     return name.strip().casefold(), category.strip().casefold(), unit.strip().casefold(), Decimal(price)
 
 
-def _headers_match(values):
-    return len(values) == len(HEADERS) and all(
+def _headers_match(values, headers):
+    return len(values) == len(headers) and all(
         isinstance(value, str) and value.strip().casefold() == header
-        for value, header in zip(values, HEADERS)
+        for value, header in zip(values, headers)
     )
 
 
-def _csv_rows(content):
+def _csv_rows(content, headers):
     try:
         source = content.decode('utf-8-sig')
         for delimiter in (';', ','):
@@ -55,7 +61,7 @@ def _csv_rows(content):
                 header = next(reader, [])
             except csv.Error:
                 continue
-            if not _headers_match(header):
+            if not _headers_match(header, headers):
                 continue
             while True:
                 row_number = reader.line_num + 1
@@ -63,14 +69,35 @@ def _csv_rows(content):
                 if row is None:
                     return
                 yield row_number, row, None
-        raise ValueError('Los encabezados CSV no corresponden a la plantilla de recursos.')
+        raise ValueError('Los encabezados CSV no corresponden a la plantilla seleccionada.')
     except UnicodeError as error:
         raise ValueError('El CSV debe usar codificación UTF-8.') from error
     except csv.Error as error:
         raise ValueError('El CSV tiene una estructura inválida.') from error
 
 
-def _excel_rows(content):
+def _check_sheet_bounds(root, width):
+    namespace = {'sheet': SHEET_MAIN_NS}
+    row_number = 0
+    for row in root.findall('sheet:sheetData/sheet:row', namespace):
+        next_row = int(row.get('r', row_number + 1))
+        if not row_number < next_row <= MAX_ROWS + 1:
+            raise ValueError('El Excel supera las filas de la plantilla.')
+        row_number = next_row
+        column = 0
+        for cell in row.findall('sheet:c', namespace):
+            next_column = column + 1
+            if coordinate := cell.get('r'):
+                name, cell_row = coordinate_from_string(coordinate)
+                next_column = column_index_from_string(name)
+                if cell_row != row_number:
+                    raise ValueError('El Excel contiene una referencia de celda inválida.')
+            if not column < next_column <= width:
+                raise ValueError('El Excel supera las columnas de la plantilla.')
+            column = next_column
+
+
+def _excel_rows(content, headers):
     try:
         with ZipFile(io.BytesIO(content)) as archive:
             members = archive.infolist()
@@ -80,18 +107,19 @@ def _excel_rows(content):
                 raise ValueError('El Excel supera los límites de la plantilla.')
             for name in names:
                 if name.lower().endswith(('.xml', '.rels')):
-                    fromstring(archive.read(name), forbid_dtd=True)
+                    root = fromstring(archive.read(name), forbid_dtd=True)
+                    if root.tag == f'{{{SHEET_MAIN_NS}}}worksheet':
+                        _check_sheet_bounds(root, len(headers))
 
-        workbook = load_workbook(io.BytesIO(content), data_only=False, keep_links=False)
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=False, keep_links=False)
         try:
             if len(workbook.worksheets) != 1 or len(workbook.sheetnames) != 1:
-                raise ValueError('El Excel debe contener una sola hoja de recursos.')
+                raise ValueError('El Excel debe contener una sola hoja de datos.')
             sheet = workbook.worksheets[0]
-            if sheet.max_row > MAX_ROWS + 1 or sheet.max_column != len(HEADERS):
-                raise ValueError('El Excel supera las filas o columnas de la plantilla.')
-            rows = sheet.iter_rows()
-            if not _headers_match([cell.value for cell in next(rows)]):
-                raise ValueError('Los encabezados Excel no corresponden a la plantilla de recursos.')
+            sheet.reset_dimensions()
+            rows = sheet.iter_rows(max_col=len(headers))
+            if not _headers_match([cell.value for cell in next(rows, ())], headers):
+                raise ValueError('Los encabezados Excel no corresponden a la plantilla seleccionada.')
             for row_number, row in enumerate(rows, start=2):
                 error = None
                 if any(cell.data_type in ('f', 'e') for cell in row):
@@ -99,30 +127,36 @@ def _excel_rows(content):
                 yield row_number, [cell.value for cell in row], error
         finally:
             workbook.close()
-    except (BadZipFile, DefusedXmlException, InvalidFileException, KeyError, ParseError, RuntimeError) as error:
+    except (BadZipFile, CellCoordinatesException, DefusedXmlException, InvalidFileException,
+            KeyError, ParseError, RuntimeError) as error:
         raise ValueError('El archivo Excel no tiene una estructura XLSX válida.') from error
 
 
-def read_resource_rows(content, file_format):
-    if not content or len(content) > MAX_BYTES:
+def read_template_rows(content, file_format, headers):
+    if not isinstance(content, bytes) or not 1 <= len(content) <= MAX_BYTES:
         raise ValueError('El archivo debe tener contenido y pesar como máximo 1 MiB.')
     readers = {'csv': _csv_rows, 'xlsx': _excel_rows}
-    if file_format not in readers:
+    if not isinstance(file_format, str) or file_format not in readers:
         raise ValueError('Usa una plantilla CSV o Excel XLSX.')
-    rows = []
-    errors = []
-    first_rows = {}
-    categories = {category.casefold(): category for category in CATEGORIES}
-    for index, (row_number, values, error) in enumerate(readers[file_format](content), start=1):
+    for index, (row_number, values, error) in enumerate(readers[file_format](content, headers), start=1):
         if index > MAX_ROWS:
             raise ValueError(f'La plantilla admite hasta {MAX_ROWS} filas de datos.')
         if all(value is None or value == '' for value in values):
             continue
+        if error is None and len(values) != len(headers):
+            error = f'La fila debe tener las {len(headers)} columnas de la plantilla.'
+        yield row_number, values, error
+
+
+def read_resource_rows(content, file_format):
+    rows = []
+    errors = []
+    first_rows = {}
+    categories = {category.casefold(): category for category in CATEGORIES}
+    for row_number, values, error in read_template_rows(content, file_format, HEADERS):
         try:
             if error:
                 raise ValueError(error)
-            if len(values) != len(HEADERS):
-                raise ValueError('La fila debe tener cuatro columnas.')
             name, category, unit, price = values
             category = categories.get(required(category, 'Categoría').casefold())
             if category is None:

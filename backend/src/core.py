@@ -517,6 +517,42 @@ class Store(AcademicFeatures, Workers):
         return self.rows("""SELECT i.*,(SELECT MIN(apu_id) FROM item_apus WHERE item_id=i.id) AS apu_id,
           (SELECT COUNT(*) FROM item_apus WHERE item_id=i.id) AS apu_count FROM items i ORDER BY code""")
 
+    def preview_catalog_import(self, catalog, content, file_format):
+        from catalog_import import import_plan
+
+        self.guard('catalog')
+        return import_plan(self, catalog, content, file_format)
+
+    def confirm_catalog_import(self, catalog, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            plan = self.preview_catalog_import(catalog, content, file_format)
+            if plan['errors']:
+                return {'created': [], 'errors': plan['errors']}
+            if plan['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo y los registros relacionados de la vista previa.')
+            created = []
+            for group in plan['groups']:
+                if catalog == 'apu':
+                    code = self.generated_code('apu_catalog', 'APU')
+                    identifier = self._insert_apu(code, group['name'], group['unit'])
+                    for link in group['links']:
+                        self._write_apu_component(identifier, link['target_id'], link['quantity'])
+                else:
+                    code = self.generated_code('items', 'PAR')
+                    identifier = self._insert_item(code, group['name'], group['description'], group['unit'])
+                    for link in group['links']:
+                        self._write_item_apu(identifier, link['target_id'], link['quantity'])
+                created.append({'row': group['row'], 'reference': group['reference'], 'id': identifier,
+                                'code': code, 'linked_rows': [link['row'] for link in group['links']]})
+            self.event('importar catálogo', detail=f'{catalog}: {len(created)} registros')
+        return {'created': created, 'errors': []}
+
+    def _insert_item(self, code, name, description, unit, active=True):
+        return self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
+                               (code, name, description, unit, int(active))).lastrowid
+
     def save_item(self, code, name, description, unit, active=True, iid=None, create_apu=True):
         self.guard('catalog')
         name,description,unit=required(name,'Nombre'),required(description,'Descripción',500),required(unit,'Unidad',20)
@@ -524,13 +560,11 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'items','PAR',iid)
             if iid is None:
-                iid=self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
-                                    (code,name,description,unit,int(active))).lastrowid
+                iid = self._insert_item(code, name, description, unit, active)
                 if create_apu:
                     acode=self.generated_code('apu_catalog','APU')
-                    aid=self.db.execute('INSERT INTO apu_catalog(code,name,unit,active) VALUES(?,?,?,?)',
-                                        (acode,name,unit,int(active))).lastrowid
-                    self.db.execute('INSERT INTO item_apus VALUES(?,?,?)',(iid,aid,'1'))
+                    aid = self._insert_apu(acode, name, unit, active)
+                    self._write_item_apu(iid, aid, '1')
             else:
                 old=self.db.execute('SELECT unit FROM items WHERE id=?',(iid,)).fetchone()
                 if old['unit']!=unit and self.db.execute('SELECT 1 FROM item_apus WHERE item_id=?',(iid,)).fetchone():

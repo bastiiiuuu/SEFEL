@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import secrets
 import sqlite3
 import tempfile
@@ -51,6 +52,22 @@ class ResourceImportTests(unittest.TestCase):
         self.assertEqual(report['rows'][0]['price'], '12.5')
         self.assertEqual(report['errors'][0]['row'], 4)
         self.assertIn('fórmulas', report['errors'][0]['message'])
+
+    def test_excel_reads_actual_cells_when_dimension_metadata_is_stale(self):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(HEADERS)
+        sheet.append(('Arena', 'Material', 'm3', 12.5))
+        source = io.BytesIO()
+        workbook.save(source)
+        rewritten = io.BytesIO()
+        with ZipFile(source) as original, ZipFile(rewritten, 'w') as updated:
+            for name in original.namelist():
+                payload = original.read(name)
+                if name == 'xl/worksheets/sheet1.xml':
+                    payload = re.sub(rb'<dimension ref="[^"]+"', b'<dimension ref="A1"', payload)
+                updated.writestr(name, payload)
+        self.assertEqual(read_resource_rows(rewritten.getvalue(), 'xlsx')['rows'][0]['name'], 'Arena')
 
     def test_bad_encoding_shape_and_file_limits(self):
         header = (';'.join(HEADERS) + '\n').encode()
