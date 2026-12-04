@@ -63,6 +63,10 @@ Una versión del backend podía generar una copia lógica verificable que omití
 
 ---
 
+## B-040 · Restricciones locales importadas al destino
+
+Una copia SQLite con un índice único añadido localmente podía trasladar esa regla a MariaDB. La corrección obtiene las definiciones del esquema vigente y conserva la validación y el cotejo de filas del origen. Pendiente de integración.
+
 ## 5. Diálogos de Interfaz, Gráficas y Delimitación Académica
 
 ### 5.1 Eliminación de Diálogos de Navegador (`tauri.localhost dice`)

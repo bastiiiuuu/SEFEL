@@ -32,7 +32,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath runtime/backups/RESPALDO.sqlite3
 python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqlite3 --config runtime/destino-privado.json --report runtime/restauracion.json
 ```
 
-Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
+Comparar el hash con el `.sha256` antes de importar. La restauración lógica crea tablas e índices según el esquema vigente de SEFEL y coteja los datos con el SQLite de origen. Conservar la copia original para revisar cualquier índice o ajuste local. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
 
 ## Homologación comercial del árbol integrado
 

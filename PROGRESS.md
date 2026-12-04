@@ -197,6 +197,10 @@ cd SEFEL-Redisenado-RC5/Codigo; python -m unittest discover -s . -v
 
 ---
 
+## B-040 · Restricciones vigentes en la restauración lógica · 2026-12-04
+
+En `2bf07c2`, una copia SQLite con un índice local de correo único trasladó esa restricción a MariaDB y rechazó el alta de un segundo contacto con el mismo correo. El commit `f677499` genera las tablas e índices desde el esquema vigente, valida las tablas y las referencias del origen y comprueba el orden de importación antes del DDL. El ensayo preservó las filas y bytes del origen y permitió la segunda alta después de restaurar. Pendiente de controles de GitHub e integración.
+
 ## Errores encontrados (esta sesión)
 - Ninguno en tests de regresión (124/124 OK)
 - Encoding issue en REQUIREMENTS-MATRIX.md (caracteres acentuados) — menor, no afecta funcionalidad
