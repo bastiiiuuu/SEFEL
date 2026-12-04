@@ -88,6 +88,30 @@ class CatalogImportCases:
                              {apu['id']: Decimal('1.25'), self.apu: Decimal('0.5')})
             self.assertEqual(store.apu_cost(item['id']), Decimal('17.637514'))
 
+    def test_excel_numeric_cells_accept_six_decimal_places_without_rounding(self):
+        with self.connect() as store:
+            preview, result = self.import_bundle(store, 'apu', 'xlsx', [
+                ('num', 'APU de precisión', 'm2', 'REC-ACERO', 0.000001),
+            ])
+            apu, = result['created']
+            self.assertEqual(preview['groups'][0]['links'][0]['quantity'], '0.000001')
+            self.assertEqual(store.apu_template_cost(apu['id']), Decimal('0.0000112'))
+
+            preview, result = self.import_bundle(store, 'partidas', 'xlsx', [
+                ('num', 'Partida de precisión', 'Descripción', 'm2', 'APU-BASE', 0.000001),
+            ])
+            item, = result['created']
+            self.assertEqual(preview['groups'][0]['links'][0]['quantity'], '0.000001')
+            self.assertEqual(store.apu_cost(item['id']), Decimal('0.0000224'))
+
+            invalid = template_with_data('apu', 'xlsx', [
+                ('escala', 'Consumo fuera de escala', 'm2', 'REC-ACERO', 0.0000001),
+                ('texto', 'Consumo en texto exponencial', 'm2', 'REC-ACERO', '1e-6'),
+            ])
+            rejected = store.preview_catalog_import('apu', invalid, 'xlsx')
+            self.assertEqual([error['row'] for error in rejected['errors']], [2, 3])
+            self.assertEqual(store.confirm_catalog_import('apu', invalid, 'xlsx', rejected['sha256'])['created'], [])
+
     def test_csv_and_xlsx_import_alternate_formats_and_report_replayed_group(self):
         with self.connect() as store:
             apus = [('tarea', 'Mezcla', 'm2', 'REC-AGUA', '1')]

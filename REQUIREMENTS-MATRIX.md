@@ -290,7 +290,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 06 | Catálogo inicial | Implementado parcialmente | 595 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 07 | Historial de precios | Implementado parcialmente | 601 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 08 | Eliminación | Implementado parcialmente | 621 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
-| 09 | Importación masiva | No implementado | 629 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 09 | Importación masiva | Implementado parcialmente | 629 | Plantillas, validación y confirmación de Recursos, APU y Partidas en `backend/src/test_resource_import.py` y `backend/src/test_catalog_import.py`. Pendiente el flujo integrado por HTTP y cliente. |
 | 10 | Comparación de proveedores | Implementado parcialmente | 655 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
 | 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |

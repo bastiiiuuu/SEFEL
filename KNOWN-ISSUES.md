@@ -131,6 +131,10 @@ Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administ
 
 El esquema 6 previo convertía el costo de partida a `DECIMAL(30,8)` para validar su signo. El ensayo produjo un costo de 27 órdenes de magnitud con entradas admitidas y MariaDB devolvió 1264. La migración 012 restaura la paridad con el cálculo `Decimal` y conserva las protecciones de los emitidos. Validado en ensayo aislado. Pendiente de homologar con el candidato integrado.
 
+## B-031 · Celdas numéricas pequeñas en plantillas Excel
+
+En `2bf07c2` la vista previa rechazaba consumos y factores válidos cuando la lectura de una celda numérica representaba su valor en notación exponencial. La corrección normaliza la representación antes de validar los decimales permitidos. Pendiente de integración.
+
 ## Diferencias de la cotización con la planilla
 
 Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
