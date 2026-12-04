@@ -454,12 +454,15 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
   - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
   - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
+  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión no cabe en la precisión de cálculo del comparador, se devuelve `422` sin crear historial.
   - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
   - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
 - **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
   - **Permiso:** `business`.
   - **Argumentos:** `args: [resource_id, candidate_unit_price]`.
+  - **Validación:** El precio candidato debe ser un decimal finito y positivo. Entradas inválidas o fuera del rango calculable reciben `422`.
   - **Respuesta (200):** `{ resource_id, resource_code, current_master_price, candidate_unit_price, delta, affected_apus, affected_draft_budgets, issued_budgets_modified: 0 }`.
+  - **Alcance:** Jefe de Terreno recibe los datos de catálogo y APU. Su campo `affected_draft_budgets` es una lista vacía. Los perfiles con alcance comercial pueden consultar los borradores afectados.
 - **Errores:** `401`, `403` sin permiso, `409` revisión obsoleta, `422` URL/unidad/precio/recurso inválido.
 
 ### Contrato confirmado A / B-001 (Inactividad y administración de sesiones)
@@ -470,5 +473,5 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
   - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
-  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
+  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens). Excluye sesiones vencidas, revocadas por identidad, de cuentas inhabilitadas o bloqueadas y las que requieren un segundo factor ausente. El conteo de `system_metrics()` usa la misma selección.
   - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.

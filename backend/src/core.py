@@ -288,10 +288,13 @@ class Store(AcademicFeatures, Workers):
 
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
-        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(self.actor,)).fetchone()
-        if not user or self.worker_is_disabled(self.actor):raise PermissionError('La cuenta de la sesión no existe.')
+        return self._role_for_account(self.actor)
+
+    def _role_for_account(self, account):
+        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(account,)).fetchone()
+        if not user or self.worker_is_disabled(account):raise PermissionError('La cuenta de la sesión no existe.')
         if user['locked_until']>time.time():raise PermissionError('Esta cuenta está bloqueada. Vuelve a iniciar sesión cuando sea habilitada.')
-        return 'Administrador principal' if self.is_installation_owner(self.actor) else user['role']
+        return 'Administrador principal' if self.is_installation_owner(account) else user['role']
 
     def allowed(self,permission='business'):
         try:role=self.role()
@@ -426,6 +429,7 @@ class Store(AcademicFeatures, Workers):
         source = required(source, 'Fuente', 60)
         product_id = required(product_id, 'Producto', 60)
         sku_id = required(sku_id, 'SKU', 60)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
         validate_url(url)
         if type(price_clp) is not int or not (0 < price_clp <= 1_000_000_000):
             raise ValueError('Precio referencial inválido.')

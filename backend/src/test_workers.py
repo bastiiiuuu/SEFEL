@@ -4,6 +4,7 @@ import secrets
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -351,6 +352,37 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(len(target['session_id']), 12)
         self.assertEqual(self.rpc(self.owner, 'revoke_session', target['session_id'], write=True).status_code, 200)
         self.assertEqual(self.rpc(worker_token, 'role').status_code, 401)
+
+    def test_session_inventory_excludes_logically_revoked_sessions(self):
+        invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
+        self.submit(invitation)
+        worker_id = self.rpc(self.owner, 'worker_records').json()[0]['id']
+        accepted = self.rpc(self.owner, 'review_worker', worker_id, 'approve', 'Cargo Mayor', write=True)
+        self.assertEqual(accepted.status_code, 200)
+        account = accepted.json()['account']
+
+        def check_inventory(expected):
+            sessions = self.rpc(self.owner, 'active_sessions')
+            metrics = self.rpc(self.owner, 'system_metrics')
+            self.assertEqual(sessions.status_code, 200)
+            self.assertEqual(metrics.status_code, 200)
+            self.assertEqual({row['account'] for row in sessions.json()}, expected)
+            self.assertEqual(metrics.json()['sessions']['active_sessions'], len(expected))
+
+        token = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        check_inventory({'propietario', account})
+        # A durable identity change can occur in another service or console.
+        with closing(self.factory()) as store:
+            store.actor = 'propietario'
+            store.review_worker(worker_id, 'revoke_sessions')
+        self.assertEqual(self.rpc(token, 'role').status_code, 401)
+        check_inventory({'propietario'})
+
+        fresh = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        check_inventory({'propietario', account})
+        self.assertEqual(self.rpc(self.owner, 'review_worker', worker_id, 'disable', write=True).status_code, 200)
+        self.assertEqual(self.rpc(fresh, 'role').status_code, 401)
+        check_inventory({'propietario'})
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
