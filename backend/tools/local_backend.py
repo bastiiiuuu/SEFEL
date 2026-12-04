@@ -39,7 +39,7 @@ def main():
                     store.db.execute("UPDATE users SET role='Administrador'")
             finally:
                 store.close()
-            migrate(source, cfg, runtime/'migration-report.json')
+            migrate(source, cfg, runtime/f"migration-report-{cfg['database']}.json")
         print('Esquema local y cuenta creados; no se cargaron datos DEMO.')
     else:
         checked = MariaStore(cfg, runtime/'cache')

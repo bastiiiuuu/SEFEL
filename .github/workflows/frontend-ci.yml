@@ -81,10 +81,7 @@ jobs:
         working-directory: desktop
         run: npm ci --prefer-offline
 
-      - name: Install Playwright Browsers
-        working-directory: desktop
-        run: npx playwright install --with-deps chromium
-
+      # The audit launches the Chrome channel provided by the Windows runner.
       - name: Run Regression Scenarios
         working-directory: desktop
         run: npm run test:regression

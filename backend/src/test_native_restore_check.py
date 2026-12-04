@@ -1,0 +1,71 @@
+import json
+import os
+import secrets
+import sys
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+import pymysql
+
+from core import Store
+from maria_store import Connection, protection_triggers
+from migrate_to_maria import migrate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from check_native_restore import check_restore
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
+class NativeRestoreCheckTests(unittest.TestCase):
+    def test_requires_complete_triggers_and_locked_definer_with_direct_grants(self):
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_definer_' + secrets.token_hex(8)
+        user = 'sefel_fixture_' + secrets.token_hex(8)
+        host = 'localhost'
+        account = f"'{user}'@'{host}'"
+        with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE `{config['database']}`")
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, Path(directory) / 'import.json')
+
+        with closing(Connection(config)) as db:
+            db.execute(f'CREATE USER {account}')
+            try:
+                definitions = protection_triggers()
+                before = check_restore(config, user, host)
+                self.assertEqual(len(before['unexpected_definer_triggers']), 10)
+                self.assertFalse(before['definer_locked'])
+                db.execute(f'ALTER USER {account} ACCOUNT LOCK')
+                for definition in definitions:
+                    name = definition.split()[2]
+                    db.execute(f'DROP TRIGGER `{name}`')
+                    db.execute(definition.replace('CREATE TRIGGER', f'CREATE DEFINER={account} TRIGGER', 1))
+
+                denied = check_restore(config, user, host)
+                self.assertEqual(denied['observed_expected_triggers'], 10)
+                self.assertTrue(denied['definer_locked'])
+                self.assertFalse(denied['passed'])
+                self.assertEqual(len(denied['missing_direct_grants']), 8)
+                for table in ('budgets', 'budget_lines', 'customer_documents', 'issued_totals'):
+                    db.execute(f"GRANT SELECT, TRIGGER ON `{config['database']}`.`{table}` TO {account}")
+                self.assertTrue(check_restore(config, user, host)['passed'])
+
+                db.execute('DROP TRIGGER protect_budgets_update')
+                altered = definitions[0].replace('Documento emitido protegido', 'Protección activa')
+                db.execute(altered.replace('CREATE TRIGGER', f'CREATE DEFINER={account} TRIGGER', 1))
+                db.execute('DROP TRIGGER protect_pdf_delete')
+                result = check_restore(config, user, host)
+                self.assertEqual(result['altered_triggers'], ['protect_budgets_update'])
+                self.assertEqual(result['missing_triggers'], ['protect_pdf_delete'])
+                self.assertFalse(result['passed'])
+            finally:
+                db.execute(f'DROP USER {account}')

@@ -411,24 +411,28 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',(name,salt,digest,ITERATIONS,role))
             self.event('crear cuenta',detail=name+' / '+role)
 
+    def _guard_account_lock_target(self, name):
+        target = self.db.execute('''SELECT u.role, o.id AS owner_id FROM users u
+            LEFT JOIN installation_owner o ON o.account=u.name WHERE u.name=?''', (name,)).fetchone()
+        if not target:
+            raise ValueError('Cuenta no encontrada.')
+        if ((target['role'] == 'Administrador' or target['owner_id'] is not None)
+                and self.has_installation_owner() and not self.is_installation_owner(self.actor)):
+            raise PermissionError('Solo el propietario puede gestionar el bloqueo de una cuenta administrativa.')
+
     def block_account(self,name):
-        self.guard('security')
-        if name==self.actor or self.is_installation_owner(name):raise ValueError('La cuenta propia o propietaria está protegida.')
-        if self.has_installation_owner() and not self.is_installation_owner(self.actor):
-            target = self.db.execute('SELECT role FROM users WHERE name=?', (name,)).fetchone()
-            if target and target['role']=='Administrador':
-                raise PermissionError('Solo el propietario puede bloquear un perfil técnico.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.guard('security')
-            if not self.db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():raise ValueError('Cuenta no encontrada.')
+            if name == self.actor or self.is_installation_owner(name):
+                raise ValueError('La cuenta propia o propietaria está protegida.')
+            self._guard_account_lock_target(name)
             self.db.execute('UPDATE users SET locked_until=? WHERE name=?',(time.time()+LOCKOUT_SECONDS,name))
             self.event('bloquear cuenta 8 horas',detail=name)
 
     def unblock_account(self,name):
-        self.guard('security')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.guard('security')
-            if not self.db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():raise ValueError('Cuenta no encontrada.')
+            self._guard_account_lock_target(name)
             self.db.execute('UPDATE users SET failures=0,locked_until=0 WHERE name=?',(name,))
             self.event('desbloquear cuenta',detail=name)
 
