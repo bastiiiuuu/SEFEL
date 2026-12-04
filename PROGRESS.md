@@ -411,3 +411,11 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## A-005 y A-008 · Monitoreo y revocación en Windows · 2026-12-03
+
+En Windows, el cliente de staging compilado desde `82056dc` abrió en WebView2 y autenticó a un Administrador técnico contra FastAPI en loopback con SQLite sintética. El cliente mostró Monitoreo y Sesiones, y el menú omitió Presupuestos. Una segunda instancia nativa con un perfil WebView2 independiente inició como Cargo Mayor. El Administrador técnico revocó esa sesión desde la interfaz y el segundo cliente volvió al inicio de sesión al realizar una consulta.
+
+Pasaron 50 pruebas de frontend, incluida H09. Para el ensayo se utilizó un puerto local alternativo y se ajustaron únicamente la URL, la CSP y las capacidades de staging en la copia de compilación. La evidencia privada, los SHA-256 y el guion se conservaron fuera de Git. Quedan pendientes la validación con MariaDB y dos computadores, las métricas de la VPS y la instalación y reversión del cliente.
+
+La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 tablas sintéticas y FastAPI usó una cuenta limitada al esquema de ensayo. En dos instancias WebView2 del mismo Windows, el Administrador técnico consultó Monitoreo y revocó la sesión de Cargo Mayor. El segundo cliente volvió al inicio de sesión al consultar datos. Sigue pendiente la prueba en dos computadores.
