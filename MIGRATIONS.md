@@ -1,5 +1,16 @@
 # Esquema e instalación de RC5
 
+## Historial referencial en una instalación existente de esquema 6
+
+El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vacío. Para una instalación anterior, aplicar `database/003_price_reference_history.sql` con la cuenta de mantenimiento sobre un clon aislado antes de habilitar el nuevo backend. En caso de éxito, A define y aprueba por separado la ventana y el procedimiento comercial. La operación es aditiva, no cambia el marcador de esquema y no recalcula recursos, APU ni emitidos.
+
+1. Confirmar esquema 6 y verificar el respaldo de origen. Seleccionar explícitamente un esquema aislado con `resources` y las migraciones anteriores.
+2. Aplicar el SQL y comprobar en `information_schema` que existe la tabla y que `resource_id` referencia `resources(id)`. Si la tabla ya existía, verificar la forma antes de aceptar el resultado de `IF NOT EXISTS`.
+3. Comprobar altas y lecturas locales con muestras controladas, verificar catálogo y presupuestos históricos, y ensayar respaldo y restauración que incluyan el historial.
+4. Si se revierte la aplicación, conservar la tabla y su contenido. Mientras opere una versión anterior, respaldar también de forma nativa para conservar el historial, ya que el exportador anterior puede omitir una tabla que no conoce.
+
+En MariaDB 11.4.13 aislada se ensayó una estructura de esquema 6 sin la tabla del comparador. Se aplicó la migración dos veces, se auditó el catálogo y el emitido, y se recuperó la referencia registrada al restaurar una copia lógica en otro esquema.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
