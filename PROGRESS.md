@@ -476,3 +476,9 @@ B amplió la misma rama y el PR #52 sobre `820a365`. Las plantillas de APU y Par
 ## B-013 · Bitácora de proyectos · 2026-12-03
 
 B desarrolla el servicio en `develop/backend-project-log` desde `1984b24`. El backend registra observaciones con autor y fecha de servidor, aplica el alcance de proyectos vigente y preserva las entradas mediante disparadores. Las operaciones se documentan para su revisión en el issue #53. La habilitación en la API y el cliente se coordina con A. El issue #55 registra los límites de fechas y transiciones que faltan acordar para cotizaciones vencidas.
+
+## B-014 · Comprobantes privados · 2026-12-03
+
+B desarrolla en `develop/backend-private-receipts` desde `1984b24`. El servicio valida JPEG, PNG y PDF antes de almacenarlos con el gasto y registra autor, tamaño y SHA-256. Revalida la pertenencia a la obra al consultar o descargar y mantiene costos y estados financieros. El issue #57 recoge la integración pendiente de carga y descarga, así como el vínculo de los documentos que correspondan a la obra completa. El requisito 28 de aprobación de gastos tiene su propio flujo.
+
+B amplió el PR #58 desde `820a365`. Los documentos de obra usan el mismo flujo de validación, comprobación de integridad y almacenamiento segmentado que los comprobantes. Conservan su ámbito de proyecto y se consultan con la asignación actual. El ensayo de restauración verifica ambos tipos de archivo y conserva el PDF anterior. Queda pendiente el contrato HTTP del issue #57.

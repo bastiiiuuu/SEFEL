@@ -8,6 +8,7 @@ import secrets
 import socket
 import sqlite3
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -18,6 +19,18 @@ ITERATIONS = 600_000
 LOCKOUT_SECONDS = 8 * 60 * 60
 ROLES = ('Administrador','Cargo Mayor','Jefe de Terreno')
 PROJECT_STATES=('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado')
+
+
+@dataclass(frozen=True)
+class AttachmentScope:
+    table: str
+    scope_key: str
+    chunks_table: str
+    chunk_key: str
+
+
+EXPENSE_RECEIPTS = AttachmentScope('expense_receipts', 'expense_id', 'expense_receipt_chunks', 'receipt_id')
+PROJECT_DOCUMENTS = AttachmentScope('project_documents', 'project_id', 'project_document_chunks', 'document_id')
 
 
 def now():
@@ -154,6 +167,40 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_project_log_delete BEFORE DELETE ON project_log_entries
                     BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
             """)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipts (
+                id INTEGER PRIMARY KEY,
+                expense_id INTEGER NOT NULL REFERENCES project_expenses(id),
+                file_name TEXT NOT NULL,
+                media_type TEXT NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
+                size_bytes INTEGER NOT NULL CHECK(size_bytes BETWEEN 1 AND 10000000),
+                sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+                uploader TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(expense_id, sha256)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipt_chunks (
+                receipt_id INTEGER NOT NULL REFERENCES expense_receipts(id),
+                part_number INTEGER NOT NULL CHECK(part_number BETWEEN 0 AND 38),
+                content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
+                PRIMARY KEY (receipt_id, part_number)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS project_documents (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL REFERENCES projects(id),
+                file_name TEXT NOT NULL,
+                media_type TEXT NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
+                size_bytes INTEGER NOT NULL CHECK(size_bytes BETWEEN 1 AND 10000000),
+                sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+                uploader TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(project_id, sha256)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS project_document_chunks (
+                document_id INTEGER NOT NULL REFERENCES project_documents(id),
+                part_number INTEGER NOT NULL CHECK(part_number BETWEEN 0 AND 38),
+                content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
+                PRIMARY KEY (document_id, part_number)
+            )""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -1017,6 +1064,85 @@ class Store(AcademicFeatures, Workers):
                                     (reason,now(),eid,pid)).rowcount
             if not changed:raise ValueError('El gasto no existe en este proyecto o ya fue anulado.')
             self.event('anular costo real',detail=f'{pid}: {eid}: {reason}')
+
+    def _attachment_scope(self, pid, scope, owner_id, *, write=False):
+        if type(pid) is not int or not 1 <= pid < 2**63 or type(owner_id) is not int or not 1 <= owner_id < 2**63:
+            raise ValueError('Proyecto o registro de adjunto inválido.')
+        self.cost_project(pid, write=write)
+        if scope is EXPENSE_RECEIPTS:
+            expense = self.db.execute('SELECT voided_at FROM project_expenses WHERE id=? AND project_id=?',
+                                      (owner_id, pid)).fetchone()
+            if expense is None:
+                raise ValueError('Gasto no disponible en este proyecto.')
+            if write and expense['voided_at'] is not None:
+                raise ValueError('El gasto anulado es de solo lectura.')
+
+    def expense_receipts(self, pid, expense_id):
+        return self._attachments(pid, EXPENSE_RECEIPTS, expense_id)
+
+    def expense_receipt(self, pid, expense_id, receipt_id):
+        return self._attachment(pid, EXPENSE_RECEIPTS, expense_id, receipt_id)
+
+    def add_expense_receipt(self, pid, expense_id, file_name, content):
+        return self._add_attachment(pid, EXPENSE_RECEIPTS, expense_id, file_name, content)
+
+    def project_documents(self, pid):
+        return self._attachments(pid, PROJECT_DOCUMENTS, pid)
+
+    def project_document(self, pid, document_id):
+        return self._attachment(pid, PROJECT_DOCUMENTS, pid, document_id)
+
+    def add_project_document(self, pid, file_name, content):
+        return self._add_attachment(pid, PROJECT_DOCUMENTS, pid, file_name, content)
+
+    def _attachments(self, pid, scope, owner_id):
+        self._attachment_scope(pid, scope, owner_id)
+        return self.rows(
+            f'SELECT id,{scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at '
+            f'FROM {scope.table} WHERE {scope.scope_key}=? ORDER BY id DESC', (owner_id,),
+        )
+
+    def _attachment(self, pid, scope, owner_id, attachment_id):
+        self._attachment_scope(pid, scope, owner_id)
+        if type(attachment_id) is not int or not 1 <= attachment_id < 2**63:
+            raise ValueError('Adjunto inválido.')
+        row = self.db.execute(f'SELECT * FROM {scope.table} WHERE id=? AND {scope.scope_key}=?',
+                              (attachment_id, owner_id)).fetchone()
+        if row is None:
+            raise ValueError('Adjunto no disponible para este registro.')
+        attachment = dict(row)
+        parts = self.db.execute(f'SELECT content FROM {scope.chunks_table} WHERE {scope.chunk_key}=? ORDER BY part_number',
+                                (attachment_id,)).fetchall()
+        content = b''.join(part['content'] for part in parts)
+        if len(content) != attachment['size_bytes'] or hashlib.sha256(content).hexdigest() != attachment['sha256']:
+            raise ValueError('El adjunto almacenado no supera la verificación de integridad.')
+        attachment['content'] = content
+        return attachment
+
+    def _add_attachment(self, pid, scope, owner_id, file_name, content):
+        from receipts import RECEIPT_CHUNK_BYTES, validate_receipt
+
+        self._attachment_scope(pid, scope, owner_id, write=True)
+        file_name, media_type = validate_receipt(file_name, content)
+        digest = hashlib.sha256(content).hexdigest()
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._attachment_scope(pid, scope, owner_id, write=True)
+            existing = self.db.execute(f'SELECT id FROM {scope.table} WHERE {scope.scope_key}=? AND sha256=?',
+                                       (owner_id, digest)).fetchone()
+            if existing is not None:
+                return existing['id']
+            attachment_id = self.db.execute(
+                f'INSERT INTO {scope.table}({scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at) '
+                'VALUES(?,?,?,?,?,?,?)',
+                (owner_id, file_name, media_type, len(content), digest, self.actor, now()),
+            ).lastrowid
+            for number, offset in enumerate(range(0, len(content), RECEIPT_CHUNK_BYTES)):
+                self.db.execute(f'INSERT INTO {scope.chunks_table}({scope.chunk_key},part_number,content) VALUES(?,?,?)',
+                                (attachment_id, number, content[offset:offset + RECEIPT_CHUNK_BYTES]))
+            event = 'adjuntar comprobante' if scope is EXPENSE_RECEIPTS else 'adjuntar documento de proyecto'
+            self.event(event, detail=f'{pid}: {owner_id}: {attachment_id}')
+        return attachment_id
 
     def seed_demo(self):
         self.guard('catalog')

@@ -171,6 +171,7 @@ def schema_from_sqlite(source):
             if kind=='INTEGER':sqltype='BIGINT'
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif table in ('expense_receipts', 'project_documents') and name=='sha256':sqltype='CHAR(64)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
@@ -197,6 +198,13 @@ def schema_from_sqlite(source):
         if table == 'project_log_entries':
             definitions.extend(('CHECK (CHAR_LENGTH(body) BETWEEN 1 AND 1000)',
                                 'KEY project_log_history (project_id, id)'))
+        if table in ('expense_receipts', 'project_documents'):
+            definitions.extend(("CHECK (media_type IN ('application/pdf','image/jpeg','image/png'))",
+                                'CHECK (size_bytes BETWEEN 1 AND 10000000)',
+                                'CHECK (CHAR_LENGTH(sha256)=64)'))
+        if table in ('expense_receipt_chunks', 'project_document_chunks'):
+            definitions.extend(('CHECK (part_number BETWEEN 0 AND 38)',
+                                'CHECK (OCTET_LENGTH(content) BETWEEN 1 AND 262144)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 if table == 'budget_lines' and name == 'unit_price':

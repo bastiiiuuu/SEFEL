@@ -19,6 +19,18 @@ Antes de aplicar la migración, verificar los respaldos en una instancia aislada
 
 El DDL se puede volver a ejecutar en el mismo esquema dedicado. Para revertir el servicio, volver a la versión anterior de la aplicación conservando la tabla, sus disparadores y sus filas. Mantener un respaldo nativo si se cambia de binario durante la transición, de modo que el historial quede incluido en la recuperación.
 
+## 010 · Documentos privados asociados a una obra
+
+Aplicar `database/010_project_documents.sql` junto con la migración 005 antes de desplegar el backend de adjuntos. Añade las tablas de documentos de obra y segmentos, con referencia al proyecto, control de tamaño y huella SHA-256. El DDL puede repetirse y los comprobantes de gasto conservan su estructura y contenido.
+
+Ensayar la restauración de un documento de obra y un comprobante del mismo proyecto en otra instancia MariaDB. Comparar bytes y metadatos, y verificar la autorización del usuario asignado tras restaurar. Para revertir la aplicación, conservar las tablas y respaldos. Las versiones anteriores a esta migración pueden omitir documentos de obra en sus exportaciones lógicas, por lo que la recuperación debe incluir un respaldo nativo del esquema completo.
+
+## 005 · Comprobantes privados de gastos
+
+Aplicar `database/005_expense_receipts.sql` al esquema 6 existente antes de activar el almacenamiento de comprobantes. Añade las tablas de metadatos y segmentos del archivo, con referencia al gasto, tipo y huella SHA-256. El DDL puede repetirse. Las instalaciones nuevas crean la misma estructura al migrar desde SQLite, que incorpora ambas tablas al abrirse con la versión nueva.
+
+Los comprobantes se guardan en segmentos de hasta 256 KiB en una transacción. Ensayar el volcado y la restauración en otra instancia antes de habilitar la carga. Verificar por proyecto que el comprobante restaurado conserva sus bytes y que los costos históricos coinciden. La reversión de la aplicación conserva las tablas y sus datos. Mantener el respaldo nativo para conservar archivos al usar binarios anteriores a la migración.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
