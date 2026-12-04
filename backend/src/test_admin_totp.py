@@ -48,3 +48,8 @@ class AdministrativeFactorTests(unittest.TestCase):
                     self.assertEqual(client.post('/v1/login', json=supplied).status_code, 401)
                 self.assertEqual(client.post('/v1/login', json={**credentials, 'second_factor': '000000'}).status_code, 401)
                 self.assertEqual(client.post('/v1/login', json={**credentials, 'second_factor': codes[1]}).status_code, 429)
+                # Tras expirar la ventana de 60s, el código de recuperación no usado funciona una sola vez
+                now += 61
+                ok = client.post('/v1/login', json={**credentials, 'second_factor': codes[1]})
+                self.assertEqual(ok.status_code, 200)
+                self.assertEqual(client.post('/v1/login', json={**credentials, 'second_factor': codes[1]}).status_code, 401)
