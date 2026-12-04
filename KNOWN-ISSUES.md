@@ -1,5 +1,9 @@
 # KNOWN-ISSUES.md — Registro de Consideraciones y Estado Operativo
 
+## B-008 · Copia incompleta aceptada como respaldo
+
+En el backend base un esquema 6 con una tabla obligatoria ausente podía producir un SQLite aparentemente íntegro. La plantilla SQLite creaba la tabla vacía y la exportación omitía el origen faltante. Se reprodujo en MariaDB aislada al retirar temporalmente la tabla de asignaciones de un esquema sintético. La corrección `3f99ae8` rechaza el respaldo y retira el archivo de ese intento. Pendiente la revisión del PR. Véase `RESTORE-RUNBOOK.md`.
+
 > **SEFEL 2.0** — Cliente Desktop Windows x64
 
 ---
