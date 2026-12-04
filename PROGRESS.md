@@ -3,6 +3,9 @@
 ## B-008 · Auditoría independiente de respaldos · 2026-12-03
 
 Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11.4.13 falló en el comportamiento previo y aprobó con `3f99ae8`. La tabla obligatoria ausente ya no produce un snapshot ni un SHA-256. Tras restaurar la tabla en el mismo esquema de prueba, el respaldo vuelve a generarse y su hash coincide. El cambio es distinto de la cobertura de carga y restauración en el PR #36. Sus ramas permanecen bajo la coordinación de A.
+## B-009 · Inventario administrativo de sesiones · 2026-12-03
+
+B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
 
 > Actualizado después de cada fase/tarea significativa.
 
