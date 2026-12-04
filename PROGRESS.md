@@ -315,6 +315,10 @@ El registro privado de una restauración comercial aislada muestra 23 tablas, 10
   - `backend/src/test_demo_reference.py`: Agregadas pruebas HTTP/RPC y `MariaDemoReferenceTests` para validar persistencia central, normalización, historial e inmutabilidad de emitidos en MariaDB 11.4.
 - **Restricción respetada:** Extracción automática externa no autorizada permanece desactivada.
 
+### B-010 · Validación del comparador integrado
+
+La auditoría de B reprodujo respuestas internas y persistencia de una cantidad no finita en datos sintéticos. La corrección `8f61141` valida los decimales de referencia y traduce al error RPC 422 las conversiones fuera de la precisión calculable. Las pruebas de SQLite y MariaDB acreditan que las entradas inválidas no cambian el historial ni la revisión. Se mantiene la normalización a cuatro decimales, sin uso de red.
+
 GitHub confirmó que PR #17 fue integrado en `f3ddaf6`; las siete comprobaciones obligatorias aprobaron el head. Rama A `develop/frontend-continuidad-a`. Los cuatro archivos de trabajo sin commit de B se conservaron en su checkout independiente.
 
 A-001: cotejados el identificador comercial único, la CSP aislada de staging y los hashes publicados en su manifiesto local anterior. Sigue pendiente la instalación comercial en el segundo Windows y validar TOTP y permisos contra backend compatible. A-002 continúa bloqueada por autorización de VPS. A-003: propuesta de contrato de asignaciones e inactividad documentada en `eaa8b3d`; falta confirmar con B.
