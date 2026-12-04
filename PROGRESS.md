@@ -30,6 +30,10 @@ B revisó la rama `develop/backend-session-inventory`. La API rechazaba correcta
 
 ---
 
+## B-039 · Cobertura del esquema en respaldos lógicos · 2026-12-04
+
+En `2bf07c2` se reprodujo un respaldo lógico con SHA-256 que omitía una tabla de una revisión más reciente del esquema 6. El commit `f2051e0` compara las tablas visibles en MariaDB con las que soporta el formato SQLite. Si falta una tabla obligatoria o aparece una tabla que el formato no contempla, el exportador cancela el intento. Se conserva la copia válida anterior. El ensayo con la migración 007 del PR #61 verificó que se rechaza el respaldo con una oferta registrada y que la oferta queda en origen.
+
 ## B-022 · Comprobación del volcado nativo MariaDB · 2026-12-04
 
 B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramienta de solo lectura `backend/tools/check_native_restore.py` verificó un volcado sintético de MariaDB 11.4.13 restaurado en una instancia nueva. Se cotejaron las huellas de 25 tablas y se observaron 10 disparadores. La herramienta devolvió 1 con el definidor ausente y 0 al restaurar la cuenta bloqueada con los permisos directos previstos. El rechazo del cambio al presupuesto emitido se comprobó por separado. Se conservaron el total de 49,00 de ensayo y los bytes del PDF. Cambio `3997dd3`. Queda pendiente la homologación del candidato integrado por A.
