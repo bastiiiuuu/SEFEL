@@ -67,6 +67,10 @@ Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11
 
 ---
 
+## B-024 · Último respaldo disponible en el monitor · 2026-12-04
+
+Rama `develop/backend-backup-monitoring`, base `820a365`, cambio `ca079ce`. Con FastAPI conectado a MariaDB 11.4.13 aislada, la versión previa mostraba como disponible un SQLite de cero bytes sin huella. El cambio seleccionó el respaldo programado de 208.896 bytes, cuya huella se cotejó por separado. Al retirar la huella, la API pasó a `unavailable`. Se conservaron el endpoint, sus campos y sus permisos. Queda pendiente la homologación del panel con el candidato integrado.
+
 ## Instrucciones para ejecutar la aplicación
 
 ### 1. Iniciar el servidor Backend Python

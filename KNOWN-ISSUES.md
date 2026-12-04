@@ -131,6 +131,10 @@ Los PR #15 y #16 están integrados en main. Para declararlos comerciales falta v
 
 El PR #17 quedó integrado como f3ddaf6. La homologación comercial A-001 sigue dependiendo de un segundo Windows, el acceso privado del propietario y un candidato coordinado con B. A-002 cuenta con autorización de solo lectura. A-003 queda a la espera de confirmar el contrato de lectura y escritura con B-002; la propuesta consta en API-CONTRACT. El trabajo local de Richard permanece separado.
 
+## B-024 · Copias parciales en el monitor de respaldos
+
+En `820a365` un archivo vacío sin SHA-256 reemplazaba al último respaldo completo en el monitor. La comprobación actual conserva la última copia registrada con su huella válida. Probado con FastAPI y un respaldo generado por MariaDB 11.4.13 aislada.
+
 ## A-002 · acceso de solo lectura y vigencia TLS
 
 El 3 de diciembre se ejecutó el inventario de solo lectura desde la consola autorizada. El acceso SSH sigue agotando el tiempo de espera. Priorizar la comprobación de renovación TLS antes del vencimiento observado el 7 de diciembre y verificar que el respaldo automático cubra MariaDB comercial. Ver evidencia sanitizada en PROGRESS.md.

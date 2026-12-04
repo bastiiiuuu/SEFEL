@@ -13,6 +13,8 @@
 
 Comandos de servicio/proxy y ejecución en producción: bloqueados por inventario y autorización de A. B no accedió a la VPS.
 
+El monitor muestra el último archivo SQLite con una marca SHA-256 legible y vigente respecto de su fecha de modificación. Al copiar ambos archivos a otro almacenamiento, preservar las marcas de tiempo o copiar primero el SQLite y después su huella. Antes de usar la copia, cotejar el SHA-256 completo y ejecutar el ensayo de restauración.
+
 - `backup` por RPC entrega el respaldo empresarial. Elimina usuarios y auditoría, compacta y verifica integridad y claves foráneas. Está limitado a 20 MB. Sirve para datos empresariales, sin recuperación de identidad.
 - `server_main.py backup` crea un snapshot SQLite completo de las tablas de negocio y autenticación y un archivo `.sha256`. Tratar ambos como material privado. Las sesiones temporales están en otra SQLite y no se restauran con el snapshot.
 - En esquema 6, el exportador exige que todas las tablas obligatorias sean visibles para la cuenta que realiza el respaldo. Si informa tablas faltantes, comprobar en una copia aislada que se apuntó al esquema correcto, que se aplicaron sus migraciones y que la identidad de respaldo tiene acceso autorizado. El intento fallido no deja un SQLite ni un SHA-256 para restaurar. Mantener el último respaldo comprobado. El snapshot previo a la migración histórica 5→6 conserva sus reglas de compatibilidad.

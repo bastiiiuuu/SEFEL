@@ -452,6 +452,10 @@ La cabecera replica la organización de la planilla original. Los importes y doc
 
 Conservar los workflows y los siete controles de main. El PR #11 consolidó los commits de registro comercial, Administración y cotizaciones y confirmó sus ejecuciones automáticas antes de la integración.
 
+## Registro de respaldo publicado en el monitor · 2026-12-04
+
+Usar la marca SHA-256 del proceso de respaldo como señal de publicación. La API comprueba su formato y vigencia frente al SQLite al publicar la métrica. El cotejo de toda la huella y la comprobación de integridad pertenecen al ensayo de restauración.
+
 ## Legibilidad de gráficos del catálogo · 2026-11-30
 
 Se asigna un color estable a cada categoría canónica de recurso. Las leyendas desplazables mantienen espacio para el gráfico y la tabla conserva el detalle completo. El lienzo recibe una proyección numérica para dibujar, mientras que las etiquetas monetarias usan el formato de dominio sobre el valor original. Los informes muestran un estado vacío cuando no existen valores que graficar.
