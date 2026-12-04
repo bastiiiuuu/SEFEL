@@ -81,34 +81,55 @@ class MariaStore(Store):
 
     def _export_snapshot(self,path):
         """Internal maintenance hook; never available through the network API."""
-        path=Path(path)
-        if path.exists():raise ValueError('Selecciona un archivo de respaldo nuevo.')
-        target=Store(path);target.close()
-        db=sqlite3.connect(path)
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.touch(exist_ok=False)
+        except FileExistsError:
+            raise ValueError('Selecciona un archivo de respaldo nuevo.') from None
+        try:
+            target = Store(path)
+            target.close()
+            self._copy_snapshot_tables(path)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+
+    def _copy_snapshot_tables(self, path):
+        schema_version = self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
+        available = {next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
+        db = sqlite3.connect(path)
         try:
             db.execute('PRAGMA foreign_keys=OFF')
-            schema_version=self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
-            available={next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
-            tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+            tables = [row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            )]
+            if schema_version == 6:
+                missing = set(tables) - available
+                if missing:
+                    raise ValueError('No se puede verificar el respaldo. Faltan tablas: ' + ', '.join(sorted(missing)))
+            else:
+                from academic_features import TABLES
+                tables = [table for table in tables if table in available and table not in TABLES]
             # Issued line inserts are protected once their budget exists.
-            tables.sort(key=lambda name:name=='budgets')
+            tables.sort(key=lambda name: name == 'budgets')
             with db:
                 for table in tables:
-                    if table not in available:continue
-                    if schema_version==5:
-                        from academic_features import TABLES
-                        if table in TABLES:continue
-                    if not re.fullmatch('[a-z_]+',table):raise ValueError('Tabla no admitida.')
-                    rows=self.db.execute('SELECT * FROM '+table).fetchall()
+                    if not re.fullmatch('[a-z_]+', table):
+                        raise ValueError('Tabla no admitida.')
+                    rows = self.db.execute('SELECT * FROM ' + table).fetchall()
                     for row in rows:
-                        columns=list(row)
-                        db.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES('+','.join('?' for _ in columns)+')',
-                                   [row[c] for c in columns])
-            if self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']==5:
-                for event in ('insert','update','delete'):db.execute('DROP TRIGGER IF EXISTS frozen_totals_'+event)
+                        columns = list(row)
+                        db.execute('INSERT INTO ' + table + '(' + ','.join(columns) + ') VALUES('
+                                   + ','.join('?' for _ in columns) + ')', [row[c] for c in columns])
+            if schema_version == 5:
+                for event in ('insert', 'update', 'delete'):
+                    db.execute('DROP TRIGGER IF EXISTS frozen_totals_' + event)
                 db.execute('PRAGMA user_version=5')
-            if db.execute('PRAGMA foreign_key_check').fetchall():raise ValueError('El respaldo no conserva todas las referencias.')
-        finally:db.close()
+            if db.execute('PRAGMA foreign_key_check').fetchall():
+                raise ValueError('El respaldo no conserva todas las referencias.')
+        finally:
+            db.close()
 
     def close(self):
         try:self.db.execute('SELECT RELEASE_LOCK(?)',(self.lock_name,))
