@@ -1,5 +1,13 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
+## Propuesta para revisión de A · Duplicación de presupuestos
+
+- `duplicate_budget(source_bid: int, date: string)` se propone como método nuevo de `POST /v1/call`. Requiere sesión de Propietario o Cargo Mayor y `If-Match` con la revisión global vigente. La fecha nueva es explícita y usa `YYYY-MM-DD`. Respuesta 200 con el ID entero del borrador.
+- Genera un código institucional nuevo, conserva obra y cantidades y toma una fotografía de los APU y precios de catálogo vigentes. Si existe un cliente enlazado, usa sus datos vigentes y exige que siga activo. Si el origen tenía nombre libre, lo conserva. La copia omite estado de emisión, PDF, totales congelados y vínculo al proyecto. No es una revisión documental.
+- Una partida, APU, recurso o cliente enlazado que ya no esté disponible devuelve 422 y revierte todo el borrador. Se devuelve 403 si el rol no tiene alcance comercial y 409 si la revisión global es obsoleta. Si se pierde la respuesta, verificar si la copia existe antes de reenviar.
+
+Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. A debe revisar las decisiones sobre fecha explícita y catálogos inactivos antes de integrar el cliente.
+
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
 > Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
 

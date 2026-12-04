@@ -430,3 +430,7 @@ En Windows, el cliente de staging compilado desde `82056dc` abrió en WebView2 y
 Pasaron 50 pruebas de frontend, incluida H09. Para el ensayo se utilizó un puerto local alternativo y se ajustaron únicamente la URL, la CSP y las capacidades de staging en la copia de compilación. La evidencia privada, los SHA-256 y el guion se conservaron fuera de Git. Quedan pendientes la validación con MariaDB y dos computadores, las métricas de la VPS y la instalación y reversión del cliente.
 
 La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 tablas sintéticas y FastAPI usó una cuenta limitada al esquema de ensayo. En dos instancias WebView2 del mismo Windows, el Administrador técnico consultó Monitoreo y revocó la sesión de Cargo Mayor. El segundo cliente volvió al inicio de sesión al consultar datos. Sigue pendiente la prueba en dos computadores.
+
+## B-011 · Duplicación de presupuestos · 2026-12-03
+
+Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.

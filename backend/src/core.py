@@ -628,6 +628,23 @@ class Store(AcademicFeatures, Workers):
         if self.budget(bid)['status']!='En elaboración':
             raise ValueError('Un presupuesto emitido es de solo lectura.')
 
+    def _budget_client(self, client, client_id):
+        if client_id is None:
+            return client.strip(), '{}'
+        contact = self.db.execute(
+            "SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1", (client_id,),
+        ).fetchone()
+        if not contact:
+            raise ValueError('Selecciona un cliente activo.')
+        return contact['name'].strip(), json.dumps(dict(contact), ensure_ascii=False)
+
+    def _insert_budget_draft(self, code, date, project, client, client_id, snapshot):
+        return self.db.execute(
+            "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) "
+            "VALUES(?,?,?,?,'En elaboración',?,?)",
+            (code, date, project, client, client_id, snapshot),
+        ).lastrowid
+
     def save_budget(self, code, date, project, client='', bid=None, client_id=None):
         self.guard_commercial()
         project=required(project,'Trabajo / proyecto')
@@ -637,17 +654,33 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'budgets','PRE',bid)
-            snapshot={}
-            if client_id is not None:
-                contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(client_id,)).fetchone()
-                if not contact:raise ValueError('Selecciona un cliente activo.')
-                snapshot=dict(contact);client=snapshot['name']
+            client, snapshot = self._budget_client(client, client_id)
             if bid is None:
-                bid=self.db.execute("INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) VALUES(?,?,?,?,'En elaboración',?,?)",(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False))).lastrowid
+                bid = self._insert_budget_draft(code, date, project, client, client_id, snapshot)
             else:
                 self.editable(bid)
-                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False),bid))
+                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client,client_id,snapshot,bid))
             self.event('guardar presupuesto',detail=bid)
+        return bid
+
+    def duplicate_budget(self, source_bid, date):
+        self.guard_commercial()
+        if type(source_bid) is not int or source_bid <= 0:
+            raise ValueError('Presupuesto de origen inválido.')
+        date = iso_date(date)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            source = self.budget(source_bid)
+            original_lines = self.rows(
+                'SELECT item_id,quantity FROM budget_lines WHERE budget_id=? ORDER BY id', (source_bid,),
+            )
+            code = self.validated_code(None, 'budgets', 'PRE')
+            client, snapshot = self._budget_client(source['client'], source['client_id'])
+            bid = self._insert_budget_draft(code, date, source['project'], client, source['client_id'], snapshot)
+            for line in original_lines:
+                quantity = str(amount(line['quantity'], positive=True))
+                self._write_budget_line(bid, line['item_id'], quantity)
+            self.event('duplicar presupuesto', detail=f'{source_bid}: {bid}')
         return bid
 
     def add_line(self, bid, iid, quantity):
@@ -656,21 +689,24 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
-            item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
-            if not item or not item['active']:
-                raise ValueError('Selecciona una partida activa.')
-            links=self.item_apus(iid)
-            if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
-                raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
-            details=self.breakdown(iid)
-            if not details or any(not r['active'] for r in details):
-                raise ValueError('El APU debe contener recursos y todos deben estar activos.')
-            self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
+            self._write_budget_line(bid, iid, quantity)
+            self.event('agregar / actualizar partida de presupuesto',detail=bid)
+
+    def _write_budget_line(self, bid, iid, quantity):
+        item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
+        if not item or not item['active']:
+            raise ValueError('Selecciona una partida activa.')
+        links=self.item_apus(iid)
+        if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
+            raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
+        details=self.breakdown(iid)
+        if not details or any(not r['active'] for r in details):
+            raise ValueError('El APU debe contener recursos y todos deben estar activos.')
+        self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(budget_id,item_id) DO UPDATE SET
               code=excluded.code,name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,
               unit_price=excluded.unit_price,breakdown=excluded.breakdown''',
               (bid,iid,item['code'],item['name'],item['unit'],quantity,decimal_text(decimal_sum(r['partial'] for r in details)),json.dumps(details,ensure_ascii=False)))
-            self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
     def remove_line(self,bid,lid):
         self.guard()
