@@ -139,6 +139,10 @@ Queda pendiente homologar visualmente el detalle y el desglose económico comple
 
 Falta iniciar sesión con TOTP y verificar los permisos con el nuevo candidato en un segundo equipo Windows. El HTTPS comercial sigue operativo y declara 1.8.0-rc5. El paquete actualizado se compiló y su CLI se verificó localmente. Quedan pendientes la homologación del paquete contra MariaDB y la transición con rollback antes de publicar.
 
+## B-035 · Fila sin identificar en un CSV inválido
+
+La vista previa perdía el número de fila si el lector CSV rechazaba su estructura después de validar el encabezado. La corrección lleva la línea de inicio al informe y bloquea la confirmación. Pendiente integrar el cambio y conservar el diagnóstico al conectar la importación con el cliente.
+
 ## Restauración comercial y segunda estación · 2026-11-30
 
 El informe de la copia comercial restaurada contó diez definidores ausentes. El siguiente ensayo debe reconstruir la identidad bloqueada y repetir la comprobación en la instancia aislada. SSH 2222 agotó el tiempo de espera. La homologación en otro Windows sigue pendiente.
