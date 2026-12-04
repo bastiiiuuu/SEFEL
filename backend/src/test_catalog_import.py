@@ -1,0 +1,195 @@
+import csv
+import io
+import json
+import os
+import secrets
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from decimal import Decimal
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
+
+from openpyxl import load_workbook
+
+from catalog_import import catalog_template
+from core import Store
+from maria_store import MariaStore
+from migrate_to_maria import migrate
+
+
+def template_with_data(catalog, file_format, rows):
+    template = catalog_template(catalog, file_format)
+    if file_format == 'csv':
+        buffer = io.StringIO(newline='')
+        csv.writer(buffer, delimiter=';').writerows(rows)
+        return template + buffer.getvalue().encode('utf-8')
+    with io.BytesIO() as buffer:
+        workbook = load_workbook(io.BytesIO(template))
+        for row in rows:
+            workbook.active.append(row)
+        workbook.save(buffer)
+        workbook.close()
+        return buffer.getvalue()
+
+
+class CatalogImportCases:
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.path = self.root / 'source.sqlite3'
+        with closing(Store(self.path)) as source:
+            with source.db:
+                for name, role in (('manager', 'Cargo Mayor'), ('terrain', 'Jefe de Terreno')):
+                    source.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                      (name, b'0', b'0', 1000, role))
+            source.actor = 'manager'
+            self.steel = source.save_resource('REC-ACERO', 'Acero', 'Material', 'kg', '11.2')
+            source.save_resource('REC-AGUA', 'Agua', 'Material', 'l', '1.5')
+            self.apu = source.save_apu('APU-BASE', 'Base manual', 'm2')
+            source.set_apu_component(self.apu, self.steel, '2')
+        self.prepare_storage()
+
+    def connect(self):
+        store = self.open_store()
+        store.actor = 'manager'
+        return closing(store)
+
+    def import_bundle(self, store, catalog, file_format, rows):
+        file = template_with_data(catalog, file_format, rows)
+        preview = store.preview_catalog_import(catalog, file, file_format)
+        self.assertEqual(preview['errors'], [])
+        result = store.confirm_catalog_import(catalog, file, file_format, preview['sha256'])
+        self.assertEqual(result['errors'], [])
+        return preview, result
+
+    def test_xlsx_apu_and_csv_partida_preserve_relationships_and_precision(self):
+        with self.connect() as store:
+            preview, apus = self.import_bundle(store, 'apu', 'xlsx', [
+                ('capa', 'Capa', 'm2', 'rec-acero', '0,125001'),
+                ('capa', 'Capa', 'm2', 'REC-AGUA', '2.5'),
+            ])
+            apu, = apus['created']
+            self.assertEqual(apu['linked_rows'], [2, 3])
+            self.assertEqual([row['quantity'] for row in preview['groups'][0]['links']], ['0.125001', '2.5'])
+            self.assertEqual(store.apu_template_cost(apu['id']), Decimal('5.1500112'))
+
+            _, result = self.import_bundle(store, 'partidas', 'csv', [
+                ('pa', 'Partida compuesta', 'Trabajo sintético', 'm2', apu['code'], '1.25'),
+                ('pa', 'Partida compuesta', 'Trabajo sintético', 'm2', 'APU-BASE', '0,5'),
+            ])
+            item, = result['created']
+            self.assertEqual((item['reference'], item['linked_rows']), ('pa', [2, 3]))
+            self.assertEqual({row['id']: Decimal(row['factor']) for row in store.item_apus(item['id'])},
+                             {apu['id']: Decimal('1.25'), self.apu: Decimal('0.5')})
+            self.assertEqual(store.apu_cost(item['id']), Decimal('17.637514'))
+
+    def test_csv_and_xlsx_import_alternate_formats_and_report_replayed_group(self):
+        with self.connect() as store:
+            apus = [('tarea', 'Mezcla', 'm2', 'REC-AGUA', '1')]
+            _, apu_result = self.import_bundle(store, 'apu', 'csv', apus)
+            apu, = apu_result['created']
+            items = [('p1', 'Partida', 'Descripción', 'm2', apu['code'], '1')]
+            _, items_result = self.import_bundle(store, 'partidas', 'xlsx', items)
+            self.assertEqual(len(items_result['created']), 1)
+            for catalog, file_format, rows in (('apu', 'csv', apus), ('partidas', 'xlsx', items)):
+                file = template_with_data(catalog, file_format, rows)
+                replay = store.preview_catalog_import(catalog, file, file_format)
+                self.assertEqual(replay['errors'][0]['row'], 2)
+                self.assertEqual(store.confirm_catalog_import(catalog, file, file_format, replay['sha256'])['created'], [])
+
+    def test_rows_report_bad_links_duplicate_components_and_conflicting_group_data(self):
+        with self.connect() as store:
+            file = template_with_data('partidas', 'csv', [
+                ('a', 'Partida', 'Descripción', 'm2', 'APU-BASE', '1'),
+                ('a', 'Partida', 'Descripción', 'm2', 'APU-BASE', '2'),
+                ('b', 'Unidad distinta', 'Descripción', 'kg', 'APU-BASE', '1'),
+                ('a', 'Nombre distinto', 'Descripción', 'm2', 'APU-BASE', '1'),
+                ('c', 'Partida sin APU', 'Descripción', 'm2', 'APU-AUSENTE', '1'),
+                ('d', 'Partida', 'Descripción', 'm2', 'APU-BASE', '1'),
+            ])
+            preview = store.preview_catalog_import('partidas', file, 'csv')
+            self.assertEqual([row['row'] for row in preview['errors']], [3, 4, 5, 6, 7])
+            self.assertEqual(store.confirm_catalog_import('partidas', file, 'csv', preview['sha256'])['created'], [])
+            self.assertEqual(store.items(), [])
+
+    def test_confirm_rejects_retargeted_code_and_late_failure_rolls_back_group_and_links(self):
+        with self.connect() as store:
+            apu_file = template_with_data('apu', 'csv', [('capa', 'Capa', 'm2', 'REC-ACERO', '1')])
+            preview = store.preview_catalog_import('apu', apu_file, 'csv')
+            store.save_resource('REC-HIST', 'Acero', 'Material', 'kg', '11.2', rid=self.steel)
+            replacement = store.save_resource('REC-ACERO', 'Acero', 'Material', 'kg', '11.2')
+            self.assertNotEqual(self.steel, replacement)
+            with self.assertRaisesRegex(ValueError, 'registros relacionados'):
+                store.confirm_catalog_import('apu', apu_file, 'csv', preview['sha256'])
+            self.assertEqual(len(store.apus()), 1)
+
+            items_file = template_with_data('partidas', 'csv', [
+                ('pa', 'Primera', 'Descripción', 'm2', 'APU-BASE', '1'),
+                ('pb', 'Segunda', 'Descripción', 'm2', 'APU-BASE', '2'),
+            ])
+            items_preview = store.preview_catalog_import('partidas', items_file, 'csv')
+            write = store._write_item_apu
+
+            def fail_second(iid, aid, factor):
+                if factor == '2':
+                    raise sqlite3.IntegrityError('Fallo sintético después de crear el segundo registro')
+                write(iid, aid, factor)
+
+            with patch.object(store, '_write_item_apu', side_effect=fail_second), self.assertRaises(sqlite3.IntegrityError):
+                store.confirm_catalog_import('partidas', items_file, 'csv', items_preview['sha256'])
+            self.assertEqual(store.items(), [])
+            self.assertEqual(store.apu_items(self.apu), [])
+            store.actor = 'terrain'
+            with self.assertRaises(PermissionError):
+                store.preview_catalog_import('partidas', items_file, 'csv')
+            with self.assertRaises(PermissionError):
+                store.confirm_catalog_import('partidas', items_file, 'csv', items_preview['sha256'])
+
+    def test_parallel_confirmation_creates_one_catalog_group(self):
+        file = template_with_data('apu', 'csv', [('capa', 'Capa', 'm2', 'REC-AGUA', '1')])
+        with self.connect() as store:
+            preview = store.preview_catalog_import('apu', file, 'csv')
+        barrier = Barrier(2)
+
+        def confirm():
+            barrier.wait(timeout=10)
+            with self.connect() as store:
+                return store.confirm_catalog_import('apu', file, 'csv', preview['sha256'])
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = (pool.submit(confirm), pool.submit(confirm))
+            reports = [first.result(), second.result()]
+        self.assertEqual(sorted(len(report['created']) for report in reports), [0, 1])
+        self.assertEqual(sorted(len(report['errors']) for report in reports), [0, 1])
+
+
+class SQLiteCatalogImportTests(CatalogImportCases, unittest.TestCase):
+    def prepare_storage(self):
+        pass
+
+    def open_store(self):
+        return Store(self.path)
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
+class MariaCatalogImportTests(CatalogImportCases, unittest.TestCase):
+    def prepare_storage(self):
+        import pymysql
+
+        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(self.config['host'], '127.0.0.1')
+        self.assertTrue(self.config['database'].startswith('sefel_test_'))
+        self.config['database'] = 'sefel_test_catalog_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
+                                     password=self.config['password'], autocommit=True)
+        with connection, connection.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        migrate(self.path, self.config, self.root / 'migration.json')
+
+    def open_store(self):
+        return MariaStore(self.config, self.root / 'cache')
