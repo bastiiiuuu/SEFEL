@@ -102,6 +102,58 @@ class BudgetConcurrencyCases:
             headers={**self.headers[0], 'If-Match': revision},
             json={'method': method, 'kwargs': kwargs})
 
+    def test_duplicate_budget_reprices_atomically_and_preserves_original(self):
+        def write(method, **kwargs):
+            response = self.write_current(method, **kwargs)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        def create_line(name, price, quantity):
+            rid = write('save_resource', code=None, name=name, category='Material', unit='un', price=price)
+            iid = write('save_item', code=None, name=name, description='Ensayo', unit='un')
+            write('set_component', iid=iid, rid=rid, consumption='1')
+            write('add_line', bid=self.bid, iid=iid, quantity=quantity)
+            return rid, iid
+
+        rid, _ = create_line('Material de bajo precio', '0.0049', '100')
+        _, second = create_line('Segundo material', '1', '1')
+        write('issue', bid=self.bid)
+        original = self.read(0)
+        revision = original.headers['X-SEFEL-Budget-Revision']
+        lines = self.rpc(0, 'lines', [self.bid], '0').json()
+        pdf = self.rpc(0, 'document_bytes', [self.bid], '0').json()
+        resource = next(row for row in self.read(0, 'resources').json() if row['id'] == rid)
+        write('save_resource', code=resource['code'], name=resource['name'], category='Material',
+              unit='un', price='0.0069', rid=rid)
+
+        prior_global = self.read(0).headers['X-SEFEL-Revision']
+        copy_id = write('duplicate_budget', source_bid=self.bid, date='2026-12-03')
+        self.assertNotEqual(copy_id, self.bid)
+        duplicate = self.rpc(0, 'budget', [copy_id], '0').json()
+        self.assertNotEqual(duplicate['code'], original.json()['code'])
+        self.assertEqual(duplicate['date'], '2026-12-03')
+        self.assertEqual(duplicate['status'], 'En elaboración')
+        self.assertIsNone(duplicate['issued_at'])
+        duplicate_lines = self.rpc(0, 'lines', [copy_id], '0').json()
+        self.assertEqual([line['quantity'] for line in duplicate_lines], ['100', '1'])
+        self.assertEqual([line['subtotal'] for line in duplicate_lines], ['0.69', '1.00'])
+        self.assertEqual(self.rpc(0, 'document_bytes', [copy_id], '0').status_code, 422)
+        self.assertEqual(self.rpc(1, 'duplicate_budget', [self.bid, '2026-12-03'], prior_global).status_code, 409)
+
+        second_item = next(row for row in self.read(0, 'items').json() if row['id'] == second)
+        write('save_item', code=second_item['code'], name=second_item['name'],
+              description=second_item['description'], unit='un', active=False, iid=second)
+        before = self.read(0, 'budgets')
+        response = self.write_current('duplicate_budget', source_bid=self.bid, date='2026-12-03')
+        self.assertEqual(response.status_code, 422)
+        after = self.read(0, 'budgets')
+        self.assertEqual(after.json(), before.json())
+        self.assertEqual(after.headers['X-SEFEL-Revision'], before.headers['X-SEFEL-Revision'])
+        self.assertEqual(self.read(0).json(), original.json())
+        self.assertEqual(self.read(0).headers['X-SEFEL-Budget-Revision'], revision)
+        self.assertEqual(self.rpc(1, 'lines', [self.bid], '0').json(), lines)
+        self.assertEqual(self.rpc(1, 'document_bytes', [self.bid], '0').json(), pdf)
+
     def test_invalid_catalog_references_do_not_report_success(self):
         created = self.write_current('save_contact', kind='Cliente', code=None, name='Contacto original')
         self.assertEqual(created.status_code, 200, created.text)

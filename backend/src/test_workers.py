@@ -132,7 +132,8 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(call('project_assignments', [1]).status_code, 403)
         self.assertEqual(call('set_project_assignment', [2, worker_id, True]).status_code, 403)
         for method, args in [('budgets', []), ('budget_summaries', []), ('budget', [1]), ('lines', [2]),
-                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2]), ('mark_sent', [1])]:
+                             ('total', [2]), ('customer_document', [1]), ('document_bytes', [2]), ('mark_sent', [1]),
+                             ('duplicate_budget', [1, '2026-12-03'])]:
             self.assertEqual(call(method, args).status_code, 403, method)
         for method, args in [('resources', []), ('items', []), ('apus', [])]:
             self.assertEqual(call(method, args).status_code, 200, method)
