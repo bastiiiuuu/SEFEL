@@ -969,7 +969,10 @@ class Store(AcademicFeatures, Workers):
                 self.db.execute('INSERT OR IGNORE INTO customer_documents VALUES(?,?,?,?)',
                     (bid,content,hashlib.sha256(content).hexdigest(),now()))
                 self.event('generar / recuperar PDF de cliente',detail=bid)
-            row=self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone()
+            return self._read_customer_pdf(bid)
+
+    def _read_customer_pdf(self, bid):
+        row = self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?', (bid,)).fetchone()
         if row is None:
             return None
         stored = bytes(row['content'])
@@ -993,7 +996,8 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
-            if not self.db.execute('SELECT 1 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone():raise ValueError('Genera primero el PDF del cliente.')
+            if self._read_customer_pdf(bid) is None:
+                raise ValueError('Genera primero el PDF del cliente.')
             root = self._budget_family_root(bid)
             linked = self.db.execute(
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '

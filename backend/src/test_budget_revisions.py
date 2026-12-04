@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import secrets
@@ -11,7 +12,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from core import Store
+from core import Store, now
 from documents import build_pdf
 from maria_store import MariaStore
 from migrate_to_maria import migrate
@@ -89,6 +90,31 @@ class BudgetRevisionCases:
                 with self.assertRaises((sqlite3.IntegrityError, ValueError)), store.db:
                     store.db.execute(statement, (revised,))
             self.assertEqual(store.budget_revision_history(revised)[1]['parent_id'], self.original)
+
+    def test_sending_requires_intact_customer_pdf(self):
+        with self.connect() as store:
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            store.issue(revised)
+            with self.assertRaisesRegex(ValueError, 'Genera primero el PDF'):
+                store.mark_sent(revised)
+
+            with store.db:
+                store.db.execute(
+                    'INSERT INTO customer_documents VALUES(?,?,?,?)',
+                    (revised, self.original_pdf + b'\n', hashlib.sha256(self.original_pdf).hexdigest(), now()),
+                )
+            with self.assertRaisesRegex(ValueError, 'verificación de integridad'):
+                store.document_bytes(revised)
+            with self.assertRaisesRegex(ValueError, 'verificación de integridad'):
+                store.mark_sent(revised)
+            self.assertEqual(store.projects(), [])
+            sent_events = 'SELECT detail FROM audit WHERE event=?'
+            self.assertEqual(store.rows(sent_events, ('registrar envío a cliente',)), [])
+
+            store.mark_sent(self.original)
+            self.assertEqual([row['budget_id'] for row in store.projects()], [self.original])
+            self.assertEqual(store.rows(sent_events, ('registrar envío a cliente',)), [{'detail': str(self.original)}])
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
 
     def test_failed_creation_and_unauthorized_calls_leave_history_unchanged(self):
         with self.connect() as store:
