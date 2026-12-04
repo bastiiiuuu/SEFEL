@@ -472,6 +472,10 @@ Conservar los workflows y los siete controles de main. El PR #11 consolidó los 
 
 Se asigna un color estable a cada categoría canónica de recurso. Las leyendas desplazables mantienen espacio para el gráfico y la tabla conserva el detalle completo. El lienzo recibe una proyección numérica para dibujar, mientras que las etiquetas monetarias usan el formato de dominio sobre el valor original. Los informes muestran un estado vacío cuando no existen valores que graficar.
 
+## B-046 · Verificación de la importación SQLite a MariaDB · 2026-12-04
+
+Leer e insertar cada fila de origen y comprobar el destino con el cursor MariaDB sin búfer. La firma canónica conserva el orden por JSON y calcula SHA-256 sobre los bytes de cada fila separados por saltos de línea. Para los BLOB se ordena solo su representación con huella y longitud. El verificador conserva las representaciones canónicas de una tabla para ordenarlas.
+
 ## Archivos de la migración SQLite a MariaDB · 2026-12-04
 
 Reservar rutas exclusivas para informes y archivos privados de provisión antes de crear estructuras en MariaDB. Crear cada copia previa SQLite mediante un nombre único. Conservar una copia previa terminada aunque después falle la importación. Eliminar el informe reservado si la operación termina con error.

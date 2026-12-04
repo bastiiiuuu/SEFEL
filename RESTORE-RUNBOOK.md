@@ -31,6 +31,8 @@ python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqli
 
 Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
 
+La importación lee las filas de origen y destino de forma incremental, resume cada binario por SHA-256 y longitud, y ordena las representaciones canónicas para cotejar el recuento y la huella por tabla. En el ensayo con adjuntos se comprobó además que el contenido descargado coincidiera byte por byte con el origen.
+
 ## Homologación comercial del árbol integrado
 
 El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Tras una importación aceptada, comprobar la apertura del PDF restaurado y cotejar los importes con el respaldo original.

@@ -22,6 +22,10 @@ En el backend base un esquema 6 con una tabla obligatoria ausente podía produci
 
 ---
 
+## B-046 · Pico de memoria en restauraciones con adjuntos
+
+En `2bf07c2`, la verificación cargaba los BLOB completos de cada tabla en ambas conexiones. Se reprodujo con cuatro comprobantes y un documento sintéticos en MariaDB aislada. La lectura incremental de `d2b041c` conserva el cotejo de huellas y recuentos y deja pendiente la validación del candidato que integre A.
+
 ## B-026 · Riesgo de reemplazar el origen con el informe de migración
 
 En `af91220`, pasar el SQLite de origen también como ruta de informe lo reemplazaba con un JSON después de importar. En consulta posterior, la base sintética de destino tenía 25 tablas. El cambio `8593730` rechaza salidas ocupadas antes de crear tablas y conserva copias anteriores aunque coincida el segundo de inicio.
