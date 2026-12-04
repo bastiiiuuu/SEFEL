@@ -411,3 +411,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-017 · Vigencia de cotizaciones · 2026-12-03
+
+B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.

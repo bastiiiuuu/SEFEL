@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 008 · Vigencia de cotizaciones emitidas
+
+Aplicar `database/008_quote_validity.sql` al esquema 6 existente antes de desplegar este backend. Añade el ajuste de plazo y el registro inmutable del período confirmado de cada emisión, con índice por fecha de vencimiento. La migración no rellena plazos en documentos previos. En SQLite las tablas se crean al abrir y en MariaDB nuevo se crean durante la importación.
+
+Ensayar la migración repetida y la restauración en otra instancia. Verificar el ajuste actual, el plazo guardado en cada cotización, los dos disparadores y los bytes de los PDF emitidos. Para revertir el servicio, conservar las tablas y exportar un respaldo nativo. Conservar también el binario compatible con la vigencia para poder regenerar un PDF cuyo ejemplar todavía no se haya guardado.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.

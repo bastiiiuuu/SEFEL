@@ -147,12 +147,13 @@ def schema_from_sqlite(source):
             if kind=='INTEGER':sqltype='BIGINT'
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif table=='budget_quote_validity' and name in ('valid_from', 'valid_until'):sqltype='CHAR(10)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
-            if pk and len(primary)==1 and kind=='INTEGER' and table!='installation_owner':part+=' NOT NULL AUTO_INCREMENT'
+            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'quote_validity_settings', 'budget_quote_validity'):part+=' NOT NULL AUTO_INCREMENT'
             elif notnull or pk:part+=' NOT NULL'
             if default is not None:part+=' DEFAULT '+str(default)
             definitions.append(part)
@@ -168,6 +169,11 @@ def schema_from_sqlite(source):
         if table=='worker_enrollment':
             definitions.append("CHECK (state IN ('authorized','pending','active','disabled','revoked','rejected'))")
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
+        if table == 'quote_validity_settings':
+            definitions.extend(('CHECK (id=1)', 'CHECK (days>0)'))
+        if table == 'budget_quote_validity':
+            definitions.extend(('CHECK (days>0)', 'CHECK (valid_from <= valid_until)',
+                                'KEY budget_quote_expiry (valid_until, budget_id)'))
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
         for name in ('price','unit_price','amount','quantity','consumption'):
@@ -191,5 +197,7 @@ def protection_triggers():
       'pdf_delete':('customer_documents','DELETE','TRUE'),
       'frozen_update':('issued_totals','UPDATE','TRUE'),
       'frozen_delete':('issued_totals','DELETE','TRUE'),
-      'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'")}
+      'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'"),
+      'validity_update':('budget_quote_validity','UPDATE','TRUE'),
+      'validity_delete':('budget_quote_validity','DELETE','TRUE')}
     return [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]

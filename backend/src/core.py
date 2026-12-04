@@ -8,7 +8,7 @@ import secrets
 import socket
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
@@ -56,6 +56,7 @@ def required(value, label, limit=180):
 
 from academic_features import AcademicFeatures
 from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
+from quote_validity import DEFAULT_QUOTE_VALIDITY_DAYS, validated_days, validity_dates, validity_status
 
 
 from workers import SCHEMA as WORKER_SCHEMA, Workers
@@ -140,6 +141,24 @@ class Store(AcademicFeatures, Workers):
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
             )""")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS quote_validity_settings (
+                    id INTEGER PRIMARY KEY CHECK(id=1),
+                    days INTEGER NOT NULL CHECK(days>0)
+                );
+                CREATE TABLE IF NOT EXISTS budget_quote_validity (
+                    budget_id INTEGER PRIMARY KEY REFERENCES budgets(id),
+                    days INTEGER NOT NULL CHECK(days>0),
+                    valid_from TEXT NOT NULL,
+                    valid_until TEXT NOT NULL,
+                    CHECK(valid_from <= valid_until)
+                );
+                CREATE INDEX IF NOT EXISTS budget_quote_expiry ON budget_quote_validity(valid_until, budget_id);
+                CREATE TRIGGER IF NOT EXISTS keep_budget_validity_update BEFORE UPDATE ON budget_quote_validity
+                    BEGIN SELECT RAISE(ABORT,'Vigencia emitida inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_budget_validity_delete BEFORE DELETE ON budget_quote_validity
+                    BEGIN SELECT RAISE(ABORT,'Vigencia emitida inmutable'); END;
+            """)
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -681,32 +700,96 @@ class Store(AcademicFeatures, Workers):
         self.guard()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
-            self.editable(bid)
-            if not self.lines(bid):
-                raise ValueError('Agrega al menos una partida antes de emitir.')
-            for line in self.lines(bid):
-                self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
-            budget=self.budget(bid)
-            if not budget['client'].strip():raise ValueError('Asocia un cliente antes de emitir el presupuesto.')
-            snapshot=json.loads(budget['client_snapshot'])
-            if budget['client_id'] is not None:
-                contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(budget['client_id'],)).fetchone()
-                if not contact:raise ValueError('El cliente está inactivo. Revisa el borrador antes de emitir.')
-                snapshot=dict(contact)
-            snapshot['_issuer']=self.company()
-            self.db.execute("UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=? WHERE id=?",(now(),snapshot.get('name',budget['client']),json.dumps(snapshot,ensure_ascii=False),bid))
-            self.event('emitir presupuesto',detail=bid)
+            self._issue_budget(bid)
+
+    def _issue_budget(self, bid):
+        self.editable(bid)
+        lines = self.lines(bid)
+        if not lines:
+            raise ValueError('Agrega al menos una partida antes de emitir.')
+        for line in lines:
+            self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
+        budget=self.budget(bid)
+        if not budget['client'].strip():raise ValueError('Asocia un cliente antes de emitir el presupuesto.')
+        snapshot=json.loads(budget['client_snapshot'])
+        if budget['client_id'] is not None:
+            contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(budget['client_id'],)).fetchone()
+            if not contact:raise ValueError('El cliente está inactivo. Revisa el borrador antes de emitir.')
+            snapshot=dict(contact)
+        snapshot['_issuer']=self.company()
+        self.db.execute("UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=? WHERE id=?",(now(),snapshot.get('name',budget['client']),json.dumps(snapshot,ensure_ascii=False),bid))
+        self.event('emitir presupuesto',detail=bid)
+
+    def quote_validity_days(self):
+        self.guard_commercial()
+        row = self.db.execute('SELECT days FROM quote_validity_settings WHERE id=1').fetchone()
+        return DEFAULT_QUOTE_VALIDITY_DAYS if row is None else row['days']
+
+    def set_quote_validity_days(self, days):
+        self.guard('company')
+        days = validated_days(days)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.db.execute('INSERT INTO quote_validity_settings(id,days) VALUES(1,?) '
+                            'ON CONFLICT(id) DO UPDATE SET days=excluded.days', (days,))
+            self.event('configurar vigencia de cotizaciones', detail=days)
+        return days
+
+    def issue_quote_with_validity(self, bid, valid_from, expected_days):
+        self.guard_commercial()
+        expected_days = validated_days(expected_days)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            days = self.quote_validity_days()
+            if days != expected_days:
+                raise ValueError('La vigencia configurada cambió. Revisa el plazo antes de emitir.')
+            start, last_day = validity_dates(valid_from, days)
+            self._issue_budget(bid)
+            self.db.execute('INSERT INTO budget_quote_validity(budget_id,days,valid_from,valid_until) VALUES(?,?,?,?)',
+                            (bid, days, start, last_day))
+            self.event('fijar vigencia de cotización', detail=f'{bid}: {start} - {last_day}')
+
+    def _recorded_quote_validity(self, bid):
+        return self.db.execute('SELECT days,valid_from,valid_until FROM budget_quote_validity WHERE budget_id=?',
+                               (bid,)).fetchone()
+
+    def quote_validity(self, bid, as_of, warning_days):
+        self.budget(bid)
+        as_of = date.fromisoformat(iso_date(as_of))
+        warning_days = validated_days(warning_days, minimum=0)
+        recorded = self._recorded_quote_validity(bid)
+        if recorded is None:
+            return {'status': 'sin_vigencia_registrada'}
+        return validity_status(dict(recorded), as_of, warning_days)
+
+    def expiring_quotes(self, as_of, warning_days):
+        self.guard_commercial()
+        as_of = date.fromisoformat(iso_date(as_of))
+        warning_days = validated_days(warning_days, minimum=0)
+        horizon = as_of + timedelta(days=min(warning_days, (date.max - as_of).days))
+        rows = self.rows(
+            'SELECT b.id,b.code,b.project,b.client,v.days,v.valid_from,v.valid_until,p.state AS project_state '
+            'FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id '
+            'LEFT JOIN projects p ON p.budget_id=b.id '
+            'WHERE v.valid_from<=? AND v.valid_until BETWEEN ? AND ? AND b.status=\'Emitido\' '
+            'ORDER BY v.valid_until,b.id', (as_of.isoformat(), as_of.isoformat(), horizon.isoformat()),
+        )
+        return [validity_status(row, as_of, warning_days) for row in rows]
 
     def customer_document(self,bid):
         self.guard()
         b=self.budget(bid)
         if b['status']!='Emitido':raise ValueError('Emite el presupuesto antes de generar el documento del cliente.')
         client=json.loads(b['client_snapshot'])
-        return {'code':b['code'],'date':b['date'],'project':b['project'],'client':client.get('name',b['client']),
+        document = {'code':b['code'],'date':b['date'],'project':b['project'],'client':client.get('name',b['client']),
           'tax_id':client.get('tax_id',''),'email':client.get('email',''),'phone':client.get('phone',''),'address':client.get('address',''),
           'issued_at':b['issued_at'],'total':str(self.total(bid)),
           'company':client.get('_issuer',{'name':'SEFEL Ingeniería & Construcción'}),
           'lines':[{key:r[key] for key in ('code','name','unit','quantity','unit_price','subtotal')} for r in self.lines(bid)]}
+        validity = self._recorded_quote_validity(bid)
+        if validity is not None:
+            document['validity'] = dict(validity)
+        return document
 
     def document_bytes(self,bid,content=None):
         self.guard()

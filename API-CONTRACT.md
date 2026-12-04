@@ -420,6 +420,14 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
 
+## Propuesta para revisión de A · Vigencia de cotizaciones
+
+El requisito 19 fija 30 días iniciales configurables. El servicio guarda la vigencia solo cuando se confirma en la emisión. El contrato y los efectos en transiciones se coordinan en el issue #55.
+
+- `quote_validity_days()` devuelve el plazo actual. `set_quote_validity_days(days)` lo modifica con el permiso de empresa existente. La confirmación `issue_quote_with_validity(bid, valid_from, expected_days)` requiere permiso comercial. Usa la fecha explícita `YYYY-MM-DD` y verifica que el plazo coincida con el revisado por el usuario. Propone días de calendario y cuenta el primer y último día como vigentes. El PDF usa las fechas guardadas al emitir.
+- `quote_validity(bid, as_of, warning_days)` devuelve estado de consulta, fechas y días restantes si existe el período. `expiring_quotes(as_of, warning_days)` devuelve las próximas a vencer e incluye el estado actual de la obra si existe. La fecha de consulta y el margen del aviso son explícitos. Los emitidos previos aparecen con `sin_vigencia_registrada`.
+- Las escrituras propuestas usan `If-Match` y verifican el plazo confirmado dentro de la transacción. Las consultas calculan un estado de vigencia y conservan los estados financieros y operativos. Queda por acordar con A el origen de la fecha de inicio, el margen mostrado y las operaciones permitidas al vencer.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
