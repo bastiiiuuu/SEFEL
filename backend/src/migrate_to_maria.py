@@ -6,6 +6,7 @@ import re
 import sqlite3
 import tempfile
 from datetime import datetime,timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
@@ -38,6 +39,32 @@ def fingerprint(rows):
     return hashlib.sha256('\n'.join(serial).encode()).hexdigest()
 
 
+class IssuedSnapshotError(ValueError):
+    """An issued record makes an otherwise readable snapshot unsafe to import."""
+
+
+def validate_issued_records(source):
+    # Issued amounts must remain frozen, even if the copy preserves every byte.
+    for subtotal, in source.execute('''SELECT t.subtotal FROM budgets b
+        LEFT JOIN budget_lines l ON l.budget_id=b.id
+        LEFT JOIN issued_totals t ON t.line_id=l.id
+        WHERE b.status='Emitido' '''):
+        if subtotal is None:
+            raise IssuedSnapshotError('El origen contiene un presupuesto emitido sin partidas o subtotales congelados.')
+        error = 'El origen contiene un subtotal congelado inválido.'
+        try:
+            amount = Decimal(subtotal)
+        except (InvalidOperation, TypeError):
+            raise IssuedSnapshotError(error) from None
+        if not amount.is_finite() or amount < 0:
+            raise IssuedSnapshotError(error)
+
+    for content, expected in source.execute('SELECT content,sha256 FROM customer_documents'):
+        if (not isinstance(content, bytes) or not content.startswith(b'%PDF-')
+                or hashlib.sha256(content).hexdigest() != expected):
+            raise IssuedSnapshotError('El origen contiene un PDF con huella inválida.')
+
+
 def migrate(source_path,config,report_path):
     if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
     if not Path(source_path).is_file():raise ValueError('No existe la base de origen.')
@@ -50,6 +77,7 @@ def migrate(source_path,config,report_path):
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         validate_source_schema(source)
+        validate_issued_records(source)
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
         stamp=datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
         backup=Path(source_path).with_name(Path(source_path).stem+'-antes-mariadb-'+stamp+'.sqlite3')
@@ -89,7 +117,9 @@ def main():
     try:
         result=migrate(args.source,json.loads(args.config.read_text(encoding='utf-8-sig')),args.report)
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
-    except Exception:
+    except Exception as error:
+        if isinstance(error, IssuedSnapshotError):
+            raise SystemExit(str(error)) from None
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
 
 
