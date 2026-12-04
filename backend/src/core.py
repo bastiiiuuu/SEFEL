@@ -201,6 +201,21 @@ class Store(AcademicFeatures, Workers):
                 content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
                 PRIMARY KEY (document_id, part_number)
             )""")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS budget_revisions (
+                    budget_id INTEGER PRIMARY KEY REFERENCES budgets(id),
+                    parent_id INTEGER NOT NULL REFERENCES budgets(id),
+                    root_id INTEGER NOT NULL REFERENCES budgets(id),
+                    created_at TEXT NOT NULL,
+                    created_by TEXT NOT NULL,
+                    CHECK(root_id <= parent_id AND parent_id < budget_id)
+                );
+                CREATE INDEX IF NOT EXISTS budget_revision_family ON budget_revisions(root_id, budget_id);
+                CREATE TRIGGER IF NOT EXISTS keep_budget_revision_update BEFORE UPDATE ON budget_revisions
+                    BEGIN SELECT RAISE(ABORT,'Vínculo de revisión inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_budget_revision_delete BEFORE DELETE ON budget_revisions
+                    BEGIN SELECT RAISE(ABORT,'Vínculo de revisión inmutable'); END;
+            """)
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -806,6 +821,60 @@ class Store(AcademicFeatures, Workers):
             self.event('guardar presupuesto',detail=bid)
         return bid
 
+    def create_budget_revision(self, source_bid, date):
+        self.guard_commercial()
+        if type(source_bid) is not int or not 1 <= source_bid < 2**63:
+            raise ValueError('Presupuesto de origen inválido.')
+        date = iso_date(date)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            source = self.budget(source_bid)
+            if source['status'] != 'Emitido':
+                raise ValueError('Selecciona un presupuesto emitido para crear una revisión.')
+            root = self._budget_family_root(source_bid)
+            code = self.validated_code(None, 'budgets', 'PRE')
+            bid = self.db.execute(
+                "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) "
+                "SELECT ?,?,project,client,'En elaboración',client_id,client_snapshot FROM budgets WHERE id=?",
+                (code, date, source_bid),
+            ).lastrowid
+            self.db.execute(
+                'INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown) '
+                'SELECT ?,item_id,code,name,unit,quantity,unit_price,breakdown '
+                'FROM budget_lines WHERE budget_id=? ORDER BY id', (bid, source_bid),
+            )
+            self.db.execute('INSERT INTO budget_revisions VALUES(?,?,?,?,?)',
+                            (bid, source_bid, root, now(), self.actor))
+            self.event('crear revisión de presupuesto', detail=f'{source_bid}: {bid}')
+        return bid
+
+    def _budget_family_root(self, bid):
+        link = self.db.execute('SELECT root_id FROM budget_revisions WHERE budget_id=?', (bid,)).fetchone()
+        return link['root_id'] if link is not None else bid
+
+    def budget_revision_history(self, bid):
+        self.budget(bid)
+        root = self._budget_family_root(bid)
+        return self.rows(
+            'SELECT b.id,b.code,b.date,b.status,b.issued_at,r.parent_id,r.created_at,r.created_by '
+            'FROM budgets b LEFT JOIN budget_revisions r ON r.budget_id=b.id '
+            'WHERE b.id=? OR r.root_id=? ORDER BY b.id', (root, root),
+        )
+
+    def update_revision_quantity(self, bid, line_id, quantity):
+        self.guard_commercial()
+        quantity = str(amount(quantity, positive=True))
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.editable(bid)
+            if self._budget_family_root(bid) == bid:
+                raise ValueError('Selecciona un borrador de revisión.')
+            line = self.db.execute('SELECT id FROM budget_lines WHERE id=? AND budget_id=?', (line_id, bid)).fetchone()
+            if line is None:
+                raise ValueError('La línea no pertenece a esta revisión.')
+            self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
+            self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
+
     def duplicate_budget(self, source_bid, date):
         self.guard_commercial()
         if type(source_bid) is not int or source_bid <= 0:
@@ -925,6 +994,13 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
             if not self.db.execute('SELECT 1 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone():raise ValueError('Genera primero el PDF del cliente.')
+            root = self._budget_family_root(bid)
+            linked = self.db.execute(
+                'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
+                'WHERE (p.budget_id=? OR r.root_id=?) AND p.budget_id<>? LIMIT 1', (root, root, bid),
+            ).fetchone()
+            if linked:
+                raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
 

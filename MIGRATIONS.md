@@ -31,6 +31,12 @@ Aplicar `database/005_expense_receipts.sql` al esquema 6 existente antes de acti
 
 Los comprobantes se guardan en segmentos de hasta 256 KiB en una transacción. Ensayar el volcado y la restauración en otra instancia antes de habilitar la carga. Verificar por proyecto que el comprobante restaurado conserva sus bytes y que los costos históricos coinciden. La reversión de la aplicación conserva las tablas y sus datos. Mantener el respaldo nativo para conservar archivos al usar binarios anteriores a la migración.
 
+## 006 · Historial de revisiones de presupuestos
+
+Aplicar `database/006_budget_revisions.sql` al esquema 6 existente antes de desplegar este backend. La migración añade una tabla de vínculos entre original, presupuesto padre y revisión, un índice de historial y dos disparadores que preservan cada vínculo. Los presupuestos previos no necesitan reescritura. SQLite incorpora la tabla al abrir y los destinos nuevos la reciben en la migración desde SQLite.
+
+Ensayar la migración repetida y la restauración en dos instancias aisladas. Verificar historial, montos exactos, bytes de los PDF y existencia y permisos de los definidores de los disparadores. Para revertir, conservar la tabla y el respaldo nativo. Si ya se crearon revisiones, coordinar el retorno de versión antes de volver a habilitar el registro de envíos, de modo que el cliente siga aplicando la regla de un proyecto por familia.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
