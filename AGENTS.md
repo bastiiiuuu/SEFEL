@@ -27,6 +27,13 @@ Las instrucciones de desarrollo individual anteriores quedan superadas. Un agent
 - Antes de cerrar, comprueba criterios, reglas de negocio, controles, pruebas y regresiones. Registra fecha, rol, requisito, causa, corrección, archivos, commit, entorno, resultado esperado y obtenido, evidencia y límites. Actualiza TASKS y PROGRESS con rama, último commit, pendientes y próxima acción. Actualiza DECISIONS para cambios técnicos y KNOWN-ISSUES para incidencias reproducibles.
 - Continúa mientras haya trabajo autorizado ejecutable. Cierra la sesión por trabajo disponible completado, límite de ejecución o recursos, ausencia de autorización o recursos, riesgo fuera del alcance u orden expresa. La homologación comercial pendiente debe quedar visible.
 
+### Entrega de bloques funcionales de A
+
+- A trabaja en su rama de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
+- Antes de abrirlo, ejecuta las pruebas locales pertinentes, corrige los fallos y verifica contrato del backend, seguridad, integridad y regresiones. Sincroniza con main al preparar la integración y vuelve a comprobar los cambios que afecte esa sincronización.
+- Mantén un solo PR activo de A. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
+- Richard conserva la responsabilidad de supervisar, corregir e integrar sus PR. A coordina dependencias mediante el contrato API y el tablero de tareas.
+
 ## Reglas técnicas
 
 - Un único producto SEFEL. Cliente Windows React/TypeScript/Tauri/Rust/WebView2 hacia API FastAPI por HTTPS y proxy inverso, con MariaDB privada. Desarrollo y staging aislados pertenecen al mismo producto. Conserva identidad de instalación comercial.
