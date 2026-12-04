@@ -453,6 +453,10 @@ El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una
 
 Validar el actor y la cuenta objetivo en la misma transacción que modifica el bloqueo. Con una instalación que tiene propietario, reservarle la gestión de bloqueos administrativos. En una instalación histórica sin propietario, conservar la delegación existente al perfil de seguridad.
 
+## Compatibilidad del vencimiento de sesiones · 2026-12-04
+
+B-037 fija una fecha tope a las sesiones antiguas que carecen de fecha de inicio registrada. Usa el menor plazo entre el vencimiento existente y treinta minutos desde la actualización. La consulta de sesiones, la renovación por actividad y la limpieza aplican esa fecha tope a partir del primer arranque.
+
 ## Compatibilidad de registro · 2026-11-30
 
 El cliente actualizado no genera ni pide invitaciones. La API mantiene temporalmente el contrato anterior para clientes existentes y conserva la aprobación administrativa.
