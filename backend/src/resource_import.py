@@ -45,6 +45,13 @@ def resource_identity(name, category, unit, price):
     return name.strip().casefold(), category.strip().casefold(), unit.strip().casefold(), Decimal(price)
 
 
+def template_decimal(value, *, positive=False, scale=4):
+    if isinstance(value, float):
+        # Excel cells can arrive as floats whose shortest representation uses an exponent.
+        value = decimal_text(Decimal(str(value)))
+    return decimal_text(amount(value, positive=positive, scale=scale).normalize())
+
+
 def _headers_match(values, headers):
     return len(values) == len(headers) and all(
         isinstance(value, str) and value.strip().casefold() == header
@@ -166,7 +173,7 @@ def read_resource_rows(content, file_format):
                 'name': required(name, 'Nombre'),
                 'category': category,
                 'unit': required(unit, 'Unidad', 20),
-                'price': decimal_text(amount(price).normalize()),
+                'price': template_decimal(price),
             }
             key = resource_identity(resource['name'], resource['category'], resource['unit'], resource['price'])
             previous = first_rows.setdefault(key, row_number)

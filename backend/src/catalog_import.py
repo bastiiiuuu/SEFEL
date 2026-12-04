@@ -5,9 +5,8 @@ import json
 from collections import defaultdict
 from decimal import Decimal
 
-from business_rules import decimal_text
-from core import amount, required
-from resource_import import import_template, read_template_rows
+from core import required
+from resource_import import import_template, read_template_rows, template_decimal
 
 
 HEADERS = {
@@ -58,7 +57,7 @@ def _decode_row(catalog, values):
         {'reference': required(reference, 'Referencia interna', 60), 'name': required(name, 'Nombre'),
          'description': description, 'unit': required(unit, 'Unidad', 20)},
         required(code, 'Código relacionado', 60),
-        decimal_text(amount(quantity, positive=True, scale=6).normalize()),
+        template_decimal(quantity, positive=True, scale=6),
     )
 
 
