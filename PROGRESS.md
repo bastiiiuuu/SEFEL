@@ -364,3 +364,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/src/api_server.py`: Ajustado `system_metrics` según observación de A en `A-005`: se retiraron conteos comerciales de presupuestos y proyectos, manteniendo métricas técnicas reales (`service`, `database`: `audit_revision`, `users`, `locked_accounts`, `pending_workers`; `sessions`: `active_sessions`, `blocked_ips`; `backup`: `available`/`unavailable`; `host_resources`: `unavailable`).
   - `API-CONTRACT.md`: Actualizado contrato `A-005` / `B-005`.
   - `backend/src/test_monitoring.py`: Agregada `MariaMonitoringApiTests` para ejecución real contra MariaDB 11.4 en CI y aserción explícita de ausencia de conteos comerciales (`draft_budgets`, `issued_budgets`, `projects`).
+
+## B-003 · Verificación de D-01, H09, PDF y bloqueo por reglas institucionales (Rol B temporal) · 2026-12-03
+
+- **Rama:** `develop/backend-b003` (sincronizada con `origin/main` `e79f6dc`).
+- **Verificación ejecutada:**
+  - `test_budget_concurrency`, `test_document_layout`, `test_academic_features`, `test_stabilization`: 24 pruebas SQLite/PDF aprobadas localmente y 11 pruebas `MariaBudgetConcurrencyTests` habilitadas para CI MariaDB 11.4.
+- **Bloqueo documentado:** No se modificó el esquema ni se inventaron tasas (gastos generales, utilidades, IVA, vigencia) porque dependen de reglas institucionales exactas aprobadas por el propietario.
