@@ -295,7 +295,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
 | 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 13 | Permisos del catálogo | Verificado mediante pruebas | 683 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
-| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
 | 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 17 | Duplicación | No implementado | 763 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
