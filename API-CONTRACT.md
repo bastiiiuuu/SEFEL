@@ -452,6 +452,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
   - **Permiso:** `business`.
   - **Argumentos:** `args: [resource_id, candidate_unit_price]`.
   - **Respuesta (200):** `{ resource_id, resource_code, current_master_price, candidate_unit_price, delta, affected_apus, affected_draft_budgets, issued_budgets_modified: 0 }`.
+  - **Alcance:** Jefe de Terreno recibe los datos de catálogo y APU. Su campo `affected_draft_budgets` es una lista vacía. Los perfiles con alcance comercial pueden consultar los borradores afectados.
 - **Errores:** `401`, `403` sin permiso, `409` revisión obsoleta, `422` URL/unidad/precio/recurso inválido.
 
 ### Contrato confirmado A / B-001 (Inactividad y administración de sesiones)
