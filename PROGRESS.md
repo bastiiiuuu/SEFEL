@@ -108,6 +108,10 @@ La aplicación abrirá en `http://localhost:5173` (dev) o `http://localhost:4173
 
 Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
+## B-025 · Costos unitarios exactos en MariaDB · 2026-12-04
+
+Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`. La restricción anterior rechazó con 1264 una partida que el dominio podía calcular con las escalas admitidas. En MariaDB 11.4.13 aislada, la migración 012 se aplicó dos veces. Una prueba conservó un costo compuesto de 16 decimales y restauró el PDF nuevo y el histórico con bytes idénticos. Falta homologar la migración con el candidato integrado.
+
 ## Estado del Binario Nativo Tauri y Pendientes para Codex
 
 1. **Bloqueo de compilación del ejecutable Tauri (`SEFEL.exe`)**:
@@ -124,6 +128,10 @@ Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
 ---
 
+## B-026 · Archivos protegidos durante la migración · 2026-12-04
+
+Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `8593730`. En MariaDB 11.4.13, se reprodujo con un origen sintético la sustitución del SQLite por el informe. Con la corrección, la CLI rechazó la ruta ocupada, el origen conservó su huella y el destino siguió vacío. La CLI completó la importación con un archivo nuevo y verificó 24 tablas de dominio. La regresión confirmó dos copias previas distintas en el mismo segundo y la protección de los archivos de provisión. Falta homologar el candidato integrado.
+
 ## Archivos creados (Fase 0-1)
 - `AGENTS.md` — Instrucciones obligatorias del proyecto
 - `PROGRESS.md` — Este archivo
@@ -134,6 +142,10 @@ Solicitar cuentas temporales al responsable del servidor por un canal privado.
 - `desktop/src/types/api.ts` — Tipos TypeScript completos (427 líneas)
 
 ---
+
+## B-027 · Verificación de emitidos antes de migrar · 2026-12-04
+
+Rama `develop/backend-restore-issued-integrity`, base `af91220`, código `5f95822`. En MariaDB 11.4.13, el importador anterior marcó como coincidente la tabla que contenía un PDF con huella inválida. La API del destino rechazó el documento. Con el nuevo control, la CLI devuelve el diagnóstico antes de crear tablas y el origen conserva sus bytes. También se probaron subtotales ausentes o inválidos y una restauración limpia que conservó importes, PDF y emitidos pendientes de PDF. Pendiente de revisión e integración por A.
 
 ## Comandos ejecutados (esta sesión)
 ```bash

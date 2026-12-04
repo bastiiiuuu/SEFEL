@@ -21,6 +21,8 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
 
+Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.
+
 ```powershell
 python backend/src/server_main.py backup --config runtime/origen-privado.json --destination runtime/backups
 Get-FileHash -Algorithm SHA256 -LiteralPath runtime/backups/RESPALDO.sqlite3
@@ -30,6 +32,8 @@ python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqli
 Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
 
 ## Homologación comercial del árbol integrado
+
+El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Tras una importación aceptada, comprobar la apertura del PDF restaurado y cotejar los importes con el respaldo original.
 
 El candidato 64f85b6 corresponde al código del cliente y el servidor de main en 52e5495. La consulta /health informa 1.8.0-rc5 tanto en el servidor anterior como en el candidato. Identificar el binario mediante el manifiesto SHA-256, la ruta del servicio y su puerto antes de cambiar tráfico.
 
