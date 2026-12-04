@@ -429,6 +429,7 @@ class Store(AcademicFeatures, Workers):
         source = required(source, 'Fuente', 60)
         product_id = required(product_id, 'Producto', 60)
         sku_id = required(sku_id, 'SKU', 60)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
         validate_url(url)
         if type(price_clp) is not int or not (0 < price_clp <= 1_000_000_000):
             raise ValueError('Precio referencial inválido.')
