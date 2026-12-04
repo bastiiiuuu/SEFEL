@@ -517,6 +517,10 @@ B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servic
 
 B amplió la misma rama y el PR #52 sobre `820a365`. Las plantillas de APU y Partidas agrupan relaciones por referencia interna. La confirmación comprueba que los códigos sigan representando los mismos registros de la vista previa y guarda cada lote completo en una transacción. La restauración aislada conserva la composición, el costo de la partida importada y el PDF emitido anterior. Queda pendiente acordar el transporte HTTP y la presentación de los informes en el cliente.
 
+## B-042 · Edición de cubicación en una revisión · 2026-12-04
+
+En `2bf07c2`, el RPC `add_line` recalculaba el APU al editar la cantidad de una partida ya incluida en una revisión. La prueba reprodujo un cambio de 0,49 a 0,69 en el unitario. El commit `6d07b8c` conserva el precio y la composición guardados. La regresión por RPC verifica la edición, el costo vigente de una partida nueva, el recálculo al duplicar y los importes y el PDF originales. Pendientes los controles de GitHub y el acuerdo de integración en #51.
+
 ## B-013 · Bitácora de proyectos · 2026-12-03
 
 B desarrolla el servicio en `develop/backend-project-log` desde `1984b24`. El backend registra observaciones con autor y fecha de servidor, aplica el alcance de proyectos vigente y preserva las entradas mediante disparadores. Las operaciones se documentan para su revisión en el issue #53. La habilitación en la API y el cliente se coordina con A. El issue #55 registra los límites de fechas y transiciones que faltan acordar para cotizaciones vencidas.
