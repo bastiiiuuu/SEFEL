@@ -467,6 +467,10 @@ La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 
 
 Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.
 
+## B-034 · Evidencia de los requisitos integrados · 2026-12-04
+
+El commit `86f99cc` actualiza la matriz con base en `main` en `2bf07c2`. Duplicación e historial de precios tienen RPC comprobados. Revisiones, bitácora y recuperación por código tienen operaciones de dominio y requieren habilitación coordinada de API y cliente. Sigue pendiente la integración del transporte y el cliente para importación, comprobantes y adjuntos. La vigencia se revisa en #62 con la regla comercial pendiente en #55.
+
 ## B-012 · Importación de recursos CSV y Excel · 2026-12-03
 
 B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servicio de recursos genera plantillas, valida filas y exige confirmación del mismo archivo antes de asignar códigos institucionales e insertar el lote. Ante un error de fila o una inserción fallida, el catálogo conserva su estado previo. El contrato HTTP queda propuesto en `API-CONTRACT.md`. Siguiente paso con A, acordar el transporte de archivos, la experiencia de revisión y los formatos de partidas y APU. Las revisiones documentales del requisito 18 tienen su propio acuerdo en el issue #51.
