@@ -302,10 +302,13 @@ class Store(AcademicFeatures, Workers):
 
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
-        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(self.actor,)).fetchone()
-        if not user or self.worker_is_disabled(self.actor):raise PermissionError('La cuenta de la sesión no existe.')
+        return self._role_for_account(self.actor)
+
+    def _role_for_account(self, account):
+        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(account,)).fetchone()
+        if not user or self.worker_is_disabled(account):raise PermissionError('La cuenta de la sesión no existe.')
         if user['locked_until']>time.time():raise PermissionError('Esta cuenta está bloqueada. Vuelve a iniciar sesión cuando sea habilitada.')
-        return 'Administrador principal' if self.is_installation_owner(self.actor) else user['role']
+        return 'Administrador principal' if self.is_installation_owner(account) else user['role']
 
     def allowed(self,permission='business'):
         try:role=self.role()
@@ -440,6 +443,7 @@ class Store(AcademicFeatures, Workers):
         source = required(source, 'Fuente', 60)
         product_id = required(product_id, 'Producto', 60)
         sku_id = required(sku_id, 'SKU', 60)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
         validate_url(url)
         if type(price_clp) is not int or not (0 < price_clp <= 1_000_000_000):
             raise ValueError('Precio referencial inválido.')
@@ -479,18 +483,98 @@ class Store(AcademicFeatures, Workers):
             if supplier_id is not None and not self.db.execute("SELECT 1 FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",(supplier_id,)).fetchone():
                 raise ValueError('Selecciona un proveedor activo.')
             if rid is None:
-                rid=self.db.execute('INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
-                                    (code,name,category,unit,price,int(active),supplier_id)).lastrowid
+                rid = self._insert_resource(code, name, category, unit, price, active, supplier_id)
             else:
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
             self.event('guardar recurso',detail=rid)
         return rid
 
+    def _insert_resource(self, code, name, category, unit, price, active=True, supplier_id=None):
+        return self.db.execute(
+            'INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
+            (code, name, category, unit, price, int(active), supplier_id),
+        ).lastrowid
+
+    def preview_resource_import(self, content, file_format):
+        from resource_import import read_resource_rows, resource_identity
+
+        self.guard('catalog')
+        report = read_resource_rows(content, file_format)
+        existing = {
+            resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            for row in self.rows('SELECT name,category,unit,price FROM resources WHERE supplier_id IS NULL')
+        }
+        for row in report['rows']:
+            key = resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            if key in existing:
+                report['errors'].append({'row': row['row'], 'message': 'El recurso ya existe en el catálogo.'})
+        report['errors'].sort(key=lambda row: row['row'])
+        report['sha256'] = hashlib.sha256(file_format.encode('ascii') + b'\0' + content).hexdigest()
+        return report
+
+    def confirm_resource_import(self, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            report = self.preview_resource_import(content, file_format)
+            if report['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo que revisaste en la vista previa.')
+            if report['errors']:
+                return {'created': [], 'errors': report['errors']}
+            created = []
+            codes = self._import_codes('resources', 'REC', len(report['rows']))
+            for row, code in zip(report['rows'], codes, strict=True):
+                rid = self._insert_resource(code, row['name'], row['category'], row['unit'], row['price'])
+                created.append({'row': row['row'], 'id': rid, 'code': code})
+            self.event('importar recursos', detail=f'{len(created)} recursos')
+        return {'created': created, 'errors': []}
+
+    def _import_codes(self, table, prefix, count):
+        # The caller holds the business write transaction for the entire batch.
+        first = int(self.generated_code(table, prefix).removeprefix(prefix + '-'))
+        return (f'{prefix}-{number:06d}' for number in range(first, first + count))
+
     def items(self):
         self.guard()
         return self.rows("""SELECT i.*,(SELECT MIN(apu_id) FROM item_apus WHERE item_id=i.id) AS apu_id,
           (SELECT COUNT(*) FROM item_apus WHERE item_id=i.id) AS apu_count FROM items i ORDER BY code""")
+
+    def preview_catalog_import(self, catalog, content, file_format):
+        from catalog_import import import_plan
+
+        self.guard('catalog')
+        return import_plan(self, catalog, content, file_format)
+
+    def confirm_catalog_import(self, catalog, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            plan = self.preview_catalog_import(catalog, content, file_format)
+            if plan['errors']:
+                return {'created': [], 'errors': plan['errors']}
+            if plan['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo y los registros relacionados de la vista previa.')
+            created = []
+            table, prefix = ('apu_catalog', 'APU') if catalog == 'apu' else ('items', 'PAR')
+            codes = self._import_codes(table, prefix, len(plan['groups']))
+            for group, code in zip(plan['groups'], codes, strict=True):
+                if catalog == 'apu':
+                    identifier = self._insert_apu(code, group['name'], group['unit'])
+                    for link in group['links']:
+                        self._write_apu_component(identifier, link['target_id'], link['quantity'])
+                else:
+                    identifier = self._insert_item(code, group['name'], group['description'], group['unit'])
+                    for link in group['links']:
+                        self._write_item_apu(identifier, link['target_id'], link['quantity'])
+                created.append({'row': group['row'], 'reference': group['reference'], 'id': identifier,
+                                'code': code, 'linked_rows': [link['row'] for link in group['links']]})
+            self.event('importar catálogo', detail=f'{catalog}: {len(created)} registros')
+        return {'created': created, 'errors': []}
+
+    def _insert_item(self, code, name, description, unit, active=True):
+        return self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
+                               (code, name, description, unit, int(active))).lastrowid
 
     def save_item(self, code, name, description, unit, active=True, iid=None, create_apu=True):
         self.guard('catalog')
@@ -499,13 +583,11 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'items','PAR',iid)
             if iid is None:
-                iid=self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
-                                    (code,name,description,unit,int(active))).lastrowid
+                iid = self._insert_item(code, name, description, unit, active)
                 if create_apu:
                     acode=self.generated_code('apu_catalog','APU')
-                    aid=self.db.execute('INSERT INTO apu_catalog(code,name,unit,active) VALUES(?,?,?,?)',
-                                        (acode,name,unit,int(active))).lastrowid
-                    self.db.execute('INSERT INTO item_apus VALUES(?,?,?)',(iid,aid,'1'))
+                    aid = self._insert_apu(acode, name, unit, active)
+                    self._write_item_apu(iid, aid, '1')
             else:
                 old=self.db.execute('SELECT unit FROM items WHERE id=?',(iid,)).fetchone()
                 if old['unit']!=unit and self.db.execute('SELECT 1 FROM item_apus WHERE item_id=?',(iid,)).fetchone():
@@ -638,6 +720,23 @@ class Store(AcademicFeatures, Workers):
         if self.budget(bid)['status']!='En elaboración':
             raise ValueError('Un presupuesto emitido es de solo lectura.')
 
+    def _budget_client(self, client, client_id):
+        if client_id is None:
+            return client.strip(), '{}'
+        contact = self.db.execute(
+            "SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1", (client_id,),
+        ).fetchone()
+        if not contact:
+            raise ValueError('Selecciona un cliente activo.')
+        return contact['name'].strip(), json.dumps(dict(contact), ensure_ascii=False)
+
+    def _insert_budget_draft(self, code, date, project, client, client_id, snapshot):
+        return self.db.execute(
+            "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) "
+            "VALUES(?,?,?,?,'En elaboración',?,?)",
+            (code, date, project, client, client_id, snapshot),
+        ).lastrowid
+
     def save_budget(self, code, date, project, client='', bid=None, client_id=None):
         self.guard_commercial()
         project=required(project,'Trabajo / proyecto')
@@ -647,17 +746,33 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'budgets','PRE',bid)
-            snapshot={}
-            if client_id is not None:
-                contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(client_id,)).fetchone()
-                if not contact:raise ValueError('Selecciona un cliente activo.')
-                snapshot=dict(contact);client=snapshot['name']
+            client, snapshot = self._budget_client(client, client_id)
             if bid is None:
-                bid=self.db.execute("INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) VALUES(?,?,?,?,'En elaboración',?,?)",(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False))).lastrowid
+                bid = self._insert_budget_draft(code, date, project, client, client_id, snapshot)
             else:
                 self.editable(bid)
-                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False),bid))
+                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client,client_id,snapshot,bid))
             self.event('guardar presupuesto',detail=bid)
+        return bid
+
+    def duplicate_budget(self, source_bid, date):
+        self.guard_commercial()
+        if type(source_bid) is not int or source_bid <= 0:
+            raise ValueError('Presupuesto de origen inválido.')
+        date = iso_date(date)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            source = self.budget(source_bid)
+            original_lines = self.rows(
+                'SELECT item_id,quantity FROM budget_lines WHERE budget_id=? ORDER BY id', (source_bid,),
+            )
+            code = self.validated_code(None, 'budgets', 'PRE')
+            client, snapshot = self._budget_client(source['client'], source['client_id'])
+            bid = self._insert_budget_draft(code, date, source['project'], client, source['client_id'], snapshot)
+            for line in original_lines:
+                quantity = str(amount(line['quantity'], positive=True))
+                self._write_budget_line(bid, line['item_id'], quantity)
+            self.event('duplicar presupuesto', detail=f'{source_bid}: {bid}')
         return bid
 
     def add_line(self, bid, iid, quantity):
@@ -666,21 +781,24 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
-            item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
-            if not item or not item['active']:
-                raise ValueError('Selecciona una partida activa.')
-            links=self.item_apus(iid)
-            if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
-                raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
-            details=self.breakdown(iid)
-            if not details or any(not r['active'] for r in details):
-                raise ValueError('El APU debe contener recursos y todos deben estar activos.')
-            self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
+            self._write_budget_line(bid, iid, quantity)
+            self.event('agregar / actualizar partida de presupuesto',detail=bid)
+
+    def _write_budget_line(self, bid, iid, quantity):
+        item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
+        if not item or not item['active']:
+            raise ValueError('Selecciona una partida activa.')
+        links=self.item_apus(iid)
+        if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
+            raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
+        details=self.breakdown(iid)
+        if not details or any(not r['active'] for r in details):
+            raise ValueError('El APU debe contener recursos y todos deben estar activos.')
+        self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(budget_id,item_id) DO UPDATE SET
               code=excluded.code,name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,
               unit_price=excluded.unit_price,breakdown=excluded.breakdown''',
               (bid,iid,item['code'],item['name'],item['unit'],quantity,decimal_text(decimal_sum(r['partial'] for r in details)),json.dumps(details,ensure_ascii=False)))
-            self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
     def remove_line(self,bid,lid):
         self.guard()
