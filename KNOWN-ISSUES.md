@@ -138,3 +138,7 @@ El PR #17 quedó integrado como f3ddaf6. La homologación comercial A-001 sigue 
 ## A-002 · acceso de solo lectura y vigencia TLS
 
 El 3 de diciembre se ejecutó el inventario de solo lectura desde la consola autorizada. El acceso SSH sigue agotando el tiempo de espera. Priorizar la comprobación de renovación TLS antes del vencimiento observado el 7 de diciembre y verificar que el respaldo automático cubra MariaDB comercial. Ver evidencia sanitizada en PROGRESS.md.
+
+## B-021 · Consistencia del respaldo MariaDB · 2026-12-04
+
+En `820a365`, una transacción sobre un borrador sintético, confirmada entre la lectura de las partidas y la del encabezado, dejó ambos datos en estados diferentes dentro del mismo respaldo. La corrección usa un único snapshot y se prepara para revisión de A en `develop/backend-streaming-backup`.

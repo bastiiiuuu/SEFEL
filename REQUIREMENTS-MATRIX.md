@@ -233,7 +233,7 @@
 |---------------|---------|--------------|--------------|--------|
 | Respaldar negocio (SQLite local) | `backup` (Cargo Mayor+) | `Store.backup(path)` | `call: backup` (bytes SQLite) | `test_core.py::test_backup_reopens` |
 | Respaldar central (MariaDB → SQLite) | `backup` (Cargo Mayor+) | `MariaStore._export_snapshot()` | `call: backup` | `test_maria_store.py::test_migration_workflow_backup_and_immutability` |
-| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py` |
+| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py`, `test_backup_completeness.py` (MariaDB aislada, escritura concurrente y restauración) |
 | Migración SQLite → MariaDB | — | `migrate_to_maria.migrate()` | (offline, CLI) | `test_maria_store.py` |
 | Provisión BD runtime (usuario limitado) | — | `provision_maria.provision()` | (offline, CLI) | `test_maria_store.py` |
 | Cargar datos DEMO | `catalog` (Cargo Mayor+) | `Store.seed_demo()` / `populate()` | `call: load_demo` | `test_core.py`, `test_api.py` |
@@ -309,7 +309,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 25 | Eliminación | Implementado parcialmente | 855 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 26 | Asignación de proyectos | Implementado parcialmente | 865 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
 | 27 | Estados de proyectos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 28 | Gastos | Verificado mediante pruebas | 885 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 28 | Gastos | Implementado parcialmente | 885 | `backend/src/test_project_costs.py` y `backend/src/test_workers.py` prueban registro, anulación y alcance. Faltan estado pendiente, aprobación autorizada y exclusión del gasto pendiente del agregado. |
 | 29 | Comprobantes | No implementado | 895 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
 | 30 | Compromisos | Verificado mediante pruebas | 911 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 31 | Distribución presupuestaria | Implementado parcialmente | 927 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
@@ -352,7 +352,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 68 | Inactividad | Implementado parcialmente | 1453 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 69 | Sesiones simultáneas | Implementado parcialmente | 1461 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 71 | Restablecimiento | Verificado mediante pruebas | 1481 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 71 | Restablecimiento | Implementado parcialmente | 1481 | `backend/tools/recover_owner.py` y `backend/src/test_workers.py` cubren recuperación privada del propietario y revocación. `backend/src/test_admin_totp.py` prueba códigos de segundo factor. Falta el flujo de contraseña nueva con código temporal de un solo uso. |
 | 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 74 | Destino externo | Implementado parcialmente | 1507 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |

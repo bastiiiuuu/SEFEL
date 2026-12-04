@@ -35,9 +35,11 @@ ALLOWED=frozenset('allowed role budget_summaries resources save_resource items s
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
 BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
 ALLOWED = ALLOWED | {'active_project_financials'}
+ALLOWED = ALLOWED | {'duplicate_budget'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo','session_policy','set_session_policy','active_sessions','revoke_session','system_metrics'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo set_session_policy revoke_session'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
+WRITES = WRITES | {'duplicate_budget'}
 ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'project_assignments', 'project_assignment_ids', 'price_references', 'evaluate_price_impact', 'record_price_reference'}
 WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference'}
 BODY_LIMIT=65_536
@@ -149,6 +151,30 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
     def current_idle_seconds(db):
         row = db.execute('SELECT idle_seconds FROM session_settings WHERE id=1').fetchone()
         return int(row[0]) if row else DEFAULT_IDLE_SECONDS
+
+    def usable_sessions(store, now_ts):
+        with state_connection(state_path) as state:
+            rows = state.execute(
+                'SELECT substr(digest,1,12), account, last_activity, expires, device, auth_epoch, second_factor '
+                'FROM sessions WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?) '
+                'ORDER BY last_activity DESC',
+                (now_ts, now_ts),
+            ).fetchall()
+        accounts = {}
+        for session_id, account, activity, expires, device, epoch, factor in rows:
+            if account not in accounts:
+                try:
+                    role = store._role_for_account(account)
+                    accounts[account] = (store.worker_epoch(account), role)
+                except PermissionError:
+                    accounts[account] = None
+            identity = accounts[account]
+            if identity is None or epoch != identity[0]:
+                continue
+            if totp_cipher is not None and identity[1] in ADMIN_ROLES and not factor:
+                continue
+            yield {'session_id': session_id, 'account': account, 'last_activity': activity,
+                   'expires': expires, 'device': device}
 
     def session(request):
         auth=request.headers.get('authorization','')
@@ -312,14 +338,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     store.guard('security')
                     if data.method=='active_sessions':
                         if data.args:raise HTTPException(422,'Argumentos inválidos.')
-                        now_ts = clock()
-                        with state_connection(state_path) as state:
-                            rows = state.execute(
-                                'SELECT substr(digest,1,12) AS session_id, account, last_activity, expires, device FROM sessions '
-                                'WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?) ORDER BY last_activity DESC',
-                                (now_ts, now_ts),
-                            ).fetchall()
-                        return finish([{'session_id': r[0], 'account': r[1], 'last_activity': r[2], 'expires': r[3], 'device': r[4]} for r in rows])
+                        return finish(list(usable_sessions(store, clock())))
                     if data.method=='revoke_session':
                         if len(data.args)!=1 or not isinstance(data.args[0], str) or not re.fullmatch(r'[0-9a-f]{12}', data.args[0]):
                             raise HTTPException(422,'Identificador de sesión inválido.')
@@ -340,8 +359,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         users_count = store.db.execute('SELECT COUNT(*) AS total FROM users').fetchone()['total']
                         locked_accounts = store.db.execute('SELECT COUNT(*) AS total FROM users WHERE locked_until>?', (time.time(),)).fetchone()['total']
                         pending_workers = store.db.execute("SELECT COUNT(*) AS total FROM worker_enrollment WHERE state='pending'").fetchone()['total']
+                        active_sessions = sum(1 for _ in usable_sessions(store, now_ts))
                         with state_connection(state_path) as state:
-                            active_sessions = state.execute('SELECT COUNT(*) FROM sessions WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?)', (now_ts, now_ts)).fetchone()[0]
                             blocked_ips = state.execute('SELECT COUNT(*) FROM ip_attempts WHERE until>?', (now_ts,)).fetchone()[0]
                         backup_dir = os.environ.get('SEFEL_BACKUP_DIR', '').strip()
                         backup_metric = {'status': 'unavailable', 'reason': 'Directorio de respaldos no configurado o inaccesible para el proceso API.'}
