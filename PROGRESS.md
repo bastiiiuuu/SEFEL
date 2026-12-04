@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-011 · Duplicación de presupuestos · 2026-12-03
+
+Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.
