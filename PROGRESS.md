@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-012 · Importación de recursos CSV y Excel · 2026-12-03
+
+B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servicio de recursos genera plantillas, valida filas y exige confirmación del mismo archivo antes de asignar códigos institucionales e insertar el lote. Ante un error de fila o una inserción fallida, el catálogo conserva su estado previo. El contrato HTTP queda propuesto en `API-CONTRACT.md`. Siguiente paso con A, acordar el transporte de archivos, la experiencia de revisión y los formatos de partidas y APU. Las revisiones documentales del requisito 18 tienen su propio acuerdo en el issue #51.

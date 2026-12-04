@@ -465,13 +465,52 @@ class Store(AcademicFeatures, Workers):
             if supplier_id is not None and not self.db.execute("SELECT 1 FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",(supplier_id,)).fetchone():
                 raise ValueError('Selecciona un proveedor activo.')
             if rid is None:
-                rid=self.db.execute('INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
-                                    (code,name,category,unit,price,int(active),supplier_id)).lastrowid
+                rid = self._insert_resource(code, name, category, unit, price, active, supplier_id)
             else:
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
             self.event('guardar recurso',detail=rid)
         return rid
+
+    def _insert_resource(self, code, name, category, unit, price, active=True, supplier_id=None):
+        return self.db.execute(
+            'INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
+            (code, name, category, unit, price, int(active), supplier_id),
+        ).lastrowid
+
+    def preview_resource_import(self, content, file_format):
+        from resource_import import read_resource_rows, resource_identity
+
+        self.guard('catalog')
+        report = read_resource_rows(content, file_format)
+        existing = {
+            resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            for row in self.rows('SELECT name,category,unit,price FROM resources WHERE supplier_id IS NULL')
+        }
+        for row in report['rows']:
+            key = resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            if key in existing:
+                report['errors'].append({'row': row['row'], 'message': 'El recurso ya existe en el catálogo.'})
+        report['errors'].sort(key=lambda row: row['row'])
+        report['sha256'] = hashlib.sha256(file_format.encode('ascii') + b'\0' + content).hexdigest()
+        return report
+
+    def confirm_resource_import(self, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            report = self.preview_resource_import(content, file_format)
+            if report['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo que revisaste en la vista previa.')
+            if report['errors']:
+                return {'created': [], 'errors': report['errors']}
+            created = []
+            for row in report['rows']:
+                code = self.validated_code(None, 'resources', 'REC')
+                rid = self._insert_resource(code, row['name'], row['category'], row['unit'], row['price'])
+                created.append({'row': row['row'], 'id': rid, 'code': code})
+            self.event('importar recursos', detail=f'{len(created)} recursos')
+        return {'created': created, 'errors': []}
 
     def items(self):
         self.guard()

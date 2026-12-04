@@ -464,3 +464,11 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
   - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
   - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
   - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.
+## Propuesta para revisión de A · Importación de recursos
+
+El requisito 09 incorpora plantillas, vista previa y confirmación. La implementación de dominio cubre recursos sin proveedor asociado. La interfaz HTTP queda pendiente de coordinación con A.
+
+- Propuesta de transporte. `GET /v1/catalog/resource-import/template/{format}` serviría la plantilla y `POST /v1/catalog/resource-import/{format}/preview` recibiría los bytes del archivo. `POST /v1/catalog/resource-import/{format}/confirm` recibiría los mismos bytes, el resumen SHA-256 devuelto por la vista previa y `If-Match` de esa respuesta. Separar estas rutas permite aplicar el límite de carga sin ampliar `/v1/call`.
+- Formatos iniciales `csv` UTF-8 y `xlsx` de una sola hoja. Los encabezados de recursos son `nombre`, `categoría`, `unidad`, `precio`. Límite propuesto de 1 MiB y 500 filas de datos. Los precios usan la validación decimal del catálogo. Las filas con fórmulas Excel o categorías inválidas se informan por número de fila.
+- La vista previa devuelve filas normalizadas, errores por fila y el resumen del formato y archivo. La confirmación vuelve a validar dentro de una transacción. Un lote con errores no crea recursos. La confirmación devuelve filas, identificadores y códigos nuevos, o los errores actualizados. Detecta coincidencias exactas entre filas y en el catálogo sin proveedor enlazado, sin sobrescribir registros.
+- Permiso de catálogo para leer la vista previa y confirmar. Respuestas propuestas `401` sin sesión, `403` fuera del permiso, `409` con revisión obsoleta y `422` para archivo o confirmación inválidos. Quedan por acordar transporte, condición de coincidencia para recursos con proveedor y las plantillas de partidas y APU.
