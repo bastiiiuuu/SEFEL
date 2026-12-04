@@ -1,8 +1,10 @@
 import json
 import os
 import secrets
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -76,6 +78,18 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(data['sessions']['active_sessions'], 3)
         self.assertEqual(data['backup']['status'], 'unavailable')
         self.assertEqual(data['host_resources']['status'], 'unavailable')
+
+        with closing(sqlite3.connect(self.state_path)) as state, state:
+            state.execute(
+                "UPDATE sessions SET absolute_expires=? WHERE account='mayor'",
+                (self.now[0],),
+            )
+        metrics = self.client.post('/v1/call', headers=admin_h, json={'method': 'system_metrics'})
+        sessions = self.client.post('/v1/call', headers=admin_h, json={'method': 'active_sessions'})
+        self.assertEqual(metrics.status_code, 200, metrics.text)
+        self.assertEqual(sessions.status_code, 200, sessions.text)
+        self.assertEqual(metrics.json()['sessions']['active_sessions'], 2)
+        self.assertEqual({row['account'] for row in sessions.json()}, {'admin', 'terreno'})
 
         # Con directorio de respaldos legible
         bdir = Path(self.tmp.name) / 'backups'
