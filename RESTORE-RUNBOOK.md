@@ -33,6 +33,8 @@ Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del 
 
 ## Homologación comercial del árbol integrado
 
+El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Tras una importación aceptada, comprobar la apertura del PDF restaurado y cotejar los importes con el respaldo original.
+
 El candidato 64f85b6 corresponde al código del cliente y el servidor de main en 52e5495. La consulta /health informa 1.8.0-rc5 tanto en el servidor anterior como en el candidato. Identificar el binario mediante el manifiesto SHA-256, la ruta del servicio y su puerto antes de cambiar tráfico.
 
 ### Restauración nativa

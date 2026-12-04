@@ -11,6 +11,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
+from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 
 
 def validate_source_schema(source):
@@ -83,6 +84,7 @@ def import_snapshot(source_path, config, report_file):
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         validate_source_schema(source)
+        validate_issued_records(source)
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
         backup_source(source, source_path)
         for statement in schema_from_sqlite(source):target.execute(statement)
@@ -115,7 +117,11 @@ def main():
     parser.add_argument('--config',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args()
     try:
-        result=migrate(args.source,json.loads(args.config.read_text(encoding='utf-8-sig')),args.report)
+        config = json.loads(args.config.read_text(encoding='utf-8-sig'))
+        try:
+            result = migrate(args.source, config, args.report)
+        except IssuedSnapshotError as error:
+            raise SystemExit(str(error)) from None
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None

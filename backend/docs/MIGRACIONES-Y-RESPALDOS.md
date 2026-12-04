@@ -13,4 +13,6 @@ El formato privado es {"host":"127.0.0.1","port":3307,"database":"sefel_dev_b","
 
 migrate solo admite destino vacío y esquema fuente 6, valida estructura y compara hashes/conteos. El respaldo completo contiene autenticación: mantenerlo privado. Para ensayar restauración crear OTRA base aislada vacía y ejecutar migrate con el snapshot de prueba; no sobrescribir la original. Verificar login, partidas, totales, emitidos y PDF después. La suite comprueba exportación/integridad/migración; no sustituye un simulacro operacional completo de recuperación.
 
+Antes de crear tablas en MariaDB, `migrate` comprueba que los emitidos tengan partidas y subtotales congelados válidos. Si existe un PDF almacenado, compara su SHA-256 con el contenido. Los emitidos pendientes de generación de PDF conservan ese estado. Si aparece un error en el ensayo, conservar el archivo de origen y el diagnóstico y revisar una copia con `backend/tools/audit_snapshot.py`.
+
 upgrade es la transición original 5 -> 6, no una migración del rediseño RC5. Su rollback valida huellas originales y rechaza cambios posteriores incompatibles; no es restauración universal ni debe forzarse. Las migraciones experimentales deben versionarse aparte y ensayarse en una instancia desechable. Este paquete no autoriza cambios en producción ni ejecuta servicios remotos.
