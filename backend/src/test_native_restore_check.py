@@ -42,7 +42,7 @@ class NativeRestoreCheckTests(unittest.TestCase):
             try:
                 definitions = protection_triggers()
                 before = check_restore(config, user, host)
-                self.assertEqual(len(before['unexpected_definer_triggers']), 10)
+                self.assertEqual(len(before['unexpected_definer_triggers']), len(definitions))
                 self.assertFalse(before['definer_locked'])
                 db.execute(f'ALTER USER {account} ACCOUNT LOCK')
                 for definition in definitions:
@@ -51,11 +51,12 @@ class NativeRestoreCheckTests(unittest.TestCase):
                     db.execute(definition.replace('CREATE TRIGGER', f'CREATE DEFINER={account} TRIGGER', 1))
 
                 denied = check_restore(config, user, host)
-                self.assertEqual(denied['observed_expected_triggers'], 10)
+                self.assertEqual(denied['observed_expected_triggers'], len(definitions))
                 self.assertTrue(denied['definer_locked'])
                 self.assertFalse(denied['passed'])
-                self.assertEqual(len(denied['missing_direct_grants']), 8)
-                for table in ('budgets', 'budget_lines', 'customer_documents', 'issued_totals'):
+                tables = {definition.split()[6] for definition in definitions}
+                self.assertEqual(len(denied['missing_direct_grants']), 2 * len(tables))
+                for table in sorted(tables):
                     db.execute(f"GRANT SELECT, TRIGGER ON `{config['database']}`.`{table}` TO {account}")
                 self.assertTrue(check_restore(config, user, host)['passed'])
 
