@@ -943,6 +943,23 @@ export async function setProjectAssignment(
   ).data;
 }
 
+type MetricBlock<Fields> = ({ status: 'available' } & Fields) | {
+  status: 'unavailable';
+  reason?: string;
+};
+
+interface SystemMetrics {
+  service: MetricBlock<{ version: string; engine: string }>;
+  database: MetricBlock<{ users: number; locked_accounts: number; pending_workers: number; audit_revision: number }>;
+  sessions: MetricBlock<{ active_sessions: number; blocked_ips: number }>;
+  backup: MetricBlock<{ modified_epoch: number; sha256_present: boolean }>;
+  host_resources: { status: 'unavailable'; reason?: string };
+}
+
+export async function getSystemMetrics() {
+  return (await call<SystemMetrics>('system_metrics')).data;
+}
+
 interface SessionPolicy {
   idle_seconds: number;
   min_idle_seconds: number;

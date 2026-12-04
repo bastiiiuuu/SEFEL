@@ -136,6 +136,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert(!calls.includes('create_account'));
     assert(!calls.includes('block_ip'));
   }, { role: 'Administrador', replies: { has_installation_owner: false } });
+  await run('Monitoreo administrativo muestra métricas reales y estados ausentes', async (page, calls) => {
+    assert(!calls.includes('system_metrics'));
+    await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Estado operativo' });
+    await panel.getByText('Solicitudes pendientes', { exact: true }).waitFor();
+    assert.equal(await panel.getByText('7', { exact: true }).count(), 1);
+    assert.equal(await panel.getByText('No disponible', { exact: true }).count(), 2);
+    assert.equal(await panel.getByText(/presupuesto|proyectos/i).count(), 0);
+  }, { role: 'Administrador', replies: { system_metrics: {
+    service: { status: 'available', version: '1.8.0-rc5', engine: 'mariadb' },
+    database: { status: 'available', users: 4, locked_accounts: 0, pending_workers: 7, audit_revision: 18 },
+    sessions: { status: 'available', active_sessions: 2, blocked_ips: 1 },
+    backup: { status: 'unavailable' },
+    host_resources: { status: 'unavailable' },
+  } } });
   await run('Proyectos mantiene y devuelve el foco al cancelar un gasto', async (page, calls) => {
     await page.locator('nav a[href="/projects"]').click();
     await page.getByRole('button', { name: 'Control Financiero' }).click();
