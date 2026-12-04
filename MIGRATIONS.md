@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 011 · Confirmaciones de altas financieras
+
+Aplicar `database/011_financial_idempotency.sql` al esquema 6 existente antes de habilitar los reintentos con clave. Añade una tabla con alcance por cuenta y operación, huellas de solicitud y clave, y el identificador del resultado. El DDL es aditivo y puede repetirse. Los datos históricos se conservan.
+
+Ensayar recuperación de la misma confirmación en otra instancia sin duplicar filas ni importes. Antes de volver a un backend anterior, suspender los reenvíos automáticos que dependan de la clave y conservar un respaldo nativo con la tabla de resultados. La política de retención se acuerda en el issue #64.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.

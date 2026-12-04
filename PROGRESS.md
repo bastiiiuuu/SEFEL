@@ -411,3 +411,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-019 · Reintentos financieros · 2026-12-03
+
+B reprodujo el caso del issue #64 con dos FastAPI y MariaDB aislada. La revisión anterior rechazó el reintento, pero una revisión recién leída permitió duplicar el movimiento. La rama `develop/backend-financial-retries` desde `820a365` conserva el resultado de las altas de gasto y compromiso en la transacción original y revalida permisos al recuperar la confirmación. Falta acuerdo con A para activar la cabecera en el RPC y definir retención.

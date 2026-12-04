@@ -147,8 +147,10 @@ def schema_from_sqlite(source):
             if kind=='INTEGER':sqltype='BIGINT'
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif table=='financial_idempotency' and name in ('key_sha256', 'request_sha256'):sqltype='CHAR(64)'
+            elif table=='financial_idempotency' and name=='operation':sqltype='VARCHAR(60)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
-            elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
+            elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments','financial_idempotency')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
@@ -170,6 +172,10 @@ def schema_from_sqlite(source):
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'financial_idempotency':
+            definitions.extend(("CHECK (operation IN ('add_expense','add_commitment'))",
+                                'CHECK (CHAR_LENGTH(key_sha256)=64)', 'CHECK (CHAR_LENGTH(request_sha256)=64)',
+                                'CHECK (result_id>0)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'

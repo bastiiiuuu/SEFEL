@@ -420,6 +420,14 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
 
+## Propuesta para revisión de A · Reintentos de altas financieras
+
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+
+- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
+- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
