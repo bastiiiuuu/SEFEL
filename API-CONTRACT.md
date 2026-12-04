@@ -1,5 +1,14 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
+## Propuesta para revisión de A · Historial de revisiones
+
+El requisito 18 dispone de servicio de dominio. El contrato sigue en revisión en el issue #51 antes de habilitar el RPC.
+
+- `create_budget_revision(source_bid, date)` devuelve el ID del borrador asociado a un emitido. Usa `YYYY-MM-DD`, el permiso comercial y un código institucional único. Copia cantidades, unidades, precios y composiciones del emitido.
+- `budget_revision_history(bid)` devuelve la familia ordenada por ID. Cada registro incluye el ID, código, fecha, estado, fecha de emisión, padre inmediato, fecha de creación de la revisión y autor. La entrada original tiene padre nulo.
+- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. Las escrituras propuestas requieren `If-Match`. Respuestas propuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
+- La emisión de una corrección sigue el flujo habitual y genera un PDF propio. Mientras se define el traspaso a una obra ya creada, el registro de un envío adicional falla cuando otro documento de la familia tiene proyecto. La estructura admite ramas concurrentes y conserva el padre de cada revisión. Quedan por acordar los borradores paralelos, el código comercial visible y la aplicación de la revisión a una obra vinculada.
+
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
 > Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
 

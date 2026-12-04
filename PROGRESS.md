@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-015 · Revisiones de presupuestos · 2026-12-03
+
+B desarrolla en `develop/backend-budget-revisions` desde `1984b24`. El servicio crea una corrección a partir del emitido, conserva el precio unitario y la composición al corregir cantidades y registra el vínculo al padre y al original. El presupuesto original conserva sus datos, importes y PDF. El registro de envío protege la relación de un solo proyecto por familia. Permanecen en revisión el contrato del issue #51, el código visible y la aplicación de una revisión sobre una obra vinculada.

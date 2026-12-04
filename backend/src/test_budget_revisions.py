@@ -1,0 +1,179 @@
+import json
+import os
+import secrets
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from decimal import Decimal
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
+
+from core import Store
+from documents import build_pdf
+from maria_store import MariaStore
+from migrate_to_maria import migrate
+
+
+class BudgetRevisionCases:
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.path = self.root / 'source.sqlite3'
+        with closing(Store(self.path)) as source:
+            with source.db:
+                for name, role in (('manager', 'Cargo Mayor'), ('terrain', 'Jefe de Terreno')):
+                    source.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                      (name, b'0', b'0', 1000, role))
+            source.actor = 'manager'
+            self.rid = source.save_resource('REC-ORIG', 'Material sintético', 'Material', 'kg', '0.49')
+            iid = source.save_item('PAR-ORIG', 'Partida sintética', 'Descripción', 'm2')
+            source.set_component(iid, self.rid, '1')
+            self.original = source.save_budget('PRE-ORIG', '2026-11-24', 'Proyecto sintético', 'Cliente sintético')
+            source.add_line(self.original, iid, '3')
+            source.issue(self.original)
+            self.original_pdf = self.retain_pdf(source, self.original)
+        self.set_up_storage()
+
+    def connect(self):
+        store = self.open_store()
+        store.actor = 'manager'
+        return closing(store)
+
+    def retain_pdf(self, store, bid):
+        return store.document_bytes(bid, build_pdf(store.customer_document(bid)))
+
+    def test_correct_and_reissue_without_repricing_or_changing_the_original(self):
+        with self.connect() as store:
+            original_header = store.budget(self.original)
+            original_lines = store.lines(self.original)
+            store.save_resource('REC-ORIG', 'Material sintético', 'Material', 'kg', '0.69', False, self.rid)
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            self.assertEqual(store.budget(revised)['status'], 'En elaboración')
+            line, = store.lines(revised)
+            self.assertEqual(line['breakdown'], original_lines[0]['breakdown'])
+            self.assertEqual(line['unit_price'], '0.49')
+            with self.assertRaisesRegex(ValueError, 'pertenece'):
+                store.update_revision_quantity(revised, original_lines[0]['id'], '2')
+            store.update_revision_quantity(revised, line['id'], '2')
+            self.assertEqual(store.total(revised), Decimal('0.98'))
+            store.issue(revised)
+            revised_pdf = self.retain_pdf(store, revised)
+            self.assertNotEqual(revised_pdf, self.original_pdf)
+            self.assertEqual(store.budget(self.original), original_header)
+            self.assertEqual(store.lines(self.original), original_lines)
+            self.assertEqual(store.total(self.original), Decimal('1.47'))
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
+            with self.assertRaisesRegex(ValueError, 'solo lectura'):
+                store.update_revision_quantity(revised, line['id'], '10')
+            later = store.create_budget_revision(revised, '2026-11-29')
+            family = store.budget_revision_history(later)
+            self.assertEqual([row['id'] for row in family], [self.original, revised, later])
+            self.assertEqual([row['parent_id'] for row in family], [None, self.original, revised])
+            self.assertEqual(family[-1]['created_by'], 'manager')
+
+    def test_one_project_per_family_and_immutable_lineage(self):
+        with self.connect() as store:
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            store.issue(revised)
+            self.retain_pdf(store, revised)
+            store.mark_sent(self.original)
+            with self.assertRaisesRegex(ValueError, 'Ya existe un proyecto'):
+                store.mark_sent(revised)
+            self.assertEqual([row['budget_id'] for row in store.projects()], [self.original])
+            for statement in ('UPDATE budget_revisions SET created_by=\'otro\' WHERE budget_id=?',
+                              'DELETE FROM budget_revisions WHERE budget_id=?'):
+                with self.assertRaises((sqlite3.IntegrityError, ValueError)), store.db:
+                    store.db.execute(statement, (revised,))
+            self.assertEqual(store.budget_revision_history(revised)[1]['parent_id'], self.original)
+
+    def test_failed_creation_and_unauthorized_calls_leave_history_unchanged(self):
+        with self.connect() as store:
+            draft = store.save_budget(None, '2026-11-27', 'Proyecto sintético')
+            with self.assertRaisesRegex(ValueError, 'emitido'):
+                store.create_budget_revision(draft, '2026-11-28')
+            store.actor = 'terrain'
+            with self.assertRaises(PermissionError):
+                store.budget_revision_history(self.original)
+            with self.assertRaises(PermissionError):
+                store.create_budget_revision(self.original, '2026-11-28')
+            with self.assertRaises(PermissionError):
+                store.update_revision_quantity(draft, 1, '1')
+            store.actor = 'manager'
+            before = store.budgets()
+            with patch.object(store, 'event', side_effect=RuntimeError('Falla sintética')):
+                with self.assertRaises(RuntimeError):
+                    store.create_budget_revision(self.original, '2026-11-28')
+            self.assertEqual(store.budgets(), before)
+            self.assertEqual([row['id'] for row in store.budget_revision_history(self.original)], [self.original])
+            self.assertEqual(store.db.execute('SELECT COUNT(*) AS n FROM budget_lines').fetchone()['n'], 1)
+
+    def test_parallel_creation_keeps_codes_and_lineage_consistent(self):
+        barrier = Barrier(2)
+
+        def create(date):
+            barrier.wait(timeout=10)
+            with self.connect() as store:
+                return store.create_budget_revision(self.original, date)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            revisions = list(pool.map(create, ('2026-11-28', '2026-11-29')))
+        with self.connect() as store:
+            family = store.budget_revision_history(self.original)
+            self.assertEqual({row['id'] for row in family[1:]}, set(revisions))
+            self.assertEqual(len({row['code'] for row in family}), 3)
+            self.assertEqual([row['parent_id'] for row in family[1:]], [self.original, self.original])
+            self.assertEqual([store.total(bid) for bid in revisions], [Decimal('1.47')] * 2)
+
+
+class SQLiteBudgetRevisionTests(BudgetRevisionCases, unittest.TestCase):
+    def set_up_storage(self):
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute('DROP TABLE budget_revisions')
+
+    def open_store(self):
+        return Store(self.path)
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
+class MariaBudgetRevisionTests(BudgetRevisionCases, unittest.TestCase):
+    def set_up_storage(self):
+        import pymysql
+
+        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(self.config['host'], '127.0.0.1')
+        self.assertTrue(self.config['database'].startswith('sefel_test_'))
+        self.config['database'] = 'sefel_test_revisions_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
+                                     password=self.config['password'], autocommit=True)
+        with connection, connection.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        migrate(self.path, self.config, self.root / 'migration.json')
+
+    def open_store(self):
+        return MariaStore(self.config, self.root / 'cache')
+
+    def test_installation_migration_and_restore_preserve_original_and_revision(self):
+        with self.connect() as store:
+            store.db.execute('DROP TABLE budget_revisions')
+            script = Path(__file__).resolve().parents[2] / 'database' / '006_budget_revisions.sql'
+            statements = [statement for statement in script.read_text(encoding='utf-8').split(';') if statement.strip()]
+            for statement in statements:
+                store.db.execute(statement)
+            revised = store.create_budget_revision(self.original, '2026-11-29')
+            store.issue(revised)
+            revised_pdf = self.retain_pdf(store, revised)
+            for statement in statements:
+                store.db.execute(statement)
+            expected = store.budget_revision_history(revised)
+            backup = self.root / 'backup.sqlite3'
+            store.backup(backup)
+        with closing(Store(backup)) as restored:
+            restored.actor = 'manager'
+            self.assertEqual(restored.budget_revision_history(revised), expected)
+            self.assertEqual(restored.document_bytes(self.original), self.original_pdf)
+            self.assertEqual(restored.document_bytes(revised), revised_pdf)
+            self.assertEqual(restored.db.execute('PRAGMA foreign_key_check').fetchall(), [])

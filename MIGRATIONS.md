@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 006 · Historial de revisiones de presupuestos
+
+Aplicar `database/006_budget_revisions.sql` al esquema 6 existente antes de desplegar este backend. La migración añade una tabla de vínculos entre original, presupuesto padre y revisión, un índice de historial y dos disparadores que preservan cada vínculo. Los presupuestos previos no necesitan reescritura. SQLite incorpora la tabla al abrir y los destinos nuevos la reciben en la migración desde SQLite.
+
+Ensayar la migración repetida y la restauración en dos instancias aisladas. Verificar historial, montos exactos, bytes de los PDF y existencia y permisos de los definidores de los disparadores. Para revertir, conservar la tabla y el respaldo nativo. Si ya se crearon revisiones, coordinar el retorno de versión antes de volver a habilitar el registro de envíos, de modo que el cliente siga aplicando la regla de un proyecto por familia.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
