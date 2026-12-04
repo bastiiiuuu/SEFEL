@@ -1,5 +1,9 @@
 # PROGRESS.md — Estado de avance SEFEL 2.0
 
+## Auditoría independiente de B · 2026-12-03
+
+Sobre `82056dc`, B cotejó los requisitos 28 y 71 con el flujo y los casos ejecutados. Las pruebas de gasto real y recuperación privada acreditan partes del requisito. La aprobación de gastos de Terreno y el restablecimiento de contraseña por código temporal siguen pendientes. Corrección de trazabilidad en `docs/backend-audit-traceability`; criterios de aceptación para el siguiente tramo en `backend/docs/AUDITORIA-ALCANCE-B.md`. La implementación de ampliaciones espera el cierre de la consolidación.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
