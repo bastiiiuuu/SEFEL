@@ -183,6 +183,14 @@ class MariaSupplierPricingTests(SupplierPricingCases, unittest.TestCase):
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_backup_rejects_missing_price_history_and_leaves_no_partial_file(self):
+        with self.connect() as store:
+            store.db.execute('DROP TABLE resource_price_changes')
+            destination = self.root / 'incomplete.sqlite3'
+            with self.assertRaisesRegex(ValueError, 'Faltan tablas: resource_price_changes'):
+                store.backup(destination)
+            self.assertFalse(destination.exists())
+
     def test_reapply_migration_and_restore_approved_cost_and_offers(self):
         with self.connect() as store:
             store.db.execute('DROP TABLE resource_price_changes')
