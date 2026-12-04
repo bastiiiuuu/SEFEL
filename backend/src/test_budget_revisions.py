@@ -11,9 +11,6 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
-
-from api_server import create_app
 from core import Store
 from documents import build_pdf
 from maria_store import MariaStore
@@ -80,6 +77,10 @@ class BudgetRevisionCases:
             self.assertEqual(family[-1]['created_by'], 'manager')
 
     def test_editing_revision_with_budget_rpc_keeps_the_saved_apu(self):
+        from fastapi.testclient import TestClient
+
+        from api_server import create_app
+
         password = secrets.token_urlsafe(20)
         with self.connect() as store:
             original, = store.lines(self.original)
