@@ -11,6 +11,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
+from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
 
@@ -58,6 +59,7 @@ def reserve_output(path):
 def backup_source(source, path):
     validate_attachment_records(source)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    validate_commitment_records(source)
     fd, name = tempfile.mkstemp(prefix=f'{path.stem}-antes-mariadb-{stamp}-', suffix='.sqlite3', dir=path.parent)
     os.close(fd)
     backup = Path(name)
@@ -129,6 +131,8 @@ def main():
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
+    except CommitmentSnapshotError as error:
+        raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
 

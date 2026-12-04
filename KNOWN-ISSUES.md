@@ -83,6 +83,10 @@ Una copia SQLite con un índice único añadido localmente podía trasladar esa 
 - **Comportamiento:** En la creación de nuevos registros (Presupuestos, Partidas, APU, Recursos, Contactos), los campos de código indican `Automático al guardar` y generan secuencias canónicas (`PRE-000001`, `PAR-000001`, etc.) en el backend si el usuario deja el campo vacío.
 - **Estado:** ✅ Resuelto.
 
+## B-044 · Pagos de compromisos incoherentes al restaurar
+
+Las claves foráneas de una copia podían ser válidas aunque un pago superara el monto comprometido o estuviera ligado a otra obra o categoría. La restauración lógica comprueba esos vínculos y concilia exactamente los importes antes de crear las tablas. Pendiente de integración.
+
 ## 6. Pendientes detectados al preparar revisión — 2026-11-27
 
 ### 6.1 ESLint: 7 errores en 5 archivos
