@@ -505,12 +505,17 @@ class Store(AcademicFeatures, Workers):
             if report['errors']:
                 return {'created': [], 'errors': report['errors']}
             created = []
-            for row in report['rows']:
-                code = self.validated_code(None, 'resources', 'REC')
+            codes = self._import_codes('resources', 'REC', len(report['rows']))
+            for row, code in zip(report['rows'], codes, strict=True):
                 rid = self._insert_resource(code, row['name'], row['category'], row['unit'], row['price'])
                 created.append({'row': row['row'], 'id': rid, 'code': code})
             self.event('importar recursos', detail=f'{len(created)} recursos')
         return {'created': created, 'errors': []}
+
+    def _import_codes(self, table, prefix, count):
+        # The caller holds the business write transaction for the entire batch.
+        first = int(self.generated_code(table, prefix).removeprefix(prefix + '-'))
+        return (f'{prefix}-{number:06d}' for number in range(first, first + count))
 
     def items(self):
         self.guard()
@@ -533,14 +538,14 @@ class Store(AcademicFeatures, Workers):
             if plan['sha256'] != expected_digest:
                 raise ValueError('Confirma el mismo archivo y los registros relacionados de la vista previa.')
             created = []
-            for group in plan['groups']:
+            table, prefix = ('apu_catalog', 'APU') if catalog == 'apu' else ('items', 'PAR')
+            codes = self._import_codes(table, prefix, len(plan['groups']))
+            for group, code in zip(plan['groups'], codes, strict=True):
                 if catalog == 'apu':
-                    code = self.generated_code('apu_catalog', 'APU')
                     identifier = self._insert_apu(code, group['name'], group['unit'])
                     for link in group['links']:
                         self._write_apu_component(identifier, link['target_id'], link['quantity'])
                 else:
-                    code = self.generated_code('items', 'PAR')
                     identifier = self._insert_item(code, group['name'], group['description'], group['unit'])
                     for link in group['links']:
                         self._write_item_apu(identifier, link['target_id'], link['quantity'])
