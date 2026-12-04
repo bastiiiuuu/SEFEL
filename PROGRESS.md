@@ -11,6 +11,14 @@ Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11
 
 B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
 
+## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
+
+- **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.
+- **Causa** El respaldo leía encabezados y partidas en consultas independientes. Una transacción externa confirmada entre ambas lecturas dejó un borrador incoherente en la copia.
+- **Corrección** `maria_store.py` copia las filas desde una única transacción de solo lectura. `server_backup.py` calcula la huella por bloques. La regresión en `test_backup_completeness.py` restaura el respaldo en otra base MariaDB y comprueba que el encabezado y la cantidad corresponden al mismo instante.
+- **Evidencia local** MariaDB 11.4.13, 158 pruebas aprobadas y respaldo de 63.225.856 bytes con huella verificada. El pico de memoria de Python medido con `tracemalloc` pasó de 69.242.760 a 18.911.988 bytes. La prueba usa datos sintéticos y una escritura confirmada en otra conexión.
+- **Siguiente paso** Revisar los controles de GitHub y el [PR #67](https://github.com/bastiiiuuu/SEFEL/pull/67) con A. El ensayo acredita el exportador local y la restauración de la copia de prueba.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
@@ -21,6 +29,10 @@ B revisó la rama `develop/backend-session-inventory`. La API rechazaba correcta
 - **Fecha**: 2026-11-27
 
 ---
+
+## B-022 · Comprobación del volcado nativo MariaDB · 2026-12-04
+
+B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramienta de solo lectura `backend/tools/check_native_restore.py` verificó un volcado sintético de MariaDB 11.4.13 restaurado en una instancia nueva. Se cotejaron las huellas de 25 tablas y se observaron 10 disparadores. La herramienta devolvió 1 con el definidor ausente y 0 al restaurar la cuenta bloqueada con los permisos directos previstos. El rechazo del cambio al presupuesto emitido se comprobó por separado. Se conservaron el total de 49,00 de ensayo y los bytes del PDF. Cambio `3997dd3`. Queda pendiente la homologación del candidato integrado por A.
 
 ## Fases completadas
 
@@ -438,3 +450,9 @@ La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 
 ## B-011 · Duplicación de presupuestos · 2026-12-03
 
 Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.
+
+## B-012 · Importación de recursos CSV y Excel · 2026-12-03
+
+B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servicio de recursos genera plantillas, valida filas y exige confirmación del mismo archivo antes de asignar códigos institucionales e insertar el lote. Ante un error de fila o una inserción fallida, el catálogo conserva su estado previo. El contrato HTTP queda propuesto en `API-CONTRACT.md`. Siguiente paso con A, acordar el transporte de archivos, la experiencia de revisión y los formatos de partidas y APU. Las revisiones documentales del requisito 18 tienen su propio acuerdo en el issue #51.
+
+B amplió la misma rama y el PR #52 sobre `820a365`. Las plantillas de APU y Partidas agrupan relaciones por referencia interna. La confirmación comprueba que los códigos sigan representando los mismos registros de la vista previa y guarda cada lote completo en una transacción. La restauración aislada conserva la composición, el costo de la partida importada y el PDF emitido anterior. Queda pendiente acordar el transporte HTTP y la presentación de los informes en el cliente.

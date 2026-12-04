@@ -233,7 +233,7 @@
 |---------------|---------|--------------|--------------|--------|
 | Respaldar negocio (SQLite local) | `backup` (Cargo Mayor+) | `Store.backup(path)` | `call: backup` (bytes SQLite) | `test_core.py::test_backup_reopens` |
 | Respaldar central (MariaDB → SQLite) | `backup` (Cargo Mayor+) | `MariaStore._export_snapshot()` | `call: backup` | `test_maria_store.py::test_migration_workflow_backup_and_immutability` |
-| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py` |
+| Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py`, `test_backup_completeness.py` (MariaDB aislada, escritura concurrente y restauración) |
 | Migración SQLite → MariaDB | — | `migrate_to_maria.migrate()` | (offline, CLI) | `test_maria_store.py` |
 | Provisión BD runtime (usuario limitado) | — | `provision_maria.provision()` | (offline, CLI) | `test_maria_store.py` |
 | Cargar datos DEMO | `catalog` (Cargo Mayor+) | `Store.seed_demo()` / `populate()` | `call: load_demo` | `test_core.py`, `test_api.py` |
@@ -362,7 +362,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 79 | Alertas de seguridad | Implementado parcialmente | 1571 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 80 | Descarga de respaldos | Implementado parcialmente | 1579 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
+| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md` |
 | 82 | Revisión de seguridad | Implementado parcialmente | 1593 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 83 | Comentarios | Implementado parcialmente | 1609 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 84 | Manual del programador | Implementado parcialmente | 1631 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
