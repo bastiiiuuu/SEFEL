@@ -107,6 +107,10 @@ Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definid
 ## Validación visual de Administración · 2026-11-30
 
 Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
+## B-026 · Riesgo de reemplazar el origen con el informe de migración
+
+En `af91220`, pasar el SQLite de origen también como ruta de informe lo reemplazaba con un JSON después de importar. En consulta posterior, la base sintética de destino tenía 25 tablas. El cambio `8593730` rechaza salidas ocupadas antes de crear tablas y conserva copias anteriores aunque coincida el segundo de inicio.
+
 ## Diferencias de la cotización con la planilla
 
 Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.

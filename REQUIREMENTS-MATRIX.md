@@ -234,7 +234,7 @@
 | Respaldar negocio (SQLite local) | `backup` (Cargo Mayor+) | `Store.backup(path)` | `call: backup` (bytes SQLite) | `test_core.py::test_backup_reopens` |
 | Respaldar central (MariaDB → SQLite) | `backup` (Cargo Mayor+) | `MariaStore._export_snapshot()` | `call: backup` | `test_maria_store.py::test_migration_workflow_backup_and_immutability` |
 | Respaldo programado servidor | — | `server_backup.backup()` | (interno, cron) | `test_maria_store.py` |
-| Migración SQLite → MariaDB | — | `migrate_to_maria.migrate()` | (offline, CLI) | `test_maria_store.py` |
+| Migración SQLite → MariaDB | — | `migrate_to_maria.migrate()` | (offline, CLI) | `test_maria_store.py`, `test_migration_artifacts.py` |
 | Provisión BD runtime (usuario limitado) | — | `provision_maria.provision()` | (offline, CLI) | `test_maria_store.py` |
 | Cargar datos DEMO | `catalog` (Cargo Mayor+) | `Store.seed_demo()` / `populate()` | `call: load_demo` | `test_core.py`, `test_api.py` |
 **Reglas críticas (comprobadas):**

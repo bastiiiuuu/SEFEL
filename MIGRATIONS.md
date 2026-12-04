@@ -13,6 +13,8 @@ En MariaDB 11.4.13 aislada se ensayó una estructura de esquema 6 sin la tabla d
 
 ## Criterio para el próximo despliegue
 
+`migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
+
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
 
 Reversión histórica representativa: **bloqueada por A / infraestructura** hasta recibir versión exacta de backend/esquema, DDL sanitizado, índices, restricciones, triggers e historial de migraciones. No se requieren credenciales, acceso remoto ni datos reales. El ensayo sintético prueba el mecanismo, no la instalación real. Véanse RESTORE-RUNBOOK.md y REQUIREMENTS-MATRIX.md.
