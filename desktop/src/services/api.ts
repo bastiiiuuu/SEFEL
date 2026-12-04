@@ -447,15 +447,27 @@ async function call<T>(
   method: string,
   args: unknown[] = [],
   kwargs: Record<string, unknown> = {},
-  options?: CallOptions
+  options?: CallOptions,
+  userActivity = false
 ): Promise<ApiResponse<T>> {
   const wirePayload = toWire({ method, args, kwargs }) as unknown as CallRequest;
   return request<T>('/call', {
     method: 'POST',
     body: JSON.stringify(wirePayload),
     ifMatch: options?.ifMatch,
+    headers: userActivity ? { 'X-SEFEL-User-Activity': '1' } : undefined,
   });
 }
+
+function mutate<T>(
+  method: string,
+  args: unknown[],
+  kwargs: Record<string, unknown> = {},
+  options?: CallOptions
+) {
+  return call<T>(method, args, kwargs, options, true);
+}
+
 
 // ============================================
 // READ Methods
@@ -644,7 +656,7 @@ export async function saveResource(
     args.push(rid ?? null);
     if (supplierId !== undefined) args.push(supplierId);
   }
-  const { data } = await call<number>('save_resource', args);
+  const { data } = await mutate<number>('save_resource', args);
   return data;
 }
 
@@ -662,17 +674,17 @@ export async function saveItem(
     args.push(iid ?? null);
     if (createApu !== undefined) args.push(createApu);
   }
-  const { data } = await call<number>('save_item', args);
+  const { data } = await mutate<number>('save_item', args);
   return data;
 }
 
 export async function setAPUComponent(aid: number, rid: number, consumption: string | Decimal) {
-  const { data } = await call<void>('set_apu_component', [aid, rid, consumption.toString()]);
+  const { data } = await mutate<void>('set_apu_component', [aid, rid, consumption.toString()]);
   return data;
 }
 
 export async function removeAPUComponent(aid: number, rid: number) {
-  const { data } = await call<void>('remove_apu_component', [aid, rid]);
+  const { data } = await mutate<void>('remove_apu_component', [aid, rid]);
   return data;
 }
 
@@ -685,17 +697,17 @@ export async function saveAPU(
 ) {
   const args: unknown[] = [code, name, unit, active];
   if (aid !== undefined) args.push(aid);
-  const { data } = await call<number>('save_apu', args);
+  const { data } = await mutate<number>('save_apu', args);
   return data;
 }
 
 export async function linkAPU(iid: number, aid: number, factor = '1') {
-  const { data } = await call<void>('link_apu', [iid, aid, factor]);
+  const { data } = await mutate<void>('link_apu', [iid, aid, factor]);
   return data;
 }
 
 export async function unlinkAPU(iid: number, aid: number) {
-  const { data } = await call<void>('unlink_apu', [iid, aid]);
+  const { data } = await mutate<void>('unlink_apu', [iid, aid]);
   return data;
 }
 
@@ -713,7 +725,7 @@ export async function saveBudget(
     args.push(bid ?? null);
     if (clientId !== undefined) args.push(clientId);
   }
-  const { data } = await call<number>('save_budget', args, {}, options);
+  const { data } = await mutate<number>('save_budget', args, {}, options);
   return data;
 }
 
@@ -723,7 +735,7 @@ export async function addLine(
   quantity: string | Decimal,
   options?: { ifMatch?: string | number | null }
 ) {
-  const { data } = await call<number>('add_line', [bid, iid, quantity.toString()], {}, options);
+  const { data } = await mutate<number>('add_line', [bid, iid, quantity.toString()], {}, options);
   return data;
 }
 
@@ -732,27 +744,27 @@ export async function removeLine(
   lid: number,
   options?: { ifMatch?: string | number | null }
 ) {
-  const { data } = await call<void>('remove_line', [bid, lid], {}, options);
+  const { data } = await mutate<void>('remove_line', [bid, lid], {}, options);
   return data;
 }
 
 export async function issueBudget(bid: number, options?: { ifMatch?: string | number | null }) {
-  const { data } = await call<number>('issue', [bid], {}, options);
+  const { data } = await mutate<number>('issue', [bid], {}, options);
   return data;
 }
 
 export async function markSent(bid: number) {
-  const { data } = await call<number>('mark_sent', [bid]);
+  const { data } = await mutate<number>('mark_sent', [bid]);
   return data;
 }
 
 export async function advanceProject(pid: number, newState: string) {
-  const { data } = await call<number>('advance_project', [pid, newState]);
+  const { data } = await mutate<number>('advance_project', [pid, newState]);
   return data;
 }
 
 export async function setAllocations(pid: number, values: Record<string, string>) {
-  const { data } = await call<void>('set_allocations', [pid, values]);
+  const { data } = await mutate<void>('set_allocations', [pid, values]);
   return data;
 }
 
@@ -767,12 +779,12 @@ export async function addExpense(
 ) {
   const args: unknown[] = [pid, category, date, description, value.toString(), reference];
   if (commitmentId !== undefined) args.push(commitmentId);
-  const { data } = await call<number>('add_expense', args);
+  const { data } = await mutate<number>('add_expense', args);
   return data;
 }
 
 export async function voidExpense(pid: number, eid: number, reason: string) {
-  const { data } = await call<void>('void_expense', [pid, eid, reason]);
+  const { data } = await mutate<void>('void_expense', [pid, eid, reason]);
   return data;
 }
 
@@ -782,7 +794,7 @@ export async function addCommitment(
   description: string,
   value: string | Decimal
 ) {
-  const { data } = await call<number>('add_commitment', [
+  const { data } = await mutate<number>('add_commitment', [
     pid,
     category,
     description,
@@ -792,7 +804,7 @@ export async function addCommitment(
 }
 
 export async function closeCommitment(pid: number, cid: number, reason: string) {
-  const { data } = await call<void>('close_commitment', [pid, cid, reason]);
+  const { data } = await mutate<void>('close_commitment', [pid, cid, reason]);
   return data;
 }
 
@@ -809,37 +821,37 @@ export async function saveContact(
 ) {
   const args: unknown[] = [kind, code, name, taxId, email, phone, address, active];
   if (cid !== undefined) args.push(cid);
-  const { data } = await call<number>('save_contact', args);
+  const { data } = await mutate<number>('save_contact', args);
   return data;
 }
 
 export async function setSupplier(rid: number, cid: number) {
-  const { data } = await call<void>('set_supplier', [rid, cid]);
+  const { data } = await mutate<void>('set_supplier', [rid, cid]);
   return data;
 }
 
 export async function saveCompany(name: string, taxId = '', email = '', phone = '', address = '') {
-  const { data } = await call<void>('save_company', [name, taxId, email, phone, address]);
+  const { data } = await mutate<void>('save_company', [name, taxId, email, phone, address]);
   return data;
 }
 
 export async function createAccount(name: string, password: string, role: UserRole) {
-  const { data } = await call<void>('create_account', [name, password, role]);
+  const { data } = await mutate<void>('create_account', [name, password, role]);
   return data;
 }
 
 export async function blockAccount(name: string) {
-  const { data } = await call<void>('block_account', [name]);
+  const { data } = await mutate<void>('block_account', [name]);
   return data;
 }
 
 export async function unblockAccount(name: string) {
-  const { data } = await call<void>('unblock_account', [name]);
+  const { data } = await mutate<void>('unblock_account', [name]);
   return data;
 }
 
 export async function loadDemo() {
-  const { data } = await call<void>('load_demo', []);
+  const { data } = await mutate<void>('load_demo', []);
   return data;
 }
 
@@ -854,12 +866,12 @@ export async function getIpBlocks() {
 }
 
 export async function blockIp(ip: string) {
-  const { data } = await call<void>('block_ip', [ip]);
+  const { data } = await mutate<void>('block_ip', [ip]);
   return data;
 }
 
 export async function unblockIp(ip: string) {
-  const { data } = await call<void>('unblock_ip', [ip]);
+  const { data } = await mutate<void>('unblock_ip', [ip]);
   return data;
 }
 
@@ -896,7 +908,7 @@ export async function getWorkerRecords() {
   return (await call<WorkerRecord[]>('worker_records', [])).data;
 }
 export async function reviewWorker(id: number, action: WorkerAction, role?: WorkerProfile) {
-  return (await call('review_worker', role ? [id, action, role] : [id, action])).data;
+  return (await mutate('review_worker', role ? [id, action, role] : [id, action])).data;
 }
 
 export async function hasInstallationOwner() {
@@ -922,11 +934,60 @@ export async function setProjectAssignment(
   revision: string
 ) {
   return (
-    await call<boolean>(
+    await mutate<boolean>(
       'set_project_assignment',
       [pid, workerId, assigned],
       {},
       { ifMatch: revision }
     )
   ).data;
+}
+
+type MetricBlock<Fields> = ({ status: 'available' } & Fields) | {
+  status: 'unavailable';
+  reason?: string;
+};
+
+interface SystemMetrics {
+  service: MetricBlock<{ version: string; engine: string }>;
+  database: MetricBlock<{ users: number; locked_accounts: number; pending_workers: number; audit_revision: number }>;
+  sessions: MetricBlock<{ active_sessions: number; blocked_ips: number }>;
+  backup: MetricBlock<{ modified_epoch: number; sha256_present: boolean }>;
+  host_resources: { status: 'unavailable'; reason?: string };
+}
+
+export async function getSystemMetrics() {
+  return (await call<SystemMetrics>('system_metrics')).data;
+}
+
+interface SessionPolicy {
+  idle_seconds: number;
+  min_idle_seconds: number;
+  max_idle_seconds: number;
+  absolute_seconds: number;
+}
+
+interface ActiveSession {
+  session_id: string;
+  account: string;
+  last_activity: number | null;
+  device: string | null;
+}
+
+export async function getSessionPolicy() {
+  const { data, headers } = await call<SessionPolicy>('session_policy');
+  return { value: data, revision: headers.get('X-SEFEL-Revision') };
+}
+
+export async function getActiveSessions() {
+  const { data, headers } = await call<ActiveSession[]>('active_sessions');
+  return { rows: data, revision: headers.get('X-SEFEL-Revision') };
+}
+
+export async function setSessionPolicy(idleSeconds: number, revision: string) {
+  await mutate('set_session_policy', [idleSeconds], {}, { ifMatch: revision });
+}
+
+export async function revokeSession(sessionId: string, revision: string) {
+  await mutate('revoke_session', [sessionId], {}, { ifMatch: revision });
 }

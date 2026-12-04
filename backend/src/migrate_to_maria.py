@@ -60,7 +60,7 @@ def migrate(source_path,config,report_path):
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional
         # but contacts must exist before resources, budgets and documents.
-        order=['company','users','installation_owner','worker_enrollment','contacts','resources','items','apus','components','budgets','budget_lines','projects','project_assignments','customer_documents','audit','project_allocations','project_expenses','apu_catalog','apu_components','item_apus','issued_totals','project_commitments','expense_commitments']
+        order=['company','users','installation_owner','worker_enrollment','contacts','resources','items','apus','components','budgets','budget_lines','projects','project_assignments','customer_documents','audit','project_allocations','project_expenses','apu_catalog','apu_components','item_apus','issued_totals','project_commitments','expense_commitments','price_reference_history']
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         report={'captured_utc':datetime.now(timezone.utc).isoformat(),'target_database':config['database'],'schema':6,'tables':{}}
         with target:
