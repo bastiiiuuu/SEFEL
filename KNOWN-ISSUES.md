@@ -88,6 +88,10 @@ En `af91220`, pasar el SQLite de origen también como ruta de informe lo reempla
 - E2E, EXE compilado e importación SQL aislada/rollback pendientes en esta preparación.
 - `npm run build` pasa con advertencia por tamaño de bundle. Para reproducir: ejecutar ese comando en `desktop`.
 
+## B-045 · Error al confirmar un envío ya registrado
+
+El operador podía encontrar un error de registro duplicado al confirmar el mismo presupuesto después de recargar la vista. El reintento con revisión vigente confirma el proyecto existente. Pendiente de integración.
+
 ## Correcciones de auditoría — 2026-11-27
 
 Se corrigieron token en memoria, limpieza de sesión/caché, perfil confirmado por servidor, presentación monetaria exacta con dos decimales, exportación condicionada a consultas exitosas, mensaje de descarga y configuración de producción controlada por despliegue. Se retiraron del índice las bases locales y se eliminaron las tablas de credenciales de la documentación. La revisión de credenciales vigentes y del historial Git corresponde al responsable del servidor.

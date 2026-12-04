@@ -276,6 +276,10 @@ La rama funcional de frontend se combinó con Atelier local y el backend integra
 
 Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esquema probados de extremo a extremo. El esquema 6 importado aún no incorpora esa identidad. No publicar una compilación staging como entrega comercial. Procedimiento histórico pendiente de coordinación, rotación y destino remoto nuevo.
 
+## B-045 · Reintentos al registrar un envío · 2026-12-04
+
+En `2bf07c2`, repetir el envío del mismo presupuesto con la revisión vigente devolvía el mensaje de registro duplicado, aunque el proyecto ya existía. El commit `b762028` confirma el registro existente y conserva el proyecto, su estado y la revisión global. Se mantiene el rechazo por `If-Match` obsoleto y por un proyecto asociado a otro documento de la familia. Pendiente de controles de GitHub e integración.
+
 ## Registro autorizado y propietario
 
 Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.
