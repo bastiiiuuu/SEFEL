@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## 005 · Comprobantes privados de gastos
+
+Aplicar `database/005_expense_receipts.sql` al esquema 6 existente antes de activar el almacenamiento de comprobantes. Añade una tabla con referencia al gasto, contenido, tipo y huella SHA-256. El DDL puede repetirse. Las instalaciones nuevas crean la misma estructura al migrar desde SQLite, que incorpora la tabla al abrirse con la versión nueva.
+
+Para admitir archivos de hasta 10 MB y restaurar su representación hexadecimal, comprobar que `max_allowed_packet` sea de al menos 32 MiB en el servidor y en los clientes del respaldo nativo. Ensayar el volcado y la restauración en otra instancia antes de habilitar la carga. Verificar por proyecto que el comprobante restaurado conserva sus bytes y que los costos históricos coinciden. La reversión de la aplicación conserva la tabla y sus datos. Mantener el respaldo nativo para conservar archivos al usar binarios anteriores a la migración.
+
 ## Criterio para el próximo despliegue
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.

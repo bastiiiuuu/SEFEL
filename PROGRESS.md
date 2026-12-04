@@ -407,3 +407,7 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
+
+## B-014 · Comprobantes privados · 2026-12-03
+
+B desarrolla en `develop/backend-private-receipts` desde `1984b24`. El servicio valida JPEG, PNG y PDF antes de almacenarlos con el gasto y registra autor, tamaño y SHA-256. Revalida la pertenencia a la obra al consultar o descargar y mantiene costos y estados financieros. El issue #57 recoge la integración pendiente de carga y descarga, así como el vínculo de los documentos que correspondan a la obra completa. El requisito 28 de aprobación de gastos tiene su propio flujo.

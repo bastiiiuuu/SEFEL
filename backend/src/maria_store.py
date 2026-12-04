@@ -126,6 +126,7 @@ def schema_from_sqlite(source):
             if kind=='INTEGER':sqltype='BIGINT'
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif table=='expense_receipts' and name=='sha256':sqltype='CHAR(64)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
@@ -149,6 +150,11 @@ def schema_from_sqlite(source):
         if table=='budgets':definitions.append("CHECK (status IN ('En elaboración','Emitido'))")
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'expense_receipts':
+            definitions.extend(("CHECK (media_type IN ('application/pdf','image/jpeg','image/png'))",
+                                'CHECK (size_bytes BETWEEN 1 AND 10000000)',
+                                'CHECK (CHAR_LENGTH(sha256)=64)',
+                                'CHECK (OCTET_LENGTH(content)=size_bytes)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'

@@ -140,6 +140,18 @@ class Store(AcademicFeatures, Workers):
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
             )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipts (
+                id INTEGER PRIMARY KEY,
+                expense_id INTEGER NOT NULL REFERENCES project_expenses(id),
+                file_name TEXT NOT NULL,
+                media_type TEXT NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
+                size_bytes INTEGER NOT NULL CHECK(size_bytes BETWEEN 1 AND 10000000),
+                sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+                uploader TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                content BLOB NOT NULL CHECK(length(content)=size_bytes),
+                UNIQUE(expense_id, sha256)
+            )""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -848,6 +860,56 @@ class Store(AcademicFeatures, Workers):
                                     (reason,now(),eid,pid)).rowcount
             if not changed:raise ValueError('El gasto no existe en este proyecto o ya fue anulado.')
             self.event('anular costo real',detail=f'{pid}: {eid}: {reason}')
+
+    def _receipt_expense(self, pid, expense_id, *, write=False):
+        self.cost_project(pid, write=write)
+        expense = self.db.execute('SELECT voided_at FROM project_expenses WHERE id=? AND project_id=?',
+                                  (expense_id, pid)).fetchone()
+        if expense is None:
+            raise ValueError('Gasto no disponible en este proyecto.')
+        if write and expense['voided_at'] is not None:
+            raise ValueError('El gasto anulado es de solo lectura.')
+
+    def expense_receipts(self, pid, expense_id):
+        self._receipt_expense(pid, expense_id)
+        return self.rows(
+            'SELECT id,expense_id,file_name,media_type,size_bytes,sha256,uploader,created_at '
+            'FROM expense_receipts WHERE expense_id=? ORDER BY id DESC', (expense_id,),
+        )
+
+    def expense_receipt(self, pid, expense_id, receipt_id):
+        self._receipt_expense(pid, expense_id)
+        row = self.db.execute('SELECT * FROM expense_receipts WHERE id=? AND expense_id=?',
+                              (receipt_id, expense_id)).fetchone()
+        if row is None:
+            raise ValueError('Comprobante no disponible para este gasto.')
+        receipt = dict(row)
+        content = bytes(receipt['content'])
+        if len(content) != receipt['size_bytes'] or hashlib.sha256(content).hexdigest() != receipt['sha256']:
+            raise ValueError('El comprobante almacenado no supera la verificación de integridad.')
+        receipt['content'] = content
+        return receipt
+
+    def add_expense_receipt(self, pid, expense_id, file_name, content):
+        from receipts import validate_receipt
+
+        self._receipt_expense(pid, expense_id, write=True)
+        file_name, media_type = validate_receipt(file_name, content)
+        digest = hashlib.sha256(content).hexdigest()
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._receipt_expense(pid, expense_id, write=True)
+            existing = self.db.execute('SELECT id FROM expense_receipts WHERE expense_id=? AND sha256=?',
+                                       (expense_id, digest)).fetchone()
+            if existing is not None:
+                return existing['id']
+            receipt_id = self.db.execute(
+                'INSERT INTO expense_receipts(expense_id,file_name,media_type,size_bytes,sha256,uploader,created_at,content) '
+                'VALUES(?,?,?,?,?,?,?,?)',
+                (expense_id, file_name, media_type, len(content), digest, self.actor, now(), content),
+            ).lastrowid
+            self.event('adjuntar comprobante', detail=f'{pid}: {expense_id}: {receipt_id}')
+        return receipt_id
 
     def seed_demo(self):
         self.guard('catalog')
