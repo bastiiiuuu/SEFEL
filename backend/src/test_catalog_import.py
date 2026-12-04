@@ -67,6 +67,23 @@ class CatalogImportCases:
         self.assertEqual(result['errors'], [])
         return preview, result
 
+    def test_malformed_catalog_csv_blocks_the_whole_import(self):
+        with self.connect() as store:
+            before = (store.apus(), store.items())
+            examples = (
+                ('apu', ('nuevo', 'APU sintético', 'm2', 'REC-ACERO', '1')),
+                ('partidas', ('nueva', 'Partida sintética', 'Descripción', 'm2', 'APU-BASE', '1')),
+            )
+            for catalog, row in examples:
+                with self.subTest(catalog=catalog):
+                    source = template_with_data(catalog, 'csv', [row]) + b'"registro sin cierre\n'
+                    report = store.preview_catalog_import(catalog, source, 'csv')
+                    self.assertEqual([group['row'] for group in report['groups']], [2])
+                    self.assertEqual([error['row'] for error in report['errors']], [3])
+                    result = store.confirm_catalog_import(catalog, source, 'csv', report['sha256'])
+                    self.assertEqual(result, {'created': [], 'errors': report['errors']})
+                    self.assertEqual((store.apus(), store.items()), before)
+
     def test_xlsx_apu_and_csv_partida_preserve_relationships_and_precision(self):
         with self.connect() as store:
             preview, apus = self.import_bundle(store, 'apu', 'xlsx', [

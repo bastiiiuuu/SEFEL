@@ -73,8 +73,8 @@ class ResourceImportTests(unittest.TestCase):
         header = (';'.join(HEADERS) + '\n').encode()
         with self.assertRaisesRegex(ValueError, 'UTF-8'):
             read_resource_rows(header + b'\xff', 'csv')
-        with self.assertRaisesRegex(ValueError, 'estructura inválida'):
-            read_resource_rows(header + b'"unclosed', 'csv')
+        with self.assertRaisesRegex(ValueError, 'encabezados CSV'):
+            read_resource_rows(b'"encabezado sin cierre', 'csv')
         with self.assertRaisesRegex(ValueError, 'filas'):
             read_resource_rows(header + b'Arena;Material;m3;10\n' * (MAX_ROWS + 1), 'csv')
         with self.assertRaisesRegex(ValueError, '1 MiB'):
@@ -113,6 +113,16 @@ class ResourceImportCases:
         self.store = self.open_store(root, store)
         self.store.login('import_editor', self.password)
         self.source = resource_template('csv') + b'Arena;Material;m3;10,50\nPiedra;Material;m3;12\n'
+
+    def test_malformed_csv_reports_first_physical_line_and_does_not_insert(self):
+        source = resource_template('csv') + b'Arena;Material;m3;10\n\n"Piedra;Material;m3;12\n'
+        report = self.store.preview_resource_import(source, 'csv')
+        self.assertEqual([row['row'] for row in report['rows']], [2])
+        self.assertEqual([error['row'] for error in report['errors']], [4])
+        self.assertIn('estructura CSV', report['errors'][0]['message'])
+        result = self.store.confirm_resource_import(source, 'csv', report['sha256'])
+        self.assertEqual(result, {'created': [], 'errors': report['errors']})
+        self.assertEqual(self.store.resources(), [])
 
     def test_confirm_is_bound_to_preview_and_rechecks_duplicates(self):
         store = self.store

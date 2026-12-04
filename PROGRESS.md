@@ -140,6 +140,10 @@ En `2bf07c2`, el registro de envío de una revisión comprobaba que existiera un
 
 Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `8593730`. En MariaDB 11.4.13, se reprodujo con un origen sintético la sustitución del SQLite por el informe. Con la corrección, la CLI rechazó la ruta ocupada, el origen conservó su huella y el destino siguió vacío. La CLI completó la importación con un archivo nuevo y verificó 24 tablas de dominio. La regresión confirmó dos copias previas distintas en el mismo segundo y la protección de los archivos de provisión. Falta homologar el candidato integrado.
 
+## B-035 · Diagnóstico por fila en archivos CSV · 2026-12-04
+
+En `2bf07c2`, una comilla sin cerrar después de un encabezado válido abortaba la vista previa con un error general. El commit `357af1e` incluye en el informe la primera línea física del registro inválido. La lectura se detiene allí porque los saltos de línea posteriores pueden pertenecer al mismo campo. La confirmación devuelve cero registros creados, incluso cuando había filas válidas antes del error. Las pruebas de Recursos, Partidas y APU cubren el caso en SQLite y MariaDB aislada. Quedan los controles de GitHub y la revisión de A.
+
 ## Archivos creados (Fase 0-1)
 - `AGENTS.md` — Instrucciones obligatorias del proyecto
 - `PROGRESS.md` — Este archivo
