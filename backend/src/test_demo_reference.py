@@ -60,6 +60,11 @@ class DemoReferenceTests(unittest.TestCase):
             with self.subTest(url=url),self.assertRaises(ValueError):validate_url(url)
         with self.assertRaises(ValueError):SafeRedirect().redirect_request(None,None,302,'',{},'https://evil.test')
 
+    def test_normalization_requires_a_positive_price_at_catalogue_precision(self):
+        self.assertEqual(normalize_unit_price(1, '20000', 'kg', 'kg'), Decimal('0.0001'))
+        with self.assertRaisesRegex(ValueError, 'fuera del rango'):
+            normalize_unit_price(1, '20001', 'kg', 'kg')
+
     def test_controlled_sample_normalization_history_and_impact_preserves_issued(self):
         url = 'https://www.sodimac.cl/sodimac-cl/lista/CATG10753/Materiales-de-Obra-Gruesa'
         sample = ControlledSampleSource({
@@ -176,7 +181,7 @@ class DemoReferenceTests(unittest.TestCase):
                                   'args': [rid, 'sodimac', '110276936', '110276939', 'https://evil.test/x', '25', 'kg', 2590]}).status_code,
                 422,
             )
-            for quantity in ('NaN', 'Infinity', 'texto', '0', '4E-200', '0' * 1100 + '1'):
+            for quantity in ('NaN', 'Infinity', 'texto', '0', '4E-200', '0' * 1100 + '1', '60000000'):
                 with self.subTest(quantity=quantity[:16]):
                     response = client.post('/v1/call', headers={**mayor, 'If-Match': rev},
                                            json={'method': 'record_price_reference',
