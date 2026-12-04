@@ -140,6 +140,20 @@ class Store(AcademicFeatures, Workers):
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
             )""")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS project_log_entries (
+                    id INTEGER PRIMARY KEY,
+                    project_id INTEGER NOT NULL REFERENCES projects(id),
+                    author TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000)
+                );
+                CREATE INDEX IF NOT EXISTS project_log_history ON project_log_entries(project_id, id);
+                CREATE TRIGGER IF NOT EXISTS keep_project_log_update BEFORE UPDATE ON project_log_entries
+                    BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_project_log_delete BEFORE DELETE ON project_log_entries
+                    BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
+            """)
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -888,6 +902,39 @@ class Store(AcademicFeatures, Workers):
         if not row:raise ValueError('Proyecto no encontrado.')
         if write and row['state']==PROJECT_STATES[-1]:raise ValueError('El proyecto finalizado es de solo lectura.')
         return row
+
+    def project_log(self, pid, before_id=None, limit=50):
+        self.cost_project(pid)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('El tamaño de página debe estar entre 1 y 100.')
+        if before_id is not None and (type(before_id) is not int or before_id <= 0):
+            raise ValueError('El cursor de la bitácora es inválido.')
+        query = 'SELECT id,project_id,author,created_at,body FROM project_log_entries WHERE project_id=?'
+        args = [pid]
+        if before_id is not None:
+            query += ' AND id<?'
+            args.append(before_id)
+        return self.rows(query + ' ORDER BY id DESC LIMIT ?', (*args, limit))
+
+    def add_project_log_entry(self, pid, body):
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid, write=True)
+            if not isinstance(body, str):
+                raise ValueError('Ingresa una observación de texto.')
+            body = body.replace('\r\n', '\n').replace('\r', '\n').strip()
+            if not 1 <= len(body) <= 1000 or any(not (char.isprintable() or char in '\n\t') for char in body):
+                raise ValueError('La observación debe tener entre 1 y 1000 caracteres imprimibles.')
+            worker = self.db.execute('SELECT first_name,last_name FROM worker_enrollment WHERE account=?',
+                                     (self.actor,)).fetchone()
+            name = ' '.join(part for part in (worker['first_name'], worker['last_name']) if part) if worker else ''
+            author = name or self.actor
+            entry = self.db.execute(
+                'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
+                (pid, author, now(), body),
+            ).lastrowid
+            self.event('agregar observación de proyecto', detail=f'{pid}: {entry}')
+        return entry
 
     def cost_summary(self,pid):
         project=self.cost_project(pid)

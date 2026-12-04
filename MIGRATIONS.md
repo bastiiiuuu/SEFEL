@@ -11,6 +11,14 @@ El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vac
 
 En MariaDB 11.4.13 aislada se ensayó una estructura de esquema 6 sin la tabla del comparador. Se aplicó la migración dos veces, se auditó el catálogo y el emitido, y se recuperó la referencia registrada al restaurar una copia lógica en otro esquema.
 
+## 004 · Historial de observaciones de proyectos
+
+En un esquema 6 existente, aplicar `database/004_project_log.sql` antes de habilitar el servicio de bitácora. La migración añade una tabla, un índice para paginar por proyecto y dos disparadores que impiden actualizar o eliminar observaciones. Los esquemas nuevos reciben los mismos objetos al crear el destino desde SQLite. Una base SQLite existente recibe los objetos al abrirse con la nueva versión.
+
+Antes de aplicar la migración, verificar los respaldos en una instancia aislada. Después de migrar, confirmar `SHOW CREATE TABLE project_log_entries` y revisar en `information_schema.TRIGGERS` los dos disparadores y sus definidores. Al restaurar un respaldo nativo en otra instancia, los definidores deben existir con los permisos necesarios y su autenticación permanecer bloqueada. Comprobar la lectura del historial, el rechazo a actualizar y borrar, y las huellas de los datos de proyectos y presupuestos.
+
+El DDL se puede volver a ejecutar en el mismo esquema dedicado. Para revertir el servicio, volver a la versión anterior de la aplicación conservando la tabla, sus disparadores y sus filas. Mantener un respaldo nativo si se cambia de binario durante la transición, de modo que el historial quede incluido en la recuperación.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
