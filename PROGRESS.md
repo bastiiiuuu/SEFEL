@@ -486,3 +486,9 @@ B amplió el PR #58 desde `820a365`. Los documentos de obra usan el mismo flujo 
 ## B-015 · Revisiones de presupuestos · 2026-12-03
 
 B desarrolla en `develop/backend-budget-revisions` desde `1984b24`. El servicio crea una corrección a partir del emitido, conserva el precio unitario y la composición al corregir cantidades y registra el vínculo al padre y al original. El presupuesto original conserva sus datos, importes y PDF. El registro de envío protege la relación de un solo proyecto por familia. Permanecen en revisión el contrato del issue #51, el código visible y la aplicación de una revisión sobre una obra vinculada.
+
+## A-007 · Actualizador nativo en staging · 2026-12-04
+
+Rama `develop/a007-homologacion-actualizador` desde `2bf07c2`. Pasaron la compilación web de staging y `cargo check` con `staging-updater` en Windows GNU. El plugin se registra solo con la identidad de staging. Los comandos de ensayo verifican o instalan desde el manifiesto incorporado al compilar. El cliente exige HTTPS y rechaza redirecciones.
+
+El servidor HTTPS aislado de loopback pasó la comprobación de confianza explícita y su certificado se rechazó con la configuración predeterminada. La CA de ensayo se incorpora únicamente al proceso de staging mediante `SEFEL_STAGING_UPDATER_CA_PEM`, fuera del almacén Windows. El instalador base y el ensayo contra una versión superior siguen pendientes de validación. Este equipo ya tiene SEFEL Staging 2.0.0 instalado. Usar una instancia aislada para instalación y reversión si el paquete comparte su identidad.

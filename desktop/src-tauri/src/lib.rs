@@ -768,6 +768,67 @@ fn keyboard_locks() -> Option<(bool, bool)> {
     }
 }
 
+#[cfg(feature = "staging-updater")]
+fn run_staging_update_trial(app: &tauri::AppHandle) {
+    use tauri_plugin_updater::UpdaterExt;
+
+    let mut args = std::env::args_os().skip(1);
+    let Some(action) = args.next() else {
+        return;
+    };
+    let install = match action.to_str() {
+        Some("--staging-verify-update") => false,
+        Some("--staging-install-update") => true,
+        _ => return,
+    };
+    if args.next().is_some() {
+        app.exit(2);
+        return;
+    }
+
+    // The optional fixture CA is compiled into the staging client, never installed in Windows.
+    let root = match option_env!("SEFEL_STAGING_UPDATER_CA_PEM")
+        .map(|pem| reqwest::Certificate::from_pem(pem.as_bytes()))
+        .transpose()
+    {
+        Ok(root) => root,
+        Err(_) => {
+            app.exit(2);
+            return;
+        }
+    };
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = async {
+            let updater = app
+                .updater_builder()
+                .timeout(std::time::Duration::from_secs(30))
+                .configure_client(move |client| {
+                    let client = client
+                        .https_only(true)
+                        .redirect(reqwest::redirect::Policy::none());
+                    match &root {
+                        Some(root) => client.tls_certs_only([root.clone()]).no_proxy(),
+                        None => client,
+                    }
+                })
+                .build()?;
+            let Some(update) = updater.check().await? else {
+                return Ok::<i32, tauri_plugin_updater::Error>(3);
+            };
+            if install {
+                update.download_and_install(|_, _| {}, || {}).await?;
+            } else {
+                update.download(|_, _| {}, || {}).await?;
+            }
+            Ok(0)
+        }
+        .await;
+        app.exit(result.unwrap_or(1));
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -779,6 +840,12 @@ pub fn run() {
             keyboard_locks
         ])
         .setup(|app| {
+            #[cfg(feature = "staging-updater")]
+            if app.config().identifier == "cl.sefel.desktop.staging" {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                run_staging_update_trial(app.handle());
+            }
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
