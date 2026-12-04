@@ -23,6 +23,12 @@ La fuente canónica para el esquema 6 es `schema_from_sqlite` y `protection_trig
 
 El informe actualizado de `upgrade` incluye el destino y las huellas de las tablas originales y nuevas. La reversión comprueba ambos grupos para evitar dejar fuera cambios posteriores. Los informes históricos sin estas huellas requieren revisión y recuperación mediante respaldo. La reversión cambia la marca de esquema y conserva las tablas físicas añadidas. El ensayo con fixture sintético reconstruye el esquema 5 a partir de las tablas previas a la extensión académica. La equivalencia con la base histórica de la VPS queda pendiente de una copia sanitizada.
 
+## 012 · Costo unitario exacto en `budget_lines`
+
+Las instalaciones nuevas reciben `chk_budget_lines_unit_price_exact` desde el generador. Para un esquema 6 existente, aplicar `database/012_budget_unit_price_exact.sql` con el cliente MariaDB sobre una copia aislada y respaldada. La migración reconoce la expresión anterior con independencia del nombre autogenerado y cambia la restricción en un solo `ALTER TABLE`. Es repetible y requiere el esquema esperado. Las columnas, los importes almacenados, los disparadores y la versión 6 se conservan.
+
+Verificar un emitido anterior antes y después de la aplicación. Crear y emitir una partida con costo compuesto de ensayo, cotejar los importes exactos y comprobar los PDF de ambos emitidos tras restaurar una copia. El reemplazo de la restricción es compatible con una reversión de la aplicación. Para una reversión de datos, preservar el respaldo previo y coordinar la conciliación de escrituras posteriores con A. La restricción anterior puede rechazar costos ya almacenados por la versión corregida.
+
 Instalación limpia local desde la raíz, después de crear una base vacía `sefel_dev_*` en una instancia MariaDB de loopback. Establecer `SEFEL_DB_HOST`, `SEFEL_DB_PORT`, `SEFEL_DB_NAME`, `SEFEL_DB_USER`, `SEFEL_DB_PASSWORD`, `SEFEL_ADMIN_NAME` y `SEFEL_ADMIN_PASSWORD` fuera de Git. Usar una contraseña de ensayo generada. El proceso crea el esquema y el primer administrador sin cargar DEMO.
 
 ```powershell
