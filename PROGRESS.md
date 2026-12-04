@@ -11,6 +11,14 @@ Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11
 
 B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
 
+## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
+
+- **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.
+- **Causa** El respaldo leía encabezados y partidas en consultas independientes. Una transacción externa confirmada entre ambas lecturas dejó un borrador incoherente en la copia.
+- **Corrección** `maria_store.py` copia las filas desde una única transacción de solo lectura. `server_backup.py` calcula la huella por bloques. La regresión en `test_backup_completeness.py` restaura el respaldo en otra base MariaDB y comprueba que el encabezado y la cantidad corresponden al mismo instante.
+- **Evidencia local** MariaDB 11.4.13, 158 pruebas aprobadas y respaldo de 63.225.856 bytes con huella verificada. El pico de memoria de Python medido con `tracemalloc` pasó de 69.242.760 a 18.911.988 bytes. La prueba usa datos sintéticos y una escritura confirmada en otra conexión.
+- **Siguiente paso** Revisar los controles de GitHub y el [PR #67](https://github.com/bastiiiuuu/SEFEL/pull/67) con A. El ensayo acredita el exportador local y la restauración de la copia de prueba.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
