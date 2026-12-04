@@ -116,6 +116,10 @@ La auditoría autenticada detectó entradas duplicadas y texto con codificación
 
 La recuperación de propietario por consola y los códigos TOTP cubren flujos distintos del restablecimiento de trabajadores exigido por el requisito 71. El módulo transaccional `066a968` está probado en MariaDB aislada. Falta acordar e integrar las rutas con A y homologar el ingreso posterior desde el cliente.
 
+## B-037 · Actualización del vencimiento de sesiones anteriores
+
+Al actualizar archivos de estado antiguos podían quedar sesiones sin fecha tope registrada. La migración asigna el menor plazo entre el vencimiento existente y treinta minutos desde la actualización, y conserva las sesiones que ya tenían un límite absoluto. Pendiente de integración.
+
 ## Exposición externa de presentación · 2026-11-30
 
 Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignaciones, los reportes operativos de Terreno y la homologación de dos clientes sobre HTTPS. La instancia de presentación permanece en loopback.

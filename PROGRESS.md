@@ -427,6 +427,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/src/api_server.py`: Expuestos `project_assignments` y `project_assignment_ids` en `ALLOWED`.
   - `API-CONTRACT.md`: Confirmado contrato `A-003` / `B-002` (`project_assignment_ids`, `project_assignments` y `set_project_assignment`).
   - `backend/src/test_workers.py`: Pruebas de aislamiento de `Jefe de Terreno` por objeto y revocación inmediata en sesión activa.
+## B-037 · Límite absoluto en sesiones anteriores · 2026-12-04
+
+El commit `8da6a7d` migra las sesiones sin límite absoluto en el SQLite de estado de la API. Conserva como tope el vencimiento que ya tenía cada fila o 30 minutos desde la actualización, lo que ocurra primero. La regresión cubre archivos con y sin la columna, sesiones vencidas y un segundo arranque que conserva los límites ya asignados. Quedan controles de GitHub y revisión de A.
+
 ## B-001 · Política real de inactividad, administración de sesiones y revocación (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b001` (sincronizada con `origin/main` `e79f6dc`).

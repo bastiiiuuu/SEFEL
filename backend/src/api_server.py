@@ -106,6 +106,11 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             db.execute('ALTER TABLE sessions ADD COLUMN last_activity REAL NOT NULL DEFAULT 0')
         if 'device' not in cols:
             db.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''")
+        # Legacy sessions do not store their creation time. Preserve their remaining
+        # lifetime without letting an activity report extend it past this deadline.
+        deadline = clock() + ABSOLUTE_SESSION_SECONDS
+        db.execute('UPDATE sessions SET expires=MIN(expires,?), absolute_expires=MIN(expires,?) '
+                   'WHERE absolute_expires=0', (deadline, deadline))
         db.execute('INSERT OR IGNORE INTO session_settings(id,idle_seconds) VALUES(1,?)', (DEFAULT_IDLE_SECONDS,))
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=list(trusted_hosts))
@@ -156,7 +161,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with state_connection(state_path) as state:
             rows = state.execute(
                 'SELECT substr(digest,1,12), account, last_activity, expires, device, auth_epoch, second_factor '
-                'FROM sessions WHERE expires>? AND (absolute_expires=0 OR absolute_expires>?) '
+                'FROM sessions WHERE expires>? AND absolute_expires>? '
                 'ORDER BY last_activity DESC',
                 (now_ts, now_ts),
             ).fetchall()
@@ -185,7 +190,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
             if blocked and blocked[0]>now_ts:raise HTTPException(403,'La IP de esta conexión está bloqueada.')
             row=db.execute('SELECT account,expires,auth_epoch,second_factor,absolute_expires FROM sessions WHERE digest=?',(digest,)).fetchone()
-        if not row or row[1]<=now_ts or (row[4] and row[4]<=now_ts):raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
+        if not row or row[1]<=now_ts or row[4]<=now_ts:raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
         return digest,row[0],row[2],bool(row[3])
 
     @app.get('/health')
@@ -251,7 +256,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     absolute_expires = now_ts + ABSOLUTE_SESSION_SECONDS
                     idle_expires = min(absolute_expires, now_ts + idle_seconds)
                     device = re.sub(r'[^A-Za-z0-9._ -]', '', request.headers.get('x-sefel-device', ''))[:60].strip()
-                    state.execute('DELETE FROM sessions WHERE expires<=? OR (absolute_expires>0 AND absolute_expires<=?)',(now_ts, now_ts))
+                    state.execute('DELETE FROM sessions WHERE expires<=? OR absolute_expires<=?',(now_ts, now_ts))
                     state.execute('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE account=? ORDER BY expires DESC LIMIT -1 OFFSET 4)',(store.actor,))
                     state.execute('INSERT INTO sessions(digest,account,expires,auth_epoch,second_factor,absolute_expires,last_activity,device) VALUES(?,?,?,?,?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),store.actor,idle_expires,store.worker_epoch(store.actor),int(requires_factor),absolute_expires,now_ts,device))
                 return {'token':token,'account':store.actor,'expires_in':idle_seconds,'idle_timeout':idle_seconds,'absolute_expires_in':ABSOLUTE_SESSION_SECONDS}
@@ -273,10 +278,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 now_ts = clock()
                 with state_connection(state_path) as state:
                     idle_seconds = current_idle_seconds(state)
-                    row = state.execute('SELECT absolute_expires FROM sessions WHERE digest=?', (digest,)).fetchone()
-                    cap = row[0] if row and row[0] else (now_ts + ABSOLUTE_SESSION_SECONDS)
-                    state.execute('UPDATE sessions SET expires=?, last_activity=? WHERE digest=?',
-                                  (min(cap, now_ts + idle_seconds), now_ts, digest))
+                    state.execute('UPDATE sessions SET expires=MIN(absolute_expires,?), last_activity=? WHERE digest=?',
+                                  (now_ts + idle_seconds, now_ts, digest))
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
                 snapshot = [store.budget(bid), store.lines(bid)]

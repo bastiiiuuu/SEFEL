@@ -497,6 +497,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 
 - **Cabecera de actividad explícita:** El cliente envía `X-SEFEL-User-Activity: 1` en `/v1/call` únicamente para operaciones iniciadas por el usuario (nunca en sondeos periódicos, refetch automático ni `/health`).
 - **Expiración:** Inactividad inicial de **15 minutos (`900s`)**, configurable por el propietario entre `300s` y `1800s`, con tope absoluto de `1800s` desde el inicio de sesión. Ante vencimiento o revocación, la API devuelve HTTP `401`.
+- **Actualización de instalaciones anteriores:** Si la sesión todavía carece de límite absoluto, su fecha tope queda en el menor plazo entre el vencimiento que ya tenía y 30 minutos desde la actualización. Los límites absolutos existentes se conservan.
 - **Login (`POST /v1/login`):** Acepta cabecera opcional `X-SEFEL-Device` (sanitizada, máx. 60 caracteres) y devuelve `token`, `account`, `expires_in`, `idle_timeout` y `absolute_expires_in`.
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
