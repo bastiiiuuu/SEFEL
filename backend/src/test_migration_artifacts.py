@@ -6,13 +6,14 @@ import tempfile
 import unittest
 from contextlib import closing
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
 import pymysql
 
 from core import Store
-from maria_store import Connection
+from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from provision_maria import provision
 
@@ -103,3 +104,63 @@ class MigrationArtifactTests(unittest.TestCase):
                 cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s',
                                (self.config['database'],))
                 self.assertIsNone(cursor.fetchone())
+
+    def test_restore_checks_commitment_payments_before_creating_target_tables(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'compromisos.sqlite3'
+            date = '2026-12-04'
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+                store.actor = 'fixture_owner'
+                store.seed_demo()
+                projects = []
+                for name in ('Obra A', 'Obra B'):
+                    budget = store.save_budget(None, date, name, 'Cliente sintético')
+                    store.add_line(budget, store.items()[0]['id'], '1')
+                    store.issue(budget)
+                    store.document_bytes(budget, b'%PDF-fixture')
+                    store.mark_sent(budget)
+                    project = store.projects()[0]['id']
+                    store.advance_project(project, 'Proyecto Aprobado')
+                    projects.append(project)
+                project, other_project = projects
+                commitment = store.add_commitment(project, 'Material', 'Reserva de ensayo', '0.30')
+                voided = store.add_expense(project, 'Material', date, 'Anulado', '0.05', commitment_id=commitment)
+                store.void_expense(project, voided, 'Ensayo')
+                for price in ('0.10', '0.20'):
+                    store.add_expense(project, 'Material', date, 'Abono', price, commitment_id=commitment)
+                excess = store.add_expense(project, 'Material', date, 'Adicional', '0.01')
+                other_category = store.add_expense(project, 'Equipo', date, 'Otra categoría', '0.01')
+                foreign_expense = store.add_expense(other_project, 'Material', date, 'Otro proyecto', '0.01')
+
+            cases = (
+                ('excess', excess, 'superan el importe'),
+                ('other-category', other_category, 'proyecto o categoría'),
+                ('other-project', foreign_expense, 'proyecto o categoría'),
+            )
+            for index, (name, expense, diagnosis) in enumerate(cases):
+                with self.subTest(case=name):
+                    copy = root / f'{name}.sqlite3'
+                    copy.write_bytes(source.read_bytes())
+                    with closing(sqlite3.connect(copy)) as snapshot, snapshot:
+                        snapshot.execute('INSERT INTO expense_commitments VALUES(?,?)', (expense, commitment))
+                    before = copy.read_bytes()
+                    self.config['database'] = f"{config['database']}_{index}"
+                    target = self.empty_database()
+                    report = root / f'{name}.json'
+                    with self.assertRaisesRegex(ValueError, diagnosis):
+                        migrate(copy, target, report)
+                    self.assertFalse(report.exists())
+                    self.assertFalse(list(root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                    self.assertEqual(copy.read_bytes(), before)
+                    with closing(Connection(target)) as db:
+                        self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+            migrate(source, config, root / 'restored.json')
+            with closing(MariaStore(config, root / 'cache')) as store:
+                store.actor = 'fixture_owner'
+                restored, = store.commitments(project)
+                self.assertEqual(restored['paid'], Decimal('0.30'))
+                self.assertEqual(restored['outstanding'], Decimal('0'))
