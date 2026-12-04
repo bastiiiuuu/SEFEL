@@ -1015,6 +1015,8 @@ class Store(AcademicFeatures, Workers):
             ).fetchone()
             if linked:
                 raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
+            if self.db.execute('SELECT 1 FROM projects WHERE budget_id=?', (bid,)).fetchone():
+                return
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
 

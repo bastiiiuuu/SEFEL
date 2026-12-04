@@ -121,7 +121,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
 | `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
 | `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
-| `mark_sent` | `[bid]` | — | `business` | Registrar envío → crea proyecto |
+| `mark_sent` | `[bid]` | — | `business` | Registra el envío y crea el proyecto. Un reintento del mismo presupuesto con `If-Match` vigente confirma el envío sin agregar otro evento. |
 | `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
 | `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
 | `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto real |
