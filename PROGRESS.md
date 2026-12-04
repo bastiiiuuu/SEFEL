@@ -1,5 +1,9 @@
 # PROGRESS.md — Estado de avance SEFEL 2.0
 
+## Auditoría independiente de B · 2026-12-03
+
+Sobre `82056dc`, B cotejó los requisitos 28 y 71 con el flujo y los casos ejecutados. Las pruebas de gasto real y recuperación privada acreditan partes del requisito. La aprobación de gastos de Terreno y el restablecimiento de contraseña por código temporal siguen pendientes. Corrección de trazabilidad en `docs/backend-audit-traceability`; criterios de aceptación para el siguiente tramo en `backend/docs/AUDITORIA-ALCANCE-B.md`. La implementación de ampliaciones espera el cierre de la consolidación.
+
 ## B-008 · Auditoría independiente de respaldos · 2026-12-03
 
 Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11.4.13 falló en el comportamiento previo y aprobó con `3f99ae8`. La tabla obligatoria ausente ya no produce un snapshot ni un SHA-256. Tras restaurar la tabla en el mismo esquema de prueba, el respaldo vuelve a generarse y su hash coincide. El cambio es distinto de la cobertura de carga y restauración en el PR #36. Sus ramas permanecen bajo la coordinación de A.
