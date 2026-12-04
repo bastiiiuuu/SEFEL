@@ -399,8 +399,8 @@ El código se muestra una vez al administrador autorizado y vence en 15 minutos.
 | `set_supplier` | `[rid, cid]` | — | `catalog` | Asociar proveedor a recurso |
 | `save_company` | `[name, tax_id?, email?, phone?, address?]` | — | `company` | Guardar datos empresa |
 | `create_account` | `[name, password, role]` | — | `security` | Crear cuenta (solo admin) |
-| `block_account` | `[name]` | — | `security` | Bloquear cuenta 8h (solo admin) |
-| `unblock_account` | `[name]` | — | `security` | Desbloquear cuenta (solo admin) |
+| `block_account` | `[name]` | — | `security` | Bloquear cuenta por ocho horas. Solo el propietario gestiona el bloqueo de cuentas administrativas. |
+| `unblock_account` | `[name]` | — | `security` | Desbloquear cuenta. Solo el propietario gestiona el desbloqueo de cuentas administrativas. |
 ```
 
 **Response (200):**

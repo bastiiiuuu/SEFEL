@@ -22,6 +22,10 @@ En el backend base un esquema 6 con una tabla obligatoria ausente podía produci
 
 ---
 
+## B-026 · Riesgo de reemplazar el origen con el informe de migración
+
+En `af91220`, pasar el SQLite de origen también como ruta de informe lo reemplazaba con un JSON después de importar. En consulta posterior, la base sintética de destino tenía 25 tablas. El cambio `8593730` rechaza salidas ocupadas antes de crear tablas y conserva copias anteriores aunque coincida el segundo de inicio.
+
 ## 2. Dependencias de Ejecución en Windows
 
 ### 2.1 Carga Dinámica de WebView2 (`WebView2Loader.dll`)
@@ -96,6 +100,10 @@ El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guar
 
 El escenario de pérdida de cambios al reutilizar una revisión global reciente está reproducido. Se añadieron pruebas del comportamiento esperado del servidor con la revisión original, aprobadas con SQLite y MariaDB. La corrección completa depende de que el cliente conserve la precondición por formulario; pendiente de autorización o integración de A. El detalle de los pasos y la aceptación está en backend/docs/H09-CONCURRENCIA.md.
 
+## B-028 · Jerarquía de roles al desbloquear cuentas
+
+En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regla de administración para cuentas privilegiadas. `a54cb60` unifica la comprobación de permisos dentro de la transacción. Verificado en FastAPI con ambos motores locales. Pendiente la integración.
+
 ## Puesta en marcha central · 2026-11-30
 
 La auditoría autenticada detectó entradas duplicadas y texto con codificación incorrecta. Se conserva la evidencia fuera del repositorio. Sigue pendiente verificar la corrección, la restauración con disparadores, el estado de CI y la homologación nativa con dos clientes.
@@ -108,6 +116,10 @@ La recuperación de propietario por consola y los códigos TOTP cubren flujos di
 
 Quedan pendientes TOTP obligatorio con recuperación, la interfaz de asignaciones, los reportes operativos de Terreno y la homologación de dos clientes sobre HTTPS. La instancia de presentación permanece en loopback.
 
+## B-027 · Integridad de los emitidos durante la importación de respaldo
+
+En `af91220` la comparación de tablas podía confirmar que se copiaron correctamente los bytes de un PDF cuya huella almacenada era inválida. La API del destino rechazó abrirlo. B-027 detecta ese problema y los subtotales congelados faltantes o inválidos antes de crear tablas.
+
 ## Actualización comercial · 2026-11-30
 
 Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definidores de disparadores, y verificar migración, restauración y clientes desde un segundo equipo.
@@ -115,6 +127,10 @@ Falta cotejar el ejecutable activo y el esquema comercial, incluidos los definid
 ## Validación visual de Administración · 2026-11-30
 
 Pendiente homologación nativa del ajuste de temas y navegación. Abrir Administración en ambos temas, revisar búsqueda y filtros en una ventana estrecha y cambiar entre sus cuatro pestañas.
+## B-025 · Desbordamiento al guardar costos unitarios derivados en MariaDB
+
+El esquema 6 previo convertía el costo de partida a `DECIMAL(30,8)` para validar su signo. El ensayo produjo un costo de 27 órdenes de magnitud con entradas admitidas y MariaDB devolvió 1264. La migración 012 restaura la paridad con el cálculo `Decimal` y conserva las protecciones de los emitidos. Validado en ensayo aislado. Pendiente de homologar con el candidato integrado.
+
 ## Diferencias de la cotización con la planilla
 
 Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.

@@ -287,6 +287,33 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.rpc(tech, 'review_worker', target['id'], 'approve',
                                   'Jefe de Terreno', write=True).status_code, 200)
 
+    def test_account_lock_changes_follow_the_privilege_hierarchy(self):
+        introduced = {}
+        for rut, role in (('12.345.678-5', 'Administrador'), ('6-K', 'Administrador'),
+                          ('11.111.111-1', 'Jefe de Terreno')):
+            invitation = self.rpc(self.owner, 'authorize_worker', rut, write=True).json()['invitation']
+            self.assertEqual(self.submit(invitation, rut).status_code, 202)
+            record = self.rpc(self.owner, 'worker_records').json()[0]
+            approval = self.rpc(self.owner, 'review_worker', record['id'], 'approve', role, write=True)
+            self.assertEqual(approval.status_code, 200)
+            introduced[rut] = approval.json()['account']
+
+        tech = self.login('12.345.678-5', 'clave-ficticia-trabajador').json()['token']
+        peer = introduced['6-K']
+        terrain = introduced['11.111.111-1']
+        self.assertEqual(self.rpc(self.owner, 'block_account', peer, write=True).status_code, 200)
+        for account in (peer, 'propietario'):
+            with self.subTest(account=account):
+                self.assertEqual(self.rpc(tech, 'unblock_account', account, write=True).status_code, 403)
+        accounts = {row['name']: row for row in self.rpc(self.owner, 'accounts').json()}
+        self.assertGreater(accounts[peer]['locked_until'], 0)
+        self.assertEqual(self.rpc(self.owner, 'unblock_account', peer, write=True).status_code, 200)
+        self.assertEqual(self.login('6-K', 'clave-ficticia-trabajador').status_code, 200)
+
+        self.assertEqual(self.rpc(tech, 'block_account', terrain, write=True).status_code, 200)
+        self.assertEqual(self.rpc(tech, 'unblock_account', terrain, write=True).status_code, 200)
+        self.assertEqual(self.login('11.111.111-1', 'clave-ficticia-trabajador').status_code, 200)
+
     def test_authenticated_session_revocation_on_role_change_disable_and_revoke_sessions(self):
         invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']
         self.submit(invitation)

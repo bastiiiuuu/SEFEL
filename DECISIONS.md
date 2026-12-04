@@ -421,9 +421,17 @@ Se aplica ADR-006 con autenticación exclusivamente en memoria y rol confirmado.
 
 El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guardar borradores y se habilita consulta de Recursos, Partidas y APU a business. Las mutaciones requieren catalog en formularios y acciones. La emisión y validación efectiva del servidor deben comprobarse en RC5.
 
+## Persistencia del costo unitario derivado · 2026-12-04
+
+La representación de `budget_lines.unit_price` en MariaDB conserva el costo derivado como texto decimal no negativo. B-025 valida esa representación en la base. `Decimal` conserva la precisión de D-01 y aplica `ROUND_HALF_UP` en los importes finales.
+
 ## H09 — responsabilidad de la precondición del formulario — 2026-11-28
 
 Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta. Se conserva el contrato existente y se incorpora su prueba con dos instancias y dos sesiones. El cliente debe capturar la revisión junto a los datos del formulario. La implementación en archivos de A queda sujeta a su coordinación o autorización expresa del usuario. Referencia de integración en backend/docs/H09-CONCURRENCIA.md.
+
+## Validación de emitidos antes de restaurar · 2026-12-04
+
+En la importación SQLite a MariaDB, comprobar los subtotales congelados y la huella de los PDF guardados antes del DDL. Preservar el historial y las cotizaciones cuyo PDF sigue pendiente de generación.
 
 ## Especificación maestra · 2026-11-30
 
@@ -440,6 +448,10 @@ Se comprueba la asignación vigente en el servidor al listar y al operar por ide
 ## Segundo factor administrativo · 2026-11-30
 
 El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una clave Fernet privada. Con esa opción, ambos perfiles administrativos requieren un código y las sesiones previas sin segundo factor quedan bloqueadas. La inscripción revoca sesiones y reemplaza los códigos de recuperación. El almacenamiento de la clave se mantiene separado de la base de sesiones.
+
+## Jerarquía de bloqueos administrativos · 2026-12-04
+
+Validar el actor y la cuenta objetivo en la misma transacción que modifica el bloqueo. Con una instalación que tiene propietario, reservarle la gestión de bloqueos administrativos. En una instalación histórica sin propietario, conservar la delegación existente al perfil de seguridad.
 
 ## Compatibilidad de registro · 2026-11-30
 
@@ -459,6 +471,10 @@ Conservar los workflows y los siete controles de main. El PR #11 consolidó los 
 ## Legibilidad de gráficos del catálogo · 2026-11-30
 
 Se asigna un color estable a cada categoría canónica de recurso. Las leyendas desplazables mantienen espacio para el gráfico y la tabla conserva el detalle completo. El lienzo recibe una proyección numérica para dibujar, mientras que las etiquetas monetarias usan el formato de dominio sobre el valor original. Los informes muestran un estado vacío cuando no existen valores que graficar.
+
+## Archivos de la migración SQLite a MariaDB · 2026-12-04
+
+Reservar rutas exclusivas para informes y archivos privados de provisión antes de crear estructuras en MariaDB. Crear cada copia previa SQLite mediante un nombre único. Conservar una copia previa terminada aunque después falle la importación. Eliminar el informe reservado si la operación termina con error.
 
 ## Definidores en restauración nativa · 2026-11-30
 
