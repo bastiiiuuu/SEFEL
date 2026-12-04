@@ -60,6 +60,15 @@ class NativeRestoreCheckTests(unittest.TestCase):
                     db.execute(f"GRANT SELECT, TRIGGER ON `{config['database']}`.`{table}` TO {account}")
                 self.assertTrue(check_restore(config, user, host)['passed'])
 
+                migration = Path(__file__).resolve().parents[2] / 'database' / '006_budget_revisions.sql'
+                revisions = [sql.strip() for sql in migration.read_text(encoding='utf-8').split(';')
+                             if sql.strip().startswith('CREATE TRIGGER IF NOT EXISTS protect_revision_')]
+                self.assertEqual(len(revisions), 2)
+                for sql in revisions:
+                    db.execute('DROP TRIGGER ' + sql.split()[5])
+                    db.execute(sql.replace('CREATE TRIGGER', f'CREATE DEFINER={account} TRIGGER', 1))
+                self.assertTrue(check_restore(config, user, host)['passed'])
+
                 db.execute('DROP TRIGGER protect_budgets_update')
                 altered = definitions[0].replace('Documento emitido protegido', 'Protección activa')
                 db.execute(altered.replace('CREATE TRIGGER', f'CREATE DEFINER={account} TRIGGER', 1))
