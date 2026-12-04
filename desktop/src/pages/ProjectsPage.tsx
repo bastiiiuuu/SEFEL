@@ -64,12 +64,27 @@ export function ProjectsPage() {
   // Project Detail Drawer / Modal
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const projectOpener = useRef<HTMLButtonElement>(null);
+  const projectPanel = useRef<HTMLDivElement>(null);
   const projectCloseButton = useRef<HTMLButtonElement>(null);
   const projectPanelOpen = selectedProject !== null;
 
   useLayoutEffect(() => {
-    if (projectPanelOpen) projectCloseButton.current?.focus();
-    else projectOpener.current?.focus();
+    const panel = projectPanel.current;
+    if (!projectPanelOpen || !panel) {
+      projectOpener.current?.focus();
+      return;
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setSelectedProject(null);
+      }
+    }
+
+    projectCloseButton.current?.focus();
+    panel.addEventListener('keydown', closeOnEscape);
+    return () => panel.removeEventListener('keydown', closeOnEscape);
   }, [projectPanelOpen]);
   const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments'>(
     'costs'
@@ -498,12 +513,7 @@ export function ProjectsPage() {
           <div
             role="dialog"
             aria-labelledby="project-financial-title"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.stopPropagation();
-                setSelectedProject(null);
-              }
-            }}
+            ref={projectPanel}
             className="glass-card border-white/12 flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl"
           >
             {/* Header */}
