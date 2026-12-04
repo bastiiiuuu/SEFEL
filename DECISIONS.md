@@ -421,6 +421,10 @@ Se aplica ADR-006 con autenticación exclusivamente en memoria y rol confirmado.
 
 El usuario delegó la decisión sobre H04/H06. Se permite cliente vacío al guardar borradores y se habilita consulta de Recursos, Partidas y APU a business. Las mutaciones requieren catalog en formularios y acciones. La emisión y validación efectiva del servidor deben comprobarse en RC5.
 
+## Persistencia del costo unitario derivado · 2026-12-04
+
+La representación de `budget_lines.unit_price` en MariaDB conserva el costo derivado como texto decimal no negativo. B-025 valida esa representación en la base. `Decimal` conserva la precisión de D-01 y aplica `ROUND_HALF_UP` en los importes finales.
+
 ## H09 — responsabilidad de la precondición del formulario — 2026-11-28
 
 Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta. Se conserva el contrato existente y se incorpora su prueba con dos instancias y dos sesiones. El cliente debe capturar la revisión junto a los datos del formulario. La implementación en archivos de A queda sujeta a su coordinación o autorización expresa del usuario. Referencia de integración en backend/docs/H09-CONCURRENCIA.md.

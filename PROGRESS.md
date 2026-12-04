@@ -89,6 +89,10 @@ La aplicación abrirá en `http://localhost:5173` (dev) o `http://localhost:4173
 
 Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
+## B-025 · Costos unitarios exactos en MariaDB · 2026-12-04
+
+Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`. La restricción anterior rechazó con 1264 una partida que el dominio podía calcular con las escalas admitidas. En MariaDB 11.4.13 aislada, la migración 012 se aplicó dos veces. Una prueba conservó un costo compuesto de 16 decimales y restauró el PDF nuevo y el histórico con bytes idénticos. Falta homologar la migración con el candidato integrado.
+
 ## Estado del Binario Nativo Tauri y Pendientes para Codex
 
 1. **Bloqueo de compilación del ejecutable Tauri (`SEFEL.exe`)**:
