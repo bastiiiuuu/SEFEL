@@ -167,6 +167,20 @@ class DemoReferenceTests(unittest.TestCase):
                                   'args': [rid, 'sodimac', '110276936', '110276939', 'https://evil.test/x', '25', 'kg', 2590]}).status_code,
                 422,
             )
+            for quantity in ('NaN', 'Infinity', 'texto', '0', '4E-200', '0' * 1100 + '1'):
+                with self.subTest(quantity=quantity[:16]):
+                    response = client.post('/v1/call', headers={**mayor, 'If-Match': rev},
+                                           json={'method': 'record_price_reference',
+                                                 'args': [rid, 'sodimac', '110276936', '110276939', url, quantity, 'kg', 2590]})
+                    self.assertEqual(response.status_code, 422)
+            for candidate in ('NaN', 'Infinity', 'texto', '0'):
+                with self.subTest(candidate=candidate):
+                    response = client.post('/v1/call', headers=mayor,
+                                           json={'method': 'evaluate_price_impact', 'args': [rid, candidate]})
+                    self.assertEqual(response.status_code, 422)
+            refs = client.post('/v1/call', headers=mayor, json={'method': 'price_references', 'args': [rid]})
+            self.assertEqual(refs.json(), [])
+            self.assertEqual(refs.headers['X-SEFEL-Revision'], rev)
             created = client.post(
                 '/v1/call',
                 headers={**mayor, 'If-Match': rev},
