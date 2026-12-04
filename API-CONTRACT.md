@@ -399,16 +399,51 @@ Todas las operaciones de negocio usan este endpoint único.
 
 `POST /v1/register` recibe `rut`, `first_name`, `last_name`, `email` y `password`. El RUT requiere guion y dígito verificador. La respuesta 202 es un acuse genérico, sin credenciales de sesión ni confirmación de la existencia de una cuenta. Administración verifica solicitudes mediante `worker_records` y resuelve con `review_worker`. El campo legado `invitation` sigue aceptado para compatibilidad. Un error de validación devuelve 422 y el límite de solicitudes devuelve 429.
 
-Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren un código vigente o uno de recuperación. Un rechazo de segundo factor devuelve 401. Las escrituras administrativas requieren revisión vigente y autorización del servidor. La asignación de proyectos se gestiona con `set_project_assignment`. Terreno se filtra por alcance de proyecto incluso si conoce el identificador. Confirmar argumentos y casos negativos en `test_workers.py`, `test_admin_totp.py` y `test_project_costs.py` antes de cambiar el contrato.
+Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren un código vigente o uno de recuperación. Un rechazo de segundo factor devuelve 401. Las escrituras administrativas requieren revisión vigente y autorización del servidor. La asignación de proyectos se gestiona con `set_project_assignment` y se consulta con `project_assignments`. Terreno se filtra por alcance de proyecto incluso si conoce el identificador. Confirmar argumentos y casos negativos en `test_workers.py`, `test_admin_totp.py` y `test_project_costs.py` antes de cambiar el contrato.
+
+### Contrato de Asignación de Proyectos (`A-003` / `B-002`)
+
+1. **Consultar asignaciones de un proyecto (`POST /v1/call`, `method: "project_assignments"`)**
+   - **Permiso:** Exclusivo del propietario (`Administrador principal`). Cualquier otro perfil recibe HTTP `403`.
+   - **Argumentos:** `args: [pid]` (`pid`: entero positivo de proyecto).
+   - **Respuesta (200):** Lista ordenada de trabajadores activos con perfil `Jefe de Terreno`:
+     `[{ "worker_id": int, "rut": str, "first_name": str, "last_name": str, "email": str, "account": str, "assigned": 0 | 1 }]`
+   - **Errores:** `401` sesión inválida, `403` sin permiso de propietario, `422` `pid` inválido o proyecto inexistente.
+
+2. **Asignar o revocar acceso a proyecto (`POST /v1/call`, `method: "set_project_assignment"`)**
+   - **Permiso:** Exclusivo del propietario (`Administrador principal`) + cabecera `If-Match` vigente.
+   - **Argumentos:** `args: [pid, worker_id, assigned]` (`pid: int`, `worker_id: int`, `assigned: bool`).
+   - **Respuesta (200):** `true`. Revoca o habilita de forma inmediata en sesiones ya autenticadas del trabajador.
+   - **Errores:** `403` sin permiso, `409` revisión `If-Match` obsoleta, `422` trabajador inactivo o no perteneciente al rol `Jefe de Terreno`.
 
 ### Acuerdos entre A y B
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
 
+### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
+
+- **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
+- **Permiso:** Exclusivo de perfiles administrativos (`security`: `Administrador` o `Administrador principal`). Otros perfiles reciben HTTP `403`.
+- **Regla de aislamiento comercial:** El endpoint **no** incluye conteos comerciales de proyectos ni de presupuestos para no exponer información comercial al perfil `Administrador` técnico.
+- **Respuesta (200):** Cada bloque incluye explícitamente `"status": "available" | "unavailable"` (cuando un dato externo no está disponible o no corresponde al proceso restringido, se informa `"unavailable"` y `"reason"` sin inventar valores):
+  - `service`: `{ status, version, engine }`
+  - `database`: `{ status, audit_revision, users, locked_accounts, pending_workers }`
+  - `sessions`: `{ status, active_sessions, blocked_ips }`
+  - `backup`: `{ status: "available", latest_file, size_bytes, sha256_present, modified_epoch }` o `{ status: "unavailable", reason }`
+  - `host_resources`: `{ status: "unavailable", reason }` (métricas de VPS reservadas al operador A)
+- **Errores:** `401` sesión inválida, `403` sin permiso `security`, `422` argumentos inesperados.
+
 ### Integración A-003 / B-002 pendiente de confirmación
 
 A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B: `project_assignment_ids(pid)` devuelve un arreglo de IDs de expediente activos de Jefe de Terreno. Contrastar con `worker_records` para mostrar los nombres al propietario. A usará la revisión devuelta en `X-SEFEL-Revision` en `set_project_assignment(pid, worker_id, assigned)`. La consulta y la escritura son exclusivas del propietario. Documentar 403 para roles excluidos, 422 para proyecto o asignación inválida y 409 para escritura con revisión vencida. Volver a consultar después de una mutación y después de un 409. No inferir permisos de edición de la visibilidad de un botón. B debe confirmar el contrato y pruebas antes de activar la interfaz.
 
-### Integración A / B-001 pendiente de confirmación
+### Contrato confirmado A / B-001 (Inactividad y administración de sesiones)
 
-Propuesta a validar entre A y B para la inactividad. Separar actividad explícita del usuario y sondeos. El cliente podría enviar `X-SEFEL-User-Activity: 1` únicamente con una operación iniciada por el usuario. No incluir la cabecera en refetch periódico, recuperación de red ni comprobaciones de salud. Definir el plazo absoluto, los límites configurables por el propietario, la compatibilidad temporal y el tratamiento de formularios ante 401 antes de publicar ambos componentes. El cliente debe preservar el tratamiento vigente de sesiones hasta integrar el contrato.
+- **Cabecera de actividad explícita:** El cliente envía `X-SEFEL-User-Activity: 1` en `/v1/call` únicamente para operaciones iniciadas por el usuario (nunca en sondeos periódicos, refetch automático ni `/health`).
+- **Expiración:** Inactividad inicial de **15 minutos (`900s`)**, configurable por el propietario entre `300s` y `1800s`, con tope absoluto de `1800s` desde el inicio de sesión. Ante vencimiento o revocación, la API devuelve HTTP `401`.
+- **Login (`POST /v1/login`):** Acepta cabecera opcional `X-SEFEL-Device` (sanitizada, máx. 60 caracteres) y devuelve `token`, `account`, `expires_in`, `idle_timeout` y `absolute_expires_in`.
+- **Métodos RPC (`POST /v1/call`):**
+  - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.
+  - `set_session_policy(idle_seconds)` *(exclusivo del propietario + `If-Match`)*: valida `300 <= idle_seconds <= 1800` (422 si fuera de rango, 403 si no es propietario).
+  - `active_sessions()` *(permiso `security`)*: retorna `[{ session_id, account, last_activity, expires, device }]` (`session_id` de 12 hex, sin exponer digests ni tokens).
+  - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.
