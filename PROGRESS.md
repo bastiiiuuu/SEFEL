@@ -399,3 +399,9 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Rama:** `develop/backend-b006` (sincronizada con `origin/main` `e79f6dc`).
 - **Cambios realizados:**
   - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
+
+## A-005 y A-008 · Monitoreo y revocación en Windows · 2026-12-03
+
+En Windows, el cliente de staging compilado desde `82056dc` abrió en WebView2 y autenticó a un Administrador técnico contra FastAPI en loopback con SQLite sintética. El cliente mostró Monitoreo y Sesiones, y el menú omitió Presupuestos. Una segunda instancia nativa con un perfil WebView2 independiente inició como Cargo Mayor. El Administrador técnico revocó esa sesión desde la interfaz y el segundo cliente volvió al inicio de sesión al realizar una consulta.
+
+Pasaron 50 pruebas de frontend, incluida H09. Para el ensayo se utilizó un puerto local alternativo y se ajustaron únicamente la URL, la CSP y las capacidades de staging en la copia de compilación. La evidencia privada, los SHA-256 y el guion se conservaron fuera de Git. Quedan pendientes la validación con MariaDB y dos computadores, las métricas de la VPS y la instalación y reversión del cliente.
