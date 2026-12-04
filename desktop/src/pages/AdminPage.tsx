@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { hasInstallationOwner } from '../services/api';
 import { WorkersPanel } from './WorkersPanel';
+import { SessionsPanel } from './SessionsPanel';
 import {
   Plus,
   Lock,
@@ -56,7 +57,7 @@ export function AdminPage() {
     queryFn: hasInstallationOwner,
     retry: false,
   });
-  const [activeTab, setActiveTab] = useState<'workers' | 'users' | 'events' | 'ips'>('workers');
+  const [activeTab, setActiveTab] = useState<'workers' | 'users' | 'events' | 'ips' | 'sessions'>('workers');
   const [search, setSearch] = useState('');
   const [eventCategoryFilter, setEventCategoryFilter] = useState('all');
   const [currentTimestamp] = useState(() => Math.floor(Date.now() / 1000));
@@ -358,10 +359,23 @@ export function AdminPage() {
               <ShieldAlert className="h-4 w-4" />
               <span>Protección de red ({ipBlocks?.length ?? 0})</span>
             </button>
+            <button
+              type="button"
+              aria-pressed={activeTab === 'sessions'}
+              onClick={() => setActiveTab('sessions')}
+              className={`flex items-center gap-2 border-b-2 py-4 text-xs font-semibold transition-colors ${
+                activeTab === 'sessions'
+                  ? 'border-red-600 text-red-700 dark:text-red-400'
+                  : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
+              }`}
+            >
+              Sesiones
+            </button>
           </nav>
         </div>
 
         {activeTab === 'workers' && <WorkersPanel />}
+        {activeTab === 'sessions' && <SessionsPanel />}
 
         {/* Tab 1: Cuentas */}
         {activeTab === 'users' && (
