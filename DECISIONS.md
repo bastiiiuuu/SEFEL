@@ -464,6 +464,8 @@ Reservar rutas exclusivas para informes y archivos privados de provisión antes 
 
 La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.
 
+El 4 de diciembre, B-022 añadió una comprobación de solo lectura sobre la copia restaurada. El resultado distingue la integridad de las definiciones y la preparación de sus cuentas. La prueba funcional del emitido sigue formando parte de la aceptación del procedimiento.
+
 ## Tablas de Presupuestos y Administración · 2026-11-30
 
 Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.
@@ -477,3 +479,7 @@ Separar el ancho de layout del desplazamiento visual al cambiar el menú. Manten
 Bastián (A) y Richard (B) tienen límites técnicos y operativos complementarios. AGENTS es la entrada canónica. TASKS dirige la ejecución y la matriz registra trazabilidad. Solo A administra VPS y publica. La evidencia pública se mantiene sanitizada. Se conservan un único producto y un contrato API compartido.
 
 La protección observada de main exige siete controles, deshabilita force push y borrado y configura cero aprobaciones. Mantenerla. Propuesta para A: cuando se confirme que ambos colaboradores pueden revisar y que no se bloquean las intervenciones urgentes, evaluar una aprobación en cambios conjuntos de contrato, datos o seguridad. Registrar la decisión y aplicar cambios de permisos o reglas únicamente con autorización específica.
+
+## Lectura consistente del respaldo MariaDB · 2026-12-04
+
+El exportador usa una transacción de solo lectura en `REPEATABLE READ` con snapshot consistente para las tablas InnoDB. Mantiene el bloqueo de las operaciones del servicio durante la exportación. Conservar el formato SQLite, la huella `.sha256` y la compatibilidad con el snapshot de la migración histórica 5→6. La exportación incremental limita la memoria de Python al procesamiento de filas y a los bloques de lectura del archivo.

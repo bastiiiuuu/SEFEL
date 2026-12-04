@@ -19,10 +19,11 @@ def backup(config,destination):
     finally:store.close()
     db=sqlite3.connect(path)
     try:
-        if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or db.execute('PRAGMA foreign_key_check').fetchall():
+        if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or db.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('El respaldo no supera integridad; no se declara válido.')
     finally:db.close()
-    digest=hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     path.with_suffix('.sha256').write_text(digest,encoding='ascii')
     return path
 
