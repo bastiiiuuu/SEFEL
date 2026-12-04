@@ -40,6 +40,8 @@ class Connection:
             cursor.close();raise sqlite3.IntegrityError('Restricción de integridad.') from exc
         except pymysql.OperationalError as exc:
             cursor.close()
+            if exc.args == (1644, 'Entrada de bitácora inmutable'):
+                raise ValueError('Entrada de bitácora inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -81,34 +83,55 @@ class MariaStore(Store):
 
     def _export_snapshot(self,path):
         """Internal maintenance hook; never available through the network API."""
-        path=Path(path)
-        if path.exists():raise ValueError('Selecciona un archivo de respaldo nuevo.')
-        target=Store(path);target.close()
-        db=sqlite3.connect(path)
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.touch(exist_ok=False)
+        except FileExistsError:
+            raise ValueError('Selecciona un archivo de respaldo nuevo.') from None
+        try:
+            target = Store(path)
+            target.close()
+            self._copy_snapshot_tables(path)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+
+    def _copy_snapshot_tables(self, path):
+        schema_version = self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
+        available = {next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
+        db = sqlite3.connect(path)
         try:
             db.execute('PRAGMA foreign_keys=OFF')
-            schema_version=self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
-            available={next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
-            tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+            tables = [row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            )]
+            if schema_version == 6:
+                missing = set(tables) - available
+                if missing:
+                    raise ValueError('No se puede verificar el respaldo. Faltan tablas: ' + ', '.join(sorted(missing)))
+            else:
+                from academic_features import TABLES
+                tables = [table for table in tables if table in available and table not in TABLES]
             # Issued line inserts are protected once their budget exists.
-            tables.sort(key=lambda name:name=='budgets')
+            tables.sort(key=lambda name: name == 'budgets')
             with db:
                 for table in tables:
-                    if table not in available:continue
-                    if schema_version==5:
-                        from academic_features import TABLES
-                        if table in TABLES:continue
-                    if not re.fullmatch('[a-z_]+',table):raise ValueError('Tabla no admitida.')
-                    rows=self.db.execute('SELECT * FROM '+table).fetchall()
+                    if not re.fullmatch('[a-z_]+', table):
+                        raise ValueError('Tabla no admitida.')
+                    rows = self.db.execute('SELECT * FROM ' + table).fetchall()
                     for row in rows:
-                        columns=list(row)
-                        db.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES('+','.join('?' for _ in columns)+')',
-                                   [row[c] for c in columns])
-            if self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']==5:
-                for event in ('insert','update','delete'):db.execute('DROP TRIGGER IF EXISTS frozen_totals_'+event)
+                        columns = list(row)
+                        db.execute('INSERT INTO ' + table + '(' + ','.join(columns) + ') VALUES('
+                                   + ','.join('?' for _ in columns) + ')', [row[c] for c in columns])
+            if schema_version == 5:
+                for event in ('insert', 'update', 'delete'):
+                    db.execute('DROP TRIGGER IF EXISTS frozen_totals_' + event)
                 db.execute('PRAGMA user_version=5')
-            if db.execute('PRAGMA foreign_key_check').fetchall():raise ValueError('El respaldo no conserva todas las referencias.')
-        finally:db.close()
+            if db.execute('PRAGMA foreign_key_check').fetchall():
+                raise ValueError('El respaldo no conserva todas las referencias.')
+        finally:
+            db.close()
 
     def close(self):
         try:self.db.execute('SELECT RELEASE_LOCK(?)',(self.lock_name,))
@@ -126,6 +149,7 @@ def schema_from_sqlite(source):
             if kind=='INTEGER':sqltype='BIGINT'
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
+            elif table in ('expense_receipts', 'project_documents') and name=='sha256':sqltype='CHAR(64)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
@@ -152,6 +176,16 @@ def schema_from_sqlite(source):
                                 'KEY budget_revision_family (root_id, budget_id)'))
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'project_log_entries':
+            definitions.extend(('CHECK (CHAR_LENGTH(body) BETWEEN 1 AND 1000)',
+                                'KEY project_log_history (project_id, id)'))
+        if table in ('expense_receipts', 'project_documents'):
+            definitions.extend(("CHECK (media_type IN ('application/pdf','image/jpeg','image/png'))",
+                                'CHECK (size_bytes BETWEEN 1 AND 10000000)',
+                                'CHECK (CHAR_LENGTH(sha256)=64)'))
+        if table in ('expense_receipt_chunks', 'project_document_chunks'):
+            definitions.extend(('CHECK (part_number BETWEEN 0 AND 38)',
+                                'CHECK (OCTET_LENGTH(content) BETWEEN 1 AND 262144)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'
@@ -176,4 +210,10 @@ def protection_triggers():
       'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'"),
       'revision_update':('budget_revisions','UPDATE','TRUE'),
       'revision_delete':('budget_revisions','DELETE','TRUE')}
-    return [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    statements = [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
+    for event in ('UPDATE', 'DELETE'):
+        statements.append(
+            f'CREATE TRIGGER keep_project_log_{event.lower()} BEFORE {event} ON project_log_entries FOR EACH ROW '
+            "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Entrada de bitácora inmutable'",
+        )
+    return statements

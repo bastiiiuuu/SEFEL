@@ -15,6 +15,7 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 
 - `backup` por RPC entrega el respaldo empresarial. Elimina usuarios y auditoría, compacta y verifica integridad y claves foráneas. Está limitado a 20 MB. Sirve para datos empresariales, sin recuperación de identidad.
 - `server_main.py backup` crea un snapshot SQLite completo de las tablas de negocio y autenticación y un archivo `.sha256`. Tratar ambos como material privado. Las sesiones temporales están en otra SQLite y no se restauran con el snapshot.
+- En esquema 6, el exportador exige que todas las tablas obligatorias sean visibles para la cuenta que realiza el respaldo. Si informa tablas faltantes, comprobar en una copia aislada que se apuntó al esquema correcto, que se aplicaron sus migraciones y que la identidad de respaldo tiene acceso autorizado. El intento fallido no deja un SQLite ni un SHA-256 para restaurar. Mantener el último respaldo comprobado. El snapshot previo a la migración histórica 5→6 conserva sus reglas de compatibilidad.
 - El snapshot recupera el dominio SEFEL. Para recuperación completa de infraestructura, A debe respaldar por separado configuración de servicio y MariaDB, y evaluar un respaldo nativo cuando se necesite recuperación a un punto en el tiempo o conservación de objetos fuera de SEFEL.
 
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.

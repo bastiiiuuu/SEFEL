@@ -8,6 +8,7 @@ import secrets
 import socket
 import sqlite3
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -18,6 +19,18 @@ ITERATIONS = 600_000
 LOCKOUT_SECONDS = 8 * 60 * 60
 ROLES = ('Administrador','Cargo Mayor','Jefe de Terreno')
 PROJECT_STATES=('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado')
+
+
+@dataclass(frozen=True)
+class AttachmentScope:
+    table: str
+    scope_key: str
+    chunks_table: str
+    chunk_key: str
+
+
+EXPENSE_RECEIPTS = AttachmentScope('expense_receipts', 'expense_id', 'expense_receipt_chunks', 'receipt_id')
+PROJECT_DOCUMENTS = AttachmentScope('project_documents', 'project_id', 'project_document_chunks', 'document_id')
 
 
 def now():
@@ -139,6 +152,54 @@ class Store(AcademicFeatures, Workers):
                 project_id INTEGER NOT NULL REFERENCES projects(id),
                 account TEXT NOT NULL REFERENCES users(name),
                 PRIMARY KEY (project_id, account)
+            )""")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS project_log_entries (
+                    id INTEGER PRIMARY KEY,
+                    project_id INTEGER NOT NULL REFERENCES projects(id),
+                    author TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000)
+                );
+                CREATE INDEX IF NOT EXISTS project_log_history ON project_log_entries(project_id, id);
+                CREATE TRIGGER IF NOT EXISTS keep_project_log_update BEFORE UPDATE ON project_log_entries
+                    BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_project_log_delete BEFORE DELETE ON project_log_entries
+                    BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
+            """)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipts (
+                id INTEGER PRIMARY KEY,
+                expense_id INTEGER NOT NULL REFERENCES project_expenses(id),
+                file_name TEXT NOT NULL,
+                media_type TEXT NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
+                size_bytes INTEGER NOT NULL CHECK(size_bytes BETWEEN 1 AND 10000000),
+                sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+                uploader TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(expense_id, sha256)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipt_chunks (
+                receipt_id INTEGER NOT NULL REFERENCES expense_receipts(id),
+                part_number INTEGER NOT NULL CHECK(part_number BETWEEN 0 AND 38),
+                content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
+                PRIMARY KEY (receipt_id, part_number)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS project_documents (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL REFERENCES projects(id),
+                file_name TEXT NOT NULL,
+                media_type TEXT NOT NULL CHECK(media_type IN ('application/pdf','image/jpeg','image/png')),
+                size_bytes INTEGER NOT NULL CHECK(size_bytes BETWEEN 1 AND 10000000),
+                sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+                uploader TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(project_id, sha256)
+            )""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS project_document_chunks (
+                document_id INTEGER NOT NULL REFERENCES project_documents(id),
+                part_number INTEGER NOT NULL CHECK(part_number BETWEEN 0 AND 38),
+                content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 262144),
+                PRIMARY KEY (document_id, part_number)
             )""")
             self.db.executescript("""
                 CREATE TABLE IF NOT EXISTS budget_revisions (
@@ -303,10 +364,13 @@ class Store(AcademicFeatures, Workers):
 
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
-        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(self.actor,)).fetchone()
-        if not user or self.worker_is_disabled(self.actor):raise PermissionError('La cuenta de la sesión no existe.')
+        return self._role_for_account(self.actor)
+
+    def _role_for_account(self, account):
+        user=self.db.execute('SELECT role,locked_until FROM users WHERE name=?',(account,)).fetchone()
+        if not user or self.worker_is_disabled(account):raise PermissionError('La cuenta de la sesión no existe.')
         if user['locked_until']>time.time():raise PermissionError('Esta cuenta está bloqueada. Vuelve a iniciar sesión cuando sea habilitada.')
-        return 'Administrador principal' if self.is_installation_owner(self.actor) else user['role']
+        return 'Administrador principal' if self.is_installation_owner(account) else user['role']
 
     def allowed(self,permission='business'):
         try:role=self.role()
@@ -441,6 +505,7 @@ class Store(AcademicFeatures, Workers):
         source = required(source, 'Fuente', 60)
         product_id = required(product_id, 'Producto', 60)
         sku_id = required(sku_id, 'SKU', 60)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
         validate_url(url)
         if type(price_clp) is not int or not (0 < price_clp <= 1_000_000_000):
             raise ValueError('Precio referencial inválido.')
@@ -480,18 +545,98 @@ class Store(AcademicFeatures, Workers):
             if supplier_id is not None and not self.db.execute("SELECT 1 FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",(supplier_id,)).fetchone():
                 raise ValueError('Selecciona un proveedor activo.')
             if rid is None:
-                rid=self.db.execute('INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
-                                    (code,name,category,unit,price,int(active),supplier_id)).lastrowid
+                rid = self._insert_resource(code, name, category, unit, price, active, supplier_id)
             else:
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
             self.event('guardar recurso',detail=rid)
         return rid
 
+    def _insert_resource(self, code, name, category, unit, price, active=True, supplier_id=None):
+        return self.db.execute(
+            'INSERT INTO resources(code,name,category,unit,price,active,supplier_id) VALUES(?,?,?,?,?,?,?)',
+            (code, name, category, unit, price, int(active), supplier_id),
+        ).lastrowid
+
+    def preview_resource_import(self, content, file_format):
+        from resource_import import read_resource_rows, resource_identity
+
+        self.guard('catalog')
+        report = read_resource_rows(content, file_format)
+        existing = {
+            resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            for row in self.rows('SELECT name,category,unit,price FROM resources WHERE supplier_id IS NULL')
+        }
+        for row in report['rows']:
+            key = resource_identity(row['name'], row['category'], row['unit'], row['price'])
+            if key in existing:
+                report['errors'].append({'row': row['row'], 'message': 'El recurso ya existe en el catálogo.'})
+        report['errors'].sort(key=lambda row: row['row'])
+        report['sha256'] = hashlib.sha256(file_format.encode('ascii') + b'\0' + content).hexdigest()
+        return report
+
+    def confirm_resource_import(self, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            report = self.preview_resource_import(content, file_format)
+            if report['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo que revisaste en la vista previa.')
+            if report['errors']:
+                return {'created': [], 'errors': report['errors']}
+            created = []
+            codes = self._import_codes('resources', 'REC', len(report['rows']))
+            for row, code in zip(report['rows'], codes, strict=True):
+                rid = self._insert_resource(code, row['name'], row['category'], row['unit'], row['price'])
+                created.append({'row': row['row'], 'id': rid, 'code': code})
+            self.event('importar recursos', detail=f'{len(created)} recursos')
+        return {'created': created, 'errors': []}
+
+    def _import_codes(self, table, prefix, count):
+        # The caller holds the business write transaction for the entire batch.
+        first = int(self.generated_code(table, prefix).removeprefix(prefix + '-'))
+        return (f'{prefix}-{number:06d}' for number in range(first, first + count))
+
     def items(self):
         self.guard()
         return self.rows("""SELECT i.*,(SELECT MIN(apu_id) FROM item_apus WHERE item_id=i.id) AS apu_id,
           (SELECT COUNT(*) FROM item_apus WHERE item_id=i.id) AS apu_count FROM items i ORDER BY code""")
+
+    def preview_catalog_import(self, catalog, content, file_format):
+        from catalog_import import import_plan
+
+        self.guard('catalog')
+        return import_plan(self, catalog, content, file_format)
+
+    def confirm_catalog_import(self, catalog, content, file_format, expected_digest):
+        self.guard('catalog')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            plan = self.preview_catalog_import(catalog, content, file_format)
+            if plan['errors']:
+                return {'created': [], 'errors': plan['errors']}
+            if plan['sha256'] != expected_digest:
+                raise ValueError('Confirma el mismo archivo y los registros relacionados de la vista previa.')
+            created = []
+            table, prefix = ('apu_catalog', 'APU') if catalog == 'apu' else ('items', 'PAR')
+            codes = self._import_codes(table, prefix, len(plan['groups']))
+            for group, code in zip(plan['groups'], codes, strict=True):
+                if catalog == 'apu':
+                    identifier = self._insert_apu(code, group['name'], group['unit'])
+                    for link in group['links']:
+                        self._write_apu_component(identifier, link['target_id'], link['quantity'])
+                else:
+                    identifier = self._insert_item(code, group['name'], group['description'], group['unit'])
+                    for link in group['links']:
+                        self._write_item_apu(identifier, link['target_id'], link['quantity'])
+                created.append({'row': group['row'], 'reference': group['reference'], 'id': identifier,
+                                'code': code, 'linked_rows': [link['row'] for link in group['links']]})
+            self.event('importar catálogo', detail=f'{catalog}: {len(created)} registros')
+        return {'created': created, 'errors': []}
+
+    def _insert_item(self, code, name, description, unit, active=True):
+        return self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
+                               (code, name, description, unit, int(active))).lastrowid
 
     def save_item(self, code, name, description, unit, active=True, iid=None, create_apu=True):
         self.guard('catalog')
@@ -500,13 +645,11 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'items','PAR',iid)
             if iid is None:
-                iid=self.db.execute('INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
-                                    (code,name,description,unit,int(active))).lastrowid
+                iid = self._insert_item(code, name, description, unit, active)
                 if create_apu:
                     acode=self.generated_code('apu_catalog','APU')
-                    aid=self.db.execute('INSERT INTO apu_catalog(code,name,unit,active) VALUES(?,?,?,?)',
-                                        (acode,name,unit,int(active))).lastrowid
-                    self.db.execute('INSERT INTO item_apus VALUES(?,?,?)',(iid,aid,'1'))
+                    aid = self._insert_apu(acode, name, unit, active)
+                    self._write_item_apu(iid, aid, '1')
             else:
                 old=self.db.execute('SELECT unit FROM items WHERE id=?',(iid,)).fetchone()
                 if old['unit']!=unit and self.db.execute('SELECT 1 FROM item_apus WHERE item_id=?',(iid,)).fetchone():
@@ -639,6 +782,23 @@ class Store(AcademicFeatures, Workers):
         if self.budget(bid)['status']!='En elaboración':
             raise ValueError('Un presupuesto emitido es de solo lectura.')
 
+    def _budget_client(self, client, client_id):
+        if client_id is None:
+            return client.strip(), '{}'
+        contact = self.db.execute(
+            "SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1", (client_id,),
+        ).fetchone()
+        if not contact:
+            raise ValueError('Selecciona un cliente activo.')
+        return contact['name'].strip(), json.dumps(dict(contact), ensure_ascii=False)
+
+    def _insert_budget_draft(self, code, date, project, client, client_id, snapshot):
+        return self.db.execute(
+            "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) "
+            "VALUES(?,?,?,?,'En elaboración',?,?)",
+            (code, date, project, client, client_id, snapshot),
+        ).lastrowid
+
     def save_budget(self, code, date, project, client='', bid=None, client_id=None):
         self.guard_commercial()
         project=required(project,'Trabajo / proyecto')
@@ -648,16 +808,12 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'budgets','PRE',bid)
-            snapshot={}
-            if client_id is not None:
-                contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(client_id,)).fetchone()
-                if not contact:raise ValueError('Selecciona un cliente activo.')
-                snapshot=dict(contact);client=snapshot['name']
+            client, snapshot = self._budget_client(client, client_id)
             if bid is None:
-                bid=self.db.execute("INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) VALUES(?,?,?,?,'En elaboración',?,?)",(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False))).lastrowid
+                bid = self._insert_budget_draft(code, date, project, client, client_id, snapshot)
             else:
                 self.editable(bid)
-                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client.strip(),client_id,json.dumps(snapshot,ensure_ascii=False),bid))
+                self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client,client_id,snapshot,bid))
             self.event('guardar presupuesto',detail=bid)
         return bid
 
@@ -715,27 +871,50 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
             self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
 
+    def duplicate_budget(self, source_bid, date):
+        self.guard_commercial()
+        if type(source_bid) is not int or source_bid <= 0:
+            raise ValueError('Presupuesto de origen inválido.')
+        date = iso_date(date)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            source = self.budget(source_bid)
+            original_lines = self.rows(
+                'SELECT item_id,quantity FROM budget_lines WHERE budget_id=? ORDER BY id', (source_bid,),
+            )
+            code = self.validated_code(None, 'budgets', 'PRE')
+            client, snapshot = self._budget_client(source['client'], source['client_id'])
+            bid = self._insert_budget_draft(code, date, source['project'], client, source['client_id'], snapshot)
+            for line in original_lines:
+                quantity = str(amount(line['quantity'], positive=True))
+                self._write_budget_line(bid, line['item_id'], quantity)
+            self.event('duplicar presupuesto', detail=f'{source_bid}: {bid}')
+        return bid
+
     def add_line(self, bid, iid, quantity):
         self.guard()
         quantity=str(amount(quantity,positive=True))
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
-            item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
-            if not item or not item['active']:
-                raise ValueError('Selecciona una partida activa.')
-            links=self.item_apus(iid)
-            if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
-                raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
-            details=self.breakdown(iid)
-            if not details or any(not r['active'] for r in details):
-                raise ValueError('El APU debe contener recursos y todos deben estar activos.')
-            self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
+            self._write_budget_line(bid, iid, quantity)
+            self.event('agregar / actualizar partida de presupuesto',detail=bid)
+
+    def _write_budget_line(self, bid, iid, quantity):
+        item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
+        if not item or not item['active']:
+            raise ValueError('Selecciona una partida activa.')
+        links=self.item_apus(iid)
+        if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
+            raise ValueError('Cada APU asociado debe estar activo y contener recursos.')
+        details=self.breakdown(iid)
+        if not details or any(not r['active'] for r in details):
+            raise ValueError('El APU debe contener recursos y todos deben estar activos.')
+        self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(budget_id,item_id) DO UPDATE SET
               code=excluded.code,name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,
               unit_price=excluded.unit_price,breakdown=excluded.breakdown''',
               (bid,iid,item['code'],item['name'],item['unit'],quantity,decimal_text(decimal_sum(r['partial'] for r in details)),json.dumps(details,ensure_ascii=False)))
-            self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
     def remove_line(self,bid,lid):
         self.guard()
@@ -843,6 +1022,39 @@ class Store(AcademicFeatures, Workers):
         if write and row['state']==PROJECT_STATES[-1]:raise ValueError('El proyecto finalizado es de solo lectura.')
         return row
 
+    def project_log(self, pid, before_id=None, limit=50):
+        self.cost_project(pid)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('El tamaño de página debe estar entre 1 y 100.')
+        if before_id is not None and (type(before_id) is not int or before_id <= 0):
+            raise ValueError('El cursor de la bitácora es inválido.')
+        query = 'SELECT id,project_id,author,created_at,body FROM project_log_entries WHERE project_id=?'
+        args = [pid]
+        if before_id is not None:
+            query += ' AND id<?'
+            args.append(before_id)
+        return self.rows(query + ' ORDER BY id DESC LIMIT ?', (*args, limit))
+
+    def add_project_log_entry(self, pid, body):
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid, write=True)
+            if not isinstance(body, str):
+                raise ValueError('Ingresa una observación de texto.')
+            body = body.replace('\r\n', '\n').replace('\r', '\n').strip()
+            if not 1 <= len(body) <= 1000 or any(not (char.isprintable() or char in '\n\t') for char in body):
+                raise ValueError('La observación debe tener entre 1 y 1000 caracteres imprimibles.')
+            worker = self.db.execute('SELECT first_name,last_name FROM worker_enrollment WHERE account=?',
+                                     (self.actor,)).fetchone()
+            name = ' '.join(part for part in (worker['first_name'], worker['last_name']) if part) if worker else ''
+            author = name or self.actor
+            entry = self.db.execute(
+                'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
+                (pid, author, now(), body),
+            ).lastrowid
+            self.event('agregar observación de proyecto', detail=f'{pid}: {entry}')
+        return entry
+
     def cost_summary(self,pid):
         project=self.cost_project(pid)
         planned={category:Decimal(0) for category in CATEGORIES}
@@ -924,6 +1136,85 @@ class Store(AcademicFeatures, Workers):
                                     (reason,now(),eid,pid)).rowcount
             if not changed:raise ValueError('El gasto no existe en este proyecto o ya fue anulado.')
             self.event('anular costo real',detail=f'{pid}: {eid}: {reason}')
+
+    def _attachment_scope(self, pid, scope, owner_id, *, write=False):
+        if type(pid) is not int or not 1 <= pid < 2**63 or type(owner_id) is not int or not 1 <= owner_id < 2**63:
+            raise ValueError('Proyecto o registro de adjunto inválido.')
+        self.cost_project(pid, write=write)
+        if scope is EXPENSE_RECEIPTS:
+            expense = self.db.execute('SELECT voided_at FROM project_expenses WHERE id=? AND project_id=?',
+                                      (owner_id, pid)).fetchone()
+            if expense is None:
+                raise ValueError('Gasto no disponible en este proyecto.')
+            if write and expense['voided_at'] is not None:
+                raise ValueError('El gasto anulado es de solo lectura.')
+
+    def expense_receipts(self, pid, expense_id):
+        return self._attachments(pid, EXPENSE_RECEIPTS, expense_id)
+
+    def expense_receipt(self, pid, expense_id, receipt_id):
+        return self._attachment(pid, EXPENSE_RECEIPTS, expense_id, receipt_id)
+
+    def add_expense_receipt(self, pid, expense_id, file_name, content):
+        return self._add_attachment(pid, EXPENSE_RECEIPTS, expense_id, file_name, content)
+
+    def project_documents(self, pid):
+        return self._attachments(pid, PROJECT_DOCUMENTS, pid)
+
+    def project_document(self, pid, document_id):
+        return self._attachment(pid, PROJECT_DOCUMENTS, pid, document_id)
+
+    def add_project_document(self, pid, file_name, content):
+        return self._add_attachment(pid, PROJECT_DOCUMENTS, pid, file_name, content)
+
+    def _attachments(self, pid, scope, owner_id):
+        self._attachment_scope(pid, scope, owner_id)
+        return self.rows(
+            f'SELECT id,{scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at '
+            f'FROM {scope.table} WHERE {scope.scope_key}=? ORDER BY id DESC', (owner_id,),
+        )
+
+    def _attachment(self, pid, scope, owner_id, attachment_id):
+        self._attachment_scope(pid, scope, owner_id)
+        if type(attachment_id) is not int or not 1 <= attachment_id < 2**63:
+            raise ValueError('Adjunto inválido.')
+        row = self.db.execute(f'SELECT * FROM {scope.table} WHERE id=? AND {scope.scope_key}=?',
+                              (attachment_id, owner_id)).fetchone()
+        if row is None:
+            raise ValueError('Adjunto no disponible para este registro.')
+        attachment = dict(row)
+        parts = self.db.execute(f'SELECT content FROM {scope.chunks_table} WHERE {scope.chunk_key}=? ORDER BY part_number',
+                                (attachment_id,)).fetchall()
+        content = b''.join(part['content'] for part in parts)
+        if len(content) != attachment['size_bytes'] or hashlib.sha256(content).hexdigest() != attachment['sha256']:
+            raise ValueError('El adjunto almacenado no supera la verificación de integridad.')
+        attachment['content'] = content
+        return attachment
+
+    def _add_attachment(self, pid, scope, owner_id, file_name, content):
+        from receipts import RECEIPT_CHUNK_BYTES, validate_receipt
+
+        self._attachment_scope(pid, scope, owner_id, write=True)
+        file_name, media_type = validate_receipt(file_name, content)
+        digest = hashlib.sha256(content).hexdigest()
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._attachment_scope(pid, scope, owner_id, write=True)
+            existing = self.db.execute(f'SELECT id FROM {scope.table} WHERE {scope.scope_key}=? AND sha256=?',
+                                       (owner_id, digest)).fetchone()
+            if existing is not None:
+                return existing['id']
+            attachment_id = self.db.execute(
+                f'INSERT INTO {scope.table}({scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at) '
+                'VALUES(?,?,?,?,?,?,?)',
+                (owner_id, file_name, media_type, len(content), digest, self.actor, now()),
+            ).lastrowid
+            for number, offset in enumerate(range(0, len(content), RECEIPT_CHUNK_BYTES)):
+                self.db.execute(f'INSERT INTO {scope.chunks_table}({scope.chunk_key},part_number,content) VALUES(?,?,?)',
+                                (attachment_id, number, content[offset:offset + RECEIPT_CHUNK_BYTES]))
+            event = 'adjuntar comprobante' if scope is EXPENSE_RECEIPTS else 'adjuntar documento de proyecto'
+            self.event(event, detail=f'{pid}: {owner_id}: {attachment_id}')
+        return attachment_id
 
     def seed_demo(self):
         self.guard('catalog')

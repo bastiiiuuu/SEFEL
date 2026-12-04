@@ -146,6 +146,15 @@ class DemoReferenceTests(unittest.TestCase):
             self._run_api_price_reference_flow(lambda: Store(db_path), db_path, state_path, rid)
 
     def _run_api_price_reference_flow(self, store_factory, db_path, state_path, rid):
+        store = store_factory()
+        try:
+            store.login('mayor', 'clave-ficticia-mayor-2026')
+            iid = store.save_item(None, 'Partida de ensayo', 'Fixture de alcance', 'm²')
+            store.set_component(iid, rid, '1')
+            bid = store.save_budget(None, '2026-12-03', 'Presupuesto ficticio')
+            store.add_line(bid, iid, '1')
+        finally:
+            store.close()
         app = create_app(db_path, state_path, store_factory=store_factory, trusted_hosts=('testserver',))
         with TestClient(app) as client:
             mayor = {'Authorization': 'Bearer ' + client.post('/v1/login', json={'name': 'mayor', 'password': 'clave-ficticia-mayor-2026'}).json()['token']}
@@ -167,6 +176,20 @@ class DemoReferenceTests(unittest.TestCase):
                                   'args': [rid, 'sodimac', '110276936', '110276939', 'https://evil.test/x', '25', 'kg', 2590]}).status_code,
                 422,
             )
+            for quantity in ('NaN', 'Infinity', 'texto', '0', '4E-200', '0' * 1100 + '1'):
+                with self.subTest(quantity=quantity[:16]):
+                    response = client.post('/v1/call', headers={**mayor, 'If-Match': rev},
+                                           json={'method': 'record_price_reference',
+                                                 'args': [rid, 'sodimac', '110276936', '110276939', url, quantity, 'kg', 2590]})
+                    self.assertEqual(response.status_code, 422)
+            for candidate in ('NaN', 'Infinity', 'texto', '0'):
+                with self.subTest(candidate=candidate):
+                    response = client.post('/v1/call', headers=mayor,
+                                           json={'method': 'evaluate_price_impact', 'args': [rid, candidate]})
+                    self.assertEqual(response.status_code, 422)
+            refs = client.post('/v1/call', headers=mayor, json={'method': 'price_references', 'args': [rid]})
+            self.assertEqual(refs.json(), [])
+            self.assertEqual(refs.headers['X-SEFEL-Revision'], rev)
             created = client.post(
                 '/v1/call',
                 headers={**mayor, 'If-Match': rev},
@@ -185,7 +208,13 @@ class DemoReferenceTests(unittest.TestCase):
             self.assertEqual(impact.status_code, 200, impact.text)
             payload = decode(impact.json())
             self.assertEqual(payload['delta'], Decimal('13.6000'))
+            self.assertEqual(len(payload['affected_apus']), 1)
+            self.assertEqual(payload['affected_draft_budgets'], [])
             self.assertEqual(payload['issued_budgets_modified'], 0)
+            commercial = client.post('/v1/call', headers=mayor,
+                                     json={'method': 'evaluate_price_impact', 'args': [rid, '103.6000']})
+            self.assertEqual(commercial.status_code, 200)
+            self.assertEqual([row['id'] for row in commercial.json()['affected_draft_budgets']], [bid])
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
