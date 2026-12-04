@@ -172,6 +172,10 @@ def schema_from_sqlite(source):
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
+                if table == 'budget_lines' and name == 'unit_price':
+                    # Stored as decimal text: a valid APU product can exceed DECIMAL(30,8).
+                    definitions.append("CONSTRAINT chk_budget_lines_unit_price_exact CHECK (`unit_price` REGEXP '^[0-9]+([.][0-9]+)?$')")
+                    continue
                 sign='>0' if name in ('quantity','consumption') or table=='project_expenses' else '>=0'
                 definitions.append(f"CHECK (`{name}` REGEXP '^[0-9]+([.][0-9]+)?$' AND CAST(`{name}` AS DECIMAL(30,8)){sign})")
         statements.append('CREATE TABLE `'+table+'` ('+','.join(definitions)+') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin')
