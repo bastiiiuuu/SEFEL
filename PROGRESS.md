@@ -4,6 +4,14 @@
 
 Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11.4.13 falló en el comportamiento previo y aprobó con `3f99ae8`. La tabla obligatoria ausente ya no produce un snapshot ni un SHA-256. Tras restaurar la tabla en el mismo esquema de prueba, el respaldo vuelve a generarse y su hash coincide. El cambio es distinto de la cobertura de carga y restauración en el PR #36. Sus ramas permanecen bajo la coordinación de A.
 
+## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
+
+- **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.
+- **Causa** El respaldo leía encabezados y partidas en consultas independientes. Una transacción externa confirmada entre ambas lecturas dejó un borrador incoherente en la copia.
+- **Corrección** `maria_store.py` copia las filas desde una única transacción de solo lectura. `server_backup.py` calcula la huella por bloques. La regresión en `test_backup_completeness.py` restaura el respaldo en otra base MariaDB y comprueba que el encabezado y la cantidad corresponden al mismo instante.
+- **Evidencia local** MariaDB 11.4.13, 158 pruebas aprobadas y respaldo de 63.225.856 bytes con huella verificada. El pico de memoria de Python medido con `tracemalloc` pasó de 69.242.760 a 18.911.988 bytes. La prueba usa datos sintéticos y una escritura confirmada en otra conexión.
+- **Siguiente paso** Revisar los controles de GitHub y el [PR #67](https://github.com/bastiiiuuu/SEFEL/pull/67) con A. El ensayo acredita el exportador local y la restauración de la copia de prueba.
+
 > Actualizado después de cada fase/tarea significativa.
 
 ---
@@ -411,11 +419,3 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/docs/B007-MAPEO-ALCANCE.md`: Mapeo verificado de entidades existentes (`contacts`, `set_supplier`, `expenses`, `commitments`, `expense_commitments`, `cost_summary`) y listado exacto de faltantes pendientes de definición (`gastos generales`, FK opcional de proveedor en compromisos, hitos/retenciones).
   - Verificación ejecutada de `test_academic_features` y `test_project_costs` (14 pruebas aprobadas).
 - **Bloqueo documentado:** Pendiente `B-003` y definiciones empresariales aprobadas antes de agregar columnas o tablas nuevas.
-
-## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
-
-- **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.
-- **Causa** El respaldo leía encabezados y partidas en consultas independientes. Una transacción externa confirmada entre ambas lecturas dejó un borrador incoherente en la copia.
-- **Corrección** `maria_store.py` copia las filas desde una única transacción de solo lectura. `server_backup.py` calcula la huella por bloques. La regresión en `test_backup_completeness.py` restaura el respaldo en otra base MariaDB y comprueba que el encabezado y la cantidad corresponden al mismo instante.
-- **Evidencia local** MariaDB 11.4.13, 63.225.856 bytes respaldados y huella verificada. El pico de memoria de Python medido con `tracemalloc` pasó de 69.242.760 a 18.911.988 bytes. La prueba usa datos sintéticos y una escritura confirmada en otra conexión.
-- **Siguiente paso** Revisar los controles de GitHub y entregar a A para integración. El ensayo acredita el exportador local y la restauración de la copia de prueba.
