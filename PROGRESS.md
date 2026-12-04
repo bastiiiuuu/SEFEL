@@ -434,3 +434,9 @@ La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 
 ## B-011 · Duplicación de presupuestos · 2026-12-03
 
 Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.
+
+## B-012 · Importación de recursos CSV y Excel · 2026-12-03
+
+B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servicio de recursos genera plantillas, valida filas y exige confirmación del mismo archivo antes de asignar códigos institucionales e insertar el lote. Ante un error de fila o una inserción fallida, el catálogo conserva su estado previo. El contrato HTTP queda propuesto en `API-CONTRACT.md`. Siguiente paso con A, acordar el transporte de archivos, la experiencia de revisión y los formatos de partidas y APU. Las revisiones documentales del requisito 18 tienen su propio acuerdo en el issue #51.
+
+B amplió la misma rama y el PR #52 sobre `820a365`. Las plantillas de APU y Partidas agrupan relaciones por referencia interna. La confirmación comprueba que los códigos sigan representando los mismos registros de la vista previa y guarda cada lote completo en una transacción. La restauración aislada conserva la composición, el costo de la partida importada y el PDF emitido anterior. Queda pendiente acordar el transporte HTTP y la presentación de los informes en el cliente.
