@@ -292,6 +292,10 @@ Base local 131d11d y API central RC5 confirmada por HTTPS. La auditoría del cat
 
 El cliente omite la invitación y muestra la solicitud pendiente. La API acepta solicitudes abiertas sin cambiar el esquema. Una solicitud duplicada conserva las credenciales originales y el RUT no permite iniciar sesión hasta la aprobación. La prueba local de este flujo pasó. Pendiente de homologación y despliegue.
 
+## B-029 · Restablecimiento temporal de contraseña · 2026-12-04
+
+Rama `develop/backend-password-reset-domain`, base `af91220`, implementación `066a968`. MariaDB 11.4.13 verificó emisión autorizada, reemplazo, expiración, revocación por cambio de versión, reversión de una escritura fallida y un solo canje concurrente válido. FastAPI rechazó la sesión y la contraseña previas y aceptó la nueva. Un código pendiente quedó fuera de la restauración lógica. El contrato de emisión y canje HTTP queda propuesto a A en `API-CONTRACT.md`.
+
 ## Asignaciones de proyectos · 2026-11-30
 
 La API limita a Jefe de Terreno a proyectos asignados, gastos, compromisos y saldos asociados. La revocación se comprueba con la misma sesión mediante pruebas HTTP aisladas en SQLite y MariaDB. La edición, emisión, exportación comercial y los PDF comerciales quedan reservados a perfiles comerciales. Se agregó la migración 002 y se mantienen sin aplicar los cambios en la VPS.

@@ -362,6 +362,17 @@ Todas las operaciones de negocio usan este endpoint único.
 
 ---
 
+## Propuesta B-029 para acordar con A
+
+El módulo de backend restaura contraseñas de trabajadores activos con un código temporal. Las siguientes rutas y respuestas se proponen para la integración y aún no están disponibles en HTTP.
+
+| Operación | Entrada | Permiso y respuesta |
+|---|---|---|
+| `issue_password_reset` por `POST /v1/call` | `args: [worker_id]` | `security` y `If-Match` vigente. Solo el propietario puede emitir códigos para perfiles técnicos. Devuelve `{ code, expires_at }` para entrega privada al trabajador. |
+| `POST /v1/password-reset` | `{ code, new_password }` | Código temporal válido. Devuelve `204` después del cambio. Los códigos vencidos, usados o inválidos tienen el mismo error `422`. Aplicar límites por origen y globales antes de consultar el código y devolver `429` cuando corresponda. |
+
+El código se muestra una vez al administrador autorizado y vence en 15 minutos. Se propone entrega por un canal privado verificado. La propuesta conserva la inscripción TOTP y la recuperación del propietario por consola. Los códigos, contraseñas y huellas quedan fuera de registros y respuestas de error.
+
 ## Health Check
 
 ### `GET /health`
