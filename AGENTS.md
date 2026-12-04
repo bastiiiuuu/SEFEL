@@ -34,6 +34,12 @@ Las instrucciones de desarrollo individual anteriores quedan superadas. Un agent
 - Mantén un solo PR activo de A. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
 - Richard conserva la responsabilidad de supervisar, corregir e integrar sus PR. A coordina dependencias mediante el contrato API y el tablero de tareas.
 
+### Eficiencia y comunicación
+
+- Prioriza la implementación y las pruebas. Busca antes de leer y consulta únicamente los fragmentos pertinentes. Filtra los registros a errores y señales útiles. Supervisa compilaciones y pruebas con scripts de sondeo acotado y consulta GitHub cuando haya una decisión de integración o un resultado que atender.
+- Comunica tareas terminadas, bloqueos reales o autorizaciones indispensables. Limita cada avance a 50 palabras salvo problemas críticos. Evita anunciar comprobaciones individuales, narrar el proceso o repetir resultados.
+- Registra la evidencia técnica en los archivos de seguimiento. Conserva la calidad del código, la cobertura de pruebas y los controles de seguridad.
+
 ## Reglas técnicas
 
 - Un único producto SEFEL. Cliente Windows React/TypeScript/Tauri/Rust/WebView2 hacia API FastAPI por HTTPS y proxy inverso, con MariaDB privada. Desarrollo y staging aislados pertenecen al mismo producto. Conserva identidad de instalación comercial.
