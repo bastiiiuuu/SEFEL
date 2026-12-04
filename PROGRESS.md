@@ -86,6 +86,10 @@ B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramie
 
 ---
 
+## B-030 · Verificación de disparadores de revisión · 2026-12-04
+
+Base `2bf07c2`, corrección `72ba477`. Un volcado nativo de MariaDB 11.4.13 con los disparadores del SQL 006 produjo dos falsos positivos. La corrección reconoce la señal incondicional equivalente y verificó los catorce disparadores del volcado. La regresión conserva el rechazo de definidores sin permisos, disparadores omitidos y cuerpos alterados. En el ensayo combinado se conservaron los dos PDF, sus importes, la bitácora, los adjuntos y el alcance de Terreno.
+
 ## Instrucciones para ejecutar la aplicación
 
 ### 1. Iniciar el servidor Backend Python
