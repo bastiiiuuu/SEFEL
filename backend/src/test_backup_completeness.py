@@ -2,10 +2,12 @@ import hashlib
 import json
 import os
 import secrets
+import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 from core import Store
 from maria_store import Connection
@@ -15,7 +17,7 @@ from server_backup import backup
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class BackupCompletenessTests(unittest.TestCase):
-    def test_backup_rejects_schema_six_missing_mandatory_table(self):
+    def isolated_database(self):
         import pymysql
 
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
@@ -26,6 +28,10 @@ class BackupCompletenessTests(unittest.TestCase):
                                      password=config['password'], autocommit=True)) as admin:
             with admin.cursor() as cursor:
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+        return config
+
+    def test_backup_rejects_schema_six_missing_mandatory_table(self):
+        config = self.isolated_database()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / 'source.sqlite3'
@@ -44,3 +50,43 @@ class BackupCompletenessTests(unittest.TestCase):
             snapshot = backup(config, destination)
             expected = snapshot.with_suffix('.sha256').read_text(encoding='ascii')
             self.assertEqual(hashlib.sha256(snapshot.read_bytes()).hexdigest(), expected)
+
+    def test_backup_reads_budget_and_lines_from_the_same_snapshot(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)) as store:
+                store.create_admin('manager', secrets.token_urlsafe(20))
+                store.actor = 'manager'
+                store.seed_demo()
+                budget_id = store.save_budget(None, '2026-12-04', 'Obra anterior', 'Cliente de ensayo')
+                store.add_line(budget_id, store.items()[0]['id'], '1')
+            migrate(source, config, root / 'migrate.json')
+
+            with closing(Connection(config)) as writer:
+                stream_rows = Connection.stream_rows
+
+                def write_before_budget_copy(connection, query):
+                    if query == 'SELECT * FROM budgets':
+                        with writer:
+                            writer.execute('UPDATE budgets SET project=? WHERE id=?', ('Obra actual', budget_id))
+                            writer.execute('UPDATE budget_lines SET quantity=? WHERE budget_id=?', ('2', budget_id))
+                    return stream_rows(connection, query)
+
+                query = ('SELECT b.project, l.quantity FROM budgets b '
+                         'JOIN budget_lines l ON l.budget_id=b.id WHERE b.id=?')
+                with patch.object(Connection, 'stream_rows', write_before_budget_copy):
+                    snapshot = backup(config, root / 'scheduled')
+                self.assertEqual(writer.execute(query, (budget_id,)).fetchone(),
+                                 {'project': 'Obra actual', 'quantity': '2'})
+
+            with closing(sqlite3.connect(snapshot)) as restored:
+                self.assertEqual(restored.execute(query, (budget_id,)).fetchone(), ('Obra anterior', '1'))
+                self.assertIsNone(restored.execute('PRAGMA foreign_key_check').fetchone())
+
+            restored_config = self.isolated_database()
+            migrate(snapshot, restored_config, root / 'restore.json')
+            with closing(Connection(restored_config)) as restored:
+                self.assertEqual(restored.execute(query, (budget_id,)).fetchone(),
+                                 {'project': 'Obra anterior', 'quantity': '1'})

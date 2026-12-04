@@ -21,6 +21,8 @@ El DDL se puede volver a ejecutar en el mismo esquema dedicado. Para revertir el
 
 ## Criterio para el próximo despliegue
 
+`migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
+
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
 
 Reversión histórica representativa: **bloqueada por A / infraestructura** hasta recibir versión exacta de backend/esquema, DDL sanitizado, índices, restricciones, triggers e historial de migraciones. No se requieren credenciales, acceso remoto ni datos reales. El ensayo sintético prueba el mecanismo, no la instalación real. Véanse RESTORE-RUNBOOK.md y REQUIREMENTS-MATRIX.md.
@@ -28,6 +30,12 @@ Reversión histórica representativa: **bloqueada por A / infraestructura** hast
 La fuente canónica para el esquema 6 es `schema_from_sqlite` y `protection_triggers` en `backend/src/maria_store.py`, con las tablas de `core.py` y `academic_features.py`. `backend/schema/` documenta el DDL derivado. `database/schema_v6_clean.sql` es una referencia histórica RC2. Para importarla se selecciona explícitamente un esquema vacío. Carece de selección automática de una base operativa.
 
 El informe actualizado de `upgrade` incluye el destino y las huellas de las tablas originales y nuevas. La reversión comprueba ambos grupos para evitar dejar fuera cambios posteriores. Los informes históricos sin estas huellas requieren revisión y recuperación mediante respaldo. La reversión cambia la marca de esquema y conserva las tablas físicas añadidas. El ensayo con fixture sintético reconstruye el esquema 5 a partir de las tablas previas a la extensión académica. La equivalencia con la base histórica de la VPS queda pendiente de una copia sanitizada.
+
+## 012 · Costo unitario exacto en `budget_lines`
+
+Las instalaciones nuevas reciben `chk_budget_lines_unit_price_exact` desde el generador. Para un esquema 6 existente, aplicar `database/012_budget_unit_price_exact.sql` con el cliente MariaDB sobre una copia aislada y respaldada. La migración reconoce la expresión anterior con independencia del nombre autogenerado y cambia la restricción en un solo `ALTER TABLE`. Es repetible y requiere el esquema esperado. Las columnas, los importes almacenados, los disparadores y la versión 6 se conservan.
+
+Verificar un emitido anterior antes y después de la aplicación. Crear y emitir una partida con costo compuesto de ensayo, cotejar los importes exactos y comprobar los PDF de ambos emitidos tras restaurar una copia. El reemplazo de la restricción es compatible con una reversión de la aplicación. Para una reversión de datos, preservar el respaldo previo y coordinar la conciliación de escrituras posteriores con A. La restricción anterior puede rechazar costos ya almacenados por la versión corregida.
 
 Instalación limpia local desde la raíz, después de crear una base vacía `sefel_dev_*` en una instancia MariaDB de loopback. Establecer `SEFEL_DB_HOST`, `SEFEL_DB_PORT`, `SEFEL_DB_NAME`, `SEFEL_DB_USER`, `SEFEL_DB_PASSWORD`, `SEFEL_ADMIN_NAME` y `SEFEL_ADMIN_PASSWORD` fuera de Git. Usar una contraseña de ensayo generada. El proceso crea el esquema y el primer administrador sin cargar DEMO.
 
@@ -38,4 +46,4 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe desktop/start_backend.py serve
 ```
 
-`server_main.py upgrade` corresponde exclusivamente a la actualización histórica de 5 a 6. Su `--rollback-report` requiere el informe original y verifica las huellas de las tablas originales. En esta fase se comprobó restauración a una base nueva. Una reversión del actualizador histórico requiere un fixture representativo del esquema 5 y un ensayo propio. Esta fase cambia validaciones y controles de aplicación, sin migración de columnas ni conversión a DECIMAL. Se conserva almacenamiento decimal en texto con validación de dominio y restricciones del esquema. Si falla una importación, conservar su informe y repetir en otro destino vacío tras corregir la causa. MariaDB ejecuta DDL con confirmaciones implícitas. La marca de esquema por sí sola no acredita que una migración terminó.
+`server_main.py upgrade` corresponde exclusivamente a la actualización histórica de 5 a 6. Su `--rollback-report` requiere el informe original y verifica las huellas de las tablas originales. En esta fase se comprobó restauración a una base nueva. Una reversión del actualizador histórico requiere un fixture representativo del esquema 5 y un ensayo propio. Esta fase cambia validaciones y controles de aplicación, sin migración de columnas ni conversión a DECIMAL. Se conserva almacenamiento decimal en texto con validación de dominio y restricciones del esquema. Si falla una importación, conservar el diagnóstico y la copia previa que se haya completado. Repetir en otro destino vacío tras corregir la causa. MariaDB ejecuta DDL con confirmaciones implícitas. La marca de esquema por sí sola no acredita que una migración terminó.
