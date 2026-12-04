@@ -65,15 +65,17 @@ def _csv_rows(content, headers):
                 continue
             while True:
                 row_number = reader.line_num + 1
-                row = next(reader, None)
+                try:
+                    row = next(reader, None)
+                except csv.Error:
+                    yield row_number, [], 'La fila tiene una estructura CSV inválida. Revisa sus comillas y separadores.'
+                    return
                 if row is None:
                     return
                 yield row_number, row, None
         raise ValueError('Los encabezados CSV no corresponden a la plantilla seleccionada.')
     except UnicodeError as error:
         raise ValueError('El CSV debe usar codificación UTF-8.') from error
-    except csv.Error as error:
-        raise ValueError('El CSV tiene una estructura inválida.') from error
 
 
 def _check_sheet_bounds(root, width):
@@ -141,10 +143,11 @@ def read_template_rows(content, file_format, headers):
     for index, (row_number, values, error) in enumerate(readers[file_format](content, headers), start=1):
         if index > MAX_ROWS:
             raise ValueError(f'La plantilla admite hasta {MAX_ROWS} filas de datos.')
-        if all(value is None or value == '' for value in values):
-            continue
-        if error is None and len(values) != len(headers):
-            error = f'La fila debe tener las {len(headers)} columnas de la plantilla.'
+        if error is None:
+            if all(value is None or value == '' for value in values):
+                continue
+            if len(values) != len(headers):
+                error = f'La fila debe tener las {len(headers)} columnas de la plantilla.'
         yield row_number, values, error
 
 
