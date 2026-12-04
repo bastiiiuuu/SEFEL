@@ -6,10 +6,10 @@ import re
 import sqlite3
 import tempfile
 from datetime import datetime,timezone
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
+from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 
 
 def validate_source_schema(source):
@@ -37,32 +37,6 @@ def fingerprint(rows):
     normalized=[{k:normalize(v) for k,v in row.items()} for row in rows]
     serial=sorted(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(',',':')) for r in normalized)
     return hashlib.sha256('\n'.join(serial).encode()).hexdigest()
-
-
-class IssuedSnapshotError(ValueError):
-    """An issued record makes an otherwise readable snapshot unsafe to import."""
-
-
-def validate_issued_records(source):
-    # Issued amounts must remain frozen, even if the copy preserves every byte.
-    for subtotal, in source.execute('''SELECT t.subtotal FROM budgets b
-        LEFT JOIN budget_lines l ON l.budget_id=b.id
-        LEFT JOIN issued_totals t ON t.line_id=l.id
-        WHERE b.status='Emitido' '''):
-        if subtotal is None:
-            raise IssuedSnapshotError('El origen contiene un presupuesto emitido sin partidas o subtotales congelados.')
-        error = 'El origen contiene un subtotal congelado inválido.'
-        try:
-            amount = Decimal(subtotal)
-        except (InvalidOperation, TypeError):
-            raise IssuedSnapshotError(error) from None
-        if not amount.is_finite() or amount < 0:
-            raise IssuedSnapshotError(error)
-
-    for content, expected in source.execute('SELECT content,sha256 FROM customer_documents'):
-        if (not isinstance(content, bytes) or not content.startswith(b'%PDF-')
-                or hashlib.sha256(content).hexdigest() != expected):
-            raise IssuedSnapshotError('El origen contiene un PDF con huella inválida.')
 
 
 def migrate(source_path,config,report_path):
@@ -115,11 +89,13 @@ def main():
     parser.add_argument('--config',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args()
     try:
-        result=migrate(args.source,json.loads(args.config.read_text(encoding='utf-8-sig')),args.report)
-        print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
-    except Exception as error:
-        if isinstance(error, IssuedSnapshotError):
+        config = json.loads(args.config.read_text(encoding='utf-8-sig'))
+        try:
+            result = migrate(args.source, config, args.report)
+        except IssuedSnapshotError as error:
             raise SystemExit(str(error)) from None
+        print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
+    except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
 
 
