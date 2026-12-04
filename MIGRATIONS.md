@@ -1,5 +1,24 @@
 # Esquema e instalación de RC5
 
+## Historial referencial en una instalación existente de esquema 6
+
+El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vacío. Para una instalación anterior, aplicar `database/003_price_reference_history.sql` con la cuenta de mantenimiento sobre un clon aislado antes de habilitar el nuevo backend. En caso de éxito, A define y aprueba por separado la ventana y el procedimiento comercial. La operación es aditiva, no cambia el marcador de esquema y no recalcula recursos, APU ni emitidos.
+
+1. Confirmar esquema 6 y verificar el respaldo de origen. Seleccionar explícitamente un esquema aislado con `resources` y las migraciones anteriores.
+2. Aplicar el SQL y comprobar en `information_schema` que existe la tabla y que `resource_id` referencia `resources(id)`. Si la tabla ya existía, verificar la forma antes de aceptar el resultado de `IF NOT EXISTS`.
+3. Comprobar altas y lecturas locales con muestras controladas, verificar catálogo y presupuestos históricos, y ensayar respaldo y restauración que incluyan el historial.
+4. Si se revierte la aplicación, conservar la tabla y su contenido. Mientras opere una versión anterior, respaldar también de forma nativa para conservar el historial, ya que el exportador anterior puede omitir una tabla que no conoce.
+
+En MariaDB 11.4.13 aislada se ensayó una estructura de esquema 6 sin la tabla del comparador. Se aplicó la migración dos veces, se auditó el catálogo y el emitido, y se recuperó la referencia registrada al restaurar una copia lógica en otro esquema.
+
+## 004 · Historial de observaciones de proyectos
+
+En un esquema 6 existente, aplicar `database/004_project_log.sql` antes de habilitar el servicio de bitácora. La migración añade una tabla, un índice para paginar por proyecto y dos disparadores que impiden actualizar o eliminar observaciones. Los esquemas nuevos reciben los mismos objetos al crear el destino desde SQLite. Una base SQLite existente recibe los objetos al abrirse con la nueva versión.
+
+Antes de aplicar la migración, verificar los respaldos en una instancia aislada. Después de migrar, confirmar `SHOW CREATE TABLE project_log_entries` y revisar en `information_schema.TRIGGERS` los dos disparadores y sus definidores. Al restaurar un respaldo nativo en otra instancia, los definidores deben existir con los permisos necesarios y su autenticación permanecer bloqueada. Comprobar la lectura del historial, el rechazo a actualizar y borrar, y las huellas de los datos de proyectos y presupuestos.
+
+El DDL se puede volver a ejecutar en el mismo esquema dedicado. Para revertir el servicio, volver a la versión anterior de la aplicación conservando la tabla, sus disparadores y sus filas. Mantener un respaldo nativo si se cambia de binario durante la transición, de modo que el historial quede incluido en la recuperación.
+
 ## 010 · Documentos privados asociados a una obra
 
 Aplicar `database/010_project_documents.sql` junto con la migración 005 antes de desplegar el backend de adjuntos. Añade las tablas de documentos de obra y segmentos, con referencia al proyecto, control de tamaño y huella SHA-256. El DDL puede repetirse y los comprobantes de gasto conservan su estructura y contenido.
