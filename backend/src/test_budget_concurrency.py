@@ -5,15 +5,18 @@ import secrets
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from threading import Barrier
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 from api_server import create_app
 from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
+from wire import decode
 
 
 class BudgetConcurrencyCases:
@@ -212,7 +215,6 @@ class BudgetConcurrencyCases:
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
-        from wire import decode
 
         def write(method, **kwargs):
             result = self.write_current(method, **kwargs)
@@ -320,6 +322,18 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         write('issue', bid=self.bid)
         self.assertEqual(self.read(1, 'budget_summaries').json()[0]['total'], '0.49')
 
+        document = self.rpc(0, 'document_bytes', [self.bid], '0')
+        self.assertEqual(document.status_code, 200, document.text)
+        pdf = decode(document.json())
+        text = '\n'.join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn('$ 0,0049000098000049', text)
+        self.assertIn('$ 0,49', text)
+
+        resource = self.read(0, 'resources').json()[0]
+        write('save_resource', code=resource['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
+        self.assertEqual(self.rpc(1, 'lines', [self.bid], '0').json()[0], line)
+        self.assertEqual(decode(self.rpc(1, 'document_bytes', [self.bid], '0').json()), pdf)
+
     def simultaneous(self, method, arguments, revision):
         barrier = Barrier(2, timeout=10)
 
@@ -342,7 +356,6 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertEqual({r['code'] for r in self.read(0, 'resources').json()}, {'REC-000001', 'REC-000002'})
 
     def test_simultaneous_issue_and_pdf_recovery(self):
-        from wire import decode
         revision = self.read(0).headers['X-SEFEL-Revision']
 
         def write(method, *args):

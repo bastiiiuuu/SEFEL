@@ -528,3 +528,5 @@ A-001: PR #102 integrado en `0e6127c` tras aprobar los siete controles obligator
 A-006: sobre `ec13ff4` se aprobaron 25 pruebas Vitest de precisión y H09 y ocho pruebas Python de precisión MariaDB, PDF y estabilidad. El recorrido nativo completo, CSV y el segundo equipo siguen pendientes.
 
 A-006: el build y los 17 recorridos Playwright aprobaron. La descarga de detalle de presupuesto conservó el costo D-01 0,0049000098000049 y el subtotal 0,49 para cantidad 100. La prueba usa respuestas API simuladas con decimales del contrato y verifica los bytes CSV descargados en Chromium. Queda la comparación del mismo presupuesto en WebView2 con MariaDB y su PDF emitido.
+
+A-006: FastAPI y MariaDB 11.4 aislada comprobaron en el mismo presupuesto el costo exacto D-01, el subtotal de 0,49, ambos importes en el PDF emitido y la recuperación del PDF byte por byte tras actualizar el precio maestro. Aprobaron este caso y tres pruebas de documento. Queda homologar la exportación nativa en Windows.
