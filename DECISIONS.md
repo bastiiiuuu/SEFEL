@@ -486,6 +486,10 @@ El 4 de diciembre, B-022 añadió una comprobación de solo lectura sobre la cop
 
 Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.
 
+## B-050 · Publicación del informe de actualización histórica · 2026-12-04
+
+Reservar las rutas nuevas antes de la copia y el DDL. Si existe un informe de actualización previa para el mismo destino, escribir el reemplazo en un archivo temporal vecino y publicar tras cerrar su escritura. Obtener el informe publicado antes de cambiar el marcador de esquema.
+
 ## Movimiento por capas · 2026-12-01
 
 Separar el ancho de layout del desplazamiento visual al cambiar el menú. Mantener su interpolación física en el indicador y bloquear interacción y foco de la ruta saliente. La preferencia del sistema se observa en vivo junto con la preferencia de SEFEL. La caché autenticada y los permisos conservan su ciclo de vida habitual.
