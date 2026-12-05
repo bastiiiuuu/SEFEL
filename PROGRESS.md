@@ -718,3 +718,7 @@ En `b185ea2` cuatro respaldos sintéticos permitían importar una aprobación pr
 ## B-060 · Confirmaciones de reintento en respaldos · 2026-12-05
 
 El RPC de respaldo empresarial en `3134545` entregaba las confirmaciones de gasto y compromiso ligadas a cuentas retiradas del archivo. `b6486dd` comprobó mediante FastAPI y MariaDB 11.4.13 que la descarga y su restauración conservan ambos movimientos y sus importes. El respaldo completo y la base de origen mantienen sus confirmaciones. Pasaron 25 pruebas locales. Rama `develop/backend-business-backup-confirmations` pendiente de controles e integración.
+
+## B-061 · Vigencia de las sesiones antes de ejecutar operaciones · 2026-12-05
+
+En `8602f1d`, cuatro solicitudes sintéticas obtuvieron 200 al vencer o revocarse la sesión mientras se abría el almacén. `820374e` confirma su vigencia antes de ejecutar la operación y responde 401 en los cuatro casos. La actividad solo se renueva si la segunda comprobación pasa. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-session-dispatch-validation` pendiente de controles e integración.

@@ -182,17 +182,41 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             yield {'session_id': session_id, 'account': account, 'last_activity': activity,
                    'expires': expires, 'device': device}
 
+    def read_active_session(state, request, digest, now_ts):
+        blocked = state.execute('SELECT until FROM ip_attempts WHERE ip=?', (peer(request),)).fetchone()
+        if blocked and blocked[0] > now_ts:
+            raise HTTPException(403, 'La IP de esta conexión está bloqueada.')
+        row = state.execute(
+            'SELECT account,expires,auth_epoch,second_factor,absolute_expires FROM sessions WHERE digest=?',
+            (digest,),
+        ).fetchone()
+        if not row or row[1] <= now_ts or row[4] <= now_ts:
+            raise HTTPException(401, 'La sesión ha vencido. Inicia sesión nuevamente.')
+        return row[0], row[2], bool(row[3])
+
     def session(request):
-        auth=request.headers.get('authorization','')
-        if not auth.startswith('Bearer ') or len(auth)>150:raise HTTPException(401,'Inicia sesión nuevamente.')
-        digest=hashlib.sha256(auth[7:].encode()).hexdigest()
-        now_ts = clock()
-        with state_connection(state_path) as db:
-            blocked=db.execute('SELECT until FROM ip_attempts WHERE ip=?',(peer(request),)).fetchone()
-            if blocked and blocked[0]>now_ts:raise HTTPException(403,'La IP de esta conexión está bloqueada.')
-            row=db.execute('SELECT account,expires,auth_epoch,second_factor,absolute_expires FROM sessions WHERE digest=?',(digest,)).fetchone()
-        if not row or row[1]<=now_ts or row[4]<=now_ts:raise HTTPException(401,'La sesión ha vencido. Inicia sesión nuevamente.')
-        return digest,row[0],row[2],bool(row[3])
+        auth = request.headers.get('authorization', '')
+        if not auth.startswith('Bearer ') or len(auth) > 150:
+            raise HTTPException(401, 'Inicia sesión nuevamente.')
+        digest = hashlib.sha256(auth[7:].encode()).hexdigest()
+        with state_connection(state_path) as state:
+            return digest, *read_active_session(state, request, digest, clock())
+
+    def confirm_session(request, digest, identity):
+        activity = request.headers.get('x-sefel-user-activity') == '1'
+        with state_connection(state_path) as state:
+            if activity:
+                # Serialize revalidation and renewal with session revocation.
+                state.execute('BEGIN IMMEDIATE')
+            now_ts = clock()
+            if read_active_session(state, request, digest, now_ts) != identity:
+                raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
+            if activity:
+                idle_seconds = current_idle_seconds(state)
+                state.execute(
+                    'UPDATE sessions SET expires=MIN(absolute_expires,?), last_activity=? WHERE digest=?',
+                    (now_ts + idle_seconds, now_ts, digest),
+                )
 
     @app.get('/health')
     def health():return {'service':'SEFEL','version':VERSION}
@@ -275,12 +299,6 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with lock:
             digest,account,auth_epoch,second_factor=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
-            if request.headers.get('x-sefel-user-activity') == '1':
-                now_ts = clock()
-                with state_connection(state_path) as state:
-                    idle_seconds = current_idle_seconds(state)
-                    state.execute('UPDATE sessions SET expires=MIN(absolute_expires,?), last_activity=? WHERE digest=?',
-                                  (now_ts + idle_seconds, now_ts, digest))
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
                 snapshot = [store.budget(bid), store.lines(bid)]
@@ -297,6 +315,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 role = store.role()
                 if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
                     raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
+                confirm_session(request, digest, (account, auth_epoch, second_factor))
                 if data.method == 'load_demo' and not development:
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
                 expected = request.headers.get('if-match', '')
