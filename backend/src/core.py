@@ -71,7 +71,7 @@ def required(value, label, limit=180):
 
 
 from academic_features import AcademicFeatures
-from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
+from business_rules import MONEY, catalog_unit_key, decimal_product, decimal_sum, decimal_text, rut, iso_date
 from project_log_integrity import normalize_observation
 from quote_validity import DEFAULT_QUOTE_VALIDITY_DAYS, validated_days, validity_dates, validity_status
 
@@ -1109,14 +1109,14 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             source = self.budget(source_bid)
             original_lines = self.rows(
-                'SELECT item_id,quantity FROM budget_lines WHERE budget_id=? ORDER BY id', (source_bid,),
+                'SELECT item_id,unit,quantity FROM budget_lines WHERE budget_id=? ORDER BY id', (source_bid,),
             )
             code = self.validated_code(None, 'budgets', 'PRE')
             client, snapshot = self._budget_client(source['client'], source['client_id'])
             bid = self._insert_budget_draft(code, date, source['project'], client, source['client_id'], snapshot)
             for line in original_lines:
                 quantity = str(amount(line['quantity'], positive=True))
-                self._write_budget_line(bid, line['item_id'], quantity)
+                self._write_budget_line(bid, line['item_id'], quantity, expected_unit=line['unit'])
             self.event('duplicar presupuesto', detail=f'{source_bid}: {bid}')
         return bid
 
@@ -1136,10 +1136,12 @@ class Store(AcademicFeatures, Workers):
             self._write_budget_line(bid, iid, quantity)
             self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
-    def _write_budget_line(self, bid, iid, quantity):
+    def _write_budget_line(self, bid, iid, quantity, *, expected_unit=None):
         item=self.db.execute('SELECT * FROM items WHERE id=?',(iid,)).fetchone()
         if not item or not item['active']:
             raise ValueError('Selecciona una partida activa.')
+        if expected_unit is not None and catalog_unit_key(item['unit']) != catalog_unit_key(expected_unit):
+            raise ValueError(f'La unidad de la partida {item["code"]} cambió desde el presupuesto original.')
         links=self.item_apus(iid)
         if not links or any(not a['active'] or not self.apu_breakdown(a['id']) for a in links):
             raise ValueError('Cada APU asociado debe estar activo y contener recursos.')

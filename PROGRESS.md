@@ -756,6 +756,9 @@ El tablero enlaza los once PR integrados y los commits presentes en main. Los ac
 
 El importador de `48b9e2b` aceptó tres SQLite sintéticos con una observación vacía, una fecha imposible o un responsable vacío. `bd727c3` rechaza los tres casos antes de crear tablas o publicar un informe de restauración. El ensayo conserva las entradas anteriores a la atribución de cuenta y las entradas recientes, incluidos autor, fecha y texto. Pasaron 31 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-project-log-restore` pendiente de controles. El contrato con el cliente sigue en [#53](https://github.com/bastiiiuuu/SEFEL/issues/53).
 
+A-001: corregido el restablecimiento de dirección en desarrollo. El reintento usa la URL restablecida en vez del valor anterior del estado React. TypeScript aprobó; queda una prueba funcional de la ruta de desarrollo.
+
+A-001: Playwright en Vite de desarrollo verificó que Restablecer sustituye una URL personalizada y consulta el origen predeterminado, sin volver a usar la dirección anterior. La respuesta de salud fue simulada.
 ## B-063 · Ofertas y costos de catálogo al restaurar · 2026-12-05
 
 En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la oferta elegida se importaron a MariaDB. `6de2b3a` comparte la comprobación entre auditoría, migración y provisión. El respaldo válido conservó el historial y el PDF emitido tras editar la unidad y retirar al proveedor. Pasaron 35 pruebas locales en MariaDB 11.4.13 aislada y SQLite. Rama `develop/backend-supplier-price-restore` en validación. La exposición del comparador sigue en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).
@@ -769,3 +772,10 @@ La regresión Playwright confirmó el aviso en Administración con una respuesta
 El 05-12-2026 la compilación nativa de staging aprobó. Una variante local apuntó a una API sintética en loopback: WebView2 mostró el respaldo, el checksum presente y el aviso íntegro. Captura privada en `A-monitor-native/monitor-native.png`; no acredita el estado del respaldo comercial.
 
 A-002: consulta HTTPS de solo lectura a `/health` el 05-12-2026 devolvió HTTP 200 y `1.8.0-rc5`. La ruta `/v1/health` devolvió 404; el cliente consulta primero `/health`. La etiqueta no identifica por sí sola el commit desplegado ni acredita el funcionamiento de autenticación o respaldos.
+## B-064 · Vigencia en la auditoría y la restauración · 2026-12-05
+
+En `aa1cab7`, la auditoría dio un resultado limpio para un respaldo con un plazo fuera del calendario que la restauración rechazaba. `8b1ffd9` aplica a ambos controles las reglas del dominio. La auditoría informa el hallazgo sin escribir en la fuente. Pasaron 21 pruebas locales en MariaDB 11.4.13 aislada y SQLite. La rama `develop/backend-quote-audit-consistency` queda en validación. El flujo HTTP y su cliente siguen en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).
+
+## B-065 · Unidad de las partidas al duplicar · 2026-12-05
+
+En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida de catálogo expresada en m³. `852d7a7` comprueba la unidad de cada partida dentro de la transacción. Las grafías equivalentes se aceptan. Un cambio incompatible devuelve 422, revierte el borrador y conserva las partidas y el PDF del emitido. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite. La coordinación con el cliente se registra en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127).

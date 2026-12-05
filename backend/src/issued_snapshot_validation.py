@@ -23,28 +23,36 @@ def budget_revision_integrity_counts(source):
     return {'budget_revision_lineage': invalid_lineage, 'multiple_projects_in_budget_family': duplicate_families}
 
 
-def _validate_quote_validity(source):
+QUOTE_VALIDITY_ERRORS = {
+    'quote_validity_settings_invalid': 'El origen contiene una configuración de vigencia inválida.',
+    'quote_validity_mismatch': 'El origen contiene un período de vigencia inválido.',
+}
+
+
+def quote_validity_problems(source):
+    """Yield the same calendar findings for the audit and the restoration preflight."""
     for (days,) in source.execute('SELECT days FROM quote_validity_settings'):
         try:
             validated_days(days)
-        except ValueError as error:
-            raise IssuedSnapshotError('El origen contiene una configuración de vigencia inválida.') from error
+        except ValueError:
+            yield 'quote_validity_settings_invalid'
 
-    message = 'El origen contiene un período de vigencia inválido.'
     for start, end, days, status in source.execute("""
         SELECT v.valid_from,v.valid_until,v.days,b.status
         FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id
     """):
         try:
             expected = validity_dates(start, validated_days(days))
-        except ValueError as error:
-            raise IssuedSnapshotError(message) from error
-        if status != 'Emitido' or (start, end) != expected:
-            raise IssuedSnapshotError(message)
+        except ValueError:
+            yield 'quote_validity_mismatch'
+        else:
+            if status != 'Emitido' or (start, end) != expected:
+                yield 'quote_validity_mismatch'
 
 
 def validate_issued_records(source):
-    _validate_quote_validity(source)
+    for problem in quote_validity_problems(source):
+        raise IssuedSnapshotError(QUOTE_VALIDITY_ERRORS[problem])
     # Issued amounts must remain frozen, even if the copy preserves every byte.
     for subtotal, in source.execute('''SELECT t.subtotal FROM budgets b
         LEFT JOIN budget_lines l ON l.budget_id=b.id

@@ -5,7 +5,6 @@ import sqlite3
 import sys
 from collections import Counter
 from contextlib import closing
-from datetime import date
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from itertools import groupby
@@ -16,6 +15,7 @@ from attachment_integrity import verify_stored_attachment
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
+from issued_snapshot_validation import quote_validity_problems
 from supplier_price_integrity import supplier_price_change_mismatches
 
 
@@ -130,16 +130,7 @@ def _check_optional_domains(db, groups, errors, observations):
     if 'supplier_pricing' in groups:
         errors['supplier_price_change_mismatch'] = sum(1 for _ in supplier_price_change_mismatches(db))
     if 'quote_validity' in groups:
-        for start, end, days, status in db.execute('''SELECT v.valid_from,v.valid_until,v.days,b.status
-            FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id'''):
-            try:
-                start_date, end_date = date.fromisoformat(start), date.fromisoformat(end)
-                duration = (end_date - start_date).days + 1
-                if start_date.isoformat() != start or end_date.isoformat() != end:
-                    duration = None
-            except (ValueError, TypeError):
-                duration = None
-            errors['quote_validity_mismatch'] += duration != days or status != 'Emitido'
+        errors.update(quote_validity_problems(db))
     if 'financial_idempotency' in groups:
         errors['financial_confirmation_mismatch'] = sum(not valid for valid in financial_confirmation_checks(db))
 

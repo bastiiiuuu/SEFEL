@@ -298,9 +298,9 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
 | 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 17 | Duplicación | Implementado parcialmente | 763 | El RPC `duplicate_budget` crea un borrador con precios vigentes y preserva el original y sus bytes, según `backend/src/test_budget_concurrency.py`. Pendiente la acción en el cliente. |
+| 17 | Duplicación | Implementado parcialmente | 763 | El RPC `duplicate_budget` conserva las cantidades con unidades compatibles, usa los precios vigentes y preserva el original y su PDF. Evidencia en `backend/src/test_budget_concurrency.py`. Cliente pendiente en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127). |
 | 18 | Revisiones | Implementado parcialmente | 771 | El dominio crea revisiones vinculadas, conserva precios y PDF emitidos y prueba restauración en `backend/src/test_budget_revisions.py`. Pendiente habilitar los RPC y el cliente, según [#51](https://github.com/bastiiiuuu/SEFEL/issues/51). |
-| 19 | Vigencia | No implementado | 777 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 19 | Vigencia | Implementado parcialmente | 777 | Plazos, consulta, PDF y restauración probados en `backend/src/test_quote_validity.py` y `backend/src/test_migration_issued_integrity.py`. Exposición por HTTP e integración del cliente pendientes en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55). |
 | 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_migration_issued_integrity.py` |
 | 21 | Identidad documental | Implementado parcialmente | 799 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 22 | Exportaciones | Verificado mediante pruebas | 827 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
@@ -353,7 +353,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 69 | Sesiones simultáneas | Implementado parcialmente | 1461 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `backend/src/test_recovery_session_revocation.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 71 | Restablecimiento | Implementado parcialmente | 1481 | `backend/tools/recover_owner.py` y `backend/src/test_workers.py` cubren recuperación privada del propietario y revocación. `backend/src/test_admin_totp.py` prueba códigos de segundo factor. Falta el flujo de contraseña nueva con código temporal de un solo uso. |
-| 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`; A-002 constató que la tarea periódica apunta al esquema anterior. Pendiente respaldo periódico del esquema comercial activo |
 | 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 74 | Destino externo | Implementado parcialmente | 1507 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 75 | Panel de infraestructura | Implementado parcialmente | 1517 | Último respaldo y disponibilidad de la API en `backend/src/test_monitoring.py`. Pendiente homologación integral del panel, almacenamiento, certificado HTTPS y última restauración comprobada. |
@@ -362,7 +362,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 79 | Alertas de seguridad | Implementado parcialmente | 1571 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 80 | Descarga de respaldos | Implementado parcialmente | 1579 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md` |
+| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md`; copia comercial del 01-12 restaurada con diez disparadores, sin PDF presentes. Falta restaurar el respaldo periódico del esquema activo |
 | 82 | Revisión de seguridad | Implementado parcialmente | 1593 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 83 | Comentarios | Implementado parcialmente | 1609 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 84 | Manual del programador | Implementado parcialmente | 1631 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
