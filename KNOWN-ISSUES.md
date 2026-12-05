@@ -281,3 +281,7 @@ En `4f4e5f1` se reprodujo la recuperación de un ID erróneo y la importación d
 ## B-059 · Revisiones incompatibles admitidas en una restauración · 2026-12-05
 
 Un respaldo podía restaurar revisiones que el flujo activo rechaza, incluida una aprobación realizada por quien creó el gasto. Se reprodujeron cuatro casos en MariaDB. La corrección `94bebf4` identifica esas inconsistencias antes de crear tablas o emitir el informe de restauración.
+
+## B-060 · Confirmaciones financieras incluidas en la descarga empresarial · 2026-12-05
+
+El RPC `backup` entregaba dos confirmaciones técnicas en un respaldo empresarial sintético del que se habían retirado los usuarios. La corrección `b6486dd` excluye esas filas y verifica que sus huellas también se eliminen de los bytes compactados. La restauración ensayada conservó los importes y vínculos de los movimientos.
