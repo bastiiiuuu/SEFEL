@@ -154,6 +154,8 @@ class DemoReferenceTests(unittest.TestCase):
         store = store_factory()
         try:
             store.login('mayor', 'clave-ficticia-mayor-2026')
+            grams = store.save_resource(None, 'Ensayo por gramo', 'Material', 'g', '90')
+            cubic = store.save_resource(None, 'Ensayo de catálogo CSV', 'Material', 'm3', '90')
             iid = store.save_item(None, 'Partida de ensayo', 'Fixture de alcance', 'm²')
             store.set_component(iid, rid, '1')
             bid = store.save_budget(None, '2026-12-03', 'Presupuesto ficticio')
@@ -220,6 +222,26 @@ class DemoReferenceTests(unittest.TestCase):
                                      json={'method': 'evaluate_price_impact', 'args': [rid, '103.6000']})
             self.assertEqual(commercial.status_code, 200)
             self.assertEqual([row['id'] for row in commercial.json()['affected_draft_budgets']], [bid])
+
+            for resource, package_unit, target_unit in ((grams, 'g', 'g'), (cubic, 'm³', 'm3')):
+                with self.subTest(unit=target_unit):
+                    revision = client.post('/v1/call', headers=mayor,
+                                           json={'method': 'revision'}).headers['X-SEFEL-Revision']
+                    registered = client.post(
+                        '/v1/call',
+                        headers={**mayor, 'If-Match': revision},
+                        json={'method': 'record_price_reference',
+                              'args': [resource, 'sodimac', '110276936', '110276939', url, '25', package_unit, 2590]},
+                    )
+                    self.assertEqual(registered.status_code, 200, registered.text)
+                    self.assertEqual(decode(registered.json())['normalized_unit_price'], Decimal('103.6000'))
+                    history = client.post('/v1/call', headers=mayor,
+                                          json={'method': 'price_references', 'args': [resource]}).json()
+                    self.assertEqual([(row['package_unit'], row['target_unit']) for row in history],
+                                     [(package_unit, target_unit)])
+                    comparison = client.post('/v1/call', headers=mayor,
+                                             json={'method': 'evaluate_price_impact', 'args': [resource, '103.6000']})
+                    self.assertEqual(decode(comparison.json())['current_master_price'], Decimal('90'))
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')

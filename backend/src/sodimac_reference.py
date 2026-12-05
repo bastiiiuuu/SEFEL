@@ -13,16 +13,17 @@ from business_rules import CALCULATION_PRECISION, decimal_sum
 MAX_BYTES=8_000_000
 ALLOWED_UNITS = {'kg', 'g', 'un', 'm', 'm²', 'm³', 'l', 'saco'}
 UNIT_CONVERSIONS = {
-    ('kg', 'kg'): Decimal('1'),
+    **{(unit, unit): Decimal('1') for unit in ALLOWED_UNITS},
     ('g', 'kg'): Decimal('0.001'),
     ('kg', 'g'): Decimal('1000'),
-    ('un', 'un'): Decimal('1'),
-    ('m', 'm'): Decimal('1'),
-    ('m²', 'm²'): Decimal('1'),
-    ('m³', 'm³'): Decimal('1'),
-    ('l', 'l'): Decimal('1'),
-    ('saco', 'saco'): Decimal('1'),
 }
+UNIT_ALIASES = {'m2': 'm²', 'm3': 'm³'}
+
+
+def reference_unit_factor(package_unit, target_unit):
+    package = UNIT_ALIASES.get(package_unit, package_unit)
+    target = UNIT_ALIASES.get(target_unit, target_unit)
+    return UNIT_CONVERSIONS.get((package, target))
 
 
 class ControlledSampleSource:
@@ -57,12 +58,12 @@ def normalize_unit_price(price_clp, package_quantity, package_unit, target_unit)
     """Normaliza un precio referencial de envase a la unidad técnica del recurso."""
     price = positive_reference_decimal(price_clp, 'Precio publicado')
     qty = positive_reference_decimal(package_quantity, 'Cantidad de presentación')
-    units = (str(package_unit).strip(), str(target_unit).strip())
-    if units not in UNIT_CONVERSIONS:
+    factor = reference_unit_factor(str(package_unit).strip(), str(target_unit).strip())
+    if factor is None:
         raise ValueError('Conversión de unidad no soportada.')
     try:
         with localcontext(prec=CALCULATION_PRECISION):
-            converted_qty = qty * UNIT_CONVERSIONS[units]
+            converted_qty = qty * factor
             normalized = (price / converted_qty).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
     except DecimalException:
         raise ValueError('El precio de referencia queda fuera del rango de cálculo.') from None

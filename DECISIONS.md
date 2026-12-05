@@ -554,3 +554,7 @@ Si el respaldo tiene un archivo vecino `.sha256`, `migrate` y `provision` verifi
 ## B-052 · Comprobación de los períodos al restaurar · 2026-12-04
 
 El importador usa las reglas de calendario de emisión para comparar el plazo y las fechas de cada vigencia guardada. Exige que el presupuesto asociado esté emitido. Los respaldos anteriores con tablas de vigencia vacías siguen siendo compatibles. El diagnóstico precede a cualquier cambio en el esquema de destino.
+
+## B-053 · Equivalencias de unidades de cotización · 2026-12-04
+
+Las referencias y las ofertas manuales reconocen las grafías m2/m² y m3/m³ como la misma unidad. La conversión g a g usa factor uno, igual que las demás unidades admitidas. El cálculo conserva la moneda, la base, la precisión y las unidades originales de cada registro.
