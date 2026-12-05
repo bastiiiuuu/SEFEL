@@ -710,3 +710,5 @@ A-002: consulta de solo lectura de privilegios de la identidad configurada para 
 A-002: la identidad MariaDB del backend comercial no tiene roles asignados, concesiones directas por tabla ni concesiones de esquema fuera de sefel_2_0_prod, según las tablas de permisos consultadas para su host configurado.
 
 A-002: conexión TLS validada externamente con TLS 1.3; el certificado vigente de Let's Encrypt vence el 10-12-2026 a las 13:32:09 UTC. El registro reciente de Caddy contiene eventos de renovación y ninguna línea coincidente con errores de certificado en las últimas 300 líneas. Esto no demuestra una renovación futura ni sustituye vigilar su fecha.
+
+A-002: el directorio de la copia comercial verificada más reciente tiene herencia de permisos desactivada y no presenta entradas de concesión para Everyone, usuarios autenticados o usuarios estándar. La copia data del 01-12-2026 y ocupa 61.837 bytes. Esto no acredita copia externa ni respaldo automático del esquema comercial.
