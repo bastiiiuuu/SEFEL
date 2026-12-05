@@ -16,6 +16,22 @@ from issued_snapshot_validation import IssuedSnapshotError, validate_issued_reco
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
 
 
+class RestoreInProgress(ValueError):
+    pass
+
+
+@contextmanager
+def locked_restore_destination(config):
+    database = config['database'].casefold()
+    lock_name = 'sefel:restore:' + hashlib.sha256(database.encode('utf-8')).hexdigest()[:48]
+    with closing(Connection({**config, 'database': None})) as target:
+        with closing(target.execute('SELECT GET_LOCK(?, 0) AS acquired', (lock_name,))) as cursor:
+            if cursor.fetchone()['acquired'] != 1:
+                raise RestoreInProgress('El destino ya tiene otra restauración o provisión en curso.')
+        # MariaDB conserva el bloqueo durante los commits de DDL y lo libera al cerrar esta conexión.
+        yield target
+
+
 def validate_source_schema(source):
     """Validate compatible source data and return DDL from the application schema."""
     with tempfile.TemporaryDirectory() as directory:
@@ -98,7 +114,7 @@ def migrate(source_path,config,report_path):
         return import_snapshot(source_path, config, report_file)
 
 
-def import_snapshot(source_path, config, report_file):
+def import_snapshot(source_path, config, report_file, *, target=None):
     if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
     source_path = Path(source_path)
     if not source_path.is_file():raise ValueError('No existe la base de origen.')
@@ -117,7 +133,9 @@ def import_snapshot(source_path, config, report_file):
         order=['company','users','installation_owner','worker_enrollment','contacts','resources','items','apus','components','budgets','budget_lines','projects','project_assignments','customer_documents','audit','project_allocations','project_expenses','expense_receipts','expense_receipt_chunks','apu_catalog','apu_components','item_apus','issued_totals','project_commitments','expense_commitments','price_reference_history']
         order.extend(('project_log_entries', 'project_documents', 'project_document_chunks', 'budget_revisions'))
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
-        target = resources.enter_context(closing(Connection(config)))
+        if target is None:
+            target = resources.enter_context(locked_restore_destination(config))
+        target.raw.select_db(config['database'])
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
         backup_source(source, source_path)
         for statement in table_definitions:target.execute(statement)
@@ -152,7 +170,7 @@ def main():
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
-    except CommitmentSnapshotError as error:
+    except (CommitmentSnapshotError, RestoreInProgress) as error:
         raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None
