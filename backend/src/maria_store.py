@@ -43,6 +43,8 @@ class Connection:
             cursor.close()
             if exc.args == (1644, 'Entrada de bitácora inmutable'):
                 raise ValueError('Entrada de bitácora inmutable.') from None
+            if exc.args == (1644, 'Historial de precios inmutable'):
+                raise ValueError('Historial de precios inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -180,12 +182,16 @@ def schema_from_sqlite(source):
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
             elif table in ('expense_receipts', 'project_documents') and name=='sha256':sqltype='CHAR(64)'
+            elif table=='supplier_price_offers' and name=='observed_on':sqltype='CHAR(10)'
+            elif table=='budget_quote_validity' and name in ('valid_from', 'valid_until'):sqltype='CHAR(10)'
+            elif table=='financial_idempotency' and name in ('key_sha256', 'request_sha256'):sqltype='CHAR(64)'
+            elif table=='financial_idempotency' and name=='operation':sqltype='VARCHAR(60)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
-            elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
+            elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments','financial_idempotency')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
-            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'budget_revisions'):part+=' NOT NULL AUTO_INCREMENT'
+            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'budget_revisions', 'quote_validity_settings', 'budget_quote_validity'):part+=' NOT NULL AUTO_INCREMENT'
             elif notnull or pk:part+=' NOT NULL'
             if default is not None:part+=' DEFAULT '+str(default)
             definitions.append(part)
@@ -204,6 +210,11 @@ def schema_from_sqlite(source):
         if table == 'budget_revisions':
             definitions.extend(('CHECK (root_id <= parent_id AND parent_id < budget_id)',
                                 'KEY budget_revision_family (root_id, budget_id)'))
+        if table == 'quote_validity_settings':
+            definitions.extend(('CHECK (id=1)', 'CHECK (days>0)'))
+        if table == 'budget_quote_validity':
+            definitions.extend(('CHECK (days>0)', 'CHECK (valid_from <= valid_until)',
+                                'KEY budget_quote_expiry (valid_until, budget_id)'))
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
         if table == 'project_log_entries':
@@ -216,6 +227,19 @@ def schema_from_sqlite(source):
         if table in ('expense_receipt_chunks', 'project_document_chunks'):
             definitions.extend(('CHECK (part_number BETWEEN 0 AND 38)',
                                 'CHECK (OCTET_LENGTH(content) BETWEEN 1 AND 262144)'))
+        if table == 'supplier_price_offers':
+            definitions.extend(("CHECK (price_basis IN ('neto','total','sin_confirmar'))", 'CHECK (CHAR_LENGTH(currency)=3)',
+                                'KEY supplier_offer_history (resource_id, observed_on, id)'))
+        if table == 'resource_price_changes':
+            definitions.append('KEY resource_price_history (resource_id, id)')
+        if table in ('supplier_price_offers', 'resource_price_changes'):
+            sign = '>' if table == 'supplier_price_offers' else '>='
+            for name in sorted(names & {'package_quantity', 'published_price', 'old_price', 'new_price'}):
+                definitions.append(f"CHECK (`{name}` REGEXP '^[0-9]+([.][0-9]+)?$' AND CAST(`{name}` AS DECIMAL(30,8)){sign}0)")
+        if table == 'financial_idempotency':
+            definitions.extend(("CHECK (operation IN ('add_expense','add_commitment'))",
+                                'CHECK (CHAR_LENGTH(key_sha256)=64)', 'CHECK (CHAR_LENGTH(request_sha256)=64)',
+                                'CHECK (result_id>0)'))
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 if table == 'budget_lines' and name == 'unit_price':
@@ -243,11 +267,17 @@ def protection_triggers():
       'frozen_delete':('issued_totals','DELETE','TRUE'),
       'frozen_insert':('issued_totals','INSERT',"(SELECT b.status FROM budget_lines l JOIN budgets b ON b.id=l.budget_id WHERE l.id=NEW.line_id)='Emitido'"),
       'revision_update':('budget_revisions','UPDATE','TRUE'),
-      'revision_delete':('budget_revisions','DELETE','TRUE')}
+      'revision_delete':('budget_revisions','DELETE','TRUE'),
+      'validity_update':('budget_quote_validity','UPDATE','TRUE'),
+      'validity_delete':('budget_quote_validity','DELETE','TRUE')}
     statements = [f"CREATE TRIGGER protect_{name} BEFORE {event} ON {table} FOR EACH ROW BEGIN IF {condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Documento emitido protegido'; END IF; END" for name,(table,event,condition) in conditions.items()]
     for event in ('UPDATE', 'DELETE'):
         statements.append(
             f'CREATE TRIGGER keep_project_log_{event.lower()} BEFORE {event} ON project_log_entries FOR EACH ROW '
             "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Entrada de bitácora inmutable'",
         )
+    for table in ('supplier_price_offers', 'resource_price_changes'):
+        for event in ('UPDATE', 'DELETE'):
+            statements.append(f'CREATE TRIGGER keep_{table}_{event.lower()} BEFORE {event} ON {table} FOR EACH ROW '
+                              "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Historial de precios inmutable'")
     return statements

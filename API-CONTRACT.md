@@ -456,6 +456,31 @@ Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El 
 - El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. Las rutas quedan pendientes de acuerdo con A.
 
+## Propuesta para revisión de A · Comparación manual de ofertas
+
+El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+
+- `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
+- `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.
+- `apply_supplier_offer(resource_id, offer_id, expected_unit, expected_current_price, reason)` confirma una oferta y devuelve el ID del cambio. Actualiza el recurso y registra precio anterior, nuevo, proveedor, autor, fecha, fuente y motivo en una transacción. `resource_price_changes(resource_id)` consulta este historial, incluidas las ediciones manuales que cambian precio o unidad. Presupuestos existentes conservan sus partidas guardadas.
+- Se propone permiso de catálogo y `If-Match` en las escrituras. Respuestas `403` para roles excluidos, `409` con revisión obsoleta y `422` para entradas incompatibles. Quedan por acordar el formato de confirmación, el tratamiento comercial de bases declaradas y el nivel de detalle visible por rol.
+
+## Propuesta para revisión de A · Vigencia de cotizaciones
+
+El requisito 19 fija 30 días iniciales configurables. El servicio guarda la vigencia solo cuando se confirma en la emisión. El contrato y los efectos en transiciones se coordinan en el issue #55.
+
+- `quote_validity_days()` devuelve el plazo actual. `set_quote_validity_days(days)` lo modifica con el permiso de empresa existente. La confirmación `issue_quote_with_validity(bid, valid_from, expected_days)` requiere permiso comercial. Usa la fecha explícita `YYYY-MM-DD` y verifica que el plazo coincida con el revisado por el usuario. Propone días de calendario y cuenta el primer y último día como vigentes. El PDF usa las fechas guardadas al emitir.
+- `quote_validity(bid, as_of, warning_days)` devuelve estado de consulta, fechas y días restantes si existe el período. `expiring_quotes(as_of, warning_days)` devuelve las próximas a vencer e incluye el estado actual de la obra si existe. La fecha de consulta y el margen del aviso son explícitos. Los emitidos previos aparecen con `sin_vigencia_registrada`.
+- Las escrituras propuestas usan `If-Match` y verifican el plazo confirmado dentro de la transacción. Las consultas calculan un estado de vigencia y conservan los estados financieros y operativos. Queda por acordar con A el origen de la fecha de inicio, el margen mostrado y las operaciones permitidas al vencer.
+
+## Propuesta para revisión de A · Reintentos de altas financieras
+
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+
+- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
+- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.

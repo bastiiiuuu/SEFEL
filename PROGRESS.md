@@ -614,5 +614,17 @@ A-007: se guardó tema claro en el almacenamiento del perfil WebView2 aislado de
 ## B-020 · Auditoría de dominio en respaldos lógicos · 2026-12-03
 
 B desarrolla en `develop/backend-snapshot-domain-audit` desde `820a365`. El diagnóstico ahora detecta sobrepago de compromisos e inconsistencias de las extensiones que estén presentes. En una copia lógica de MariaDB 11.4.13, el diagnóstico previo dejó pasar un pago excedido y un segmento de documento fuera de orden. El diagnóstico ampliado detectó ambas inconsistencias y el SHA-256 del archivo examinado se mantuvo. La copia limpia conservó el PDF, el comprobante y el documento de obra.
+
+## B-016 · Comparador manual de proveedores · 2026-12-03
+
+B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofertas quedan registradas por proveedor y recurso. El servicio compara dentro de la misma moneda y base, verifica la unidad, calcula el impacto y exige confirmación para cambiar un costo maestro. La edición manual y la selección conservan historial. La evidencia usa datos sintéticos en MariaDB aislada. La activación en la interfaz queda coordinada en el issue #54.
+
+## B-017 · Vigencia de cotizaciones · 2026-12-03
+
+B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
 A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
 A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
+
+## B-019 · Reintentos financieros · 2026-12-03
+
+B reprodujo el caso del issue #64 con dos FastAPI y MariaDB aislada. La revisión anterior rechazó el reintento, pero una revisión recién leída permitió duplicar el movimiento. La rama `develop/backend-financial-retries` desde `820a365` conserva el resultado de las altas de gasto y compromiso en la transacción original y revalida permisos al recuperar la confirmación. Falta acuerdo con A para activar la cabecera en el RPC y definir retención.
