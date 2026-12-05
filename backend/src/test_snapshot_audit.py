@@ -68,6 +68,7 @@ class SnapshotAuditTests(unittest.TestCase):
                 extra = store.add_expense(pid, 'Material', '2026-01-02', 'Exceso sintético', '0.01')
                 with store.db:
                     store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (extra, cid))
+                    store.db.execute('DROP TABLE expense_reviews')
             result = audit(path)
             self.assertEqual(result['errors'], {'commitment_overpaid': 1})
             self.assertNotIn('expense_reviews', result['checked_optional_groups'])
@@ -78,33 +79,29 @@ class SnapshotAuditTests(unittest.TestCase):
             with closing(Store(path)) as store:
                 original, pid = self._project_fixture(store)
                 revised = store.create_budget_revision(original, '2026-01-03')
-                store.issue(revised)
+                store.issue_quote_with_validity(revised, '2028-02-28', store.quote_validity_days())
                 store.document_bytes(revised, b'%PDF-correccion-sintetica')
                 cid = store.add_commitment(pid, 'Material', 'Reserva', '0.30')
-                paid = store.add_expense(pid, 'Material', '2026-01-02', 'Reconocido', '0.30', commitment_id=cid)
-                pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10')
+                with store.db:
+                    store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'staging_site'))
+                author = store.actor
+                store.actor = 'staging_site'
+                pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10', commitment_id=cid)
+                store.actor = author
+                paid = store.add_expense_once('confirmacion-auditada', pid, 'Material', '2026-01-02',
+                                              'Reconocido', '0.30', commitment_id=cid)
                 with io.BytesIO() as image:
                     Image.new('RGB', (2, 2)).save(image, format='PNG')
                     content = image.getvalue()
                 store.add_project_document(pid, 'documento.png', content)
                 store.add_expense_receipt(pid, paid, 'comprobante.png', content)
-                store.db.executescript('''
-                    CREATE TABLE expense_reviews(expense_id INTEGER PRIMARY KEY,status TEXT,reviewed_by TEXT);
-                    CREATE TABLE supplier_price_offers(id INTEGER PRIMARY KEY,resource_id INTEGER,supplier_id INTEGER);
-                    CREATE TABLE resource_price_changes(offer_id INTEGER,resource_id INTEGER,supplier_id INTEGER);
-                    CREATE TABLE quote_validity_settings(days INTEGER);
-                    CREATE TABLE budget_quote_validity(budget_id INTEGER,days INTEGER,valid_from TEXT,valid_until TEXT);
-                    CREATE TABLE financial_idempotency(operation TEXT,result_id INTEGER,project_id INTEGER,account TEXT);
-                ''')
-                with store.db:
-                    store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (pending, cid))
-                    store.db.execute("INSERT INTO expense_reviews VALUES(?,'pendiente',NULL)", (pending,))
-                    store.db.execute('INSERT INTO supplier_price_offers VALUES(1,1,1)')
-                    store.db.execute('INSERT INTO resource_price_changes VALUES(1,1,1)')
-                    store.db.execute('INSERT INTO quote_validity_settings VALUES(30)')
-                    store.db.execute("INSERT INTO budget_quote_validity VALUES(?,2,'2028-02-28','2028-02-29')", (original,))
-                    store.db.execute("INSERT INTO financial_idempotency VALUES('add_expense',?,?,?)",
-                                     (paid, pid, store.actor))
+                supplier = store.save_contact('Proveedor', None, 'Proveedor de ensayo')
+                other_supplier = store.save_contact('Proveedor', None, 'Otro proveedor')
+                resource = store.resources()[0]
+                offer = store.record_supplier_offer(resource['id'], supplier, 'ENSAYO', 'Fuente sintética',
+                                                     '2026-01-02', '1', resource['unit'], '1', 'CLP', 'neto', '')
+                change = store.apply_supplier_offer(resource['id'], offer, resource['unit'],
+                                                   str(resource['price']), 'Verificar historial')
                 baseline = audit(path)
                 self.assertEqual(baseline['errors'], {})
                 self.assertEqual(baseline['observations']['expenses_awaiting_review'], 1)
@@ -113,11 +110,17 @@ class SnapshotAuditTests(unittest.TestCase):
                 with store.db:
                     store.db.execute("INSERT INTO projects(budget_id,state,updated_at) VALUES(?,'Enviado a cliente',?)",
                                      (revised, '2026-01-03'))
-                    store.db.execute("UPDATE expense_reviews SET status='aprobado',reviewed_by=?", (store.actor,))
+                    store.db.execute("""UPDATE expense_reviews SET status='aprobado',reviewed_by=?,reviewed_at=?
+                                      WHERE expense_id=?""", ('staging_site', '2026-01-03', pending))
                     store.db.execute('UPDATE project_document_chunks SET part_number=1')
-                    store.db.execute('UPDATE resource_price_changes SET supplier_id=2')
-                    store.db.execute("UPDATE budget_quote_validity SET valid_until='2028-03-01'")
-                    store.db.execute("UPDATE financial_idempotency SET account='otra-cuenta'")
+                    # Represent corruption in the synthetic copy after testing the healthy schema.
+                    store.db.execute('DROP TRIGGER keep_resource_price_changes_update')
+                    store.db.execute('UPDATE resource_price_changes SET supplier_id=? WHERE id=?',
+                                     (other_supplier, change))
+                    store.db.execute('DROP TRIGGER keep_budget_validity_update')
+                    store.db.execute("UPDATE budget_quote_validity SET valid_until=date(valid_until,'+1 day') WHERE budget_id=?",
+                                     (revised,))
+                    store.db.execute("UPDATE financial_idempotency SET account='staging_site'")
                     store.db.execute('DROP TABLE expense_receipt_chunks')
             before = hashlib.sha256(path.read_bytes()).hexdigest()
             result = audit(path)
