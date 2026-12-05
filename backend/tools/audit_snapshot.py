@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+import sys
 from collections import Counter
 from contextlib import closing
 from datetime import date
@@ -10,6 +11,9 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from itertools import groupby
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from attachment_integrity import verify_stored_attachment
 
 
 ERROR_COUNTS = {
@@ -95,27 +99,11 @@ def _check_commitments(db, has_reviews, errors):
 
 def _attachment_errors(db, table, chunks, chunk_key):
     failures = 0
-    for identifier, size, expected in db.execute(f'SELECT id,size_bytes,sha256 FROM {table}'):
-        if type(size) is not int or not 1 <= size <= 10_000_000:
+    for identifier, *fields in db.execute(f'SELECT id,file_name,media_type,size_bytes,sha256 FROM {table}'):
+        try:
+            verify_stored_attachment(db, chunks, chunk_key, identifier, fields)
+        except ValueError:
             failures += 1
-            continue
-        pieces = db.execute(
-            f'SELECT part_number,CASE WHEN length(content) BETWEEN 1 AND 262144 THEN content END '
-            f'FROM {chunks} WHERE {chunk_key}=? ORDER BY part_number', (identifier,),
-        )
-        digest = hashlib.sha256()
-        length = 0
-        for position, (part, data) in enumerate(pieces):
-            if part != position or not isinstance(data, bytes):
-                failures += 1
-                break
-            length += len(data)
-            if length > size:
-                failures += 1
-                break
-            digest.update(data)
-        else:
-            failures += length != size or digest.hexdigest() != expected
     return failures
 
 

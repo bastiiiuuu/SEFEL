@@ -694,3 +694,7 @@ A-001: staging 8102ae5 en WebView2 consultó un presupuesto sintético en FastAP
 ## B-054 · Atribución de bitácora · 2026-12-05
 
 La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura incluso cuando dos trabajadores comparten el nombre visible. `3acaa6f` probó 33 casos de bitácora, migración, restauración y descarga empresarial en MariaDB 11.4.13 aislada. El ensayo adicional abrió la base actualizada con el backend anterior, escribió una observación y comprobó que el exportador actual recuperó ambas entradas. La copia empresarial conserva nombre y texto y omite la cuenta. Siguiente acción: verificar los controles de GitHub y coordinar la puesta en servicio en #53.
+
+## B-055 · Integridad de comprobantes y documentos · 2026-12-05
+
+Se reprodujeron descargas con nombres, tipos declarados y secuencias de fragmentos incoherentes en `3029e8f`. `ccf9571` comparte la comprobación de metadatos y contenido entre lectura, reintentos, diagnóstico y restauración. La rama `develop/backend-attachment-integrity` pasa a validación en MariaDB aislada y en GitHub. El transporte al cliente se coordina en #57.

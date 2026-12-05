@@ -261,3 +261,7 @@ El RPC de `4f8c2c7` devolvía 422 al registrar presentaciones en gramos para rec
 ## B-054 · Autores homónimos en la bitácora · 2026-12-05
 
 En `ddfb129`, dos observaciones de trabajadores distintos podían quedar con el mismo nombre visible como única atribución en la bitácora. La corrección `53a99b3` conserva la cuenta de quien escribe y el nombre visible original. La atribución también se conserva en respaldos nuevos restaurados en MariaDB. Los respaldos previos a la migración conservan nombre, texto y fecha, con cuenta desconocida.
+
+## B-055 · Metadatos y fragmentos incoherentes en adjuntos · 2026-12-05
+
+En `3029e8f`, una descarga permitía metadatos incoherentes o una secuencia incompleta con bytes intactos. La restauración también admitía nombres y tipos que discrepaban del archivo. La corrección `ccf9571` valida ambos casos sin cambiar los adjuntos correctos. Los ensayos usan archivos sintéticos en MariaDB aislada.

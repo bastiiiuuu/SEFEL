@@ -562,3 +562,7 @@ Las referencias y las ofertas manuales reconocen las grafías m2/m² y m3/m³ co
 ## B-054 · Cuenta registrada en la bitácora · 2026-12-05
 
 La observación guarda la cuenta autenticada junto con el nombre visible. Ambas conservan la atribución de la escritura cuando se revoca el acceso de la cuenta o cambia su nombre visible. La migración conserva los registros anteriores con cuenta nula. La visibilidad de este dato se coordina en el contrato de bitácora del issue #53.
+
+## B-055 · Integridad del adjunto durante todo su uso · 2026-12-05
+
+Descarga, reintento de carga, diagnóstico y restauración comparten la verificación del nombre, extensión, tipo, firma de formato, secuencia de fragmentos, tamaño y SHA-256. El diagnóstico y la restauración procesan los fragmentos por bloques. La validación completa de PDF e imágenes se aplica cuando se carga un archivo.
