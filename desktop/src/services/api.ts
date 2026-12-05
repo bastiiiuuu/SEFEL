@@ -381,6 +381,12 @@ export function testCompatibility(health: { service: string; version: string }):
   const patch = parseInt(match[3], 10);
   const rc = match[4] ? parseInt(match[4], 10) : null;
 
+  if (major < 1) {
+    return {
+      compatible: false,
+      message: `Servidor incompatible (${health.version}). Se requiere SEFEL 1.8.0-rc2 o superior.`,
+    };
+  }
   if (major === 1) {
     if (minor < 8) {
       return {

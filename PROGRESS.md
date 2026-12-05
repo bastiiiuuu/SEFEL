@@ -682,3 +682,5 @@ A-004: compilación nativa de staging 87f94e0 probada en WebView2 contra FastAPI
 En `4f8c2c7`, el RPC rechazaba referencias de g a g y de m³ a m3. El comparador manual marcaba m2/m² y m3/m³ como incompatibles. `3e20992` emplea equivalencias compartidas al calcular precios y conserva los textos de las unidades en el historial. Pasaron 44 pruebas en MariaDB 11.4.13 aislada, incluidas las regresiones de comparación, importación e historial. Rama `develop/backend-price-unit-aliases`, pendiente de controles e integración.
 
 A-001: cinco pruebas locales de servicio API aprobaron, incluyendo normalización HTTPS, rechazo de credenciales y parámetros en la URL, identificación de servicios desconocidos y versiones incompatibles. Se conserva pendiente la homologación física y la compatibilidad funcional con el servidor comercial.
+
+A-001: la comprobación de compatibilidad aceptaba versiones 0.x pese al mínimo anunciado 1.8.0-rc2. Se corrigió el caso y aprobaron las cinco pruebas del servicio API. Las versiones mayores mantienen la política previa, pendiente de contrato explícito para cambios de protocolo.

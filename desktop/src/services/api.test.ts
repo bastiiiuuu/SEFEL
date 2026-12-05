@@ -35,6 +35,7 @@ describe('Central server validation', () => {
   it('rejects unknown and obsolete services while accepting the current protocol', () => {
     expect(testCompatibility({ service: 'otro', version: '1.8.0-rc5' }).compatible).toBe(false);
     expect(testCompatibility({ service: 'SEFEL', version: '1.8.0-rc1' }).compatible).toBe(false);
+    expect(testCompatibility({ service: 'SEFEL', version: '0.9.0' }).compatible).toBe(false);
     expect(testCompatibility({ service: 'SEFEL', version: '1.8.0-rc5' }).compatible).toBe(true);
   });
 });
