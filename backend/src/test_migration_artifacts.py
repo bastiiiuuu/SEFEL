@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -78,6 +79,67 @@ class MigrationArtifactTests(unittest.TestCase):
         self.assertEqual(self.config['host'], '127.0.0.1')
         self.assertTrue(self.config['database'].startswith('sefel_test_'))
         self.config['database'] = 'sefel_test_artifact_' + secrets.token_hex(6)
+
+    def test_restore_rejects_an_invalid_or_mismatched_published_checksum(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'respaldo.sqlite3'
+            with closing(Store(source)) as store, store.db:
+                store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa original')")
+            original = source.read_bytes()
+            marker = source.with_suffix('.sha256')
+            published = hashlib.sha256(original).hexdigest()
+            with closing(sqlite3.connect(source)) as db, db:
+                db.execute("UPDATE company SET name='Empresa modificada' WHERE id=1")
+            modified = source.read_bytes()
+            report = root / 'informe.json'
+            runtime = root / 'entorno.json'
+            fresh = config['database'] + '_new'
+            for checksum in (published, 'marcador incompleto'):
+                with self.subTest(checksum=checksum):
+                    marker.write_text(checksum, encoding='ascii')
+                    with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                        migrate(source, config, report)
+                    with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                        provision(source, config, fresh, runtime, report)
+                    self.assertFalse(report.exists())
+                    self.assertFalse(runtime.exists())
+                    self.assertEqual(source.read_bytes(), modified)
+                    self.assertEqual(list(root.glob('*-antes-mariadb-*.sqlite3')), [])
+                    self.assertEqual(list(root.glob('.sefel-verify-*')), [])
+                    with closing(Connection(config)) as db:
+                        self.assertFalse(db.execute('SHOW TABLES').fetchall())
+                    with closing(self.admin()) as admin, admin.cursor() as cursor:
+                        cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s', (fresh,))
+                        self.assertIsNone(cursor.fetchone())
+
+            source.write_bytes(original)
+            marker.write_text(published.upper() + '\n', encoding='ascii')
+            self.assertEqual(provision(source, config, fresh, runtime, report), fresh)
+            self.assertEqual(list(root.glob('.sefel-verify-*')), [])
+            with closing(Connection({**config, 'database': fresh})) as db:
+                self.assertEqual(db.execute('SELECT name FROM company').fetchone()['name'], 'Empresa original')
+
+    def test_restore_reads_only_the_sqlite_bytes_covered_by_the_published_checksum(self):
+        config = self.empty_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'respaldo.sqlite3'
+            with closing(Store(source)) as store, store.db:
+                store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa del respaldo')")
+            with closing(sqlite3.connect(source)) as writer:
+                self.assertEqual(writer.execute('PRAGMA journal_mode=WAL').fetchone()[0], 'wal')
+                published = hashlib.sha256(source.read_bytes()).hexdigest()
+                source.with_suffix('.sha256').write_text(published, encoding='ascii')
+                with writer:
+                    writer.execute("UPDATE company SET name='Cambio local en WAL' WHERE id=1")
+                self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), published)
+                self.assertEqual(writer.execute('SELECT name FROM company').fetchone()[0], 'Cambio local en WAL')
+                migrate(source, config, root / 'informe.json')
+                self.assertEqual(writer.execute('SELECT name FROM company').fetchone()[0], 'Cambio local en WAL')
+            with closing(Connection(config)) as db:
+                self.assertEqual(db.execute('SELECT name FROM company').fetchone()['name'], 'Empresa del respaldo')
 
     def admin(self):
         return pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],

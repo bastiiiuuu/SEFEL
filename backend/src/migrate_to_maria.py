@@ -11,6 +11,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
+from snapshot_checksum import SnapshotChecksumError, verified_snapshot
 from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
@@ -119,7 +120,8 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
     source_path = Path(source_path)
     if not source_path.is_file():raise ValueError('No existe la base de origen.')
     with ExitStack() as resources:
-        source = resources.enter_context(closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True)))
+        sqlite_path = resources.enter_context(verified_snapshot(source_path))
+        source = resources.enter_context(closing(sqlite3.connect(sqlite_path.resolve().as_uri() + '?mode=ro', uri=True)))
         source.row_factory = sqlite3.Row
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
@@ -179,7 +181,7 @@ def main():
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
-    except (CommitmentSnapshotError, RestoreInProgress) as error:
+    except (CommitmentSnapshotError, RestoreInProgress, SnapshotChecksumError) as error:
         raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None

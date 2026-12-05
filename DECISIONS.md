@@ -547,3 +547,6 @@ La conexión que escribe en MariaDB adquiere un bloqueo nombrado asociado al nom
 ## Lectura consistente del respaldo MariaDB · 2026-12-04
 
 El exportador usa una transacción de solo lectura en `REPEATABLE READ` con snapshot consistente para las tablas InnoDB. Mantiene el bloqueo de las operaciones del servicio durante la exportación. Conservar el formato SQLite, la huella `.sha256` y la compatibilidad con el snapshot de la migración histórica 5→6. La exportación incremental limita la memoria de Python al procesamiento de filas y a los bloques de lectura del archivo.
+## B-051 · Bytes comprobados en la restauración lógica · 2026-12-04
+
+Si el respaldo tiene un archivo vecino `.sha256`, `migrate` y `provision` verifican la copia temporal por bloques y abren ese SQLite durante toda la importación. Así el WAL del origen y los cambios posteriores de su ruta quedan fuera de la lectura comprobada. Los archivos SQLite históricos sin huella conservan su flujo de importación. El procedimiento y el espacio temporal requerido quedan en [RESTORE-RUNBOOK.md](RESTORE-RUNBOOK.md).
