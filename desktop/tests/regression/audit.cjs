@@ -318,6 +318,18 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByText(/Incompatible: Servidor incompatible/).waitFor();
     assert.equal(await page.getByText(/API compatible/).count(), 0);
   }, { healthVersion: '1.7.0' });
+  await run('Login refleja caída y recuperación al comprobar conexión', async (page) => {
+    await page.goto(origin + '/login');
+    await page.getByText(/Servidor Central .* Conectado/).waitFor();
+    let offline = true;
+    await page.route('**/health', route => offline ? route.abort() : route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } }));
+    await page.getByRole('button', { name: 'Configuración de Servidor Central' }).click();
+    await page.getByRole('button', { name: 'Probar', exact: true }).click();
+    await page.getByText(/Desconectado/).waitFor();
+    offline = false;
+    await page.getByRole('button', { name: 'Probar', exact: true }).click();
+    await page.getByText(/Servidor Central .* Conectado/).waitFor();
+  });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
       await run(`Login visible ${width}x${height}, escala de dispositivo ${scale}`, async (page) => {
