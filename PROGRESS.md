@@ -759,3 +759,6 @@ El importador de `48b9e2b` aceptó tres SQLite sintéticos con una observación 
 A-001: corregido el restablecimiento de dirección en desarrollo. El reintento usa la URL restablecida en vez del valor anterior del estado React. TypeScript aprobó; queda una prueba funcional de la ruta de desarrollo.
 
 A-001: Playwright en Vite de desarrollo verificó que Restablecer sustituye una URL personalizada y consulta el origen predeterminado, sin volver a usar la dirección anterior. La respuesta de salud fue simulada.
+## B-063 · Ofertas y costos de catálogo al restaurar · 2026-12-05
+
+En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la oferta elegida se importaron a MariaDB. `6de2b3a` comparte la comprobación entre auditoría, migración y provisión. El respaldo válido conservó el historial y el PDF emitido tras editar la unidad y retirar al proveedor. Pasaron 35 pruebas locales en MariaDB 11.4.13 aislada y SQLite. Rama `develop/backend-supplier-price-restore` en validación. La exposición del comparador sigue en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).
