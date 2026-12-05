@@ -574,3 +574,7 @@ La restauración aplica las condiciones de emisión y envío ya vigentes. Un PDF
 ## B-057 · Igualdad de unidad en los catálogos · 2026-12-05
 
 Las comparaciones de unidades de Recursos, APU y Partidas reutilizan las equivalencias m2/m² y m3/m³ del comparador. Se conservan los símbolos guardados y los consumos y factores ingresados. La igualdad opera al asociar y detectar duplicados. El catálogo sigue rechazando relaciones entre unidades distintas, como área y volumen.
+
+## B-058 · Vincular la confirmación con el contenido del movimiento · 2026-12-05
+
+La huella normalizada de una alta se vuelve a calcular con los campos financieros persistidos y el vínculo con su compromiso, cuando corresponde. La comprobación incluye cuenta y proyecto. La revisión, el cierre y la anulación dejan disponible la confirmación original. Restauración y auditoría usan la misma comprobación que el reintento.

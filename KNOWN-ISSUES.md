@@ -273,3 +273,7 @@ En `609add3` fue posible restaurar un PDF histórico bajo un borrador de revisi�
 ## B-057 · Unidades equivalentes tratadas como distintas al importar · 2026-12-05
 
 Se reprodujeron en MariaDB el rechazo de una Partida m² vinculada a un APU m2, un duplicado de APU por esa diferencia y duplicados de Recursos por m3/m³. La corrección `9b14ac4` reconoce las grafías equivalentes y mantiene el rechazo de dimensiones incompatibles. Los casos pasaron en MariaDB aislada.
+
+## B-058 · Confirmación de alta asociada a otro movimiento · 2026-12-05
+
+En `4f4e5f1` se reprodujo la recuperación de un ID erróneo y la importación de confirmaciones cruzadas en MariaDB aislada. `2eb30b4` exige que los datos registrados correspondan a la huella original. La restauración interrumpe el proceso antes de crear tablas o publicar el informe si existe una discrepancia.
