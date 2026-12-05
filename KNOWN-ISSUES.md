@@ -293,3 +293,7 @@ La prueba controlada de sesión sobre `8602f1d` devolvía 200 en cuatro casos de
 ## B-062 · Entradas de bitácora incompletas en una restauración · 2026-12-05
 
 La integridad SQLite no verificaba una observación de solo espacios, una fecha inexistente ni un responsable vacío. La regresión de MariaDB demuestra el rechazo temprano y verifica el destino vacío. El informe del intento queda sin publicar.
+
+## B-063 · Costo o proveedor histórico ajeno a la oferta elegida · 2026-12-05
+
+La integridad estructural de SQLite aceptaba un importe cambiado o el ID válido de otro proveedor. La regresión prueba el rechazo antes de crear tablas o publicar el informe y comprueba los mismos importes y PDF en una vuelta completa válida.

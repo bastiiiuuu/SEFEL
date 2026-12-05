@@ -730,3 +730,7 @@ El tablero enlaza los once PR integrados y los commits presentes en main. Los ac
 ## B-062 · Validación de la bitácora al restaurar · 2026-12-05
 
 El importador de `48b9e2b` aceptó tres SQLite sintéticos con una observación vacía, una fecha imposible o un responsable vacío. `bd727c3` rechaza los tres casos antes de crear tablas o publicar un informe de restauración. El ensayo conserva las entradas anteriores a la atribución de cuenta y las entradas recientes, incluidos autor, fecha y texto. Pasaron 31 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-project-log-restore` pendiente de controles. El contrato con el cliente sigue en [#53](https://github.com/bastiiiuuu/SEFEL/issues/53).
+
+## B-063 · Ofertas y costos de catálogo al restaurar · 2026-12-05
+
+En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la oferta elegida se importaron a MariaDB. `6de2b3a` comparte la comprobación entre auditoría, migración y provisión. El respaldo válido conservó el historial y el PDF emitido tras editar la unidad y retirar al proveedor. Pasaron 35 pruebas locales en MariaDB 11.4.13 aislada y SQLite. Rama `develop/backend-supplier-price-restore` en validación. La exposición del comparador sigue en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).
