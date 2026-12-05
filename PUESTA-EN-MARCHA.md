@@ -41,6 +41,17 @@ La Release comercial que GitHub marca como última es `v2.0.0-131d11d`. El insta
 
 En staging, ensayar una actualización desde una versión anterior con el mismo identificador, una clave de firma de ensayo separada y una API compatible. Verificar que un artefacto alterado se rechaza antes de instalar, que una interrupción conserva la instalación utilizable y que los datos y ajustes sobreviven. Para producción, confirmar el canal de distribución y custodiar la clave fuera de Git. A autoriza la publicación y mantiene el instalador anterior verificable para reversión. La prueba cruzada en un segundo Windows sigue pendiente.
 
+### Ensayo local del actualizador Windows
+
+La opción Cargo `staging-updater` habilita el plugin de Tauri en el cliente de staging. El ensayo de instalación por usuario usa `cl.sefel.desktop.staging.a007` y el nombre `SEFEL Staging A007` en ambas versiones para preservar las instalaciones existentes.
+
+1. Compilar dos versiones de staging con NSIS, la misma identidad de ensayo y la opción `staging-updater`. Usar una clave de ensayo almacenada fuera del repositorio. Configurar `bundle.createUpdaterArtifacts` y un manifiesto HTTPS de staging con la clave pública incorporada a ambos clientes.
+2. Si el servidor es de loopback, proporcionar su CA de ensayo mediante `SEFEL_STAGING_UPDATER_CA_PEM` al compilar. El cliente verifica esa CA, exige HTTPS y rechaza redirecciones. Mantener la CA fuera del almacén de confianza de Windows.
+3. Ejecutar `--staging-verify-update` desde la versión anterior. El código 3 indica que el manifiesto anuncia la versión vigente, 0 indica descarga y firma válidas, y 1 indica un fallo. Comparar el caso válido con una copia modificada que conserve la firma original.
+4. Con el manifiesto válido, ejecutar `--staging-install-update` desde la instalación anterior. Verificar la versión en el ejecutable y en la entrada de desinstalación de Windows. Para revertir el ensayo, retirar la versión nueva y reinstalar la anterior desde la copia local verificada. Comprobar ambos registros de versión y conservar los resultados en la ficha privada.
+
+La prueba local 2.0.0 → 2.0.1 acreditó firma, rechazo de un paquete alterado, instalación y reversión manual. Quedan la prueba de interrupción, la conservación de ajustes, la compatibilidad comercial y la validación física en otro Windows. El canal comercial requiere su propia configuración y custodia de firma.
+
 ## Homologación de dos clientes Windows (A-006)
 
 Registrar en una ficha privada la fecha, commit de cada cliente, SHA-256 del instalador, versión de backend y migración, entorno, perfiles, pasos, resultados y enlaces a la evidencia. Usar dos computadores y cuentas independientes. Las escrituras de ensayo se ejecutan en MariaDB aislada con datos sintéticos.
