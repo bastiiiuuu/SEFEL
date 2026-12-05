@@ -52,6 +52,7 @@ export function SettingsPage() {
   // API Server State
   const [apiUrl] = useState(() => api.getApiBaseUrl());
   const [serverStatus, setServerStatus] = useState<string | null>(null);
+  const [serverVersion, setServerVersion] = useState<string | null>(null);
   const [isCheckingServer, setIsCheckingServer] = useState(false);
 
   // Company Form State
@@ -91,10 +92,12 @@ export function SettingsPage() {
     try {
       api.setApiBaseUrl(apiUrl);
       const health = await api.healthCheck();
+      setServerVersion(health.version);
       setServerStatus(
-        `Conectado exitosamente: ${health.service} versión ${health.version} · API Compatible`
+        `Conectado: ${health.service} versión ${health.version} · ${health.compatible ? 'API compatible' : 'API incompatible'}`
       );
     } catch (err) {
+      setServerVersion(null);
       setServerStatus(`Error de conexión: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsCheckingServer(false);
@@ -594,7 +597,7 @@ export function SettingsPage() {
 
                 <div className="rounded-xl border border-gray-200 bg-white/60 p-3 dark:border-white/8 dark:bg-white/5">
                   <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400">Servidor Backend Central</span>
-                  <span className="mt-1 block font-mono font-bold text-emerald-600 dark:text-emerald-400">SEFEL Python 1.8.0-rc5 · Esquema 6</span>
+                  <span className="mt-1 block font-mono font-bold text-emerald-600 dark:text-emerald-400">{serverVersion ? `SEFEL ${serverVersion}` : 'Comprueba la conexión para consultar la versión'}</span>
                 </div>
 
                 <div className="rounded-xl border border-gray-200 bg-white/60 p-3 dark:border-white/8 dark:bg-white/5">
@@ -608,7 +611,7 @@ export function SettingsPage() {
                     <div>
                       <span className="font-semibold text-gray-900 dark:text-white">Seguridad & Certificación Digital:</span>{' '}
                       <span className="text-gray-600 dark:text-gray-300">
-                        Transporte HTTPS nativo Tauri 2 sin CORS, TLS estricto, firma Authenticode de confianza institucional (SEFEL SpA) y CSP restringida a la VPS oficial.
+                        La conexión central utiliza HTTPS con validación TLS. La firma del instalador se verifica en las propiedades del archivo.
                       </span>
                     </div>
                   </div>
