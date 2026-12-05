@@ -456,6 +456,15 @@ Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El 
 - El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. Las rutas quedan pendientes de acuerdo con A.
 
+## Propuesta para revisión de A · Comparación manual de ofertas
+
+El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+
+- `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
+- `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.
+- `apply_supplier_offer(resource_id, offer_id, expected_unit, expected_current_price, reason)` confirma una oferta y devuelve el ID del cambio. Actualiza el recurso y registra precio anterior, nuevo, proveedor, autor, fecha, fuente y motivo en una transacción. `resource_price_changes(resource_id)` consulta este historial, incluidas las ediciones manuales que cambian precio o unidad. Presupuestos existentes conservan sus partidas guardadas.
+- Se propone permiso de catálogo y `If-Match` en las escrituras. Respuestas `403` para roles excluidos, `409` con revisión obsoleta y `422` para entradas incompatibles. Quedan por acordar el formato de confirmación, el tratamiento comercial de bases declaradas y el nivel de detalle visible por rol.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.

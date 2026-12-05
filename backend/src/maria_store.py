@@ -43,6 +43,8 @@ class Connection:
             cursor.close()
             if exc.args == (1644, 'Entrada de bitácora inmutable'):
                 raise ValueError('Entrada de bitácora inmutable.') from None
+            if exc.args == (1644, 'Historial de precios inmutable'):
+                raise ValueError('Historial de precios inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -180,6 +182,7 @@ def schema_from_sqlite(source):
             elif kind=='REAL':sqltype='DOUBLE'
             elif kind=='BLOB':sqltype='LONGBLOB' if name=='content' else 'VARBINARY(128)'
             elif table in ('expense_receipts', 'project_documents') and name=='sha256':sqltype='CHAR(64)'
+            elif table=='supplier_price_offers' and name=='observed_on':sqltype='CHAR(10)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
@@ -216,6 +219,15 @@ def schema_from_sqlite(source):
         if table in ('expense_receipt_chunks', 'project_document_chunks'):
             definitions.extend(('CHECK (part_number BETWEEN 0 AND 38)',
                                 'CHECK (OCTET_LENGTH(content) BETWEEN 1 AND 262144)'))
+        if table == 'supplier_price_offers':
+            definitions.extend(("CHECK (price_basis IN ('neto','total','sin_confirmar'))", 'CHECK (CHAR_LENGTH(currency)=3)',
+                                'KEY supplier_offer_history (resource_id, observed_on, id)'))
+        if table == 'resource_price_changes':
+            definitions.append('KEY resource_price_history (resource_id, id)')
+        if table in ('supplier_price_offers', 'resource_price_changes'):
+            sign = '>' if table == 'supplier_price_offers' else '>='
+            for name in sorted(names & {'package_quantity', 'published_price', 'old_price', 'new_price'}):
+                definitions.append(f"CHECK (`{name}` REGEXP '^[0-9]+([.][0-9]+)?$' AND CAST(`{name}` AS DECIMAL(30,8)){sign}0)")
         for name in ('price','unit_price','amount','quantity','consumption'):
             if name in names:
                 if table == 'budget_lines' and name == 'unit_price':
@@ -250,4 +262,8 @@ def protection_triggers():
             f'CREATE TRIGGER keep_project_log_{event.lower()} BEFORE {event} ON project_log_entries FOR EACH ROW '
             "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Entrada de bitácora inmutable'",
         )
+    for table in ('supplier_price_offers', 'resource_price_changes'):
+        for event in ('UPDATE', 'DELETE'):
+            statements.append(f'CREATE TRIGGER keep_{table}_{event.lower()} BEFORE {event} ON {table} FOR EACH ROW '
+                              "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Historial de precios inmutable'")
     return statements

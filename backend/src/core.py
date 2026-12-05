@@ -216,6 +216,48 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_budget_revision_delete BEFORE DELETE ON budget_revisions
                     BEGIN SELECT RAISE(ABORT,'Vínculo de revisión inmutable'); END;
             """)
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS supplier_price_offers (
+                    id INTEGER PRIMARY KEY,
+                    resource_id INTEGER NOT NULL REFERENCES resources(id),
+                    supplier_id INTEGER NOT NULL REFERENCES contacts(id),
+                    supplier_name TEXT NOT NULL,
+                    sku TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    observed_on TEXT NOT NULL,
+                    package_quantity TEXT NOT NULL CHECK(CAST(package_quantity AS REAL)>0),
+                    package_unit TEXT NOT NULL,
+                    published_price TEXT NOT NULL CHECK(CAST(published_price AS REAL)>0),
+                    currency TEXT NOT NULL CHECK(length(currency)=3),
+                    price_basis TEXT NOT NULL CHECK(price_basis IN ('neto','total','sin_confirmar')),
+                    terms TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    recorded_by TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS supplier_offer_history ON supplier_price_offers(resource_id, observed_on, id);
+                CREATE TABLE IF NOT EXISTS resource_price_changes (
+                    id INTEGER PRIMARY KEY,
+                    resource_id INTEGER NOT NULL REFERENCES resources(id),
+                    offer_id INTEGER REFERENCES supplier_price_offers(id),
+                    old_price TEXT NOT NULL CHECK(CAST(old_price AS REAL)>=0),
+                    new_price TEXT NOT NULL CHECK(CAST(new_price AS REAL)>=0),
+                    old_unit TEXT NOT NULL,
+                    new_unit TEXT NOT NULL,
+                    previous_supplier_id INTEGER REFERENCES contacts(id),
+                    supplier_id INTEGER REFERENCES contacts(id),
+                    supplier_name TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    changed_at TEXT NOT NULL,
+                    changed_by TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS resource_price_history ON resource_price_changes(resource_id, id);
+            """)
+            for table in ('supplier_price_offers', 'resource_price_changes'):
+                for action in ('UPDATE', 'DELETE'):
+                    self.db.execute(f'CREATE TRIGGER IF NOT EXISTS keep_{table}_{action.lower()} '
+                                    f'BEFORE {action} ON {table} '
+                                    "BEGIN SELECT RAISE(ABORT,'Historial de precios inmutable'); END")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -537,6 +579,121 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Recurso inválido.')
         return _evaluate(self, resource_id, candidate_unit_price)
 
+    def _priced_resource(self, resource_id):
+        if type(resource_id) is not int or not 1 <= resource_id < 2**63:
+            raise ValueError('Recurso inválido.')
+        resource = self.db.execute('SELECT id,unit,price,supplier_id,active FROM resources WHERE id=?',
+                                   (resource_id,)).fetchone()
+        if not resource:
+            raise ValueError('Recurso no encontrado.')
+        return resource
+
+    def record_supplier_offer(self, resource_id, supplier_id, sku, source, observed_on, package_quantity,
+                              package_unit, published_price, currency, price_basis, terms=''):
+        from supplier_pricing import PRICE_BASES, currency_code
+
+        self.guard('catalog')
+        if type(supplier_id) is not int or not 1 <= supplier_id < 2**63:
+            raise ValueError('Proveedor inválido.')
+        if price_basis not in PRICE_BASES:
+            raise ValueError('Base de precio inválida.')
+        if terms != '':
+            terms = required(terms, 'Condiciones', 500)
+        sku, source = required(sku, 'SKU o referencia', 100), required(source, 'Fuente', 250)
+        observed_on = iso_date(observed_on)
+        currency = currency_code(currency)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
+        package_quantity = str(amount(package_quantity, positive=True))
+        published_price = str(amount(published_price, positive=True))
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            if not self._priced_resource(resource_id)['active']:
+                raise ValueError('Selecciona un recurso activo.')
+            supplier = self.db.execute("SELECT name FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",
+                                       (supplier_id,)).fetchone()
+            if not supplier:
+                raise ValueError('Selecciona un proveedor activo.')
+            offer = self.db.execute(
+                'INSERT INTO supplier_price_offers(resource_id,supplier_id,supplier_name,sku,source,observed_on,'
+                'package_quantity,package_unit,published_price,currency,price_basis,terms,recorded_at,recorded_by) '
+                'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (resource_id, supplier_id, supplier['name'], sku, source, observed_on, package_quantity, package_unit,
+                 published_price, currency, price_basis, terms, now(), self.actor),
+            ).lastrowid
+            self.event('registrar oferta de proveedor', detail=f'{resource_id}: {offer}')
+        return offer
+
+    def supplier_offers(self, resource_id):
+        from supplier_pricing import comparison_details
+
+        self.guard('catalog')
+        resource = self._priced_resource(resource_id)
+        offers = self.rows(
+            'SELECT o.*,c.active AS supplier_active FROM supplier_price_offers o '
+            'JOIN contacts c ON c.id=o.supplier_id WHERE o.resource_id=? ORDER BY o.observed_on DESC,o.id DESC',
+            (resource_id,),
+        )
+        return [comparison_details(offer, resource['unit'], resource['active']) for offer in offers]
+
+    def _supplier_offer(self, resource_id, offer_id, resource):
+        from supplier_pricing import comparison_details
+
+        if type(offer_id) is not int or not 1 <= offer_id < 2**63:
+            raise ValueError('Oferta inválida.')
+        offer = self.db.execute(
+            'SELECT o.*,c.active AS supplier_active FROM supplier_price_offers o '
+            'JOIN contacts c ON c.id=o.supplier_id WHERE o.resource_id=? AND o.id=?', (resource_id, offer_id),
+        ).fetchone()
+        if not offer:
+            raise ValueError('Oferta no disponible para este recurso.')
+        result = comparison_details(dict(offer), resource['unit'], resource['active'])
+        if result['catalog_price'] is None:
+            raise ValueError('La oferta no se puede usar como costo del catálogo.')
+        return result
+
+    def supplier_offer_impact(self, resource_id, offer_id):
+        self.guard('catalog')
+        resource = self._priced_resource(resource_id)
+        offer = self._supplier_offer(resource_id, offer_id, resource)
+        return self.evaluate_price_impact(resource_id, offer['catalog_price'])
+
+    def _record_resource_price_change(self, resource, new_price, new_unit, supplier_id, supplier_name, source,
+                                      reason='', offer_id=None):
+        return self.db.execute(
+            'INSERT INTO resource_price_changes(resource_id,offer_id,old_price,new_price,old_unit,new_unit,'
+            'previous_supplier_id,supplier_id,supplier_name,source,reason,changed_at,changed_by) '
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            (resource['id'], offer_id, resource['price'], new_price, resource['unit'], new_unit,
+             resource['supplier_id'], supplier_id, supplier_name, source, reason, now(), self.actor),
+        ).lastrowid
+
+    def resource_price_changes(self, resource_id):
+        self.guard('catalog')
+        self._priced_resource(resource_id)
+        return self.rows('SELECT * FROM resource_price_changes WHERE resource_id=? ORDER BY id DESC', (resource_id,))
+
+    def apply_supplier_offer(self, resource_id, offer_id, expected_unit, expected_current_price, reason=''):
+        self.guard('catalog')
+        if reason != '':
+            reason = required(reason, 'Motivo', 250)
+        expected_current_price = amount(expected_current_price)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            resource = self._priced_resource(resource_id)
+            if resource['unit'] != expected_unit or Decimal(resource['price']) != expected_current_price:
+                raise ValueError('Actualiza el precio y la unidad del recurso antes de confirmar la selección.')
+            offer = self._supplier_offer(resource_id, offer_id, resource)
+            new_price = offer['catalog_price']
+            supplier_id = offer['supplier_id']
+            self.db.execute('UPDATE resources SET price=?,supplier_id=? WHERE id=?',
+                            (new_price, supplier_id, resource_id))
+            change = self._record_resource_price_change(
+                resource, new_price, resource['unit'], supplier_id, offer['supplier_name'], offer['source'],
+                reason=reason, offer_id=offer_id,
+            )
+            self.event('seleccionar precio de proveedor', detail=f'{resource_id}: {change}')
+        return change
+
     def save_resource(self, code, name, category, unit, price, active=True, rid=None, supplier_id=None):
         self.guard('catalog')
         name,unit = required(name,'Nombre'),required(unit,'Unidad',20)
@@ -546,13 +703,21 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'resources','REC',rid)
-            if supplier_id is not None and not self.db.execute("SELECT 1 FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",(supplier_id,)).fetchone():
-                raise ValueError('Selecciona un proveedor activo.')
+            supplier_name = ''
+            if supplier_id is not None:
+                supplier = self.db.execute("SELECT name FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",
+                                           (supplier_id,)).fetchone()
+                if not supplier:
+                    raise ValueError('Selecciona un proveedor activo.')
+                supplier_name = supplier['name']
             if rid is None:
                 rid = self._insert_resource(code, name, category, unit, price, active, supplier_id)
             else:
+                previous = self._priced_resource(rid)
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
+                if previous['unit'] != unit or Decimal(previous['price']) != Decimal(price):
+                    self._record_resource_price_change(previous, price, unit, supplier_id, supplier_name, 'Edición manual')
             self.event('guardar recurso',detail=rid)
         return rid
 

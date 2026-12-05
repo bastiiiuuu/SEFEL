@@ -37,6 +37,12 @@ Aplicar `database/006_budget_revisions.sql` al esquema 6 existente antes de desp
 
 Ensayar la migración repetida y la restauración en dos instancias aisladas. Verificar historial, montos exactos, bytes de los PDF y existencia y permisos de los definidores de los disparadores. Para revertir, conservar la tabla y el respaldo nativo. Si ya se crearon revisiones, coordinar el retorno de versión antes de volver a habilitar el registro de envíos, de modo que el cliente siga aplicando la regla de un proyecto por familia.
 
+## 007 · Comparación manual e historial de costos
+
+Aplicar `database/007_supplier_pricing.sql` al esquema 6 existente antes de desplegar este backend. Agrega las tablas de ofertas manuales e historial de precios, con índices por recurso y disparadores que preservan sus registros. El cambio pasa a registrar las ediciones de precio y unidad mediante la edición habitual del catálogo. Los presupuestos y precios existentes se conservan. Las instalaciones SQLite incorporan las tablas al abrir y los destinos MariaDB nuevos las reciben al importar.
+
+El DDL admite una segunda ejecución en la misma base. Ensayar antes del despliegue la repetición de la migración y la restauración con una oferta aplicada, una edición manual y un PDF emitido. Verificar los definidores de los disparadores. Para revertir la aplicación, mantener las tablas y el respaldo nativo que conserva las ofertas y el historial.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
