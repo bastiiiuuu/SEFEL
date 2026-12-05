@@ -159,7 +159,6 @@ class SnapshotAuditTests(unittest.TestCase):
                 store.add_project_document(pid, 'documento.png', content)
                 store.add_expense_receipt(pid, paid, 'comprobante.png', content)
                 supplier = store.save_contact('Proveedor', None, 'Proveedor de ensayo')
-                other_supplier = store.save_contact('Proveedor', None, 'Otro proveedor')
                 resource = store.resources()[0]
                 offer = store.record_supplier_offer(resource['id'], supplier, 'ENSAYO', 'Fuente sintética',
                                                      '2026-01-02', '1', resource['unit'], '1', 'CLP', 'neto', '')
@@ -178,8 +177,8 @@ class SnapshotAuditTests(unittest.TestCase):
                     store.db.execute('UPDATE project_document_chunks SET part_number=1')
                     # Represent corruption in the synthetic copy after testing the healthy schema.
                     store.db.execute('DROP TRIGGER keep_resource_price_changes_update')
-                    store.db.execute('UPDATE resource_price_changes SET supplier_id=? WHERE id=?',
-                                     (other_supplier, change))
+                    store.db.execute('UPDATE resource_price_changes SET new_price=? WHERE id=?',
+                                     ('9999', change))
                     store.db.execute('DROP TRIGGER keep_budget_validity_update')
                     store.db.execute("UPDATE budget_quote_validity SET valid_until=date(valid_until,'+1 day') WHERE budget_id=?",
                                      (revised,))

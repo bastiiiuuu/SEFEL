@@ -594,3 +594,7 @@ La API comprueba la vigencia antes de abrir el almacén y la verifica de nuevo a
 ## B-062 · Validar las observaciones antes de restaurarlas · 2026-12-05
 
 El respaldo aplica la misma validación de texto que el alta y comprueba el responsable visible y la fecha en UTC. Se conservan los registros tal como fueron guardados. La atribución de cuenta puede estar ausente en respaldos anteriores a la migración 014 y en exportaciones empresariales.
+
+## B-063 · Conciliar el historial de precios con las ofertas registradas · 2026-12-05
+
+El costo aprobado usa la oferta archivada y la unidad guardada en la decisión. La auditoría de respaldo y la restauración comparten la conversión decimal del comparador. La elegibilidad actual del proveedor o recurso no modifica una decisión histórica. Los cambios manuales carecen de oferta vinculada y se conservan.

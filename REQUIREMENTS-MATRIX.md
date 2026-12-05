@@ -291,7 +291,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 07 | Historial de precios | Implementado parcialmente | 601 | Historial persistente, registro controlado y evaluación de impacto comprobados por RPC en `backend/src/test_demo_reference.py`. Pendiente integrar la consulta y el registro en el cliente. |
 | 08 | Eliminación | Implementado parcialmente | 621 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 09 | Importación masiva | Implementado parcialmente | 629 | Plantillas, validación y confirmación de Recursos, APU y Partidas en `backend/src/test_resource_import.py` y `backend/src/test_catalog_import.py`. Pendiente el flujo integrado por HTTP y cliente. |
-| 10 | Comparación de proveedores | Implementado parcialmente | 655 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 10 | Comparación de proveedores | Implementado parcialmente | 655 | Ofertas manuales, selección autorizada y restauración del costo comprobadas con MariaDB en `backend/src/test_supplier_pricing.py`. RPC y cliente pendientes en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54). |
 | 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
 | 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
 | 13 | Permisos del catálogo | Verificado mediante pruebas | 683 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
