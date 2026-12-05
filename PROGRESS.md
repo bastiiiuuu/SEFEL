@@ -143,6 +143,10 @@ Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `859373
 
 ---
 
+## B-049 · Inventario de la reversión histórica · 2026-12-04
+
+En MariaDB 11.4.13 aislada, `2bf07c2` marcó el esquema como 5 aunque después del informe de actualización se había creado una tabla con datos. `76b7aee`, rama `develop/backend-rollback-table-inventory`, rechaza la reversión si el inventario actual difiere del informe. La regresión conserva la reversión válida, el rechazo de cambios en filas, el esquema 6 y la fila ajena al informe. Pendiente la revisión de A.
+
 ## B-027 · Verificación de emitidos antes de migrar · 2026-12-04
 
 Rama `develop/backend-restore-issued-integrity`, base `af91220`, código `5f95822`. En MariaDB 11.4.13, el importador anterior marcó como coincidente la tabla que contenía un PDF con huella inválida. La API del destino rechazó el documento. Con el nuevo control, la CLI devuelve el diagnóstico antes de crear tablas y el origen conserva sus bytes. También se probaron subtotales ausentes o inválidos y una restauración limpia que conservó importes, PDF y emitidos pendientes de PDF. Pendiente de revisión e integración por A.

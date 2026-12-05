@@ -229,6 +229,10 @@ Requisitos: "Apache ECharts para gráficas." 8 tipos listados (barras, líneas, 
 - Lazy load: `dynamic(() => import('./charts/...'), {ssr: false})`.
 ---
 
+## B-049 · Inventario previo a revertir el actualizador histórico · 2026-12-04
+
+La reversión 6→5 exige que coincidan las tablas presentes, las tablas originales y nuevas del informe y las huellas de datos. El marcador `sefel_metadata` se incluye en el inventario. Una migración posterior que añade una tabla requiere revisión antes de cambiar el marcador. Mantener la ventana operativa de mantenimiento.
+
 ## ADR-013: Migraciones BD — Solo versionadas, probadas, con rollback
 
 **Fecha**: 2026-11-27

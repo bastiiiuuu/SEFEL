@@ -108,6 +108,10 @@ En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regl
 
 La auditoría autenticada detectó entradas duplicadas y texto con codificación incorrecta. Se conserva la evidencia fuera del repositorio. Sigue pendiente verificar la corrección, la restauración con disparadores, el estado de CI y la homologación nativa con dos clientes.
 
+## B-049 · Reversión histórica con tablas posteriores al informe
+
+En `2bf07c2`, una tabla agregada después del informe de actualización quedaba fuera del cotejo. El ensayo aislado confirmó que la reversión devolvía éxito y marcaba esquema 5 aun con datos en la tabla posterior. `76b7aee` rechaza el inventario discrepante. Pendiente la revisión del PR.
+
 ## B-029 · Restablecimiento de contraseña en el cliente pendiente
 
 La recuperación de propietario por consola y los códigos TOTP cubren flujos distintos del restablecimiento de trabajadores exigido por el requisito 71. El módulo transaccional `066a968` está probado en MariaDB aislada. Falta acordar e integrar las rutas con A y homologar el ingreso posterior desde el cliente.
