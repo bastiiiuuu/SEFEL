@@ -680,3 +680,7 @@ A-004: compilación nativa de staging 87f94e0 probada en WebView2 contra FastAPI
 ## B-053 · Unidades equivalentes en el comparador · 2026-12-04
 
 En `4f8c2c7`, el RPC rechazaba referencias de g a g y de m³ a m3. El comparador manual marcaba m2/m² y m3/m³ como incompatibles. `3e20992` emplea equivalencias compartidas al calcular precios y conserva los textos de las unidades en el historial. Pasaron 44 pruebas en MariaDB 11.4.13 aislada, incluidas las regresiones de comparación, importación e historial. Rama `develop/backend-price-unit-aliases`, pendiente de controles e integración.
+
+## B-054 · Atribución de bitácora · 2026-12-05
+
+La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura incluso cuando dos trabajadores comparten el nombre visible. `3acaa6f` probó 33 casos de bitácora, migración, restauración y descarga empresarial en MariaDB 11.4.13 aislada. El ensayo adicional abrió la base actualizada con el backend anterior, escribió una observación y comprobó que el exportador actual recuperó ambas entradas. La copia empresarial conserva nombre y texto y omite la cuenta. Siguiente acción: verificar los controles de GitHub y coordinar la puesta en servicio en #53.
