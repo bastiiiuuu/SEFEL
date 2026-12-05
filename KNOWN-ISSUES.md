@@ -257,3 +257,8 @@ El ensayo en `488135a` confirmó cuatro casos aceptados por el importador que el
 ## B-053 · Cotizaciones con unidades del catálogo CSV · 2026-12-04
 
 El RPC de `4f8c2c7` devolvía 422 al registrar presentaciones en gramos para recursos en gramos y referencias en m³ para recursos en m3. El comparador manual también quedaba sin un grupo válido al recibir esas grafías de área o volumen. `3e20992` corrige ambos casos y mantiene el rechazo de unidades físicamente incompatibles. Validado en MariaDB aislada, con integración por PR pendiente.
+
+
+## A-002 · Respaldo programado del esquema comercial
+
+La tarea SEFEL-Backup respalda sefel_main. El proxy comercial utiliza el backend asociado a sefel_2_0_prod. Una copia comercial del 01-12-2026 se restauró de forma aislada con diez disparadores y sin PDF presentes. Se requiere autorización específica para configurar respaldo periódico del esquema activo y acordar retención y copia externa. Ver PROGRESS.md.
