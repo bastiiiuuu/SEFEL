@@ -105,6 +105,35 @@ class CatalogImportCases:
                              {apu['id']: Decimal('1.25'), self.apu: Decimal('0.5')})
             self.assertEqual(store.apu_cost(item['id']), Decimal('17.637514'))
 
+    def test_confirm_rejects_changed_costs_or_components_in_preview_dependencies(self):
+        with self.connect() as store:
+            steel = next(resource for resource in store.resources() if resource['id'] == self.steel)
+            cases = (
+                ('apu', 'xlsx', ('mezcla', 'Mezcla sintética', 'm2', 'REC-ACERO', '1'),
+                 lambda: store.save_resource(steel['code'], steel['name'], steel['category'], steel['unit'],
+                                             '12.5', rid=self.steel), store.apus),
+                ('partidas', 'csv', ('obra', 'Partida sintética', 'Descripción', 'm2', 'APU-BASE', '1'),
+                 lambda: store.set_apu_component(self.apu, self.steel, '3'), store.items),
+            )
+            for catalog, file_format, row, change, records in cases:
+                with self.subTest(catalog=catalog):
+                    source = template_with_data(catalog, file_format, [row])
+                    original = store.preview_catalog_import(catalog, source, file_format)
+                    self.assertEqual(original['errors'], [])
+                    before = records()
+                    change()
+                    with self.assertRaisesRegex(ValueError, 'vista previa'):
+                        store.confirm_catalog_import(catalog, source, file_format, original['sha256'])
+                    self.assertEqual(records(), before)
+
+                    updated = store.preview_catalog_import(catalog, source, file_format)
+                    self.assertNotEqual(original['sha256'], updated['sha256'])
+                    store.save_resource(None, 'Recurso ajeno al lote', 'Material', 'kg', '1')
+                    self.assertEqual(store.preview_catalog_import(catalog, source, file_format)['sha256'], updated['sha256'])
+                    confirmed = store.confirm_catalog_import(catalog, source, file_format, updated['sha256'])
+                    self.assertEqual(confirmed['errors'], [])
+                    self.assertEqual(len(confirmed['created']), 1)
+
     def test_partida_import_and_manual_links_accept_equivalent_unit_spellings(self):
         with self.connect() as store:
             preview, result = self.import_bundle(store, 'partidas', 'xlsx', [
