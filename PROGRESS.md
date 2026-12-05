@@ -712,3 +712,5 @@ A-002: la identidad MariaDB del backend comercial no tiene roles asignados, conc
 A-002: conexión TLS validada externamente con TLS 1.3; el certificado vigente de Let's Encrypt vence el 10-12-2026 a las 13:32:09 UTC. El registro reciente de Caddy contiene eventos de renovación y ninguna línea coincidente con errores de certificado en las últimas 300 líneas. Esto no demuestra una renovación futura ni sustituye vigilar su fecha.
 
 A-002: el directorio de la copia comercial verificada más reciente tiene herencia de permisos desactivada y no presenta entradas de concesión para Everyone, usuarios autenticados o usuarios estándar. La copia data del 01-12-2026 y ocupa 61.837 bytes. Esto no acredita copia externa ni respaldo automático del esquema comercial.
+
+A-002: el volumen de C:\SEFEL informó 9,98 GiB libres durante la auditoría. Las tareas del backend comercial y HTTPS aparecieron en ejecución. SEFEL-Backup informó resultado 0 y próxima ejecución el 05-12-2026 a las 03:00, pero apunta al esquema anterior según la comprobación registrada.
