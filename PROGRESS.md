@@ -614,3 +614,5 @@ A-007: se guardó tema claro en el almacenamiento del perfil WebView2 aislado de
 ## B-020 · Auditoría de dominio en respaldos lógicos · 2026-12-03
 
 B desarrolla en `develop/backend-snapshot-domain-audit` desde `820a365`. El diagnóstico ahora detecta sobrepago de compromisos e inconsistencias de las extensiones que estén presentes. En una copia lógica de MariaDB 11.4.13, el diagnóstico previo dejó pasar un pago excedido y un segmento de documento fuera de orden. El diagnóstico ampliado detectó ambas inconsistencias y el SHA-256 del archivo examinado se mantuvo. La copia limpia conservó el PDF, el comprobante y el documento de obra.
+A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
+A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
