@@ -694,3 +694,5 @@ A-001: staging 8102ae5 en WebView2 consultó un presupuesto sintético en FastAP
 A-001: el estado de conexión del inicio de sesión ahora se actualiza al reintentar, tanto si la conexión falla como si el servidor vuelve a estar disponible. TypeScript y ESLint aprobaron; pendiente una regresión funcional.
 
 A-001: la regresión Playwright verificó que el indicador del login cambia a desconectado tras un fallo simulado y vuelve a conectado al recuperar el servidor y reintentar. El build y los recorridos de regresión aprobaron.
+
+A-002: SSH autorizado recuperado y tarea SEFEL-Backup con último resultado 0. El ensayo del respaldo comercial en instancia aislada sin TCP importó el volcado y contó diez disparadores, pero se detuvo al comprobar definidores ausentes. La instancia temporal se cerró y su directorio fue retirado. No se acredita recuperación comercial; investigar la comparación de identidades y repetir el ensayo.
