@@ -1,5 +1,12 @@
 # Esquema e instalación de RC5
 
+## Orden del bloque financiero consolidado
+
+En un esquema 6 existente, aplicar las migraciones pendientes 007, 008 y 011 en ese orden antes de poner en servicio este backend. Las migraciones ya instaladas conservan sus números y datos. Ensayar la actualización y la recuperación antes del cambio de binario.
+
+La migración 009 va con el flujo de revisión de gastos de Terreno y su aprobación desde el cliente. Su incorporación depende de la coordinación documentada en el PR #63.
+
+
 ## Historial referencial en una instalación existente de esquema 6
 
 El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vacío. Para una instalación anterior, aplicar `database/003_price_reference_history.sql` con la cuenta de mantenimiento sobre un clon aislado antes de habilitar el nuevo backend. En caso de éxito, A define y aprueba por separado la ventana y el procedimiento comercial. La operación es aditiva, no cambia el marcador de esquema y no recalcula recursos, APU ni emitidos.
