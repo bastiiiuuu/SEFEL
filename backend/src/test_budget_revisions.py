@@ -161,6 +161,23 @@ class BudgetRevisionCases:
             self.assertEqual(store.rows(sent_events, ('registrar envío a cliente',)), [{'detail': str(self.original)}])
             self.assertEqual(store.document_bytes(self.original), self.original_pdf)
 
+    def test_pdf_read_and_dispatch_require_a_pdf_even_with_a_valid_hash(self):
+        with self.connect() as store:
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            store.issue(revised)
+            content = b'Documento de texto'
+            with store.db:
+                store.db.execute(
+                    'INSERT INTO customer_documents VALUES(?,?,?,?)',
+                    (revised, content, hashlib.sha256(content).hexdigest(), now()),
+                )
+            with self.assertRaisesRegex(ValueError, 'integridad'):
+                store.document_bytes(revised)
+            with self.assertRaisesRegex(ValueError, 'integridad'):
+                store.mark_sent(revised)
+            self.assertEqual(store.projects(), [])
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
+
     def test_failed_creation_and_unauthorized_calls_leave_history_unchanged(self):
         with self.connect() as store:
             draft = store.save_budget(None, '2026-11-27', 'Proyecto sintético')

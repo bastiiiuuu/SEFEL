@@ -8,6 +8,7 @@ import sqlite3
 import tempfile
 from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime,timezone
+from itertools import chain
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
@@ -18,6 +19,10 @@ from snapshot_attachment_validation import AttachmentSnapshotError, validate_att
 
 
 class RestoreInProgress(ValueError):
+    pass
+
+
+class RestorePacketLimitError(ValueError):
     pass
 
 
@@ -79,15 +84,34 @@ def _fingerprint_and_count(rows):
     return len(serialized), digest.hexdigest()
 
 
+def _insert_statement(table, columns):
+    names = ','.join(f'`{column}`' for column in columns)
+    parameters = ','.join('?' for _ in columns)
+    return f'INSERT INTO `{table}` ({names}) VALUES ({parameters})'
+
+
+def _check_pdf_packet_sizes(source, target):
+    with closing(source.execute('SELECT budget_id,content,sha256,created_at FROM customer_documents')) as documents:
+        first = documents.fetchone()
+        if first is None:
+            return
+        limit = target.max_packet_bytes()
+        query = _insert_statement('customer_documents', [column[0] for column in documents.description])
+        for record in chain((first,), documents):
+            if target.statement_packet_bytes(query, tuple(record)) > limit:
+                raise RestorePacketLimitError(
+                    'Un PDF válido supera max_allowed_packet del destino al codificar su inserción. '
+                    'Comprueba el tamaño de paquete en el servidor autorizado y vuelve a intentar la restauración.'
+                )
+
+
 def _insert_source_rows(source, target, table):
     with closing(source.execute(f'SELECT * FROM {table}')) as rows:
         columns = [column[0] for column in rows.description]
         legacy_log = table == 'project_log_entries' and 'author_account' not in columns
         if legacy_log:
             columns.append('author_account')
-        names = ','.join(f'`{column}`' for column in columns)
-        parameters = ','.join('?' for _ in columns)
-        insert = f'INSERT INTO `{table}` ({names}) VALUES ({parameters})'
+        insert = _insert_statement(table, columns)
         for row in rows:
             values = tuple(row)
             if legacy_log:
@@ -154,6 +178,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         if target is None:
             target = resources.enter_context(locked_restore_destination(config))
+        _check_pdf_packet_sizes(source, target)
         if create_destination is not None:
             backup_source(source, source_path)
             create_destination()
@@ -194,7 +219,7 @@ def main():
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
-    except (CommitmentSnapshotError, RestoreInProgress, SnapshotChecksumError) as error:
+    except (CommitmentSnapshotError, RestoreInProgress, RestorePacketLimitError, SnapshotChecksumError) as error:
         raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None

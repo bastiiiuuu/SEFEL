@@ -265,3 +265,7 @@ En `ddfb129`, dos observaciones de trabajadores distintos podían quedar con el 
 ## B-055 · Metadatos y fragmentos incoherentes en adjuntos · 2026-12-05
 
 En `3029e8f`, una descarga permitía metadatos incoherentes o una secuencia incompleta con bytes intactos. La restauración también admitía nombres y tipos que discrepaban del archivo. La corrección `ccf9571` valida ambos casos sin cambiar los adjuntos correctos. Los ensayos usan archivos sintéticos en MariaDB aislada.
+
+## B-056 · Artefactos de envío asociados a borradores · 2026-12-05
+
+En `609add3` fue posible restaurar un PDF histórico bajo un borrador de revisión y crear el vínculo de obra durante la importación de un borrador. Un PDF superior a 20 MB falló durante el copiado de filas de MariaDB. La corrección `075325d` detiene esos casos antes de crear tablas y conserva los documentos válidos.

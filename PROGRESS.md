@@ -698,3 +698,7 @@ La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura
 ## B-055 · Integridad de comprobantes y documentos · 2026-12-05
 
 Se reprodujeron descargas con nombres, tipos declarados y secuencias de fragmentos incoherentes en `3029e8f`. `ccf9571` comparte la comprobación de metadatos y contenido entre lectura, reintentos, diagnóstico y restauración. La rama `develop/backend-attachment-integrity` pasa a validación en MariaDB aislada y en GitHub. El transporte al cliente se coordina en #57.
+
+## B-056 · Presupuestos, PDF y obras restauradas · 2026-12-05
+
+En `609add3` se restauraron PDF y proyectos vinculados a borradores, y un PDF mayor al límite llegó al copiado de filas. El backend aceptaba descargar texto archivado con una huella correcta. La rama `develop/backend-issued-pdf-integrity` aplica la comprobación antes de cambiar el destino. La corrección `075325d` conserva la familia de revisión y los bytes del PDF válido. Un PDF válido de 17.000.448 bytes también alcanzaba el copiado con el límite de paquete predeterminado. La comprobación anticipada rechazó ese archivo sin tablas con 16 MiB y lo restauró byte por byte con 64 MiB. Siguiente acción: verificar los controles de la rama.

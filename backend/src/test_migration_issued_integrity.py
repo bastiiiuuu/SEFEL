@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 import pymysql
 
@@ -14,6 +15,7 @@ from core import Store
 from documents import build_pdf
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
+from provision_maria import provision
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -136,6 +138,76 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
                 self.assertEqual(store.quote_validity(issued, '2028-03-01', 0)['days_remaining'], 0)
                 self.assertEqual(store.quote_validity(draft, '2028-03-01', 0), {'status': 'sin_vigencia_registrada'})
                 self.assertEqual(store.document_bytes(issued), pdf)
+
+    def test_restore_rejects_pdf_or_project_for_a_draft_and_oversized_pdf(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'familia-valida.sqlite3'
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+                store.actor = 'fixture_owner'
+                store.seed_demo()
+                original = store.save_budget(None, '2026-12-04', 'Proyecto de ensayo', 'Cliente sintético')
+                store.add_line(original, store.items()[0]['id'], '2')
+                store.issue(original)
+                pdf = store.document_bytes(original, build_pdf(store.customer_document(original)))
+                draft = store.create_budget_revision(original, '2026-12-05')
+                store.mark_sent(original)
+
+            oversized = b'%PDF-' + b' ' * 20_000_000
+            cases = (
+                ('draft-pdf', 'PDF asociado a un borrador', 'INSERT INTO customer_documents VALUES(?,?,?,?)',
+                 (draft, pdf, hashlib.sha256(pdf).hexdigest(), '2026-12-05')),
+                ('draft-project', 'proyecto asociado a un borrador',
+                 'INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',
+                 (draft, 'Enviado a cliente', '2026-12-05')),
+                ('oversized-pdf', 'PDF con huella inválida', "INSERT INTO customer_documents VALUES(?,?,?,?)",
+                 (original, oversized, hashlib.sha256(oversized).hexdigest(), '2026-12-05')),
+            )
+            for name, error, statement, values in cases:
+                with self.subTest(case=name):
+                    path = root / f'{name}.sqlite3'
+                    path.write_bytes(source.read_bytes())
+                    with closing(sqlite3.connect(path)) as invalid, invalid:
+                        if name == 'oversized-pdf':
+                            invalid.execute('DROP TRIGGER keep_customer_pdf_delete')
+                            invalid.execute('DELETE FROM customer_documents WHERE budget_id=?', (original,))
+                        elif name == 'draft-project':
+                            invalid.execute('DELETE FROM projects WHERE budget_id=?', (original,))
+                        invalid.execute(statement, values)
+                    report = root / f'{name}.json'
+                    target = self.empty_database()
+                    with self.assertRaisesRegex(ValueError, error):
+                        migrate(path, target, report)
+                    self.assertFalse(report.exists())
+                    self.assertFalse(list(root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                    with closing(Connection(target)) as db:
+                        self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+            target = self.empty_database()
+            report = root / 'packet-limited.json'
+            runtime = root / 'runtime-limited.json'
+            new_database = 'sefel_test_pdf_' + secrets.token_hex(5)
+            with patch.object(Connection, 'max_packet_bytes', return_value=len(pdf)):
+                with self.assertRaisesRegex(ValueError, 'max_allowed_packet'):
+                    migrate(source, target, report)
+                with self.assertRaisesRegex(ValueError, 'max_allowed_packet'):
+                    provision(source, target, new_database, runtime, report)
+            self.assertFalse(report.exists())
+            self.assertFalse(runtime.exists())
+            self.assertFalse(list(root.glob('familia-valida-antes-mariadb-*.sqlite3')))
+            with closing(Connection(target)) as db:
+                self.assertFalse(db.execute('SHOW TABLES').fetchall())
+                self.assertIsNone(db.execute(
+                    'SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?', (new_database,),
+                ).fetchone())
+
+            migrate(source, target, root / 'restore-valid.json')
+            with closing(MariaStore(target, root / 'cache')) as store:
+                store.actor = 'fixture_owner'
+                self.assertEqual(store.document_bytes(original), pdf)
+                self.assertEqual([project['budget_id'] for project in store.projects()], [original])
+                self.assertEqual([row['id'] for row in store.budget_revision_history(original)], [original, draft])
 
     def test_restore_checks_issued_records_before_creating_target_tables(self):
         config = self.empty_database()
