@@ -103,6 +103,22 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(audit(path)['errors'], {'financial_confirmation_mismatch': 1})
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
 
+    def test_reports_pending_expense_in_finalized_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'review.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                with store.db:
+                    store.db.execute('INSERT OR IGNORE INTO project_assignments VALUES(?,?)', (pid, 'staging_site'))
+                store.actor = 'staging_site'
+                store.add_expense(pid, 'Material', '2026-12-05', 'Pendiente de ensayo', '12')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute("UPDATE projects SET state='Proyecto Finalizado' WHERE id=?", (pid,))
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'expense_review_pending_on_finalized_project': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_exact_legacy_payments_detect_overpaid_commitment(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'legacy.sqlite3'

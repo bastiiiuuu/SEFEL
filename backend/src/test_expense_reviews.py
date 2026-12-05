@@ -12,7 +12,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from core import PROJECT_STATES, Store
-from maria_store import MariaStore
+from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 
 
@@ -186,21 +186,84 @@ class SQLiteExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
 class MariaExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
-    def prepare_storage(self):
+    def new_database(self):
         import pymysql
 
-        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
-        self.assertEqual(self.config['host'], '127.0.0.1')
-        self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_expense_review_' + secrets.token_hex(8)
-        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
-                                     password=self.config['password'], autocommit=True)
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_expense_review_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
+
+    def prepare_storage(self):
+        self.config = self.new_database()
         migrate(self.path, self.config, self.root / 'migration.json')
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
+
+    def test_restore_rejects_invalid_review_transitions_without_creating_tables(self):
+        backup = self.root / 'revisiones.sqlite3'
+        with self.connect() as store:
+            approved = self.submit(store, '25')
+            rejected = self.submit(store, '35')
+            pending = self.submit(store, '50')
+            store.review_expense(self.pid, approved, 'aprobado')
+            store.review_expense(self.pid, rejected, 'rechazado', 'Comprobante incorrecto')
+            with store.db:
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (self.other_pid, 'terrain'))
+            store.actor = 'terrain'
+            withdrawn = store.add_expense(self.other_pid, 'Material', '2026-12-02', 'Retiro de ensayo', '10')
+            store.void_expense(self.other_pid, withdrawn, 'Retiro de ensayo')
+            store.actor = 'manager'
+            for state in PROJECT_STATES[2:]:
+                store.advance_project(self.other_pid, state)
+            store.backup(backup)
+
+        cases = (
+            ('self-review', 'misma cuenta', "UPDATE expense_reviews SET reviewed_by='terrain' WHERE expense_id=?",
+             (approved,)),
+            ('without-reviewer', 'responsable', "UPDATE expense_reviews SET reviewed_by='' WHERE expense_id=?",
+             (approved,)),
+            ('without-reason', 'motivo', "UPDATE expense_reviews SET reason=' ' WHERE expense_id=?", (rejected,)),
+            ('open-review', 'pendiente en un proyecto finalizado', 'UPDATE projects SET state=? WHERE id=?',
+             (PROJECT_STATES[-1], self.pid)),
+            ('voided-rejection', 'rechazado y anulado',
+             "UPDATE project_expenses SET void_reason='Ensayo',voided_at='2026-12-05T00:00:00+00:00' WHERE id=?",
+             (rejected,)),
+        )
+        for name, diagnostic, statement, values in cases:
+            with self.subTest(case=name):
+                path = self.root / f'{name}.sqlite3'
+                path.write_bytes(backup.read_bytes())
+                with closing(sqlite3.connect(path)) as invalid, invalid:
+                    invalid.execute('DROP TRIGGER keep_expense_review_update')
+                    invalid.execute(statement, values)
+                original_bytes = path.read_bytes()
+                target = self.new_database()
+                report = self.root / f'{name}.json'
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    migrate(path, target, report)
+                self.assertEqual(path.read_bytes(), original_bytes)
+                self.assertFalse(report.exists())
+                self.assertFalse(list(self.root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                with closing(Connection(target)) as db:
+                    self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+        target = self.new_database()
+        migrate(backup, target, self.root / 'restored.json')
+        with closing(MariaStore(target, self.root / 'restored-cache')) as store:
+            store.actor = 'manager'
+            self.assertEqual(self.status(store, approved)['review_status'], 'aprobado')
+            self.assertEqual(self.status(store, rejected)['review_status'], 'rechazado')
+            self.assertEqual(self.status(store, pending)['review_status'], 'pendiente')
+            self.assertEqual(store.expenses(self.other_pid)[0]['review_status'], 'anulado')
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('29.25'))
+            self.assertEqual(store.cost_summary(self.other_pid)[0]['actual'], Decimal('0'))
 
     def test_reapply_migration_and_restore_pending_and_approved_costs(self):
         with self.connect() as store:
