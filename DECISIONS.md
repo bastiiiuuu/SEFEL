@@ -598,3 +598,7 @@ El respaldo aplica la misma validación de texto que el alta y comprueba el resp
 ## B-063 · Conciliar el historial de precios con las ofertas registradas · 2026-12-05
 
 El costo aprobado usa la oferta archivada y la unidad guardada en la decisión. La auditoría de respaldo y la restauración comparten la conversión decimal del comparador. La elegibilidad actual del proveedor o recurso no modifica una decisión histórica. Los cambios manuales carecen de oferta vinculada y se conservan.
+
+## B-064 · Compartir la validación de vigencia del respaldo · 2026-12-05
+
+La auditoría agrupa los hallazgos de configuración y períodos de vigencia. La restauración informa el primer hallazgo antes de crear tablas. Ambas aplican las fechas y los límites del dominio, incluidas las cotizaciones históricas emitidas.

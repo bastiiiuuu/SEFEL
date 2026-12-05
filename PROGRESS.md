@@ -762,3 +762,7 @@ A-001: Playwright en Vite de desarrollo verificó que Restablecer sustituye una 
 ## B-063 · Ofertas y costos de catálogo al restaurar · 2026-12-05
 
 En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la oferta elegida se importaron a MariaDB. `6de2b3a` comparte la comprobación entre auditoría, migración y provisión. El respaldo válido conservó el historial y el PDF emitido tras editar la unidad y retirar al proveedor. Pasaron 35 pruebas locales en MariaDB 11.4.13 aislada y SQLite. Rama `develop/backend-supplier-price-restore` en validación. La exposición del comparador sigue en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).
+
+## B-064 · Vigencia en la auditoría y la restauración · 2026-12-05
+
+En `aa1cab7`, la auditoría dio un resultado limpio para un respaldo con un plazo fuera del calendario que la restauración rechazaba. `8b1ffd9` aplica a ambos controles las reglas del dominio. La auditoría informa el hallazgo sin escribir en la fuente. Pasaron 21 pruebas locales en MariaDB 11.4.13 aislada y SQLite. La rama `develop/backend-quote-audit-consistency` queda en validación. El flujo HTTP y su cliente siguen en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).

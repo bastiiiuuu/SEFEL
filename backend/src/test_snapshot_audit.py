@@ -46,6 +46,22 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(result['observations']['issued_pdf_absent'], 1)
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
 
+    def test_quote_validity_settings_are_checked_before_audit_reports_success(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'quote-settings.sqlite3'
+            with closing(Store(path)) as store:
+                self._project_fixture(store)
+                store.set_quote_validity_days(30)
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    changed = store.db.execute('UPDATE quote_validity_settings SET days=4000000')
+                    self.assertEqual(changed.rowcount, 1)
+                self.assertEqual(store.db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'quote_validity_settings_invalid': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def _project_fixture(self, store):
         accounts = {name: secrets.token_urlsafe(22) for name in ('staging_admin', 'staging_owner', 'staging_site')}
         original = seed(store, accounts)['budget_id']
