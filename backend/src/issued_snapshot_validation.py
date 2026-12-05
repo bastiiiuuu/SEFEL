@@ -2,6 +2,8 @@
 import hashlib
 from decimal import Decimal, InvalidOperation
 
+from quote_validity import validated_days, validity_dates
+
 
 class IssuedSnapshotError(ValueError):
     """An issued record makes an otherwise readable snapshot unsafe to import."""
@@ -20,7 +22,28 @@ def budget_revision_integrity_counts(source):
     return {'budget_revision_lineage': invalid_lineage, 'multiple_projects_in_budget_family': duplicate_families}
 
 
+def _validate_quote_validity(source):
+    for (days,) in source.execute('SELECT days FROM quote_validity_settings'):
+        try:
+            validated_days(days)
+        except ValueError as error:
+            raise IssuedSnapshotError('El origen contiene una configuración de vigencia inválida.') from error
+
+    message = 'El origen contiene un período de vigencia inválido.'
+    for start, end, days, status in source.execute("""
+        SELECT v.valid_from,v.valid_until,v.days,b.status
+        FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id
+    """):
+        try:
+            expected = validity_dates(start, validated_days(days))
+        except ValueError as error:
+            raise IssuedSnapshotError(message) from error
+        if status != 'Emitido' or (start, end) != expected:
+            raise IssuedSnapshotError(message)
+
+
 def validate_issued_records(source):
+    _validate_quote_validity(source)
     # Issued amounts must remain frozen, even if the copy preserves every byte.
     for subtotal, in source.execute('''SELECT t.subtotal FROM budgets b
         LEFT JOIN budget_lines l ON l.budget_id=b.id

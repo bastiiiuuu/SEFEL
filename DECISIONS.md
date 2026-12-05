@@ -550,3 +550,7 @@ El exportador usa una transacción de solo lectura en `REPEATABLE READ` con snap
 ## B-051 · Bytes comprobados en la restauración lógica · 2026-12-04
 
 Si el respaldo tiene un archivo vecino `.sha256`, `migrate` y `provision` verifican la copia temporal por bloques y abren ese SQLite durante toda la importación. Así el WAL del origen y los cambios posteriores de su ruta quedan fuera de la lectura comprobada. Los archivos SQLite históricos sin huella conservan su flujo de importación. El procedimiento y el espacio temporal requerido quedan en [RESTORE-RUNBOOK.md](RESTORE-RUNBOOK.md).
+
+## B-052 · Comprobación de los períodos al restaurar · 2026-12-04
+
+El importador usa las reglas de calendario de emisión para comparar el plazo y las fechas de cada vigencia guardada. Exige que el presupuesto asociado esté emitido. Los respaldos anteriores con tablas de vigencia vacías siguen siendo compatibles. El diagnóstico precede a cualquier cambio en el esquema de destino.

@@ -656,3 +656,7 @@ A-006: el cliente nativo de staging descargó el PDF del presupuesto sintético 
 ## B-051 · Huella del respaldo antes de restaurar · 2026-12-04
 
 B reprodujo dos fallos del importador: aceptaba un SQLite que ya no coincidía con su huella publicada e incorporaba cambios de un WAL ajeno a los bytes verificados. La corrección `acf4344` toma una copia temporal por bloques antes de crear el destino y la usa para todas las comprobaciones y la importación. Se comprobaron en MariaDB 11.4.13 aislada el rechazo sin tablas ni artefactos persistentes y la recuperación de los datos comprobados. Evidencia reproducible en `backend/src/test_migration_artifacts.py`. La regresión completa sobre `67e6f2b` aprobó 302 pruebas. La rama `develop/backend-verify-restore-checksum` actualiza la base al PR #105, que corrigió el falso positivo del control de historial.
+
+## B-052 · Validar vigencias en restauración · 2026-12-04
+
+En `488135a` se importaban períodos con fechas inexistentes o distintos del plazo declarado, vigencias ligadas a borradores y una configuración fuera del calendario. La rama `develop/backend-quote-restore` reutiliza el cálculo de emisión durante la comprobación del respaldo. En `8aacecf` aprobaron 26 pruebas locales en MariaDB 11.4.13, incluido el rechazo de los cuatro casos en destinos vacíos y la recuperación de un emitido del año bisiesto con PDF idéntico. Siguiente acción: verificar la suite de GitHub e integrar.
