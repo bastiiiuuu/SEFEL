@@ -72,6 +72,7 @@ def required(value, label, limit=180):
 
 from academic_features import AcademicFeatures
 from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
+from project_log_integrity import normalize_observation
 from quote_validity import DEFAULT_QUOTE_VALIDITY_DAYS, validated_days, validity_dates, validity_status
 
 
@@ -1349,11 +1350,7 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.cost_project(pid, write=True)
-            if not isinstance(body, str):
-                raise ValueError('Ingresa una observación de texto.')
-            body = body.replace('\r\n', '\n').replace('\r', '\n').strip()
-            if not 1 <= len(body) <= 1000 or any(not (char.isprintable() or char in '\n\t') for char in body):
-                raise ValueError('La observación debe tener entre 1 y 1000 caracteres imprimibles.')
+            body = normalize_observation(body)
             worker = self.db.execute('SELECT first_name,last_name FROM worker_enrollment WHERE account=?',
                                      (self.actor,)).fetchone()
             name = ' '.join(part for part in (worker['first_name'], worker['last_name']) if part) if worker else ''

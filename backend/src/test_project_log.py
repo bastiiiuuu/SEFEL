@@ -168,6 +168,35 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
         self.addCleanup(store.close)
         return store
 
+    def test_restore_rejects_invalid_project_log_before_creating_tables(self):
+        import pymysql
+
+        pid = self.projects[0]
+        cases = (
+            ('body', 'manager', '2026-11-24T00:00:00+00:00', '   '),
+            ('created_at', 'manager', '2026-02-30T00:00:00+00:00', 'Observación'),
+            ('author', '   ', '2026-11-24T00:00:00+00:00', 'Observación'),
+        )
+        for label, author, created_at, body in cases:
+            with self.subTest(label=label):
+                snapshot = self.root / f'invalid-{label}.sqlite3'
+                self.store.backup(snapshot)
+                with closing(sqlite3.connect(snapshot)) as source, source:
+                    source.execute(
+                        'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
+                        (pid, author, created_at, body),
+                    )
+                    self.assertEqual(source.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+
+                target = self.new_database()
+                report = self.root / f'restore-{label}.json'
+                with self.assertRaisesRegex(ValueError, 'bitácora'):
+                    migrate(snapshot, target, report)
+                self.assertFalse(report.exists())
+                with closing(pymysql.connect(**target)) as connection, connection.cursor() as cursor:
+                    cursor.execute('SHOW TABLES')
+                    self.assertEqual(cursor.fetchall(), ())
+
     def test_additive_migration_can_be_reapplied_and_backup_restores_history(self):
         store = self.store
         pid = self.projects[0]
