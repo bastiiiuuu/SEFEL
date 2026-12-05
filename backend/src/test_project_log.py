@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from backup_exports import sanitize_business_backup
 from core import PROJECT_STATES, Store
 from maria_store import MariaStore
 from migrate_to_maria import migrate
@@ -217,6 +218,17 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
             self.assertEqual(central.project_log(pid), expected)
             self.assertEqual([row['author_account'] for row in central.rows(
                 'SELECT author_account FROM project_log_entries ORDER BY id')], [None, None])
+        business = self.root / 'backup-empresarial.sqlite3'
+        business.write_bytes(backup.read_bytes())
+        sanitize_business_backup(business)
+        with closing(sqlite3.connect(business)) as sanitized:
+            self.assertEqual(sanitized.execute(
+                'SELECT author,author_account FROM project_log_entries ORDER BY id'
+            ).fetchall(), [('Nombre histórico', None), ('manager', None)])
+            self.assertEqual(sanitized.execute('SELECT COUNT(*) FROM users').fetchone()[0], 0)
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'inmutable'), sanitized:
+                sanitized.execute("UPDATE project_log_entries SET body='Otro texto'")
+
         with closing(Store(legacy)) as upgraded:
             upgraded.actor = 'manager'
             self.assertEqual(upgraded.project_log(pid), expected)

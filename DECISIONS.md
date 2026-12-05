@@ -558,3 +558,7 @@ El importador usa las reglas de calendario de emisión para comparar el plazo y 
 ## B-053 · Equivalencias de unidades de cotización · 2026-12-04
 
 Las referencias y las ofertas manuales reconocen las grafías m2/m² y m3/m³ como la misma unidad. La conversión g a g usa factor uno, igual que las demás unidades admitidas. El cálculo conserva la moneda, la base, la precisión y las unidades originales de cada registro.
+
+## B-054 · Cuenta registrada en la bitácora · 2026-12-05
+
+La observación guarda la cuenta autenticada junto con el nombre visible. Ambas conservan la atribución de la escritura cuando se revoca el acceso de la cuenta o cambia su nombre visible. La migración conserva los registros anteriores con cuenta nula. La visibilidad de este dato se coordina en el contrato de bitácora del issue #53.
