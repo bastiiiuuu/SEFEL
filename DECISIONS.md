@@ -582,3 +582,7 @@ La huella normalizada de una alta se vuelve a calcular con los campos financiero
 ## B-059 · Historial de revisión válido en restauración · 2026-12-05
 
 Antes de crear tablas, la restauración verifica autoría, metadatos y estado de cada revisión. El diagnóstico SQLite usa la misma comprobación. Los pendientes retirados y los gastos reconocidos anteriores a la migración 009 se conservan de acuerdo con las reglas vigentes. La comprobación evita atribuir retrospectivamente permisos según el rol actual de cada cuenta.
+
+## B-060 · Separar el estado de reintentos de la descarga empresarial · 2026-12-05
+
+La descarga empresarial elimina las confirmaciones de reintento junto con las identidades. La clave identifica una solicitud dentro de una cuenta y su operación. Los gastos, compromisos e importes siguen siendo datos empresariales. El respaldo completo conserva las confirmaciones para recuperar el funcionamiento de la instalación original.

@@ -714,3 +714,7 @@ En `4f4e5f1` una confirmación con el ID de otro gasto o compromiso de la misma 
 ## B-059 · Revisiones de gastos al restaurar · 2026-12-05
 
 En `b185ea2` cuatro respaldos sintéticos permitían importar una aprobación propia, una aprobación sin responsable, una revisión pendiente en una obra finalizada o un gasto rechazado y anulado. `94bebf4` reutiliza las condiciones del flujo de revisión para auditar y comprobar el respaldo. El ensayo conserva el saldo válido y el historial de retiros en obras finalizadas. Rama `develop/backend-expense-review-integrity` en validación con MariaDB aislada y GitHub.
+
+## B-060 · Confirmaciones de reintento en respaldos · 2026-12-05
+
+El RPC de respaldo empresarial en `3134545` entregaba las confirmaciones de gasto y compromiso ligadas a cuentas retiradas del archivo. `b6486dd` comprobó mediante FastAPI y MariaDB 11.4.13 que la descarga y su restauración conservan ambos movimientos y sus importes. El respaldo completo y la base de origen mantienen sus confirmaciones. Pasaron 25 pruebas locales. Rama `develop/backend-business-backup-confirmations` pendiente de controles e integración.
