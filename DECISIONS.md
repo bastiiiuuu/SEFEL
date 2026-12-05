@@ -476,6 +476,10 @@ Se asigna un color estable a cada categoría canónica de recurso. Las leyendas 
 
 Reservar rutas exclusivas para informes y archivos privados de provisión antes de crear estructuras en MariaDB. Crear cada copia previa SQLite mediante un nombre único. Conservar una copia previa terminada aunque después falle la importación. Eliminar el informe reservado si la operación termina con error.
 
+## B-048 · Orden de validación en la provisión MariaDB · 2026-12-04
+
+La provisión conserva sus comprobaciones de esquema y usuario disponibles. Aplaza la creación del destino hasta después de validar y copiar el mismo snapshot SQLite que se importará. En la integración con B-047 se conserva la reserva por base durante toda la operación, desde las comprobaciones de destino hasta la concesión de permisos.
+
 ## Definidores en restauración nativa · 2026-11-30
 
 La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.

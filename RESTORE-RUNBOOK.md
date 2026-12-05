@@ -19,6 +19,8 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 - En esquema 6, el exportador exige que todas las tablas obligatorias sean visibles para la cuenta que realiza el respaldo. Si informa tablas faltantes, comprobar en una copia aislada que se apuntó al esquema correcto, que se aplicaron sus migraciones y que la identidad de respaldo tiene acceso autorizado. El intento fallido no deja un SQLite ni un SHA-256 para restaurar. Mantener el último respaldo comprobado. El snapshot previo a la migración histórica 5→6 conserva sus reglas de compatibilidad.
 - El snapshot recupera el dominio SEFEL. Para recuperación completa de infraestructura, A debe respaldar por separado configuración de servicio y MariaDB, y evaluar un respaldo nativo cuando se necesite recuperación a un punto en el tiempo o conservación de objetos fuera de SEFEL.
 
+Al usar `provision`, un rechazo del SQLite anterior a la creación del esquema permite corregir el origen y reintentar con el mismo nombre de destino. Si el fallo ocurrió después de crear el esquema, aislarlo para diagnóstico y verificar su estado antes de preparar un destino nuevo.
+
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
 
 Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.

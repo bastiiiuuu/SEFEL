@@ -108,6 +108,10 @@ La aplicación abrirá en `http://localhost:5173` (dev) o `http://localhost:4173
 
 Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
+## B-048 · Validación previa a la provisión de MariaDB · 2026-12-04
+
+En el [hallazgo #96](https://github.com/bastiiiuuu/SEFEL/issues/96), `provision` creaba el esquema antes de examinar el origen. Se reprodujo en MariaDB 11.4.13 aislada, con un archivo SQLite ausente, inválido y con un esquema distinto. `ead7356`, rama `develop/backend-provision-preflight`, valida y respalda el origen antes de crear el destino, dentro de la misma lectura SQLite. La regresión reintenta con un SQLite válido y el mismo nombre, verifica el informe y lee la empresa importada. Pendiente la revisión y homologación de A.
+
 ## B-025 · Costos unitarios exactos en MariaDB · 2026-12-04
 
 Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`. La restricción anterior rechazó con 1264 una partida que el dominio podía calcular con las escalas admitidas. En MariaDB 11.4.13 aislada, la migración 012 se aplicó dos veces. Una prueba conservó un costo compuesto de 16 decimales y restauró el PDF nuevo y el histórico con bytes idénticos. Falta homologar la migración con el candidato integrado.
