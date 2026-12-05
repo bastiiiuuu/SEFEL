@@ -1,10 +1,13 @@
 import hashlib
+import io
 import secrets
 import sys
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+
+from PIL import Image
 
 from core import Store
 
@@ -67,29 +70,26 @@ class SnapshotAuditTests(unittest.TestCase):
                     store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (extra, cid))
             result = audit(path)
             self.assertEqual(result['errors'], {'commitment_overpaid': 1})
-            self.assertEqual(result['checked_optional_groups'], [])
+            self.assertNotIn('expense_reviews', result['checked_optional_groups'])
 
     def test_optional_domains_report_mismatches_without_reclassifying_a_pending_expense(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'optional.sqlite3'
             with closing(Store(path)) as store:
                 original, pid = self._project_fixture(store)
-                revised = store.save_budget(None, '2026-01-03', 'Corrección sintética', 'Cliente')
-                store.add_line(revised, store.items()[0]['id'], '1')
+                revised = store.create_budget_revision(original, '2026-01-03')
                 store.issue(revised)
                 store.document_bytes(revised, b'%PDF-correccion-sintetica')
                 cid = store.add_commitment(pid, 'Material', 'Reserva', '0.30')
                 paid = store.add_expense(pid, 'Material', '2026-01-02', 'Reconocido', '0.30', commitment_id=cid)
                 pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10')
-                content = b'archivo de ensayo'
-                sha = hashlib.sha256(content).hexdigest()
+                with io.BytesIO() as image:
+                    Image.new('RGB', (2, 2)).save(image, format='PNG')
+                    content = image.getvalue()
+                store.add_project_document(pid, 'documento.png', content)
+                store.add_expense_receipt(pid, paid, 'comprobante.png', content)
                 store.db.executescript('''
                     CREATE TABLE expense_reviews(expense_id INTEGER PRIMARY KEY,status TEXT,reviewed_by TEXT);
-                    CREATE TABLE project_documents(id INTEGER PRIMARY KEY,size_bytes INTEGER,sha256 TEXT);
-                    CREATE TABLE project_document_chunks(document_id INTEGER,part_number INTEGER,content BLOB);
-                    CREATE TABLE expense_receipts(id INTEGER PRIMARY KEY,size_bytes INTEGER,sha256 TEXT);
-                    CREATE TABLE expense_receipt_chunks(receipt_id INTEGER,part_number INTEGER,content BLOB);
-                    CREATE TABLE budget_revisions(budget_id INTEGER PRIMARY KEY,parent_id INTEGER,root_id INTEGER);
                     CREATE TABLE supplier_price_offers(id INTEGER PRIMARY KEY,resource_id INTEGER,supplier_id INTEGER);
                     CREATE TABLE resource_price_changes(offer_id INTEGER,resource_id INTEGER,supplier_id INTEGER);
                     CREATE TABLE quote_validity_settings(days INTEGER);
@@ -99,11 +99,6 @@ class SnapshotAuditTests(unittest.TestCase):
                 with store.db:
                     store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (pending, cid))
                     store.db.execute("INSERT INTO expense_reviews VALUES(?,'pendiente',NULL)", (pending,))
-                    for table in ('project_documents', 'expense_receipts'):
-                        store.db.execute(f'INSERT INTO {table} VALUES(1,?,?)', (len(content), sha))
-                    for table in ('project_document_chunks', 'expense_receipt_chunks'):
-                        store.db.execute(f'INSERT INTO {table} VALUES(1,0,?)', (content,))
-                    store.db.execute('INSERT INTO budget_revisions VALUES(?,?,?)', (revised, original, original))
                     store.db.execute('INSERT INTO supplier_price_offers VALUES(1,1,1)')
                     store.db.execute('INSERT INTO resource_price_changes VALUES(1,1,1)')
                     store.db.execute('INSERT INTO quote_validity_settings VALUES(30)')
@@ -115,8 +110,9 @@ class SnapshotAuditTests(unittest.TestCase):
                 self.assertEqual(baseline['observations']['expenses_awaiting_review'], 1)
                 self.assertEqual(len(baseline['checked_optional_groups']), 7)
 
-                store.mark_sent(revised)
                 with store.db:
+                    store.db.execute("INSERT INTO projects(budget_id,state,updated_at) VALUES(?,'Enviado a cliente',?)",
+                                     (revised, '2026-01-03'))
                     store.db.execute("UPDATE expense_reviews SET status='aprobado',reviewed_by=?", (store.actor,))
                     store.db.execute('UPDATE project_document_chunks SET part_number=1')
                     store.db.execute('UPDATE resource_price_changes SET supplier_id=2')

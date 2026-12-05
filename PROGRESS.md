@@ -622,3 +622,5 @@ B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofert
 ## B-017 · Vigencia de cotizaciones · 2026-12-03
 
 B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
+A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
+A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
