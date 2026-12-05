@@ -690,3 +690,7 @@ A-001: el detalle de presupuesto en Reportes consulta líneas cada cinco segundo
 A-001: el recorrido Playwright comprobó que Reportes refleja un subtotal modificado en la siguiente consulta periódica sin reiniciar. La respuesta fue simulada; permanece la prueba entre clientes nativos independientes y datos reales aislados.
 
 A-001: staging 8102ae5 en WebView2 consultó un presupuesto sintético en FastAPI/MariaDB local. Una sesión API independiente cambió la cubicación con If-Match y Reportes reflejó el subtotal actualizado en 4536 ms. Captura privada en la carpeta A006-D01. Este ensayo usa un cliente nativo y una sesión API en el mismo equipo; faltan dos clientes físicos.
+
+## B-054 · Atribución de bitácora · 2026-12-05
+
+La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura incluso cuando dos trabajadores comparten el nombre visible. `3acaa6f` probó 33 casos de bitácora, migración, restauración y descarga empresarial en MariaDB 11.4.13 aislada. El ensayo adicional abrió la base actualizada con el backend anterior, escribió una observación y comprobó que el exportador actual recuperó ambas entradas. La copia empresarial conserva nombre y texto y omite la cuenta. Siguiente acción: verificar los controles de GitHub y coordinar la puesta en servicio en #53.

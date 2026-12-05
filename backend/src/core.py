@@ -160,7 +160,8 @@ class Store(AcademicFeatures, Workers):
                     project_id INTEGER NOT NULL REFERENCES projects(id),
                     author TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000)
+                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000),
+                    author_account TEXT
                 );
                 CREATE INDEX IF NOT EXISTS project_log_history ON project_log_entries(project_id, id);
                 CREATE TRIGGER IF NOT EXISTS keep_project_log_update BEFORE UPDATE ON project_log_entries
@@ -168,6 +169,12 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_project_log_delete BEFORE DELETE ON project_log_entries
                     BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
             """)
+            log_author = "SELECT 1 FROM pragma_table_info('project_log_entries') WHERE name='author_account'"
+            if self.db.execute(log_author).fetchone() is None:
+                with self.db:
+                    self.db.execute('BEGIN IMMEDIATE')
+                    if self.db.execute(log_author).fetchone() is None:
+                        self.db.execute('ALTER TABLE project_log_entries ADD COLUMN author_account TEXT')
             self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipts (
                 id INTEGER PRIMARY KEY,
                 expense_id INTEGER NOT NULL REFERENCES project_expenses(id),
@@ -1349,8 +1356,8 @@ class Store(AcademicFeatures, Workers):
             name = ' '.join(part for part in (worker['first_name'], worker['last_name']) if part) if worker else ''
             author = name or self.actor
             entry = self.db.execute(
-                'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
-                (pid, author, now(), body),
+                'INSERT INTO project_log_entries(project_id,author,created_at,body,author_account) VALUES(?,?,?,?,?)',
+                (pid, author, now(), body, self.actor),
             ).lastrowid
             self.event('agregar observación de proyecto', detail=f'{pid}: {entry}')
         return entry
