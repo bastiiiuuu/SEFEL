@@ -88,6 +88,21 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(audit(path)['errors'], expected)
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
 
+    def test_confirmation_audit_detects_a_different_result_in_the_same_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'confirmaciones.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                key = secrets.token_urlsafe(24)
+                store.add_expense_once(key, pid, 'Material', '2026-12-05', 'Compra original', '10')
+                another = store.add_expense(pid, 'Material', '2026-12-05', 'Compra distinta', '20')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute('UPDATE financial_idempotency SET result_id=?', (another,))
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'financial_confirmation_mismatch': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_exact_legacy_payments_detect_overpaid_commitment(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'legacy.sqlite3'
