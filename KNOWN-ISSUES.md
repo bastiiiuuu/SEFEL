@@ -246,3 +246,6 @@ El 3 de diciembre se ejecutó el inventario de solo lectura desde la consola aut
 ## B-021 · Consistencia del respaldo MariaDB · 2026-12-04
 
 En `820a365`, una transacción sobre un borrador sintético, confirmada entre la lectura de las partidas y la del encabezado, dejó ambos datos en estados diferentes dentro del mismo respaldo. La corrección usa un único snapshot y se prepara para revisión de A en `develop/backend-streaming-backup`.
+## B-051 · Restauración de un respaldo con huella discrepante · 2026-12-04
+
+El importador de la base `67e6f2b` admitía archivos SQLite válidos modificados después de publicar su huella y leía el WAL vecino aunque el archivo principal conservara el SHA-256 esperado. En `acf4344`, una huella publicada inválida o discrepante interrumpe la restauración y un WAL vecino queda fuera de la copia comprobada. Las dos regresiones se validaron con MariaDB 11.4.13 aislada. Pendiente de integración por PR.
