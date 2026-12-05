@@ -263,6 +263,32 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert(csv.includes('"' + fixture.name + '"'));
     assert(csv.includes('"0.49"'));
   });
+  await run('CSV de cubicaciones conserva costo unitario exacto D-01 y subtotal', async (page) => {
+    await page.locator('nav a[href="/reports"]').click();
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: /Presupuesto Detallado y Cubicaciones/ }).click();
+    await page.getByRole('combobox').filter({ hasText: 'Elegir presupuesto registrado' }).click();
+    await page.getByRole('option', { name: /PRES-001/ }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Partida de precisión' });
+    await row.waitFor();
+    assert.match(await row.innerText(), /0,0049000098000049/);
+    assert.match(await row.innerText(), /0,49/);
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Exportar.*CSV/i }).click(),
+    ]);
+    const chunks = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+    const csv = Buffer.concat(chunks).toString('utf8');
+    assert.match(download.suggestedFilename(), /^Presupuesto_PRES-001_/);
+    assert(csv.split('\r\n').some((line) =>
+      line.endsWith('"PART-001","Partida de precisión","m","100","0.0049000098000049","0.49"')
+    ));
+  }, { replies: {
+    budget_summaries: [{ id: 1, code: 'PRES-001', project: 'Obra ficticia Ñuble', client: '', date: '2026-12-04', status: 'Borrador', total: money('0.49') }],
+    lines: [{ id: 1, code: 'PART-001', name: 'Partida de precisión', unit: 'm', quantity: money('100'), unit_price: money('0.0049000098000049'), subtotal: money('0.49') }],
+  } });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
       await run(`Login visible ${width}x${height}, escala de dispositivo ${scale}`, async (page) => {

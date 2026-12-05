@@ -526,3 +526,5 @@ A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El scri
 A-001: PR #102 integrado en `0e6127c` tras aprobar los siete controles obligatorios. El portable del candidato `29afd8e` abrió en Windows con WebView2 y mostró conexión central a la API 1.8.0-rc5. El instalador NSIS y el portable son artefactos locales sin firma Authenticode. Falta verificar instalación, reversión e inicio de sesión comercial con TOTP en otro equipo.
 
 A-006: sobre `ec13ff4` se aprobaron 25 pruebas Vitest de precisión y H09 y ocho pruebas Python de precisión MariaDB, PDF y estabilidad. El recorrido nativo completo, CSV y el segundo equipo siguen pendientes.
+
+A-006: el build y los 17 recorridos Playwright aprobaron. La descarga de detalle de presupuesto conservó el costo D-01 0,0049000098000049 y el subtotal 0,49 para cantidad 100. La prueba usa respuestas API simuladas con decimales del contrato y verifica los bytes CSV descargados en Chromium. Queda la comparación del mismo presupuesto en WebView2 con MariaDB y su PDF emitido.
