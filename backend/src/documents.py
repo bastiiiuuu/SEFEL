@@ -57,6 +57,8 @@ def build_pdf(data):
     logo=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))/'assets'/'logo.png'
     heading = [p('COTIZACIÓN', 'TitleSEFEL'),
                p(f"N.º {data['code']}   ·   Fecha: {data['date']}", 'MetaSEFEL')]
+    if validity := data.get('validity'):
+        heading.append(p(f"Vigencia del {validity['valid_from']} al {validity['valid_until']}", 'MetaSEFEL'))
     header = Table([[Image(str(logo), width=27*mm, height=27*mm), heading]],
                    colWidths=[42*mm, 123*mm], hAlign='LEFT')
     header.setStyle(TableStyle([

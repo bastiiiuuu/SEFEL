@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import secrets
+import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
@@ -17,7 +18,7 @@ from migrate_to_maria import migrate
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MigrationIssuedIntegrityTests(unittest.TestCase):
-    def test_restore_checks_issued_records_before_creating_target_tables(self):
+    def empty_database(self):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
@@ -25,7 +26,69 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}`")
+        return config
 
+    def test_restore_checks_budget_families_before_creating_target_tables(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'familia.sqlite3'
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+                store.actor = 'fixture_owner'
+                store.seed_demo()
+                iid = store.items()[0]['id']
+                budgets = []
+                for name in ('Otra familia', 'Original de ensayo'):
+                    bid = store.save_budget(None, '2026-12-04', name, 'Cliente sintético')
+                    store.add_line(bid, iid, '2')
+                    store.issue(bid)
+                    store.document_bytes(bid, b'%PDF-original-sintetico')
+                    budgets.append(bid)
+                unrelated, original = budgets
+                revised = store.create_budget_revision(original, '2026-12-04')
+                store.issue(revised)
+                revised_pdf = store.document_bytes(revised, b'%PDF-revision-sintetica')
+                store.mark_sent(original)
+                draft_parent = store.save_budget(None, '2026-12-04', 'Padre en borrador')
+                draft_child = store.save_budget(None, '2026-12-04', 'Posible revisión')
+
+            add_revision = 'INSERT INTO budget_revisions VALUES(?,?,?,?,?)'
+            cases = (
+                ('wrong-root', 'linaje', add_revision,
+                 (draft_child, original, unrelated, '2026-12-04', 'fixture_owner')),
+                ('draft-parent', 'linaje', add_revision,
+                 (draft_child, draft_parent, draft_parent, '2026-12-04', 'fixture_owner')),
+                ('duplicate-project', 'más de un proyecto',
+                 'INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',
+                 (revised, 'Enviado a cliente', '2026-12-04')),
+            )
+            for name, pattern, statement, values in cases:
+                with self.subTest(case=name):
+                    invalid_path = root / f'{name}.sqlite3'
+                    invalid_path.write_bytes(source.read_bytes())
+                    with closing(sqlite3.connect(invalid_path)) as invalid, invalid:
+                        invalid.execute(statement, values)
+                    expected = invalid_path.read_bytes()
+                    target = self.empty_database()
+                    report_path = root / f'{name}.json'
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        migrate(invalid_path, target, report_path)
+                    self.assertFalse(report_path.exists())
+                    self.assertFalse(list(root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                    self.assertEqual(invalid_path.read_bytes(), expected)
+                    with closing(Connection(target)) as db:
+                        self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+            restored = self.empty_database()
+            migrate(source, restored, root / 'restore.json')
+            with closing(MariaStore(restored, root / 'cache')) as store:
+                store.actor = 'fixture_owner'
+                self.assertEqual([row['id'] for row in store.budget_revision_history(revised)], [original, revised])
+                self.assertEqual([row['budget_id'] for row in store.projects()], [original])
+                self.assertEqual(store.document_bytes(revised), revised_pdf)
+
+    def test_restore_checks_issued_records_before_creating_target_tables(self):
+        config = self.empty_database()
         password = secrets.token_urlsafe(20)
 
         def seed(store):

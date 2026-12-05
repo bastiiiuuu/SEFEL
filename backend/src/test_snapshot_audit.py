@@ -1,10 +1,13 @@
 import hashlib
+import io
 import secrets
 import sys
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+
+from PIL import Image
 
 from core import Store
 
@@ -41,4 +44,88 @@ class SnapshotAuditTests(unittest.TestCase):
             result = audit(path)
             self.assertEqual(result['errors'], {'pdf_invalid': 1})
             self.assertEqual(result['observations']['issued_pdf_absent'], 1)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
+    def _project_fixture(self, store):
+        accounts = {name: secrets.token_urlsafe(22) for name in ('staging_admin', 'staging_owner', 'staging_site')}
+        original = seed(store, accounts)['budget_id']
+        store.issue(original)
+        store.document_bytes(original, b'%PDF-fixture')
+        store.mark_sent(original)
+        pid = store.projects()[0]['id']
+        store.advance_project(pid, 'Proyecto Aprobado')
+        return original, pid
+
+    def test_exact_legacy_payments_detect_overpaid_commitment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'legacy.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                cid = store.add_commitment(pid, 'Material', 'Reserva sintética', '0.30')
+                store.add_expense(pid, 'Material', '2026-01-02', 'Primer abono', '0.10', commitment_id=cid)
+                store.add_expense(pid, 'Material', '2026-01-02', 'Segundo abono', '0.20', commitment_id=cid)
+                self.assertEqual(audit(path)['errors'], {})
+                extra = store.add_expense(pid, 'Material', '2026-01-02', 'Exceso sintético', '0.01')
+                with store.db:
+                    store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (extra, cid))
+                    store.db.execute('DROP TABLE expense_reviews')
+            result = audit(path)
+            self.assertEqual(result['errors'], {'commitment_overpaid': 1})
+            self.assertNotIn('expense_reviews', result['checked_optional_groups'])
+
+    def test_optional_domains_report_mismatches_without_reclassifying_a_pending_expense(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'optional.sqlite3'
+            with closing(Store(path)) as store:
+                original, pid = self._project_fixture(store)
+                revised = store.create_budget_revision(original, '2026-01-03')
+                store.issue_quote_with_validity(revised, '2028-02-28', store.quote_validity_days())
+                store.document_bytes(revised, b'%PDF-correccion-sintetica')
+                cid = store.add_commitment(pid, 'Material', 'Reserva', '0.30')
+                with store.db:
+                    store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'staging_site'))
+                author = store.actor
+                store.actor = 'staging_site'
+                pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10', commitment_id=cid)
+                store.actor = author
+                paid = store.add_expense_once('confirmacion-auditada', pid, 'Material', '2026-01-02',
+                                              'Reconocido', '0.30', commitment_id=cid)
+                with io.BytesIO() as image:
+                    Image.new('RGB', (2, 2)).save(image, format='PNG')
+                    content = image.getvalue()
+                store.add_project_document(pid, 'documento.png', content)
+                store.add_expense_receipt(pid, paid, 'comprobante.png', content)
+                supplier = store.save_contact('Proveedor', None, 'Proveedor de ensayo')
+                other_supplier = store.save_contact('Proveedor', None, 'Otro proveedor')
+                resource = store.resources()[0]
+                offer = store.record_supplier_offer(resource['id'], supplier, 'ENSAYO', 'Fuente sintética',
+                                                     '2026-01-02', '1', resource['unit'], '1', 'CLP', 'neto', '')
+                change = store.apply_supplier_offer(resource['id'], offer, resource['unit'],
+                                                   str(resource['price']), 'Verificar historial')
+                baseline = audit(path)
+                self.assertEqual(baseline['errors'], {})
+                self.assertEqual(baseline['observations']['expenses_awaiting_review'], 1)
+                self.assertEqual(len(baseline['checked_optional_groups']), 7)
+
+                with store.db:
+                    store.db.execute("INSERT INTO projects(budget_id,state,updated_at) VALUES(?,'Enviado a cliente',?)",
+                                     (revised, '2026-01-03'))
+                    store.db.execute("""UPDATE expense_reviews SET status='aprobado',reviewed_by=?,reviewed_at=?
+                                      WHERE expense_id=?""", ('staging_site', '2026-01-03', pending))
+                    store.db.execute('UPDATE project_document_chunks SET part_number=1')
+                    # Represent corruption in the synthetic copy after testing the healthy schema.
+                    store.db.execute('DROP TRIGGER keep_resource_price_changes_update')
+                    store.db.execute('UPDATE resource_price_changes SET supplier_id=? WHERE id=?',
+                                     (other_supplier, change))
+                    store.db.execute('DROP TRIGGER keep_budget_validity_update')
+                    store.db.execute("UPDATE budget_quote_validity SET valid_until=date(valid_until,'+1 day') WHERE budget_id=?",
+                                     (revised,))
+                    store.db.execute("UPDATE financial_idempotency SET account='staging_site'")
+                    store.db.execute('DROP TABLE expense_receipt_chunks')
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            result = audit(path)
+            self.assertEqual(result['errors'], {'expense_receipts.missing_table': 1, 'commitment_overpaid': 1,
+                'expense_review_same_author': 1, 'project_document_invalid': 1,
+                'multiple_projects_in_budget_family': 1, 'supplier_price_change_mismatch': 1,
+                'quote_validity_mismatch': 1, 'financial_confirmation_mismatch': 1})
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)

@@ -14,7 +14,7 @@ El requisito 18 dispone de servicio de dominio. El contrato sigue en revisión e
 
 - `create_budget_revision(source_bid, date)` devuelve el ID del borrador asociado a un emitido. Usa `YYYY-MM-DD`, el permiso comercial y un código institucional único. Copia cantidades, unidades, precios y composiciones del emitido.
 - `budget_revision_history(bid)` devuelve la familia ordenada por ID. Cada registro incluye el ID, código, fecha, estado, fecha de emisión, padre inmediato, fecha de creación de la revisión y autor. La entrada original tiene padre nulo.
-- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. Las escrituras propuestas requieren `If-Match`. Respuestas propuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
+- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. El RPC existente `add_line` también conserva precio y composición al cambiar una partida ya incluida en una revisión. Al agregar una partida nueva toma los datos vigentes del catálogo. Las escrituras propuestas requieren `If-Match`. Respuestas propuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
 - La emisión de una corrección sigue el flujo habitual y genera un PDF propio. Mientras se define el traspaso a una obra ya creada, el registro de un envío adicional falla cuando otro documento de la familia tiene proyecto. La estructura admite ramas concurrentes y conserva el padre de cada revisión. Quedan por acordar los borradores paralelos, el código comercial visible y la aplicación de la revisión a una obra vinculada.
 
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
@@ -121,11 +121,11 @@ Todas las operaciones de negocio usan este endpoint único.
 | `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
 | `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
 | `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
-| `mark_sent` | `[bid]` | — | `business` | Registrar envío → crea proyecto |
+| `mark_sent` | `[bid]` | — | `business` | Registra el envío y crea el proyecto. Un reintento del mismo presupuesto con `If-Match` vigente confirma el envío sin agregar otro evento. |
 | `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
 | `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
-| `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto real |
-| `void_expense` | `[pid, eid, reason]` | — | `business` | Anular gasto (conserva historial) |
+| `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto. Las solicitudes de Terreno quedan pendientes |
+| `void_expense` | `[pid, eid, reason]` | — | `business` | Retirar un pendiente propio de Terreno o anular un gasto con permiso comercial |
 | `add_commitment` | `[pid, category, description, value]` | — | `business` | Registrar compromiso |
 | `close_commitment` | `[pid, cid, reason]` | — | `business` | Cerrar compromiso |
 | `save_contact` | `[kind, code, name, tax_id?, email?, phone?, address?, active?, cid?]` | — | `catalog` | Crear/editar contacto |
@@ -453,8 +453,41 @@ En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfi
 Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. La coordinación de rutas y cliente continúa en el issue #57.
 
 - Colecciones propuestas de archivos en `/v1/projects/{pid}/documents` y `/v1/projects/{pid}/expenses/{eid}/receipts`, con listado, carga y descarga por ID de archivo. En los comprobantes se valida que el gasto pertenezca a la obra de la solicitud. La carga requiere `If-Match`. Cada lectura y escritura comprueba la sesión y el alcance vigente del proyecto.
-- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico para el mismo proyecto o gasto devuelve el ID previo.
+- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. Las rutas quedan pendientes de acuerdo con A.
+
+## Propuesta para revisión de A · Comparación manual de ofertas
+
+El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+
+- `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
+- `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.
+- `apply_supplier_offer(resource_id, offer_id, expected_unit, expected_current_price, reason)` confirma una oferta y devuelve el ID del cambio. Actualiza el recurso y registra precio anterior, nuevo, proveedor, autor, fecha, fuente y motivo en una transacción. `resource_price_changes(resource_id)` consulta este historial, incluidas las ediciones manuales que cambian precio o unidad. Presupuestos existentes conservan sus partidas guardadas.
+- Se propone permiso de catálogo y `If-Match` en las escrituras. Respuestas `403` para roles excluidos, `409` con revisión obsoleta y `422` para entradas incompatibles. Quedan por acordar el formato de confirmación, el tratamiento comercial de bases declaradas y el nivel de detalle visible por rol.
+
+## Propuesta para revisión de A · Vigencia de cotizaciones
+
+El requisito 19 fija 30 días iniciales configurables. El servicio guarda la vigencia solo cuando se confirma en la emisión. El contrato y los efectos en transiciones se coordinan en el issue #55.
+
+- `quote_validity_days()` devuelve el plazo actual. `set_quote_validity_days(days)` lo modifica con el permiso de empresa existente. La confirmación `issue_quote_with_validity(bid, valid_from, expected_days)` requiere permiso comercial. Usa la fecha explícita `YYYY-MM-DD` y verifica que el plazo coincida con el revisado por el usuario. Propone días de calendario y cuenta el primer y último día como vigentes. El PDF usa las fechas guardadas al emitir.
+- `quote_validity(bid, as_of, warning_days)` devuelve estado de consulta, fechas y días restantes si existe el período. `expiring_quotes(as_of, warning_days)` devuelve las próximas a vencer e incluye el estado actual de la obra si existe. La fecha de consulta y el margen del aviso son explícitos. Los emitidos previos aparecen con `sin_vigencia_registrada`.
+- Las escrituras propuestas usan `If-Match` y verifican el plazo confirmado dentro de la transacción. Las consultas calculan un estado de vigencia y conservan los estados financieros y operativos. Queda por acordar con A el origen de la fecha de inicio, el margen mostrado y las operaciones permitidas al vencer.
+
+## Propuesta para revisión de A · Aprobación de gastos de Terreno
+
+El requisito 28 excluye los gastos pendientes del costo real. `expenses(pid)` conserva sus campos y añade `review_status`, `reviewed_by`, `reviewed_at`, `review_reason` y `commitment_id`. El estado es `registrado` para movimientos reconocidos sin etapa de revisión, `pendiente`, `aprobado`, `rechazado` o `anulado`.
+
+- La operación propuesta `review_expense(pid, eid, decision, reason)` acepta `aprobado` o `rechazado` y devuelve el resultado de la revisión. El rechazo exige motivo. Requiere Propietario o Cargo Mayor, una cuenta distinta del autor del gasto y la revisión vigente en `If-Match`. Una decisión se registra una sola vez y conserva autor y fecha.
+- El saldo del compromiso se consulta al ingresar y se valida de nuevo dentro de la transacción de aprobación. Mientras el gasto está pendiente no suma al gasto real ni se cuenta como pago. Las reglas de reserva para pendientes se coordinan en el issue #59. La obra conserva lectura del historial. Para finalizarla se resuelven sus gastos pendientes.
+- Respuestas propuestas `403` fuera de permiso o al intentar revisar un gasto propio, `409` para `If-Match` obsoleto y `422` si el gasto o compromiso ya no admite la decisión. El RPC de revisión queda pendiente de acuerdo con A. La puesta en servicio necesita una interfaz que muestre los estados y permita resolver la cola.
+
+## Propuesta para revisión de A · Reintentos de altas financieras
+
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+
+- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
+- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
 
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
@@ -466,6 +499,7 @@ Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El 
   - `database`: `{ status, audit_revision, users, locked_accounts, pending_workers }`
   - `sessions`: `{ status, active_sessions, blocked_ips }`
   - `backup`: `{ status: "available", latest_file, size_bytes, sha256_present, modified_epoch }` o `{ status: "unavailable", reason }`
+    - Para `available`, selecciona el último SQLite de SEFEL con fichero SHA-256 legible, de formato válido y fechado al mismo tiempo o después de la copia. Las copias parciales quedan fuera. `sha256_present` acredita la presencia de esa marca. El cotejo de la huella del contenido se realiza como parte del procedimiento de restauración.
   - `host_resources`: `{ status: "unavailable", reason }` (métricas de VPS reservadas al operador A)
 - **Errores:** `401` sesión inválida, `403` sin permiso `security`, `422` argumentos inesperados.
 
@@ -482,7 +516,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
   - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
   - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
-  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión no cabe en la precisión de cálculo del comparador, se devuelve `422` sin crear historial.
+  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión excede la precisión de cálculo o redondea a cero con cuatro decimales, se devuelve `422` sin crear historial.
   - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
   - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
 - **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
@@ -497,6 +531,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 
 - **Cabecera de actividad explícita:** El cliente envía `X-SEFEL-User-Activity: 1` en `/v1/call` únicamente para operaciones iniciadas por el usuario (nunca en sondeos periódicos, refetch automático ni `/health`).
 - **Expiración:** Inactividad inicial de **15 minutos (`900s`)**, configurable por el propietario entre `300s` y `1800s`, con tope absoluto de `1800s` desde el inicio de sesión. Ante vencimiento o revocación, la API devuelve HTTP `401`.
+- **Actualización de instalaciones anteriores:** Si la sesión todavía carece de límite absoluto, su fecha tope queda en el menor plazo entre el vencimiento que ya tenía y 30 minutos desde la actualización. Los límites absolutos existentes se conservan.
 - **Login (`POST /v1/login`):** Acepta cabecera opcional `X-SEFEL-Device` (sanitizada, máx. 60 caracteres) y devuelve `token`, `account`, `expires_in`, `idle_timeout` y `absolute_expires_in`.
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.

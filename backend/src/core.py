@@ -9,7 +9,7 @@ import socket
 import sqlite3
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
@@ -69,6 +69,7 @@ def required(value, label, limit=180):
 
 from academic_features import AcademicFeatures
 from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
+from quote_validity import DEFAULT_QUOTE_VALIDITY_DAYS, validated_days, validity_dates, validity_status
 
 
 from workers import SCHEMA as WORKER_SCHEMA, Workers
@@ -216,6 +217,93 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_budget_revision_delete BEFORE DELETE ON budget_revisions
                     BEGIN SELECT RAISE(ABORT,'Vínculo de revisión inmutable'); END;
             """)
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS supplier_price_offers (
+                    id INTEGER PRIMARY KEY,
+                    resource_id INTEGER NOT NULL REFERENCES resources(id),
+                    supplier_id INTEGER NOT NULL REFERENCES contacts(id),
+                    supplier_name TEXT NOT NULL,
+                    sku TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    observed_on TEXT NOT NULL,
+                    package_quantity TEXT NOT NULL CHECK(CAST(package_quantity AS REAL)>0),
+                    package_unit TEXT NOT NULL,
+                    published_price TEXT NOT NULL CHECK(CAST(published_price AS REAL)>0),
+                    currency TEXT NOT NULL CHECK(length(currency)=3),
+                    price_basis TEXT NOT NULL CHECK(price_basis IN ('neto','total','sin_confirmar')),
+                    terms TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    recorded_by TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS supplier_offer_history ON supplier_price_offers(resource_id, observed_on, id);
+                CREATE TABLE IF NOT EXISTS resource_price_changes (
+                    id INTEGER PRIMARY KEY,
+                    resource_id INTEGER NOT NULL REFERENCES resources(id),
+                    offer_id INTEGER REFERENCES supplier_price_offers(id),
+                    old_price TEXT NOT NULL CHECK(CAST(old_price AS REAL)>=0),
+                    new_price TEXT NOT NULL CHECK(CAST(new_price AS REAL)>=0),
+                    old_unit TEXT NOT NULL,
+                    new_unit TEXT NOT NULL,
+                    previous_supplier_id INTEGER REFERENCES contacts(id),
+                    supplier_id INTEGER REFERENCES contacts(id),
+                    supplier_name TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    changed_at TEXT NOT NULL,
+                    changed_by TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS resource_price_history ON resource_price_changes(resource_id, id);
+            """)
+            for table in ('supplier_price_offers', 'resource_price_changes'):
+                for action in ('UPDATE', 'DELETE'):
+                    self.db.execute(f'CREATE TRIGGER IF NOT EXISTS keep_{table}_{action.lower()} '
+                                    f'BEFORE {action} ON {table} '
+                                    "BEGIN SELECT RAISE(ABORT,'Historial de precios inmutable'); END")
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS quote_validity_settings (
+                    id INTEGER PRIMARY KEY CHECK(id=1),
+                    days INTEGER NOT NULL CHECK(days>0)
+                );
+                CREATE TABLE IF NOT EXISTS budget_quote_validity (
+                    budget_id INTEGER PRIMARY KEY REFERENCES budgets(id),
+                    days INTEGER NOT NULL CHECK(days>0),
+                    valid_from TEXT NOT NULL,
+                    valid_until TEXT NOT NULL,
+                    CHECK(valid_from <= valid_until)
+                );
+                CREATE INDEX IF NOT EXISTS budget_quote_expiry ON budget_quote_validity(valid_until, budget_id);
+                CREATE TRIGGER IF NOT EXISTS keep_budget_validity_update BEFORE UPDATE ON budget_quote_validity
+                    BEGIN SELECT RAISE(ABORT,'Vigencia emitida inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_budget_validity_delete BEFORE DELETE ON budget_quote_validity
+                    BEGIN SELECT RAISE(ABORT,'Vigencia emitida inmutable'); END;
+            """)
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS expense_reviews (
+                    expense_id INTEGER PRIMARY KEY REFERENCES project_expenses(id),
+                    status TEXT NOT NULL CHECK(status IN ('pendiente','aprobado','rechazado')),
+                    reviewed_by TEXT,
+                    reviewed_at TEXT,
+                    reason TEXT NOT NULL DEFAULT '',
+                    CHECK ((status='pendiente' AND reviewed_by IS NULL AND reviewed_at IS NULL AND reason='')
+                        OR (status IN ('aprobado','rechazado') AND reviewed_by IS NOT NULL
+                            AND reviewed_at IS NOT NULL AND (status='aprobado' OR length(reason)>0)))
+                );
+                CREATE TRIGGER IF NOT EXISTS keep_expense_review_update BEFORE UPDATE ON expense_reviews
+                    WHEN OLD.status<>'pendiente' OR NEW.status='pendiente' OR NEW.expense_id<>OLD.expense_id
+                    BEGIN SELECT RAISE(ABORT,'Historial de revisión de gasto inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_expense_review_delete BEFORE DELETE ON expense_reviews
+                    BEGIN SELECT RAISE(ABORT,'Historial de revisión de gasto inmutable'); END;
+            """)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS financial_idempotency (
+                account TEXT NOT NULL,
+                operation TEXT NOT NULL CHECK(operation IN ('add_expense','add_commitment')),
+                key_sha256 TEXT NOT NULL CHECK(length(key_sha256)=64),
+                request_sha256 TEXT NOT NULL CHECK(length(request_sha256)=64),
+                project_id INTEGER NOT NULL REFERENCES projects(id),
+                result_id INTEGER NOT NULL CHECK(result_id>0),
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (account, operation, key_sha256)
+            )""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -537,6 +625,121 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Recurso inválido.')
         return _evaluate(self, resource_id, candidate_unit_price)
 
+    def _priced_resource(self, resource_id):
+        if type(resource_id) is not int or not 1 <= resource_id < 2**63:
+            raise ValueError('Recurso inválido.')
+        resource = self.db.execute('SELECT id,unit,price,supplier_id,active FROM resources WHERE id=?',
+                                   (resource_id,)).fetchone()
+        if not resource:
+            raise ValueError('Recurso no encontrado.')
+        return resource
+
+    def record_supplier_offer(self, resource_id, supplier_id, sku, source, observed_on, package_quantity,
+                              package_unit, published_price, currency, price_basis, terms=''):
+        from supplier_pricing import PRICE_BASES, currency_code
+
+        self.guard('catalog')
+        if type(supplier_id) is not int or not 1 <= supplier_id < 2**63:
+            raise ValueError('Proveedor inválido.')
+        if price_basis not in PRICE_BASES:
+            raise ValueError('Base de precio inválida.')
+        if terms != '':
+            terms = required(terms, 'Condiciones', 500)
+        sku, source = required(sku, 'SKU o referencia', 100), required(source, 'Fuente', 250)
+        observed_on = iso_date(observed_on)
+        currency = currency_code(currency)
+        package_unit = required(package_unit, 'Unidad de presentación', 20)
+        package_quantity = str(amount(package_quantity, positive=True))
+        published_price = str(amount(published_price, positive=True))
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            if not self._priced_resource(resource_id)['active']:
+                raise ValueError('Selecciona un recurso activo.')
+            supplier = self.db.execute("SELECT name FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",
+                                       (supplier_id,)).fetchone()
+            if not supplier:
+                raise ValueError('Selecciona un proveedor activo.')
+            offer = self.db.execute(
+                'INSERT INTO supplier_price_offers(resource_id,supplier_id,supplier_name,sku,source,observed_on,'
+                'package_quantity,package_unit,published_price,currency,price_basis,terms,recorded_at,recorded_by) '
+                'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (resource_id, supplier_id, supplier['name'], sku, source, observed_on, package_quantity, package_unit,
+                 published_price, currency, price_basis, terms, now(), self.actor),
+            ).lastrowid
+            self.event('registrar oferta de proveedor', detail=f'{resource_id}: {offer}')
+        return offer
+
+    def supplier_offers(self, resource_id):
+        from supplier_pricing import comparison_details
+
+        self.guard('catalog')
+        resource = self._priced_resource(resource_id)
+        offers = self.rows(
+            'SELECT o.*,c.active AS supplier_active FROM supplier_price_offers o '
+            'JOIN contacts c ON c.id=o.supplier_id WHERE o.resource_id=? ORDER BY o.observed_on DESC,o.id DESC',
+            (resource_id,),
+        )
+        return [comparison_details(offer, resource['unit'], resource['active']) for offer in offers]
+
+    def _supplier_offer(self, resource_id, offer_id, resource):
+        from supplier_pricing import comparison_details
+
+        if type(offer_id) is not int or not 1 <= offer_id < 2**63:
+            raise ValueError('Oferta inválida.')
+        offer = self.db.execute(
+            'SELECT o.*,c.active AS supplier_active FROM supplier_price_offers o '
+            'JOIN contacts c ON c.id=o.supplier_id WHERE o.resource_id=? AND o.id=?', (resource_id, offer_id),
+        ).fetchone()
+        if not offer:
+            raise ValueError('Oferta no disponible para este recurso.')
+        result = comparison_details(dict(offer), resource['unit'], resource['active'])
+        if result['catalog_price'] is None:
+            raise ValueError('La oferta no se puede usar como costo del catálogo.')
+        return result
+
+    def supplier_offer_impact(self, resource_id, offer_id):
+        self.guard('catalog')
+        resource = self._priced_resource(resource_id)
+        offer = self._supplier_offer(resource_id, offer_id, resource)
+        return self.evaluate_price_impact(resource_id, offer['catalog_price'])
+
+    def _record_resource_price_change(self, resource, new_price, new_unit, supplier_id, supplier_name, source,
+                                      reason='', offer_id=None):
+        return self.db.execute(
+            'INSERT INTO resource_price_changes(resource_id,offer_id,old_price,new_price,old_unit,new_unit,'
+            'previous_supplier_id,supplier_id,supplier_name,source,reason,changed_at,changed_by) '
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            (resource['id'], offer_id, resource['price'], new_price, resource['unit'], new_unit,
+             resource['supplier_id'], supplier_id, supplier_name, source, reason, now(), self.actor),
+        ).lastrowid
+
+    def resource_price_changes(self, resource_id):
+        self.guard('catalog')
+        self._priced_resource(resource_id)
+        return self.rows('SELECT * FROM resource_price_changes WHERE resource_id=? ORDER BY id DESC', (resource_id,))
+
+    def apply_supplier_offer(self, resource_id, offer_id, expected_unit, expected_current_price, reason=''):
+        self.guard('catalog')
+        if reason != '':
+            reason = required(reason, 'Motivo', 250)
+        expected_current_price = amount(expected_current_price)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            resource = self._priced_resource(resource_id)
+            if resource['unit'] != expected_unit or Decimal(resource['price']) != expected_current_price:
+                raise ValueError('Actualiza el precio y la unidad del recurso antes de confirmar la selección.')
+            offer = self._supplier_offer(resource_id, offer_id, resource)
+            new_price = offer['catalog_price']
+            supplier_id = offer['supplier_id']
+            self.db.execute('UPDATE resources SET price=?,supplier_id=? WHERE id=?',
+                            (new_price, supplier_id, resource_id))
+            change = self._record_resource_price_change(
+                resource, new_price, resource['unit'], supplier_id, offer['supplier_name'], offer['source'],
+                reason=reason, offer_id=offer_id,
+            )
+            self.event('seleccionar precio de proveedor', detail=f'{resource_id}: {change}')
+        return change
+
     def save_resource(self, code, name, category, unit, price, active=True, rid=None, supplier_id=None):
         self.guard('catalog')
         name,unit = required(name,'Nombre'),required(unit,'Unidad',20)
@@ -546,13 +749,21 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             code=self.validated_code(code,'resources','REC',rid)
-            if supplier_id is not None and not self.db.execute("SELECT 1 FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",(supplier_id,)).fetchone():
-                raise ValueError('Selecciona un proveedor activo.')
+            supplier_name = ''
+            if supplier_id is not None:
+                supplier = self.db.execute("SELECT name FROM contacts WHERE id=? AND kind='Proveedor' AND active=1",
+                                           (supplier_id,)).fetchone()
+                if not supplier:
+                    raise ValueError('Selecciona un proveedor activo.')
+                supplier_name = supplier['name']
             if rid is None:
                 rid = self._insert_resource(code, name, category, unit, price, active, supplier_id)
             else:
+                previous = self._priced_resource(rid)
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
+                if previous['unit'] != unit or Decimal(previous['price']) != Decimal(price):
+                    self._record_resource_price_change(previous, price, unit, supplier_id, supplier_name, 'Edición manual')
             self.event('guardar recurso',detail=rid)
         return rid
 
@@ -872,8 +1083,11 @@ class Store(AcademicFeatures, Workers):
             line = self.db.execute('SELECT id FROM budget_lines WHERE id=? AND budget_id=?', (line_id, bid)).fetchone()
             if line is None:
                 raise ValueError('La línea no pertenece a esta revisión.')
-            self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
-            self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
+            self._set_revision_line_quantity(bid, line_id, quantity)
+
+    def _set_revision_line_quantity(self, bid, line_id, quantity):
+        self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
+        self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
 
     def duplicate_budget(self, source_bid, date):
         self.guard_commercial()
@@ -901,6 +1115,13 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
+            revision_line = self.db.execute(
+                'SELECT l.id FROM budget_lines l JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? AND l.item_id=?', (bid, iid),
+            ).fetchone()
+            if revision_line is not None:
+                self._set_revision_line_quantity(bid, revision_line['id'], quantity)
+                return
             self._write_budget_line(bid, iid, quantity)
             self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
@@ -933,32 +1154,96 @@ class Store(AcademicFeatures, Workers):
         self.guard()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
-            self.editable(bid)
-            if not self.lines(bid):
-                raise ValueError('Agrega al menos una partida antes de emitir.')
-            for line in self.lines(bid):
-                self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
-            budget=self.budget(bid)
-            if not budget['client'].strip():raise ValueError('Asocia un cliente antes de emitir el presupuesto.')
-            snapshot=json.loads(budget['client_snapshot'])
-            if budget['client_id'] is not None:
-                contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(budget['client_id'],)).fetchone()
-                if not contact:raise ValueError('El cliente está inactivo. Revisa el borrador antes de emitir.')
-                snapshot=dict(contact)
-            snapshot['_issuer']=self.company()
-            self.db.execute("UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=? WHERE id=?",(now(),snapshot.get('name',budget['client']),json.dumps(snapshot,ensure_ascii=False),bid))
-            self.event('emitir presupuesto',detail=bid)
+            self._issue_budget(bid)
+
+    def _issue_budget(self, bid):
+        self.editable(bid)
+        lines = self.lines(bid)
+        if not lines:
+            raise ValueError('Agrega al menos una partida antes de emitir.')
+        for line in lines:
+            self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
+        budget=self.budget(bid)
+        if not budget['client'].strip():raise ValueError('Asocia un cliente antes de emitir el presupuesto.')
+        snapshot=json.loads(budget['client_snapshot'])
+        if budget['client_id'] is not None:
+            contact=self.db.execute("SELECT * FROM contacts WHERE id=? AND kind='Cliente' AND active=1",(budget['client_id'],)).fetchone()
+            if not contact:raise ValueError('El cliente está inactivo. Revisa el borrador antes de emitir.')
+            snapshot=dict(contact)
+        snapshot['_issuer']=self.company()
+        self.db.execute("UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=? WHERE id=?",(now(),snapshot.get('name',budget['client']),json.dumps(snapshot,ensure_ascii=False),bid))
+        self.event('emitir presupuesto',detail=bid)
+
+    def quote_validity_days(self):
+        self.guard_commercial()
+        row = self.db.execute('SELECT days FROM quote_validity_settings WHERE id=1').fetchone()
+        return DEFAULT_QUOTE_VALIDITY_DAYS if row is None else row['days']
+
+    def set_quote_validity_days(self, days):
+        self.guard('company')
+        days = validated_days(days)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.db.execute('INSERT INTO quote_validity_settings(id,days) VALUES(1,?) '
+                            'ON CONFLICT(id) DO UPDATE SET days=excluded.days', (days,))
+            self.event('configurar vigencia de cotizaciones', detail=days)
+        return days
+
+    def issue_quote_with_validity(self, bid, valid_from, expected_days):
+        self.guard_commercial()
+        expected_days = validated_days(expected_days)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            days = self.quote_validity_days()
+            if days != expected_days:
+                raise ValueError('La vigencia configurada cambió. Revisa el plazo antes de emitir.')
+            start, last_day = validity_dates(valid_from, days)
+            self._issue_budget(bid)
+            self.db.execute('INSERT INTO budget_quote_validity(budget_id,days,valid_from,valid_until) VALUES(?,?,?,?)',
+                            (bid, days, start, last_day))
+            self.event('fijar vigencia de cotización', detail=f'{bid}: {start} - {last_day}')
+
+    def _recorded_quote_validity(self, bid):
+        return self.db.execute('SELECT days,valid_from,valid_until FROM budget_quote_validity WHERE budget_id=?',
+                               (bid,)).fetchone()
+
+    def quote_validity(self, bid, as_of, warning_days):
+        self.budget(bid)
+        as_of = date.fromisoformat(iso_date(as_of))
+        warning_days = validated_days(warning_days, minimum=0)
+        recorded = self._recorded_quote_validity(bid)
+        if recorded is None:
+            return {'status': 'sin_vigencia_registrada'}
+        return validity_status(dict(recorded), as_of, warning_days)
+
+    def expiring_quotes(self, as_of, warning_days):
+        self.guard_commercial()
+        as_of = date.fromisoformat(iso_date(as_of))
+        warning_days = validated_days(warning_days, minimum=0)
+        horizon = as_of + timedelta(days=min(warning_days, (date.max - as_of).days))
+        rows = self.rows(
+            'SELECT b.id,b.code,b.project,b.client,v.days,v.valid_from,v.valid_until,p.state AS project_state '
+            'FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id '
+            'LEFT JOIN projects p ON p.budget_id=b.id '
+            'WHERE v.valid_from<=? AND v.valid_until BETWEEN ? AND ? AND b.status=\'Emitido\' '
+            'ORDER BY v.valid_until,b.id', (as_of.isoformat(), as_of.isoformat(), horizon.isoformat()),
+        )
+        return [validity_status(row, as_of, warning_days) for row in rows]
 
     def customer_document(self,bid):
         self.guard()
         b=self.budget(bid)
         if b['status']!='Emitido':raise ValueError('Emite el presupuesto antes de generar el documento del cliente.')
         client=json.loads(b['client_snapshot'])
-        return {'code':b['code'],'date':b['date'],'project':b['project'],'client':client.get('name',b['client']),
+        document = {'code':b['code'],'date':b['date'],'project':b['project'],'client':client.get('name',b['client']),
           'tax_id':client.get('tax_id',''),'email':client.get('email',''),'phone':client.get('phone',''),'address':client.get('address',''),
           'issued_at':b['issued_at'],'total':str(self.total(bid)),
           'company':client.get('_issuer',{'name':'SEFEL Ingeniería & Construcción'}),
           'lines':[{key:r[key] for key in ('code','name','unit','quantity','unit_price','subtotal')} for r in self.lines(bid)]}
+        validity = self._recorded_quote_validity(bid)
+        if validity is not None:
+            document['validity'] = dict(validity)
+        return document
 
     def document_bytes(self,bid,content=None):
         self.guard()
@@ -969,7 +1254,10 @@ class Store(AcademicFeatures, Workers):
                 self.db.execute('INSERT OR IGNORE INTO customer_documents VALUES(?,?,?,?)',
                     (bid,content,hashlib.sha256(content).hexdigest(),now()))
                 self.event('generar / recuperar PDF de cliente',detail=bid)
-            row=self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone()
+            return self._read_customer_pdf(bid)
+
+    def _read_customer_pdf(self, bid):
+        row = self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?', (bid,)).fetchone()
         if row is None:
             return None
         stored = bytes(row['content'])
@@ -993,7 +1281,8 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
-            if not self.db.execute('SELECT 1 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone():raise ValueError('Genera primero el PDF del cliente.')
+            if self._read_customer_pdf(bid) is None:
+                raise ValueError('Genera primero el PDF del cliente.')
             root = self._budget_family_root(bid)
             linked = self.db.execute(
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
@@ -1001,6 +1290,8 @@ class Store(AcademicFeatures, Workers):
             ).fetchone()
             if linked:
                 raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
+            if self.db.execute('SELECT 1 FROM projects WHERE budget_id=?', (bid,)).fetchone():
+                return
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
 
@@ -1012,6 +1303,11 @@ class Store(AcademicFeatures, Workers):
             if not row:raise ValueError('Proyecto no encontrado.')
             current=PROJECT_STATES.index(row['state'])
             if current==len(PROJECT_STATES)-1 or new_state!=PROJECT_STATES[current+1]:raise ValueError('El proyecto debe avanzar al siguiente estado del flujo.')
+            if new_state == PROJECT_STATES[-1] and self.db.execute(
+                "SELECT 1 FROM expense_reviews r JOIN project_expenses e ON e.id=r.expense_id "
+                "WHERE e.project_id=? AND r.status='pendiente' AND e.void_reason IS NULL LIMIT 1", (pid,),
+            ).fetchone():
+                raise ValueError('Resuelve los gastos pendientes antes de finalizar el proyecto.')
             self.db.execute('UPDATE projects SET state=?,updated_at=? WHERE id=?',(new_state,now(),pid))
             self.event('cambiar estado de proyecto',detail=f'{pid}: {new_state}')
 
@@ -1071,7 +1367,8 @@ class Store(AcademicFeatures, Workers):
             planned[row['category']]=Decimal(row['amount'])
         spent={category:Decimal(0) for category in CATEGORIES}
         for row in self.expenses(pid):
-            if row['void_reason'] is None:spent[row['category']]+=Decimal(row['amount'])
+            if row['review_status'] in ('registrado', 'aprobado'):
+                spent[row['category']] += Decimal(row['amount'])
         committed={c:Decimal(0) for c in CATEGORIES}
         for row in self.commitments(pid):committed[row['category']]+=row['outstanding']
         result = []
@@ -1107,9 +1404,49 @@ class Store(AcademicFeatures, Workers):
 
     def expenses(self,pid):
         self.cost_project(pid)
-        return self.rows('SELECT * FROM project_expenses WHERE project_id=? ORDER BY date DESC,id DESC',(pid,))
+        return self.rows(
+            "SELECT e.*, CASE WHEN e.void_reason IS NOT NULL THEN 'anulado' "
+            "ELSE COALESCE(r.status,'registrado') END AS review_status, "
+            'r.reviewed_by,r.reviewed_at,r.reason AS review_reason,l.commitment_id '
+            'FROM project_expenses e LEFT JOIN expense_reviews r ON r.expense_id=e.id '
+            'LEFT JOIN expense_commitments l ON l.expense_id=e.id '
+            'WHERE e.project_id=? ORDER BY e.date DESC,e.id DESC', (pid,),
+        )
+
+    def _validate_expense_commitment(self, pid, commitment_id, category, value):
+        if commitment_id is None:
+            return
+        commitment = next((row for row in self.commitments(pid) if row['id'] == commitment_id), None)
+        if not commitment or commitment['closed_reason'] is not None or commitment['category'] != category:
+            raise ValueError('Selecciona un compromiso abierto de la misma categoría y proyecto.')
+        if value > commitment['outstanding']:
+            raise ValueError('El pago supera el compromiso pendiente. Registra el exceso como gasto sin compromiso.')
+
+    def _expense_for_review(self, pid, eid):
+        row = self.db.execute(
+            'SELECT e.account,e.amount,e.category,e.void_reason,r.status,l.commitment_id '
+            'FROM project_expenses e LEFT JOIN expense_reviews r ON r.expense_id=e.id '
+            'LEFT JOIN expense_commitments l ON l.expense_id=e.id WHERE e.id=? AND e.project_id=?', (eid, pid),
+        ).fetchone()
+        if row is None:
+            raise ValueError('Gasto no disponible en este proyecto.')
+        return row
 
     def add_expense(self,pid,category,date,description,value,reference='',commitment_id=None):
+        return self._create_expense(pid, category, date, description, value, reference, commitment_id)
+
+    def add_expense_once(self, key, pid, category, date, description, value, reference='', commitment_id=None):
+        from financial_idempotency import financial_key
+
+        self.guard()
+        if commitment_id is not None and (type(commitment_id) is not int or not 1 <= commitment_id < 2**63):
+            raise ValueError('Compromiso inválido.')
+        return self._create_expense(pid, category, date, description, value, reference, commitment_id,
+                                    key_hash=financial_key(key))
+
+    def _create_expense(self, pid, category, date, description, value, reference, commitment_id, *, key_hash=None):
+        from financial_idempotency import execute_financial_write
+
         self.guard()
         if category not in CATEGORIES:raise ValueError('Categoría inválida.')
         description=required(description,'Detalle',250)
@@ -1118,28 +1455,65 @@ class Store(AcademicFeatures, Workers):
         date=iso_date(date)
         value=rounded(amount(value,positive=True))
         if value<=0:raise ValueError('El gasto debe ser de al menos $0,01.')
-        with self.db:
-            self.db.execute('BEGIN IMMEDIATE');self.cost_project(pid,write=True)
-            if commitment_id is not None:
-                commitment=next((r for r in self.commitments(pid) if r['id']==commitment_id),None)
-                if not commitment or commitment['closed_reason'] is not None or commitment['category']!=category:
-                    raise ValueError('Selecciona un compromiso abierto de la misma categoría y proyecto.')
-                if value>commitment['outstanding']:raise ValueError('El pago supera el compromiso pendiente. Registra el exceso como gasto sin compromiso.')
-            if self.cost_project(pid)['state']==PROJECT_STATES[0]:raise ValueError('Aprueba el proyecto antes de registrar gastos reales.')
+
+        def insert(project):
+            self._validate_expense_commitment(pid, commitment_id, category, value)
+            if project['state']==PROJECT_STATES[0]:raise ValueError('Aprueba el proyecto antes de registrar gastos reales.')
             eid=self.db.execute('''INSERT INTO project_expenses(project_id,category,date,description,reference,amount,account,created_at)
               VALUES(?,?,?,?,?,?,?,?)''',(pid,category,date,description,reference,str(value),self.actor,now())).lastrowid
             if commitment_id is not None:self.db.execute('INSERT INTO expense_commitments VALUES(?,?)',(eid,commitment_id))
-            self.event('registrar costo real',detail=f'{pid}: {eid}: {value}')
-        return eid
+            if self.role() == 'Jefe de Terreno':
+                self.db.execute("INSERT INTO expense_reviews(expense_id,status) VALUES(?,'pendiente')", (eid,))
+                self.event('registrar gasto pendiente', detail=f'{pid}: {eid}: {value}')
+            else:
+                self.event('registrar costo real',detail=f'{pid}: {eid}: {value}')
+            return eid
+
+        return execute_financial_write(self, pid, 'add_expense',
+                                       (category, date, description, str(value), reference, commitment_id), key_hash, insert)
+
+    def review_expense(self, pid, eid, decision, reason=''):
+        self.guard_commercial()
+        if decision not in ('aprobado', 'rechazado'):
+            raise ValueError('Selecciona aprobar o rechazar el gasto.')
+        if decision == 'rechazado' or reason != '':
+            reason = required(reason, 'Motivo de revisión', 250)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid, write=True)
+            expense = self._expense_for_review(pid, eid)
+            if expense['status'] != 'pendiente' or expense['void_reason'] is not None:
+                raise ValueError('El gasto ya no está pendiente de revisión.')
+            if expense['account'] == self.actor:
+                raise PermissionError('La revisión requiere una cuenta distinta de quien registró el gasto.')
+            if decision == 'aprobado':
+                self._validate_expense_commitment(pid, expense['commitment_id'], expense['category'],
+                                                  Decimal(expense['amount']))
+            reviewed_at = now()
+            changed = self.db.execute(
+                "UPDATE expense_reviews SET status=?,reviewed_by=?,reviewed_at=?,reason=? "
+                "WHERE expense_id=? AND status='pendiente'", (decision, self.actor, reviewed_at, reason, eid),
+            ).rowcount
+            if changed != 1:
+                raise ValueError('El gasto ya no está pendiente de revisión.')
+            self.event('revisar gasto de terreno', detail=f'{pid}: {eid}: {decision}')
+        return {'id': eid, 'review_status': decision, 'reviewed_by': self.actor,
+                'reviewed_at': reviewed_at, 'review_reason': reason}
 
     def void_expense(self,pid,eid,reason):
         self.guard();reason=required(reason,'Motivo',250)
         with self.db:
             self.db.execute('BEGIN IMMEDIATE');self.cost_project(pid,write=True)
+            expense = self._expense_for_review(pid, eid)
+            if self.role() == 'Jefe de Terreno' and (expense['account'] != self.actor or expense['status'] != 'pendiente'):
+                raise PermissionError('Solo puedes retirar tus propios gastos pendientes.')
+            if expense['status'] == 'rechazado':
+                raise ValueError('Un gasto rechazado conserva su revisión.')
             changed=self.db.execute('UPDATE project_expenses SET void_reason=?,voided_at=? WHERE id=? AND project_id=? AND void_reason IS NULL',
                                     (reason,now(),eid,pid)).rowcount
             if not changed:raise ValueError('El gasto no existe en este proyecto o ya fue anulado.')
-            self.event('anular costo real',detail=f'{pid}: {eid}: {reason}')
+            self.event('retirar gasto pendiente' if expense['status'] == 'pendiente' else 'anular costo real',
+                       detail=f'{pid}: {eid}: {reason}')
 
     def _attachment_scope(self, pid, scope, owner_id, *, write=False):
         if type(pid) is not int or not 1 <= pid < 2**63 or type(owner_id) is not int or not 1 <= owner_id < 2**63:
@@ -1207,6 +1581,7 @@ class Store(AcademicFeatures, Workers):
             existing = self.db.execute(f'SELECT id FROM {scope.table} WHERE {scope.scope_key}=? AND sha256=?',
                                        (owner_id, digest)).fetchone()
             if existing is not None:
+                self._attachment(pid, scope, owner_id, existing['id'])
                 return existing['id']
             attachment_id = self.db.execute(
                 f'INSERT INTO {scope.table}({scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at) '

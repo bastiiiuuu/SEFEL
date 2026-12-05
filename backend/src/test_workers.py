@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from api_server import create_app
 from core import Store
+from wire import decode
 from workers import normalize_rut
 
 
@@ -119,10 +120,14 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(call('active_project_financials').json()['active_projects'], 1)
         expense = ['Material', '2026-11-30', 'Compra de insumos', '5']
         self.assertEqual(call('add_expense', [2, *expense]).status_code, 403)
+        prior_cost = decode(call('cost_summary', [1]).json())
         eid = call('add_expense', [1, *expense]).json()
         self.assertIsInstance(eid, int)
+        self.assertEqual(next(row for row in call('expenses', [1]).json() if row['id'] == eid)['review_status'], 'pendiente')
+        self.assertEqual(decode(call('cost_summary', [1]).json()), prior_cost)
         self.assertEqual(call('void_expense', [2, eid, 'Sin alcance']).status_code, 403)
         self.assertEqual(call('void_expense', [1, eid, 'Corrección terreno']).status_code, 200)
+        self.assertEqual(next(row for row in call('expenses', [1]).json() if row['id'] == eid)['review_status'], 'anulado')
         self.assertEqual(call('add_commitment', [2, 'Material', 'Bloqueado', '10']).status_code, 403)
         cid = call('add_commitment', [1, 'Material', 'Compra permitida', '10']).json()
         self.assertIsInstance(cid, int)

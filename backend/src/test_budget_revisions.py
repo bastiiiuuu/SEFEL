@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import secrets
@@ -11,10 +12,11 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from core import Store
+from core import Store, now
 from documents import build_pdf
 from maria_store import MariaStore
 from migrate_to_maria import migrate
+from workers import password_material
 
 
 class BudgetRevisionCases:
@@ -75,6 +77,50 @@ class BudgetRevisionCases:
             self.assertEqual([row['parent_id'] for row in family], [None, self.original, revised])
             self.assertEqual(family[-1]['created_by'], 'manager')
 
+    def test_editing_revision_with_budget_rpc_keeps_the_saved_apu(self):
+        from fastapi.testclient import TestClient
+
+        from api_server import create_app
+
+        password = secrets.token_urlsafe(20)
+        with self.connect() as store:
+            original, = store.lines(self.original)
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            store.save_resource('REC-ORIG', 'Material sintético', 'Material', 'kg', '0.69', rid=self.rid)
+            duplicate = store.duplicate_budget(self.original, '2026-11-29')
+            self.assertEqual(store.total(duplicate), Decimal('2.07'))
+            new_item = store.save_item('PAR-NUEVA', 'Partida nueva', 'Descripción', 'm2')
+            store.set_component(new_item, self.rid, '1')
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+
+        app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name': 'manager', 'password': password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization': 'Bearer ' + login.json()['token']}
+            for item, quantity in ((original['item_id'], '2'), (new_item, '1')):
+                opened = client.post('/v1/call', headers=headers, json={'method': 'lines', 'args': [revised]})
+                self.assertEqual(opened.status_code, 200)
+                saved = client.post('/v1/call', headers={**headers, 'If-Match': opened.headers['X-SEFEL-Budget-Revision']},
+                                    json={'method': 'add_line', 'args': [revised, item, quantity]})
+                self.assertEqual(saved.status_code, 200, saved.text)
+
+        with self.connect() as store:
+            revised_lines = {line['item_id']: line for line in store.lines(revised)}
+            historical = revised_lines[original['item_id']]
+            self.assertEqual(historical['unit_price'], original['unit_price'])
+            self.assertEqual(historical['breakdown'], original['breakdown'])
+            self.assertEqual(historical['quantity'], '2')
+            self.assertEqual(revised_lines[new_item]['subtotal'], '0.69')
+            self.assertEqual(store.total(revised), Decimal('1.67'))
+            store.issue(revised)
+            self.assertEqual(store.total(revised), Decimal('1.67'))
+            self.assertEqual(store.lines(self.original), [original])
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
+
     def test_one_project_per_family_and_immutable_lineage(self):
         with self.connect() as store:
             revised = store.create_budget_revision(self.original, '2026-11-28')
@@ -89,6 +135,31 @@ class BudgetRevisionCases:
                 with self.assertRaises((sqlite3.IntegrityError, ValueError)), store.db:
                     store.db.execute(statement, (revised,))
             self.assertEqual(store.budget_revision_history(revised)[1]['parent_id'], self.original)
+
+    def test_sending_requires_intact_customer_pdf(self):
+        with self.connect() as store:
+            revised = store.create_budget_revision(self.original, '2026-11-28')
+            store.issue(revised)
+            with self.assertRaisesRegex(ValueError, 'Genera primero el PDF'):
+                store.mark_sent(revised)
+
+            with store.db:
+                store.db.execute(
+                    'INSERT INTO customer_documents VALUES(?,?,?,?)',
+                    (revised, self.original_pdf + b'\n', hashlib.sha256(self.original_pdf).hexdigest(), now()),
+                )
+            with self.assertRaisesRegex(ValueError, 'verificación de integridad'):
+                store.document_bytes(revised)
+            with self.assertRaisesRegex(ValueError, 'verificación de integridad'):
+                store.mark_sent(revised)
+            self.assertEqual(store.projects(), [])
+            sent_events = 'SELECT detail FROM audit WHERE event=?'
+            self.assertEqual(store.rows(sent_events, ('registrar envío a cliente',)), [])
+
+            store.mark_sent(self.original)
+            self.assertEqual([row['budget_id'] for row in store.projects()], [self.original])
+            self.assertEqual(store.rows(sent_events, ('registrar envío a cliente',)), [{'detail': str(self.original)}])
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
 
     def test_failed_creation_and_unauthorized_calls_leave_history_unchanged(self):
         with self.connect() as store:

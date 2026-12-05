@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import secrets
@@ -91,19 +92,46 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(metrics.json()['sessions']['active_sessions'], 2)
         self.assertEqual({row['account'] for row in sessions.json()}, {'admin', 'terreno'})
 
-        # Con directorio de respaldos legible
+    def test_metrics_select_latest_completed_backup_and_report_absence(self):
+        admin_h = self.login('admin', 'clave-ficticia-admin-2026')
         bdir = Path(self.tmp.name) / 'backups'
         bdir.mkdir()
-        snap = bdir / 'SEFEL-20261203T160000Z.sqlite3'
-        snap.write_bytes(b'SQLite format 3\x00')
-        snap.with_suffix('.sha256').write_text('abc', encoding='ascii')
+
+        def snapshot(name, stamp, marker=None):
+            path = bdir / f'SEFEL-{name}.sqlite3'
+            with closing(Store(path)):
+                pass
+            os.utime(path, (stamp, stamp))
+            if marker is not None:
+                signature = path.with_suffix('.sha256')
+                content = hashlib.sha256(path.read_bytes()).hexdigest() if marker != 'broken' else 'abc'
+                signature.write_text(content, encoding='ascii')
+                mark_time = stamp - 1 if marker == 'stale' else stamp
+                os.utime(signature, (mark_time, mark_time))
+            return path
+
+        complete = snapshot('completed', 1000, 'valid')
+        snapshot('partial', 1001)
+        snapshot('invalid-marker', 1002, 'broken')
+        snapshot('changed-after-marker', 1003, 'stale')
+        (bdir / 'SEFEL-directory.sqlite3').mkdir()
+
+        def metrics():
+            response = self.client.post('/v1/call', headers=admin_h, json={'method': 'system_metrics'})
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()['backup']
+
         with patch.dict(os.environ, {'SEFEL_BACKUP_DIR': str(bdir)}):
-            res2 = self.client.post('/v1/call', headers=admin_h, json={'method': 'system_metrics'})
-        self.assertEqual(res2.status_code, 200)
-        binfo = res2.json()['backup']
-        self.assertEqual(binfo['status'], 'available')
-        self.assertEqual(binfo['latest_file'], snap.name)
-        self.assertTrue(binfo['sha256_present'])
+            self.assertEqual(metrics(), {'status': 'available', 'latest_file': complete.name,
+                                         'size_bytes': complete.stat().st_size, 'sha256_present': True,
+                                         'modified_epoch': 1000})
+            complete.unlink()
+            unavailable = metrics()
+            self.assertEqual(unavailable['status'], 'unavailable')
+            self.assertIn('reason', unavailable)
+
+        with patch.dict(os.environ, {'SEFEL_BACKUP_DIR': str(bdir / 'missing')}):
+            self.assertEqual(metrics()['status'], 'unavailable')
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -112,6 +140,7 @@ class MariaMonitoringApiTests(unittest.TestCase):
         import pymysql
         from maria_store import MariaStore
         from migrate_to_maria import migrate
+        from server_backup import backup
 
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config.get('host'), '127.0.0.1')
@@ -138,9 +167,15 @@ class MariaMonitoringApiTests(unittest.TestCase):
             finally:
                 store.close()
             migrate(db_path, config, root / 'migration.json')
+            backups = root / 'backups'
+            scheduled = backup(config, backups)
+            partial = backups / 'SEFEL-partial.sqlite3'
+            partial.touch()
+            later = scheduled.stat().st_mtime + 5
+            os.utime(partial, (later, later))
             app = create_app(db_path, state_path, store_factory=lambda: MariaStore(config, root / 'cache'),
                              trusted_hosts=('testserver',))
-            with TestClient(app) as client:
+            with TestClient(app) as client, patch.dict(os.environ, {'SEFEL_BACKUP_DIR': str(backups)}):
                 token = client.post('/v1/login', json={'name': 'admin', 'password': 'clave-ficticia-admin-2026'}).json()['token']
                 res = client.post('/v1/call', headers={'Authorization': 'Bearer ' + token},
                                   json={'method': 'system_metrics'})
@@ -149,6 +184,8 @@ class MariaMonitoringApiTests(unittest.TestCase):
                 self.assertEqual(data['service']['engine'], 'mariadb')
                 self.assertEqual(data['database']['users'], 1)
                 self.assertNotIn('projects', data['database'])
+                self.assertEqual(data['backup']['latest_file'], scheduled.name)
+                self.assertTrue(data['backup']['sha256_present'])
 
 
 if __name__ == '__main__':

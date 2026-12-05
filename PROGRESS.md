@@ -11,6 +11,10 @@ Base `6244675`; rama `develop/backend-backup-completeness`. El ensayo MariaDB 11
 
 B revisó la rama `develop/backend-session-inventory`. La API rechazaba correctamente una sesión tras un cambio de identidad persistido fuera del proceso, pero el listado y la métrica podían seguir incluyéndola. La corrección `adb11b1` usa la misma verificación de cuenta y versión de identidad para el listado y el conteo. El caso de regresión falla en la base y pasa en SQLite y MariaDB 11.4.13 aislada con la corrección. La forma de respuesta se conserva.
 
+## B-046 · Memoria al restaurar adjuntos · 2026-12-04
+
+B reprodujo el pico en `2bf07c2`: la restauración retenía todos los BLOB de origen y destino de una tabla durante la verificación. `d2b041c`, rama `develop/backend-streaming-restore`, importa y verifica las filas de forma incremental con las mismas huellas canónicas y recuentos. En MariaDB 11.4.13 aislada, un SQLite sintético de 46.317.568 bytes con cuatro comprobantes y un documento pasó de 74.321.926 a 2.611.818 bytes de pico de asignaciones Python según `tracemalloc`. Los cinco archivos se recuperaron byte por byte y coincidió la huella de los 144 bloques. Pasaron 34 pruebas de migración, MariaDB, adjuntos, revisiones y precios. La revisión en GitHub y la homologación de A siguen pendientes.
+
 ## B-021 · Respaldo consistente e incremental de MariaDB · 2026-12-04
 
 - **Rama** `develop/backend-streaming-backup`, base `820a365`, cambio backend `cbc05a6`. Requisitos 72, 83, 87 y 91.
@@ -29,6 +33,14 @@ B revisó la rama `develop/backend-session-inventory`. La API rechazaba correcta
 - **Fecha**: 2026-11-27
 
 ---
+
+## B-039 · Cobertura del esquema en respaldos lógicos · 2026-12-04
+
+En `2bf07c2` se reprodujo un respaldo lógico con SHA-256 que omitía una tabla de una revisión más reciente del esquema 6. El commit `f2051e0` compara las tablas visibles en MariaDB con las que soporta el formato SQLite. Si falta una tabla obligatoria o aparece una tabla que el formato no contempla, el exportador cancela el intento. Se conserva la copia válida anterior. El ensayo con la migración 007 del PR #61 verificó que se rechaza el respaldo con una oferta registrada y que la oferta queda en origen.
+
+## B-047 · Una restauración por destino MariaDB · 2026-12-04
+
+En `2bf07c2`, dos conexiones podían superar la comprobación de destino vacío y la segunda terminar la importación mientras la primera esperaba antes de crear tablas. El ensayo aislado lo reprodujo con una restauración y con una provisión como primera operación. `5e9570c`, rama `develop/backend-restore-destination-lock`, mantiene un bloqueo nombrado de MariaDB por destino. La otra operación se rechaza antes de copiar el SQLite o crear estructuras. La primera conserva su informe y datos. Una vez liberado el bloqueo, un reintento sobre el destino importado vuelve a recibir el rechazo habitual por esquema ocupado. Queda pendiente la revisión del PR y la homologación de A.
 
 ## B-022 · Comprobación del volcado nativo MariaDB · 2026-12-04
 
@@ -54,6 +66,10 @@ B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramie
 | 13 - Auditoría/Codex | ⏳ Listo para Codex | — | HANDOFF-CODEX.md, KNOWN-ISSUES.md, DESIGN-SYSTEM.md | — | Handoff completo preparado para auditoría independiente |
 
 ---
+
+## B-023 · Sesiones al restaurar MariaDB · 2026-12-04
+
+Rama `develop/backend-recovery-session-revocation`, base `820a365`, herramienta `4aa1bef`. En FastAPI sobre MariaDB 11.4.13, Propietario y Terreno podían usar sus sesiones antes del respaldo. Se restauró la copia en una instancia distinta y la revocación fuera de línea invalidó ambas sesiones. El arranque posterior devolvió `401` para los tokens anteriores y para un código de recuperación ya consumido, y `200` para un ingreso nuevo con TOTP. Se conservaron los controles del archivo de estado y la política de 600 segundos del ensayo. Queda pendiente la aceptación del candidato integrado.
 
 ## Tareas completadas (Integración real y flujos funcionales)
 
@@ -86,6 +102,14 @@ B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramie
 
 ---
 
+## B-030 · Verificación de disparadores de revisión · 2026-12-04
+
+Base `2bf07c2`, corrección `72ba477`. Un volcado nativo de MariaDB 11.4.13 con los disparadores del SQL 006 produjo dos falsos positivos. La corrección reconoce la señal incondicional equivalente y verificó los catorce disparadores del volcado. La regresión conserva el rechazo de definidores sin permisos, disparadores omitidos y cuerpos alterados. En el ensayo combinado se conservaron los dos PDF, sus importes, la bitácora, los adjuntos y el alcance de Terreno.
+
+## B-024 · Último respaldo disponible en el monitor · 2026-12-04
+
+Rama `develop/backend-backup-monitoring`, base `820a365`, cambio `ca079ce`. Con FastAPI conectado a MariaDB 11.4.13 aislada, la versión previa mostraba como disponible un SQLite de cero bytes sin huella. El cambio seleccionó el respaldo programado de 208.896 bytes, cuya huella se cotejó por separado. Al retirar la huella, la API pasó a `unavailable`. Se conservaron el endpoint, sus campos y sus permisos. Queda pendiente la homologación del panel con el candidato integrado.
+
 ## Instrucciones para ejecutar la aplicación
 
 ### 1. Iniciar el servidor Backend Python
@@ -108,9 +132,17 @@ La aplicación abrirá en `http://localhost:5173` (dev) o `http://localhost:4173
 
 Solicitar cuentas temporales al responsable del servidor por un canal privado.
 
+## B-048 · Validación previa a la provisión de MariaDB · 2026-12-04
+
+En el [hallazgo #96](https://github.com/bastiiiuuu/SEFEL/issues/96), `provision` creaba el esquema antes de examinar el origen. Se reprodujo en MariaDB 11.4.13 aislada, con un archivo SQLite ausente, inválido y con un esquema distinto. `ead7356`, rama `develop/backend-provision-preflight`, valida y respalda el origen antes de crear el destino, dentro de la misma lectura SQLite. La regresión reintenta con un SQLite válido y el mismo nombre, verifica el informe y lee la empresa importada. Pendiente la revisión y homologación de A.
+
 ## B-025 · Costos unitarios exactos en MariaDB · 2026-12-04
 
 Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`. La restricción anterior rechazó con 1264 una partida que el dominio podía calcular con las escalas admitidas. En MariaDB 11.4.13 aislada, la migración 012 se aplicó dos veces. Una prueba conservó un costo compuesto de 16 decimales y restauró el PDF nuevo y el histórico con bytes idénticos. Falta homologar la migración con el candidato integrado.
+
+## B-033 · Integridad del PDF al registrar el envío · 2026-12-04
+
+En `2bf07c2`, el registro de envío de una revisión comprobaba que existiera una fila del PDF, aunque la descarga rechazara sus bytes por una huella incorrecta. La regresión falló en SQLite antes de corregir el backend. El commit `4383de9` reutiliza la verificación SHA-256 dentro de la transacción que crea el proyecto. La prueba pasó en SQLite y MariaDB 11.4 aislada. Verifica el rechazo por ausencia o huella incorrecta, la ausencia de proyecto y evento en ambos casos y la creación de ambos con el PDF válido. Quedan los controles de GitHub y la revisión de A.
 
 ## Estado del Binario Nativo Tauri y Pendientes para Codex
 
@@ -128,9 +160,17 @@ Rama `develop/backend-exact-maria-unit-price`, base `820a365`, cambio `cd1c605`.
 
 ---
 
+## B-036 · Publicación de respaldos y auditoría de éxito · 2026-12-04
+
+En `2bf07c2`, el evento de éxito se confirmaba antes de verificar el SQLite y escribir su SHA-256. Un fallo de lectura dejaba un evento adicional y una ruta de huella ocupada se sobrescribía. Las dos regresiones se reprodujeron en MariaDB aislada. El commit `f820af3` reserva la huella con creación exclusiva, limpia los archivos del intento incompleto y registra el evento después de publicar el par verificado. El archivo verificado sigue disponible cuando falla la escritura del evento. Quedan los controles de GitHub y la revisión de A junto con el monitor del PR #70.
+
 ## B-026 · Archivos protegidos durante la migración · 2026-12-04
 
 Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `8593730`. En MariaDB 11.4.13, se reprodujo con un origen sintético la sustitución del SQLite por el informe. Con la corrección, la CLI rechazó la ruta ocupada, el origen conservó su huella y el destino siguió vacío. La CLI completó la importación con un archivo nuevo y verificó 24 tablas de dominio. La regresión confirmó dos copias previas distintas en el mismo segundo y la protección de los archivos de provisión. Falta homologar el candidato integrado.
+
+## B-035 · Diagnóstico por fila en archivos CSV · 2026-12-04
+
+En `2bf07c2`, una comilla sin cerrar después de un encabezado válido abortaba la vista previa con un error general. El commit `357af1e` incluye en el informe la primera línea física del registro inválido. La lectura se detiene allí porque los saltos de línea posteriores pueden pertenecer al mismo campo. La confirmación devuelve cero registros creados, incluso cuando había filas válidas antes del error. Las pruebas de Recursos, Partidas y APU cubren el caso en SQLite y MariaDB aislada. Quedan los controles de GitHub y la revisión de A.
 
 ## Archivos creados (Fase 0-1)
 - `AGENTS.md` — Instrucciones obligatorias del proyecto
@@ -143,9 +183,17 @@ Rama `develop/backend-migration-artifact-safety`, base `af91220`, cambio `859373
 
 ---
 
+## B-049 · Inventario de la reversión histórica · 2026-12-04
+
+En MariaDB 11.4.13 aislada, `2bf07c2` marcó el esquema como 5 aunque después del informe de actualización se había creado una tabla con datos. `76b7aee`, rama `develop/backend-rollback-table-inventory`, rechaza la reversión si el inventario actual difiere del informe. La regresión conserva la reversión válida, el rechazo de cambios en filas, el esquema 6 y la fila ajena al informe. Pendiente la revisión de A.
+
 ## B-027 · Verificación de emitidos antes de migrar · 2026-12-04
 
 Rama `develop/backend-restore-issued-integrity`, base `af91220`, código `5f95822`. En MariaDB 11.4.13, el importador anterior marcó como coincidente la tabla que contenía un PDF con huella inválida. La API del destino rechazó el documento. Con el nuevo control, la CLI devuelve el diagnóstico antes de crear tablas y el origen conserva sus bytes. También se probaron subtotales ausentes o inválidos y una restauración limpia que conservó importes, PDF y emitidos pendientes de PDF. Pendiente de revisión e integración por A.
+
+## B-031 · Celdas decimales de Excel · 2026-12-04
+
+Rama `develop/backend-excel-decimal-import`, base `2bf07c2`, cambio `7629dfe`. La vista previa rechazaba las celdas numéricas válidas con consumo o factor `0,000001`. La conversión recupera el decimal antes de aplicar la validación de escala. Las pruebas de importación comprueban el costo exacto en SQLite y MariaDB, el rechazo de un séptimo decimal y la atomicidad al confirmar. Pendiente de integración por A.
 
 ## Comandos ejecutados (esta sesión)
 ```bash
@@ -172,6 +220,10 @@ cd SEFEL-Redisenado-RC5/Codigo; python -m unittest discover -s . -v
 ```
 
 ---
+
+## B-040 · Restricciones vigentes en la restauración lógica · 2026-12-04
+
+En `2bf07c2`, una copia SQLite con un índice local de correo único trasladó esa restricción a MariaDB y rechazó el alta de un segundo contacto con el mismo correo. El commit `f677499` genera las tablas e índices desde el esquema vigente, valida las tablas y las referencias del origen y comprueba el orden de importación antes del DDL. El ensayo preservó las filas y bytes del origen y permitió la segunda alta después de restaurar. Pendiente de controles de GitHub e integración.
 
 ## Errores encontrados (esta sesión)
 - Ninguno en tests de regresión (124/124 OK)
@@ -276,9 +328,21 @@ La rama funcional de frontend se combinó con Atelier local y el backend integra
 
 Siguiente alcance local: registro RUT con aprobación, unicidad y cambios de esquema probados de extremo a extremo. El esquema 6 importado aún no incorpora esa identidad. No publicar una compilación staging como entrega comercial. Procedimiento histórico pendiente de coordinación, rotación y destino remoto nuevo.
 
+## B-045 · Reintentos al registrar un envío · 2026-12-04
+
+En `2bf07c2`, repetir el envío del mismo presupuesto con la revisión vigente devolvía el mensaje de registro duplicado, aunque el proyecto ya existía. El commit `b762028` confirma el registro existente y conserva el proyecto, su estado y la revisión global. Se mantiene el rechazo por `If-Match` obsoleto y por un proyecto asociado a otro documento de la familia. Pendiente de controles de GitHub e integración.
+
 ## Registro autorizado y propietario
 
 Implementados en la copia limpia. Ver backend/docs/IDENTIDAD-TRABAJADORES.md para la extensión de esquema, permisos, inicialización, recuperación y el perfil de staging.
+
+## B-041 · Comprobación de adjuntos antes de restaurar · 2026-12-04
+
+En `2bf07c2` se aceptaban copias con adjuntos cuyos bytes, tamaño o numeración de fragmentos no coincidían con el registro. El commit `23b95c5` comprueba los dos tipos de adjuntos antes de crear la copia previa y las tablas de destino. Recupera el método de verificación incremental del PR #66 como función compartida. Los tres casos inválidos se rechazan en MariaDB aislada y la copia íntegra conserva los bytes de ambos adjuntos. Pendiente de integración.
+
+## B-050 · Protección del informe de actualización histórica · 2026-12-04
+
+En MariaDB 11.4.13 aislada, `2bf07c2` sobrescribió el archivo sintético de configuración al usar la misma ruta como `--config` y `--report`. `b4a49e9`, rama `develop/backend-upgrade-report-safety`, rechaza la colisión antes de copiar el respaldo previo o cambiar el esquema. Las pruebas también verifican que una escritura fallida conserve el informe anterior y que pueda renovarse al repetir la actualización después de una reversión válida. Pendiente revisión de A.
 
 ## B-028 · Gestión de bloqueos según el rol · 2026-12-04
 
@@ -299,6 +363,10 @@ Rama `develop/backend-password-reset-domain`, base `af91220`, implementación `0
 ## Asignaciones de proyectos · 2026-11-30
 
 La API limita a Jefe de Terreno a proyectos asignados, gastos, compromisos y saldos asociados. La revocación se comprueba con la misma sesión mediante pruebas HTTP aisladas en SQLite y MariaDB. La edición, emisión, exportación comercial y los PDF comerciales quedan reservados a perfiles comerciales. Se agregó la migración 002 y se mantienen sin aplicar los cambios en la VPS.
+
+## B-043 · Familias de presupuestos en la restauración lógica · 2026-12-04
+
+En `2bf07c2` se reprodujo la importación de una revisión con raíz incorrecta, otra con padre en borrador y una familia con dos proyectos. El commit `7537396` valida el parentesco y el máximo de un proyecto antes de preparar el destino. Los tres casos se rechazan y una familia íntegra conserva sus vínculos y los bytes del PDF al restaurar en MariaDB aislada. La comprobación puede reutilizarse en el auditor del PR #66.
 
 ## Segundo factor administrativo · 2026-11-30
 
@@ -407,6 +475,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/src/api_server.py`: Expuestos `project_assignments` y `project_assignment_ids` en `ALLOWED`.
   - `API-CONTRACT.md`: Confirmado contrato `A-003` / `B-002` (`project_assignment_ids`, `project_assignments` y `set_project_assignment`).
   - `backend/src/test_workers.py`: Pruebas de aislamiento de `Jefe de Terreno` por objeto y revocación inmediata en sesión activa.
+## B-037 · Límite absoluto en sesiones anteriores · 2026-12-04
+
+El commit `8da6a7d` migra las sesiones sin límite absoluto en el SQLite de estado de la API. Conserva como tope el vencimiento que ya tenía cada fila o 30 minutos desde la actualización, lo que ocurra primero. La regresión cubre archivos con y sin la columna, sesiones vencidas y un segundo arranque que conserva los límites ya asignados. Quedan controles de GitHub y revisión de A.
+
 ## B-001 · Política real de inactividad, administración de sesiones y revocación (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b001` (sincronizada con `origin/main` `e79f6dc`).
@@ -414,6 +486,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
   - `backend/src/api_server.py`: Política de inactividad real de 15 minutos iniciales (`900s`), configurable por el propietario entre `300s` y `1800s` (`set_session_policy`), renovable únicamente ante actividad explícita (`X-SEFEL-User-Activity: 1`) y acotada al plazo absoluto (`1800s`). Agregados endpoints `session_policy`, `set_session_policy`, `active_sessions` y `revoke_session` sin exponer digests ni tokens.
   - `API-CONTRACT.md`: Confirmado contrato `A / B-001` para inactividad y administración de sesiones.
   - `backend/src/test_api.py`, `test_workers.py`, `test_admin_totp.py`: Pruebas de inactividad 900s, renovación por actividad, tope absoluto 1800s, límite de 5 sesiones, administración/revocación remota, TOTP y revocación inmediata en sesión autenticada.
+
+## B-044 · Conciliación de compromisos durante la restauración · 2026-12-04
+
+En `2bf07c2` se reprodujo la aceptación de copias con sobrepagos o con un pago asignado a un compromiso de otro proyecto o categoría. El commit `d86e91d` usa la conciliación exacta del auditor del PR #66 antes de crear la copia previa y las tablas. Conserva la suma de los abonos válidos y excluye gastos anulados del saldo. La copia original se mantiene intacta al rechazar datos incoherentes. Pendiente de controles de GitHub e integración.
 
 ## B-005 · API de monitoreo sin conteos comerciales y pruebas MariaDB (Rol B temporal) · 2026-12-03
 
@@ -447,6 +523,10 @@ Esta evidencia valida la firma del artefacto. Sigue pendiente probar el plugin c
 - **Cambios realizados:**
   - `backend/src/test_performance_backup.py`: Agregadas pruebas SQLite (`PerformanceAndBackupTests`) y **MariaDB 11.4** (`MariaPerformanceAndBackupTests`, ejecutada en CI cuando `SEFEL_MARIA_TEST_CONFIG` está presente) que verifican `server_backup.backup()`, `.sha256`, `sanitize_business_backup()`, restauración e integridad y 30 lecturas HTTP concurrentes + escritura con `If-Match`.
 
+## B-038 · Referencias positivas fuera de la escala decimal · 2026-12-04
+
+En `2bf07c2`, una conversión positiva que redondeaba a cero podía persistirse como referencia y la evaluación de impacto la rechazaba. El commit `bf577b0` valida el resultado de HALF_UP antes de registrar la referencia. La prueba del umbral conserva `0.0001` cuando corresponde. La prueba RPC comprueba el error 422, la ausencia de nueva entrada y la conservación de la revisión global en SQLite y MariaDB. Quedan los controles de GitHub y la revisión de A.
+
 ## B-007 · Mapeo de proveedores, gastos, compromisos y pagos (Rol B temporal) · 2026-12-03
 
 - **Rama:** `develop/backend-b007` (sincronizada con `origin/main` `e79f6dc`).
@@ -467,11 +547,19 @@ La prueba se repitió con MariaDB 11.4.14 en loopback. La migración cotejó 24 
 
 Base `1984b24` tras la integración del PR #37. B implementó la propuesta de duplicación en `develop/backend-budget-duplication`, commit `b7f7338`. El borrador se prepara con la fecha explícita y el catálogo vigente en una transacción. El original conserva su revisión, importes y PDF. El contrato se entrega a A para revisión. Revisiones documentales y vigencia corresponden a sus propios requisitos y permanecen abiertas.
 
+## B-034 · Evidencia de los requisitos integrados · 2026-12-04
+
+El commit `86f99cc` actualiza la matriz con base en `main` en `2bf07c2`. Duplicación e historial de precios tienen RPC comprobados. Revisiones, bitácora y recuperación por código tienen operaciones de dominio y requieren habilitación coordinada de API y cliente. Sigue pendiente la integración del transporte y el cliente para importación, comprobantes y adjuntos. La vigencia se revisa en #62 con la regla comercial pendiente en #55.
+
 ## B-012 · Importación de recursos CSV y Excel · 2026-12-03
 
 B desarrolla en `develop/backend-resource-import`, con base `1984b24`. El servicio de recursos genera plantillas, valida filas y exige confirmación del mismo archivo antes de asignar códigos institucionales e insertar el lote. Ante un error de fila o una inserción fallida, el catálogo conserva su estado previo. El contrato HTTP queda propuesto en `API-CONTRACT.md`. Siguiente paso con A, acordar el transporte de archivos, la experiencia de revisión y los formatos de partidas y APU. Las revisiones documentales del requisito 18 tienen su propio acuerdo en el issue #51.
 
 B amplió la misma rama y el PR #52 sobre `820a365`. Las plantillas de APU y Partidas agrupan relaciones por referencia interna. La confirmación comprueba que los códigos sigan representando los mismos registros de la vista previa y guarda cada lote completo en una transacción. La restauración aislada conserva la composición, el costo de la partida importada y el PDF emitido anterior. Queda pendiente acordar el transporte HTTP y la presentación de los informes en el cliente.
+
+## B-042 · Edición de cubicación en una revisión · 2026-12-04
+
+En `2bf07c2`, el RPC `add_line` recalculaba el APU al editar la cantidad de una partida ya incluida en una revisión. La prueba reprodujo un cambio de 0,49 a 0,69 en el unitario. El commit `6d07b8c` conserva el precio y la composición guardados. La regresión por RPC verifica la edición, el costo vigente de una partida nueva, el recálculo al duplicar y los importes y el PDF originales. Pendientes los controles de GitHub y el acuerdo de integración en #51.
 
 ## B-013 · Bitácora de proyectos · 2026-12-03
 
@@ -482,6 +570,10 @@ B desarrolla el servicio en `develop/backend-project-log` desde `1984b24`. El ba
 B desarrolla en `develop/backend-private-receipts` desde `1984b24`. El servicio valida JPEG, PNG y PDF antes de almacenarlos con el gasto y registra autor, tamaño y SHA-256. Revalida la pertenencia a la obra al consultar o descargar y mantiene costos y estados financieros. El issue #57 recoge la integración pendiente de carga y descarga, así como el vínculo de los documentos que correspondan a la obra completa. El requisito 28 de aprobación de gastos tiene su propio flujo.
 
 B amplió el PR #58 desde `820a365`. Los documentos de obra usan el mismo flujo de validación, comprobación de integridad y almacenamiento segmentado que los comprobantes. Conservan su ámbito de proyecto y se consultan con la asignación actual. El ensayo de restauración verifica ambos tipos de archivo y conserva el PDF anterior. Queda pendiente el contrato HTTP del issue #57.
+
+## B-032 · Integridad al reenviar comprobantes y adjuntos · 2026-12-04
+
+Rama `develop/backend-attachment-retry-integrity`, base `2bf07c2`, cambio `ec8d6be`. En `main` un reenvío idéntico podía recibir el ID de un adjunto incompleto. Las pruebas de SQLite y MariaDB comprobaron que el reenvío sano conserva su ID y que el archivo incompleto devuelve un error, con metadatos y costos intactos. Pendiente de revisión e integración por A.
 
 ## B-015 · Revisiones de presupuestos · 2026-12-03
 
@@ -518,6 +610,30 @@ A-003: pasó test_project_assignment_filters_terrain_requests_and_revokes_immedi
 A-003: dos clientes nativos WebView2 con perfiles separados en un Windows y FastAPI/MariaDB 11.4 aislada. El propietario asignó y revocó Centro comunitario desde la interfaz. La sesión abierta de Terreno vio aparecer y desaparecer el proyecto por actualización periódica y no mostró Edificio municipal. Datos sintéticos. Pendiente repetir en dos equipos físicos.
 A-007: en Windows con NSIS por usuario, el servidor HTTPS cortó la entrega del 2.0.1 tras 65.536 bytes. El comando de instalación devolvió 1, el EXE anterior conservó su SHA-256, Windows mantuvo la versión registrada 2.0.0 y el cliente volvió a consultar el manifiesto con éxito. Se retiró la instalación de ensayo.
 A-007: se guardó tema claro en el almacenamiento del perfil WebView2 aislado del 2.0.0 y se verificó que la aplicación lo aplicaba antes de actualizar. Tras instalar 2.0.1 con el actualizador firmado por HTTPS, se comprobó el metadato de versión y que el mismo perfil conservaba y aplicaba el tema. Se retiró la instalación de ensayo.
+
+## B-020 · Auditoría de dominio en respaldos lógicos · 2026-12-03
+
+B desarrolla en `develop/backend-snapshot-domain-audit` desde `820a365`. El diagnóstico ahora detecta sobrepago de compromisos e inconsistencias de las extensiones que estén presentes. En una copia lógica de MariaDB 11.4.13, el diagnóstico previo dejó pasar un pago excedido y un segmento de documento fuera de orden. El diagnóstico ampliado detectó ambas inconsistencias y el SHA-256 del archivo examinado se mantuvo. La copia limpia conservó el PDF, el comprobante y el documento de obra.
+
+## B-016 · Comparador manual de proveedores · 2026-12-03
+
+B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofertas quedan registradas por proveedor y recurso. El servicio compara dentro de la misma moneda y base, verifica la unidad, calcula el impacto y exige confirmación para cambiar un costo maestro. La edición manual y la selección conservan historial. La evidencia usa datos sintéticos en MariaDB aislada. La activación en la interfaz queda coordinada en el issue #54.
+
+## B-017 · Vigencia de cotizaciones · 2026-12-03
+
+B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
+
+## B-018 · Revisión de gastos de Terreno · 2026-12-03
+
+B desarrolla en `develop/backend-expense-approval` desde `820a365`. Los gastos nuevos de Terreno quedan pendientes. Los resúmenes y pagos de compromisos solo incluyen movimientos reconocidos o aprobados. La revisión exige una cuenta distinta del autor, deja historial y revalida el saldo al aprobar. El issue #59 registra las decisiones pendientes sobre reservas, contrato RPC y despliegue coordinado con A.
+
+## Bloqueo de puesta en servicio de la revisión de gastos
+
+Sobre la migración 009, el ensayo con FastAPI y MariaDB 11.4.13 comprobó que un gasto creado por Terreno queda pendiente. La sesión propietaria obtiene 404 al solicitar `review_expense` por RPC. El dominio permite resolver el gasto y conserva su historial. El PR #63 queda en revisión de contrato y cliente en el issue #59.
+
+## B-019 · Reintentos financieros · 2026-12-03
+
+B reprodujo el caso del issue #64 con dos FastAPI y MariaDB aislada. La revisión anterior rechazó el reintento, pero una revisión recién leída permitió duplicar el movimiento. La rama `develop/backend-financial-retries` desde `820a365` conserva el resultado de las altas de gasto y compromiso en la transacción original y revalida permisos al recuperar la confirmación. Falta acuerdo con A para activar la cabecera en el RPC y definir retención.
 A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
 A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
 

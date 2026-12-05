@@ -12,6 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from maria_store import Connection, protection_triggers
 
 
+def action_signature(action):
+    sql = ' '.join(action.split())
+    # Clean installs wrap unconditional signals in IF TRUE; migration 006 uses a bare signal.
+    unconditional = re.fullmatch(r"BEGIN IF TRUE THEN (SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='[^']+'); END IF; END", sql)
+    return unconditional.group(1) if unconditional else sql
+
+
 def check_restore(config, definer_user, definer_host):
     if config.get('host') != '127.0.0.1' or not re.fullmatch(r'sefel_test_[a-z0-9_]+', config['database']):
         raise ValueError('Usa un esquema sefel_test_* de una instancia aislada en 127.0.0.1.')
@@ -20,7 +27,7 @@ def check_restore(config, definer_user, definer_host):
     for definition in protection_triggers():
         header, _, action = definition.partition(' FOR EACH ROW ')
         _, _, name, timing, event, _, table = header.split()
-        expected[name] = (table, timing, event, action.split())
+        expected[name] = (table, timing, event, action_signature(action))
 
     with closing(Connection(config)) as db:
         version = db.execute('SELECT schema_version FROM sefel_metadata').fetchone()
@@ -56,7 +63,7 @@ def check_restore(config, definer_user, definer_host):
             issues['unreadable_triggers'].append(name)
             continue
         metadata = (row['EVENT_OBJECT_TABLE'], row['ACTION_TIMING'], row['EVENT_MANIPULATION'],
-                    row['ACTION_STATEMENT'].split())
+                    action_signature(row['ACTION_STATEMENT']))
         if metadata != expected[name]:
             issues['altered_triggers'].append(name)
         if row['DEFINER'] != f'{definer_user}@{definer_host}':

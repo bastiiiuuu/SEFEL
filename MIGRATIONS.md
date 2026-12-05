@@ -1,5 +1,11 @@
 # Esquema e instalación de RC5
 
+## Orden del bloque financiero consolidado
+
+En un esquema 6 existente, aplicar las migraciones pendientes 007, 008 y 011 en ese orden antes de poner en servicio este backend. Las migraciones ya instaladas conservan sus números y datos. Ensayar la actualización y la recuperación antes del cambio de binario.
+
+La migración 009 va con el flujo de revisión de gastos de Terreno y su aprobación desde el cliente. Su incorporación depende de la coordinación documentada en el PR #63.
+
 ## Historial referencial en una instalación existente de esquema 6
 
 El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vacío. Para una instalación anterior, aplicar `database/003_price_reference_history.sql` con la cuenta de mantenimiento sobre un clon aislado antes de habilitar el nuevo backend. En caso de éxito, A define y aprueba por separado la ventana y el procedimiento comercial. La operación es aditiva, no cambia el marcador de esquema y no recalcula recursos, APU ni emitidos.
@@ -37,9 +43,35 @@ Aplicar `database/006_budget_revisions.sql` al esquema 6 existente antes de desp
 
 Ensayar la migración repetida y la restauración en dos instancias aisladas. Verificar historial, montos exactos, bytes de los PDF y existencia y permisos de los definidores de los disparadores. Para revertir, conservar la tabla y el respaldo nativo. Si ya se crearon revisiones, coordinar el retorno de versión antes de volver a habilitar el registro de envíos, de modo que el cliente siga aplicando la regla de un proyecto por familia.
 
+## 007 · Comparación manual e historial de costos
+
+Aplicar `database/007_supplier_pricing.sql` al esquema 6 existente antes de desplegar este backend. Agrega las tablas de ofertas manuales e historial de precios, con índices por recurso y disparadores que preservan sus registros. El cambio pasa a registrar las ediciones de precio y unidad mediante la edición habitual del catálogo. Los presupuestos y precios existentes se conservan. Las instalaciones SQLite incorporan las tablas al abrir y los destinos MariaDB nuevos las reciben al importar.
+
+El DDL admite una segunda ejecución en la misma base. Ensayar antes del despliegue la repetición de la migración y la restauración con una oferta aplicada, una edición manual y un PDF emitido. Verificar los definidores de los disparadores. Para revertir la aplicación, mantener las tablas y el respaldo nativo que conserva las ofertas y el historial.
+
+## 008 · Vigencia de cotizaciones emitidas
+
+Aplicar `database/008_quote_validity.sql` al esquema 6 existente antes de desplegar este backend. Añade el ajuste de plazo y el registro inmutable del período confirmado de cada emisión, con índice por fecha de vencimiento. La migración no rellena plazos en documentos previos. En SQLite las tablas se crean al abrir y en MariaDB nuevo se crean durante la importación.
+
+Ensayar la migración repetida y la restauración en otra instancia. Verificar el ajuste actual, el plazo guardado en cada cotización, los dos disparadores y los bytes de los PDF emitidos. Para revertir el servicio, conservar las tablas y exportar un respaldo nativo. Conservar también el binario compatible con la vigencia para poder regenerar un PDF cuyo ejemplar todavía no se haya guardado.
+
+## 009 · Revisión de gastos de Terreno
+
+Aplicar `database/009_expense_reviews.sql` al esquema 6 existente antes de desplegar el backend de revisión. Ejecutar el archivo con un cliente MariaDB que interprete `DELIMITER`. Añade la tabla de revisión y dos disparadores de protección. Las cifras históricas se conservan y la migración no atribuye revisiones retrospectivas. SQLite añade la tabla al abrirse y las instalaciones MariaDB nuevas la reciben durante la importación.
+
+Ensayar la aplicación repetida y una restauración en otra instancia MariaDB. Verificar la conservación de gastos pendientes, decisiones, costo real, saldo de compromisos y definidores de los disparadores. Tras crear pendientes, volver a un backend anterior requiere una revisión previa de datos. Las versiones anteriores pueden contar esas filas como costo real. Conservar las tablas y un respaldo completo para que los estados puedan recuperarse.
+
+## 011 · Confirmaciones de altas financieras
+
+Aplicar `database/011_financial_idempotency.sql` al esquema 6 existente antes de habilitar los reintentos con clave. Añade una tabla con alcance por cuenta y operación, huellas de solicitud y clave, y el identificador del resultado. El DDL es aditivo y puede repetirse. Los datos históricos se conservan.
+
+Ensayar recuperación de la misma confirmación en otra instancia sin duplicar filas ni importes. Antes de volver a un backend anterior, suspender los reenvíos automáticos que dependan de la clave y conservar un respaldo nativo con la tabla de resultados. La política de retención se acuerda en el issue #64.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
+
+Para `upgrade --report`, elegir una ruta nueva o reutilizar un informe de actualización verificado de la misma base. El actualizador reserva la salida antes de crear la copia previa y las tablas. Si falla la escritura de un reemplazo, se conserva el informe anterior.
 
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
 
@@ -64,4 +96,4 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe desktop/start_backend.py serve
 ```
 
-`server_main.py upgrade` corresponde exclusivamente a la actualización histórica de 5 a 6. Su `--rollback-report` requiere el informe original y verifica las huellas de las tablas originales. En esta fase se comprobó restauración a una base nueva. Una reversión del actualizador histórico requiere un fixture representativo del esquema 5 y un ensayo propio. Esta fase cambia validaciones y controles de aplicación, sin migración de columnas ni conversión a DECIMAL. Se conserva almacenamiento decimal en texto con validación de dominio y restricciones del esquema. Si falla una importación, conservar el diagnóstico y la copia previa que se haya completado. Repetir en otro destino vacío tras corregir la causa. MariaDB ejecuta DDL con confirmaciones implícitas. La marca de esquema por sí sola no acredita que una migración terminó.
+`server_main.py upgrade` corresponde exclusivamente a la actualización histórica de 5 a 6. Su `--rollback-report` requiere el informe original y verifica las huellas y el inventario de las tablas vigentes. Si el inventario difiere, conservar la base en esquema 6 y revisar las migraciones posteriores antes de continuar. En esta fase se comprobó restauración a una base nueva. Una reversión del actualizador histórico requiere un fixture representativo del esquema 5 y un ensayo propio. Esta fase cambia validaciones y controles de aplicación, sin migración de columnas ni conversión a DECIMAL. Se conserva almacenamiento decimal en texto con validación de dominio y restricciones del esquema. Si falla una importación, conservar el diagnóstico y la copia previa que se haya completado. Repetir en otro destino vacío tras corregir la causa. MariaDB ejecuta DDL con confirmaciones implícitas. La marca de esquema por sí sola no acredita que una migración terminó.

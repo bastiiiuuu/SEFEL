@@ -140,6 +140,29 @@ class ReceiptCases:
         with self.assertRaisesRegex(ValueError, 'integridad'):
             store.expense_receipt(pid, expense, receipt)
 
+    def test_retry_requires_integrity_of_the_existing_receipt_or_document(self):
+        store = self.store
+        pid, expense = self.projects[0]
+        costs = store.cost_summary(pid)
+        payload = sample_image()
+        cases = (
+            ('comprobante', store.add_expense_receipt, (pid, expense), store.expense_receipts,
+             'UPDATE expense_receipt_chunks SET content=? WHERE receipt_id=? AND part_number=0'),
+            ('documento', store.add_project_document, (pid,), store.project_documents,
+             'UPDATE project_document_chunks SET content=? WHERE document_id=? AND part_number=0'),
+        )
+        for label, add, identifiers, listing, damage in cases:
+            with self.subTest(attachment=label):
+                identifier = add(*identifiers, 'original.png', payload)
+                self.assertEqual(add(*identifiers, 'reenvio.png', payload), identifier)
+                metadata = listing(*identifiers)
+                with store.db:
+                    store.db.execute(damage, (payload[:-1], identifier))
+                with self.assertRaisesRegex(ValueError, 'integridad'):
+                    add(*identifiers, 'reenvio.png', payload)
+                self.assertEqual(listing(*identifiers), metadata)
+        self.assertEqual(store.cost_summary(pid), costs)
+
     def test_finalized_projects_and_voided_expenses_keep_receipts_readable(self):
         store = self.store
         pid, expense = self.projects[0]

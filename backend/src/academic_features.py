@@ -189,13 +189,26 @@ class AcademicFeatures:
         rows = self.rows('SELECT * FROM project_commitments WHERE project_id=? ORDER BY id', (pid,))
         for row in rows:
             paid = self.db.execute('''SELECT e.amount FROM project_expenses e JOIN expense_commitments l ON l.expense_id=e.id
-              WHERE l.commitment_id=? AND e.void_reason IS NULL''', (row['id'],)).fetchall()
+              LEFT JOIN expense_reviews r ON r.expense_id=e.id
+              WHERE l.commitment_id=? AND e.void_reason IS NULL AND (r.expense_id IS NULL OR r.status='aprobado')''',
+              (row['id'],)).fetchall()
             row['paid'] = sum((Decimal(expense['amount']) for expense in paid), Decimal(0))
             row['outstanding'] = max(Decimal(0), Decimal(row['amount']) - row['paid']) if row['closed_reason'] is None else Decimal(0)
         return rows
 
     def add_commitment(self, pid, category, description, value):
+        return self._create_commitment(pid, category, description, value)
+
+    def add_commitment_once(self, key, pid, category, description, value):
+        from financial_idempotency import financial_key
+
+        self.guard()
+        return self._create_commitment(pid, category, description, value, key_hash=financial_key(key))
+
+    def _create_commitment(self, pid, category, description, value, *, key_hash=None):
         from core import CATEGORIES, amount, required, rounded, now
+        from financial_idempotency import execute_financial_write
+
         self.guard()
         if category not in CATEGORIES:
             raise ValueError('Categoría inválida.')
@@ -203,14 +216,14 @@ class AcademicFeatures:
         value = rounded(amount(value, positive=True))
         if value <= 0:
             raise ValueError('El compromiso debe ser de al menos $0,01.')
-        with self.db:
-            self.db.execute('BEGIN IMMEDIATE')
-            self.cost_project(pid, write=True)
-            if self.cost_project(pid)['state']=='Enviado a cliente':
+        def insert(project):
+            if project['state']=='Enviado a cliente':
                 raise ValueError('Aprueba el proyecto antes de registrar compromisos.')
             cid = self.db.execute('INSERT INTO project_commitments(project_id,category,description,amount,account,created_at) VALUES(?,?,?,?,?,?)', (pid,category,description,str(value),self.actor,now())).lastrowid
             self.event('registrar compromiso', detail=f'{pid}: {cid}')
-        return cid
+            return cid
+
+        return execute_financial_write(self, pid, 'add_commitment', (category, description, str(value)), key_hash, insert)
 
     def close_commitment(self, pid, cid, reason):
         from core import required, now

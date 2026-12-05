@@ -212,6 +212,37 @@ class BudgetConcurrencyCases:
         self.assertEqual(self.rpc(0, 'issue', [self.bid], fresh).status_code, 200)
         self.assertEqual(self.rpc(1, 'issue', [self.bid], fresh).status_code, 409)
 
+    def test_repeating_delivery_preserves_the_existing_project_and_revision(self):
+        def write(method, **kwargs):
+            result = self.write_current(method, **kwargs)
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()
+
+        resource = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.49')
+        item = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
+        write('set_component', iid=item, rid=resource, consumption='1')
+        write('add_line', bid=self.bid, iid=item, quantity='2')
+        write('issue', bid=self.bid)
+        write('document_bytes', bid=self.bid)
+        opened = self.read(1, 'projects')
+        self.assertEqual(opened.json(), [])
+
+        original_revision = opened.headers['X-SEFEL-Revision']
+        sent = self.rpc(0, 'mark_sent', [self.bid], original_revision)
+        self.assertEqual(sent.status_code, 200, sent.text)
+        self.assertEqual(self.rpc(1, 'mark_sent', [self.bid], original_revision).status_code, 409)
+        project, = self.read(0, 'projects').json()
+        write('advance_project', pid=project['id'], new_state='Proyecto Aprobado')
+
+        refreshed = self.read(1, 'projects')
+        self.assertEqual(refreshed.json()[0]['state'], 'Proyecto Aprobado')
+        current_revision = refreshed.headers['X-SEFEL-Revision']
+        repeated = self.rpc(1, 'mark_sent', [self.bid], current_revision)
+        self.assertEqual(repeated.status_code, 200, repeated.text)
+        self.assertEqual(repeated.json(), sent.json())
+        self.assertEqual(repeated.headers['X-SEFEL-Revision'], current_revision)
+        self.assertEqual(self.read(0, 'projects').json(), refreshed.json())
+
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
@@ -419,8 +450,12 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertEqual(first, second)
         revision = self.read(0).headers['X-SEFEL-Revision']
         self.assertEqual(self.read(0, 'active_project_financials').json()['active_projects'], 0)
-        write('mark_sent', self.bid)
-        project = self.read(0, 'projects').json()[0]['id']
+        sent = self.simultaneous('mark_sent', [[self.bid], [self.bid]], revision)
+        self.assertEqual(sorted(response.status_code for response in sent), [200, 409])
+        current = self.read(0, 'projects')
+        project, = current.json()
+        revision = current.headers['X-SEFEL-Revision']
+        project = project['id']
         write('advance_project', project, 'Proyecto Aprobado')
         write('add_expense', project, 'Material', '2026-11-28', 'Compra ficticia', '12.49')
         financials = decode(self.read(0, 'active_project_financials').json())

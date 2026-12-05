@@ -45,7 +45,7 @@ class MariaIntegrationTests(unittest.TestCase):
         import pymysql
         from academic_features import TABLES
         from maria_store import schema_from_sqlite
-        from upgrade_maria import rollback, upgrade
+        from upgrade_maria import main as upgrade_cli, rollback, upgrade
 
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config.get('host'), '127.0.0.1')
@@ -77,17 +77,48 @@ class MariaIntegrationTests(unittest.TestCase):
                 connection.close()
                 reference.close()
 
+            backups = root / 'backups'
+            private_config = root / 'private.json'
+            private_config.write_text(json.dumps(config), encoding='utf-8')
+            original_config = private_config.read_bytes()
+            with patch('sys.argv', ['upgrade', '--config', str(private_config), '--backups',
+                                    str(backups), '--report', str(private_config)]):
+                with self.assertRaisesRegex(ValueError, 'ruta del informe está ocupada'):
+                    upgrade_cli()
+            self.assertEqual(private_config.read_bytes(), original_config)
+            self.assertEqual(list(backups.glob('*.sqlite3')), [])
+            connection = Connection(config)
+            try:
+                self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version'], 5)
+            finally:
+                connection.close()
+
             report = root / 'upgrade.json'
-            self.assertEqual(upgrade(config, root / 'backups', report)['status'], 'UPGRADED_VERIFIED')
+            self.assertEqual(upgrade(config, backups, report)['status'], 'UPGRADED_VERIFIED')
             self.assertEqual(rollback(config, report)['status'], 'ROLLED_BACK_WITHOUT_BUSINESS_CHANGES')
-            self.assertEqual(upgrade(config, root / 'backups', report)['status'], 'UPGRADED_VERIFIED')
+            previous_report = report.read_bytes()
+            with patch('upgrade_maria.json.dump', side_effect=OSError('Escritura de ensayo')):
+                with self.assertRaisesRegex(OSError, 'Escritura de ensayo'):
+                    upgrade(config, backups, report)
+            self.assertEqual(report.read_bytes(), previous_report)
+            self.assertEqual(list(root.glob('.upgrade.json-*')), [])
+            self.assertEqual(upgrade(config, backups, report)['status'], 'UPGRADED_VERIFIED')
             connection = Connection(config)
             try:
                 self.assertEqual(connection.execute('SELECT code FROM items').fetchone()['code'], 'PAR-HIST')
+                original_name = connection.execute('SELECT name FROM apu_catalog WHERE id=1').fetchone()['name']
                 connection.execute('UPDATE apu_catalog SET name=? WHERE id=1', ('Cambio posterior',))
                 with self.assertRaisesRegex(ValueError, 'cambios posteriores'):
                     rollback(config, report)
                 self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version'], 6)
+
+                connection.execute('UPDATE apu_catalog SET name=? WHERE id=1', (original_name,))
+                connection.execute('CREATE TABLE project_periods (id INT PRIMARY KEY, amount INT NOT NULL)')
+                connection.execute('INSERT INTO project_periods VALUES(1,25)')
+                with self.assertRaisesRegex(ValueError, 'inventario'):
+                    rollback(config, report)
+                self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version'], 6)
+                self.assertEqual(connection.execute('SELECT amount FROM project_periods WHERE id=1').fetchone()['amount'], 25)
             finally:
                 connection.close()
 
