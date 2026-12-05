@@ -70,6 +70,24 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(audit(path)['errors'], {'project_document_invalid': 1})
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
 
+    def test_reports_archived_pdf_and_project_associated_with_drafts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'draft-documents.sqlite3'
+            with closing(Store(path)) as store:
+                self._project_fixture(store)
+                draft_pdf = store.save_budget(None, '2026-12-04', 'Borrador con PDF')
+                draft_project = store.save_budget(None, '2026-12-04', 'Borrador con obra')
+                payload = b'%PDF-fixture'
+                with store.db:
+                    store.db.execute('INSERT INTO customer_documents VALUES(?,?,?,?)',
+                                     (draft_pdf, payload, hashlib.sha256(payload).hexdigest(), '2026-12-04'))
+                    store.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',
+                                     (draft_project, 'Enviado a cliente', '2026-12-04'))
+            expected = {'pdf_without_issued_budget': 1, 'project_without_issued_budget': 1}
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], expected)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_exact_legacy_payments_detect_overpaid_commitment(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'legacy.sqlite3'

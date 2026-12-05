@@ -1,6 +1,5 @@
 """Check a SQLite backup copy without opening a service or modifying the file."""
 import argparse
-import hashlib
 import json
 import sqlite3
 import sys
@@ -14,9 +13,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from attachment_integrity import verify_stored_attachment
+from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 
 
 ERROR_COUNTS = {
+    'project_without_issued_budget': f'SELECT COUNT(*) {DRAFT_PROJECTS}',
     'empty_issued_budget': "SELECT COUNT(*) FROM budgets b WHERE b.status='Emitido' AND NOT EXISTS (SELECT 1 FROM budget_lines l WHERE l.budget_id=b.id)",
     'missing_frozen_subtotal': "SELECT COUNT(*) FROM budget_lines l JOIN budgets b ON b.id=l.budget_id LEFT JOIN issued_totals t ON t.line_id=l.id WHERE b.status='Emitido' AND t.line_id IS NULL",
     'payment_mismatch': """SELECT COUNT(*) FROM expense_commitments x
@@ -178,9 +179,10 @@ def audit(path):
                             errors[name] += 1
                     except (InvalidOperation, TypeError, ValueError):
                         errors[name] += 1
-        for content, expected in db.execute('SELECT content,sha256 FROM customer_documents'):
-            if not isinstance(content, bytes) or not content.startswith(b'%PDF-') or hashlib.sha256(content).hexdigest() != expected:
-                errors['pdf_invalid'] += 1
+        with closing(archived_pdf_rows(db)) as documents:
+            for status, content, expected in documents:
+                errors['pdf_without_issued_budget'] += status != 'Emitido'
+                errors['pdf_invalid'] += not matches_customer_pdf_hash(content, expected)
         groups = _installed_groups(db, errors)
         _check_commitments(db, 'expense_reviews' in groups, errors)
         _check_optional_domains(db, groups, errors, findings)

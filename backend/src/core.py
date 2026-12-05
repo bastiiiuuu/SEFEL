@@ -14,6 +14,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from attachment_integrity import verify_stored_attachment
+from customer_pdf_integrity import BOUNDED_PDF_CONTENT, matches_customer_pdf_hash, valid_customer_pdf
 
 VERSION = '1.8.0-rc5'
 CATEGORIES = ('Material', 'Mano de obra', 'Equipo', 'Herramienta')
@@ -1259,20 +1260,20 @@ class Store(AcademicFeatures, Workers):
         if self.budget(bid)['status']!='Emitido':raise ValueError('Emite el presupuesto antes de generar su documento.')
         with self.db:
             if content is not None:
-                if not content.startswith(b'%PDF-') or len(content)>20_000_000:raise ValueError('Documento PDF inválido.')
+                if not valid_customer_pdf(content):raise ValueError('Documento PDF inválido.')
                 self.db.execute('INSERT OR IGNORE INTO customer_documents VALUES(?,?,?,?)',
                     (bid,content,hashlib.sha256(content).hexdigest(),now()))
                 self.event('generar / recuperar PDF de cliente',detail=bid)
             return self._read_customer_pdf(bid)
 
     def _read_customer_pdf(self, bid):
-        row = self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?', (bid,)).fetchone()
+        row = self.db.execute(f'SELECT {BOUNDED_PDF_CONTENT},d.sha256 FROM customer_documents d WHERE d.budget_id=?',
+                              (bid,)).fetchone()
         if row is None:
             return None
-        stored = bytes(row['content'])
-        if hashlib.sha256(stored).hexdigest() != row['sha256']:
+        if not matches_customer_pdf_hash(row['content'], row['sha256']):
             raise ValueError('El PDF almacenado no supera la verificación de integridad.')
-        return stored
+        return row['content']
 
     def projects(self):
         self.guard()
