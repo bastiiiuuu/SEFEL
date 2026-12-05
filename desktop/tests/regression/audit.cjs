@@ -23,7 +23,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       const method = body?.method || endpoint;
       calls.push(method);
       const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
-      if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } });
+      if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: config.healthVersion || '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
       if (expired && method === 'resources') {
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
@@ -289,6 +289,19 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     budget_summaries: [{ id: 1, code: 'PRES-001', project: 'Obra ficticia Ñuble', client: '', date: '2026-12-04', status: 'Borrador', total: money('0.49') }],
     lines: [{ id: 1, code: 'PART-001', name: 'Partida de precisión', unit: 'm', quantity: money('100'), unit_price: money('0.0049000098000049'), subtotal: money('0.49') }],
   } });
+  await run('Configuración muestra la versión consultada sin afirmar firma', async (page) => {
+    await page.locator('nav a[href="/settings"]').click();
+    await page.getByText('Comprueba la conexión para consultar la versión').waitFor();
+    await page.getByRole('button', { name: 'Comprobar Conexión' }).click();
+    await page.getByText('SEFEL 1.8.0-rc7', { exact: true }).waitFor();
+    assert.equal(await page.getByText(/firma Authenticode de confianza/i).count(), 0);
+  }, { healthVersion: '1.8.0-rc7' });
+  await run('Configuración identifica un servidor incompatible', async (page) => {
+    await page.locator('nav a[href="/settings"]').click();
+    await page.getByRole('button', { name: 'Comprobar Conexión' }).click();
+    await page.getByText(/Incompatible: Servidor incompatible/).waitFor();
+    assert.equal(await page.getByText(/API compatible/).count(), 0);
+  }, { healthVersion: '1.7.0' });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
       await run(`Login visible ${width}x${height}, escala de dispositivo ${scale}`, async (page) => {
