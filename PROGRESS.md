@@ -684,3 +684,5 @@ En `4f8c2c7`, el RPC rechazaba referencias de g a g y de m³ a m3. El comparador
 A-001: cinco pruebas locales de servicio API aprobaron, incluyendo normalización HTTPS, rechazo de credenciales y parámetros en la URL, identificación de servicios desconocidos y versiones incompatibles. Se conserva pendiente la homologación física y la compatibilidad funcional con el servidor comercial.
 
 A-001: la comprobación de compatibilidad aceptaba versiones 0.x pese al mínimo anunciado 1.8.0-rc2. Se corrigió el caso y aprobaron las cinco pruebas del servicio API. Las versiones mayores mantienen la política previa, pendiente de contrato explícito para cambios de protocolo.
+
+A-001: el detalle de presupuesto en Reportes consulta líneas cada cinco segundos mientras está activo y al recuperar foco. El editor de Presupuestos conserva su política de revisión H09. TypeScript y cinco pruebas API aprobaron; queda comprobar sincronización con dos clientes.
