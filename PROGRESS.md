@@ -630,3 +630,5 @@ B desarrolla en `develop/backend-expense-approval` desde `820a365`. Los gastos n
 ## B-019 · Reintentos financieros · 2026-12-03
 
 B reprodujo el caso del issue #64 con dos FastAPI y MariaDB aislada. La revisión anterior rechazó el reintento, pero una revisión recién leída permitió duplicar el movimiento. La rama `develop/backend-financial-retries` desde `820a365` conserva el resultado de las altas de gasto y compromiso en la transacción original y revalida permisos al recuperar la confirmación. Falta acuerdo con A para activar la cabecera en el RPC y definir retención.
+A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
+A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
