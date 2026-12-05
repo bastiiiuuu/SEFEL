@@ -4,6 +4,7 @@ import secrets
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -76,6 +77,36 @@ class ProjectLogCases:
         store.actor = 'manager'
         self.assertEqual(store.project_log(pid)[0]['author'], 'Ana Pérez')
 
+    def test_authorship_distinguishes_workers_with_the_same_display_name(self):
+        store = self.store
+        pid = self.projects[0]
+        with store.db:
+            store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)",
+                             ('site_other', b'0', b'0', 1000, 'Jefe de Terreno'))
+            store.db.execute(
+                'INSERT INTO worker_enrollment(rut,state,expires,first_name,last_name,account,authorized_by,created_at) '
+                'VALUES(?,?,?,?,?,?,?,?)',
+                ('22222222-2', 'active', 0, 'Ana', 'Pérez', 'site_other', 'manager',
+                 '2026-11-24T00:00:00+00:00'),
+            )
+            for account in ('site', 'site_other'):
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, account))
+
+        store.actor = 'site'
+        first = store.add_project_log_entry(pid, 'Primera observación')
+        store.actor = 'site_other'
+        second = store.add_project_log_entry(pid, 'Segunda observación')
+        with store.db:
+            store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid, 'site'))
+            store.db.execute('UPDATE worker_enrollment SET first_name=? WHERE account=?', ('Nombre nuevo', 'site'))
+        store.actor = 'manager'
+        observations = store.project_log(pid)
+        self.assertEqual([(entry['id'], entry['author']) for entry in observations],
+                         [(second, 'Ana Pérez'), (first, 'Ana Pérez')])
+        persisted = store.rows('SELECT id,author_account FROM project_log_entries WHERE project_id=? ORDER BY id', (pid,))
+        self.assertEqual([(row['id'], row['author_account']) for row in persisted],
+                         [(first, 'site'), (second, 'site_other')])
+
     def test_finalized_history_is_readable_and_append_only(self):
         store = self.store
         pid = self.projects[0]
@@ -116,17 +147,21 @@ class SQLiteProjectLogTests(ProjectLogCases, unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
 class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
-    def open_store(self, source):
+    def new_database(self):
         import pymysql
 
-        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
-        self.assertEqual(self.config['host'], '127.0.0.1')
-        self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_log_' + secrets.token_hex(8)
-        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
-                                     password=self.config['password'], autocommit=True)
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_log_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
+
+    def open_store(self, source):
+        self.config = self.new_database()
         migrate(source.path, self.config, self.root / 'migration.json')
         store = MariaStore(self.config, self.root / 'cache')
         self.addCleanup(store.close)
@@ -137,19 +172,21 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
         pid = self.projects[0]
         with store.db:
             store.db.execute('DROP TABLE project_log_entries')
-        migration = Path(__file__).resolve().parents[2] / 'database' / '004_project_log.sql'
-        statements = [statement.strip() for statement in migration.read_text(encoding='utf-8').split(';')
-                      if statement.strip()]
-        original = store.cost_summary(pid)
-        expected = None
-        for _ in range(2):
-            for statement in statements:
+        database = Path(__file__).resolve().parents[2] / 'database'
+        for statement in (database / '004_project_log.sql').read_text(encoding='utf-8').split(';'):
+            if statement.strip():
                 store.db.execute(statement)
+        original = store.cost_summary(pid)
+        store.db.execute('INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
+                         (pid, 'Nombre histórico', '2026-11-24T00:00:00+00:00', 'Observación anterior'))
+        history = store.project_log(pid)
+        migration = (database / '014_project_log_author_account.sql').read_text(encoding='utf-8')
+        for _ in range(2):
+            store.db.execute(migration)
             self.assertEqual(store.cost_summary(pid), original)
-            if expected is None:
-                store.add_project_log_entry(pid, 'Trabajos revisados')
-                expected = store.project_log(pid)
-            self.assertEqual(store.project_log(pid), expected)
+            self.assertEqual(store.project_log(pid), history)
+        store.add_project_log_entry(pid, 'Trabajos revisados')
+        expected = store.project_log(pid)
         backup = self.root / 'backup.sqlite3'
         store.backup(backup)
         restored = Store(backup)
@@ -158,3 +195,30 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
         self.assertEqual(restored.project_log(pid), expected)
         self.assertEqual(restored.cost_summary(pid), original)
         self.assertEqual(restored.db.execute('PRAGMA foreign_key_check').fetchall(), [])
+        self.assertEqual([row['author_account'] for row in restored.rows(
+            'SELECT author_account FROM project_log_entries ORDER BY id')], [None, 'manager'])
+
+        target = self.new_database()
+        migrate(backup, target, self.root / 'restore-new.json')
+        with closing(MariaStore(target, self.root / 'cache-new')) as central:
+            central.actor = 'manager'
+            self.assertEqual(central.project_log(pid), expected)
+            self.assertEqual([row['author_account'] for row in central.rows(
+                'SELECT author_account FROM project_log_entries ORDER BY id')], [None, 'manager'])
+
+        legacy = self.root / 'backup-pre-014.sqlite3'
+        legacy.write_bytes(backup.read_bytes())
+        with closing(sqlite3.connect(legacy)) as sqlite, sqlite:
+            sqlite.execute('ALTER TABLE project_log_entries DROP COLUMN author_account')
+        old_target = self.new_database()
+        migrate(legacy, old_target, self.root / 'restore-legacy.json')
+        with closing(MariaStore(old_target, self.root / 'cache-legacy')) as central:
+            central.actor = 'manager'
+            self.assertEqual(central.project_log(pid), expected)
+            self.assertEqual([row['author_account'] for row in central.rows(
+                'SELECT author_account FROM project_log_entries ORDER BY id')], [None, None])
+        with closing(Store(legacy)) as upgraded:
+            upgraded.actor = 'manager'
+            self.assertEqual(upgraded.project_log(pid), expected)
+            self.assertEqual([row['author_account'] for row in upgraded.rows(
+                'SELECT author_account FROM project_log_entries ORDER BY id')], [None, None])

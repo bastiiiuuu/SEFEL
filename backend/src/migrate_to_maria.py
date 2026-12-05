@@ -43,7 +43,13 @@ def validate_source_schema(source):
                 if any(not re.fullmatch('[a-z_]+',name) for name in tables):raise ValueError('Identificador no admitido.')
                 return {name:{r[1]:(r[2],r[5]) for r in db.execute('PRAGMA table_info('+name+')')} for name in tables}
             expected_shape=shape(reference.db)
-            if shape(source)!=expected_shape:raise ValueError('La estructura de origen no coincide con SEFEL esquema 6.')
+            source_shape = shape(source)
+            if 'project_log_entries' in source_shape:
+                source_shape['project_log_entries'].setdefault(
+                    'author_account', expected_shape['project_log_entries']['author_account'],
+                )
+            if source_shape != expected_shape:
+                raise ValueError('La estructura de origen no coincide con SEFEL esquema 6.')
             for table in expected_shape:
                 expected={(r[2],r[3],r[4]) for r in reference.db.execute('PRAGMA foreign_key_list('+table+')')}
                 actual={(r[2],r[3],r[4]) for r in source.execute('PRAGMA foreign_key_list('+table+')')}
@@ -75,12 +81,19 @@ def _fingerprint_and_count(rows):
 
 def _insert_source_rows(source, target, table):
     with closing(source.execute(f'SELECT * FROM {table}')) as rows:
-        columns = ','.join(f'`{column[0]}`' for column in rows.description)
-        parameters = ','.join('?' for _ in rows.description)
-        insert = f'INSERT INTO `{table}` ({columns}) VALUES ({parameters})'
+        columns = [column[0] for column in rows.description]
+        legacy_log = table == 'project_log_entries' and 'author_account' not in columns
+        if legacy_log:
+            columns.append('author_account')
+        names = ','.join(f'`{column}`' for column in columns)
+        parameters = ','.join('?' for _ in columns)
+        insert = f'INSERT INTO `{table}` ({names}) VALUES ({parameters})'
         for row in rows:
-            target.execute(insert, tuple(row)).close()
-            yield dict(row)
+            values = tuple(row)
+            if legacy_log:
+                values += (None,)
+            target.execute(insert, values).close()
+            yield dict(zip(columns, values))
 
 
 @contextmanager
