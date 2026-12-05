@@ -570,3 +570,7 @@ Descarga, reintento de carga, diagnóstico y restauración comparten la verifica
 ## B-056 · Elegibilidad de PDF y obras al restaurar · 2026-12-05
 
 La restauración aplica las condiciones de emisión y envío ya vigentes. Un PDF archivado o un proyecto requiere un presupuesto emitido. Lectura, restauración y diagnóstico verifican tamaño, prefijo PDF y SHA-256. El límite previo de 20 MB se aplica antes de recuperar el archivo archivado. Las cotizaciones emitidas que esperan la generación del PDF siguen siendo restaurables.
+
+## B-057 · Igualdad de unidad en los catálogos · 2026-12-05
+
+Las comparaciones de unidades de Recursos, APU y Partidas reutilizan las equivalencias m2/m² y m3/m³ del comparador. Se conservan los símbolos guardados y los consumos y factores ingresados. La igualdad opera al asociar y detectar duplicados. El catálogo sigue rechazando relaciones entre unidades distintas, como área y volumen.

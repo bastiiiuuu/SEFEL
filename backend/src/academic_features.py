@@ -1,5 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
-from business_rules import code_value, decimal_product, decimal_sum, decimal_text
+from business_rules import catalog_unit_key, code_value, decimal_product, decimal_sum, decimal_text
 
 
 TABLES = {
@@ -136,7 +136,7 @@ class AcademicFeatures:
             apu = self.db.execute('SELECT * FROM apu_catalog WHERE id=?', (aid,)).fetchone()
             if not item or not apu or not item['active'] or not apu['active']:
                 raise ValueError('Selecciona una partida y un APU activos.')
-            if item['unit'].strip().casefold() != apu['unit'].strip().casefold():
+            if catalog_unit_key(item['unit']) != catalog_unit_key(apu['unit']):
                 raise ValueError('La unidad del APU debe coincidir con la unidad de la partida.')
             self._write_item_apu(iid, aid, factor)
             self.event('asociar APU a partida', detail=f'{iid}: {aid}: {factor}')

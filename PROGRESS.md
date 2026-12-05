@@ -702,3 +702,7 @@ Se reprodujeron descargas con nombres, tipos declarados y secuencias de fragment
 ## B-056 · Presupuestos, PDF y obras restauradas · 2026-12-05
 
 En `609add3` se restauraron PDF y proyectos vinculados a borradores, y un PDF mayor al límite llegó al copiado de filas. El backend aceptaba descargar texto archivado con una huella correcta. La rama `develop/backend-issued-pdf-integrity` aplica la comprobación antes de cambiar el destino. La corrección `075325d` conserva la familia de revisión y los bytes del PDF válido. Un PDF válido de 17.000.448 bytes también alcanzaba el copiado con el límite de paquete predeterminado. La comprobación anticipada rechazó ese archivo sin tablas con 16 MiB y lo restauró byte por byte con 64 MiB. Siguiente acción: verificar los controles de la rama.
+
+## B-057 · Unidades equivalentes en el catálogo · 2026-12-05
+
+Sobre `c569a95`, un APU en m2 no podía vincularse a una Partida m² importada. Las grafías de área y volumen también ocultaban duplicados en Recursos y APU. La corrección `9b14ac4` aprobó 63 pruebas de importación, ofertas y referencias en MariaDB 11.4.13 aislada. Un recorrido adicional importó un APU XLSX y una Partida CSV, vinculó otro APU por RPC y comprobó el costo exacto 0,750006. Rama `develop/backend-catalog-unit-aliases` para validación en GitHub y coordinación de transporte en #98.

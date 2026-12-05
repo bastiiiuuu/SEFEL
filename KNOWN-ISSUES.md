@@ -269,3 +269,7 @@ En `3029e8f`, una descarga permitía metadatos incoherentes o una secuencia inco
 ## B-056 · Artefactos de envío asociados a borradores · 2026-12-05
 
 En `609add3` fue posible restaurar un PDF histórico bajo un borrador de revisión y crear el vínculo de obra durante la importación de un borrador. Un PDF superior a 20 MB falló durante el copiado de filas de MariaDB. La corrección `075325d` detiene esos casos antes de crear tablas y conserva los documentos válidos.
+
+## B-057 · Unidades equivalentes tratadas como distintas al importar · 2026-12-05
+
+Se reprodujeron en MariaDB el rechazo de una Partida m² vinculada a un APU m2, un duplicado de APU por esa diferencia y duplicados de Recursos por m3/m³. La corrección `9b14ac4` reconoce las grafías equivalentes y mantiene el rechazo de dimensiones incompatibles. Los casos pasaron en MariaDB aislada.

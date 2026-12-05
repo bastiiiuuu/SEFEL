@@ -7,6 +7,12 @@ from math import prod
 # Four bounded inputs can require 56 significant digits before rounding:
 # up to 36 integer and 20 fractional places, plus headroom for sums.
 CALCULATION_PRECISION = 64
+UNIT_ALIASES = {'m2': 'm²', 'm3': 'm³'}
+
+
+def catalog_unit_key(unit):
+    unit = unit.strip().casefold()
+    return UNIT_ALIASES.get(unit, unit)
 
 
 def decimal_product(*values):
