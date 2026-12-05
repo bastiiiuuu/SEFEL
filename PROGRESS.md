@@ -722,3 +722,6 @@ El RPC de respaldo empresarial en `3134545` entregaba las confirmaciones de gast
 ## B-061 · Vigencia de las sesiones antes de ejecutar operaciones · 2026-12-05
 
 En `8602f1d`, cuatro solicitudes sintéticas obtuvieron 200 al vencer o revocarse la sesión mientras se abría el almacén. `820374e` confirma su vigencia antes de ejecutar la operación y responde 401 en los cuatro casos. La actividad solo se renueva si la segunda comprobación pasa. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-session-dispatch-validation` pendiente de controles e integración.
+## Verificación de las integraciones de B-051 a B-061 · 2026-12-05
+
+El tablero enlaza los once PR integrados y los commits presentes en main. Los acuerdos transversales siguen en sus issues. La corrección de sesiones B-061 se integró en `7dd3c08` con 41 pruebas locales, 329 pruebas de backend en GitHub Actions y los siete controles obligatorios aprobados.
