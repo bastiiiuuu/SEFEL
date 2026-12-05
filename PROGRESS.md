@@ -688,3 +688,5 @@ A-001: la comprobación de compatibilidad aceptaba versiones 0.x pese al mínimo
 A-001: el detalle de presupuesto en Reportes consulta líneas cada cinco segundos mientras está activo y al recuperar foco. El editor de Presupuestos conserva su política de revisión H09. TypeScript y cinco pruebas API aprobaron; queda comprobar sincronización con dos clientes.
 
 A-001: el recorrido Playwright comprobó que Reportes refleja un subtotal modificado en la siguiente consulta periódica sin reiniciar. La respuesta fue simulada; permanece la prueba entre clientes nativos independientes y datos reales aislados.
+
+A-001: staging 8102ae5 en WebView2 consultó un presupuesto sintético en FastAPI/MariaDB local. Una sesión API independiente cambió la cubicación con If-Match y Reportes reflejó el subtotal actualizado en 4536 ms. Captura privada en la carpeta A006-D01. Este ensayo usa un cliente nativo y una sesión API en el mismo equipo; faltan dos clientes físicos.
