@@ -277,3 +277,7 @@ Se reprodujeron en MariaDB el rechazo de una Partida m² vinculada a un APU m2, 
 ## B-058 · Confirmación de alta asociada a otro movimiento · 2026-12-05
 
 En `4f4e5f1` se reprodujo la recuperación de un ID erróneo y la importación de confirmaciones cruzadas en MariaDB aislada. `2eb30b4` exige que los datos registrados correspondan a la huella original. La restauración interrumpe el proceso antes de crear tablas o publicar el informe si existe una discrepancia.
+
+## B-059 · Revisiones incompatibles admitidas en una restauración · 2026-12-05
+
+Un respaldo podía restaurar revisiones que el flujo activo rechaza, incluida una aprobación realizada por quien creó el gasto. Se reprodujeron cuatro casos en MariaDB. La corrección `94bebf4` identifica esas inconsistencias antes de crear tablas o emitir el informe de restauración.
