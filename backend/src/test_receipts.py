@@ -163,6 +163,40 @@ class ReceiptCases:
                 self.assertEqual(listing(*identifiers), metadata)
         self.assertEqual(store.cost_summary(pid), costs)
 
+    def test_download_and_retry_reject_inconsistent_attachment_metadata_or_segments(self):
+        store = self.store
+        pid, expense = self.projects[0]
+        payload = sample_image()
+        cases = (
+            ('comprobante', store.add_expense_receipt, store.expense_receipt, (pid, expense),
+             'expense_receipts', 'expense_receipt_chunks', 'receipt_id'),
+            ('documento', store.add_project_document, store.project_document, (pid,),
+             'project_documents', 'project_document_chunks', 'document_id'),
+        )
+        for name, add, download, args, table, chunks, key in cases:
+            with self.subTest(attachment=name):
+                identifier = add(*args, 'original.png', payload)
+                changes = (
+                    (f'UPDATE {table} SET file_name=? WHERE id=?', ('original.jpg', identifier),
+                     ('original.png', identifier)),
+                    (f'UPDATE {table} SET file_name=?,media_type=? WHERE id=?',
+                     ('original.pdf', 'application/pdf', identifier), ('original.png', 'image/png', identifier)),
+                    (f'UPDATE {chunks} SET part_number=? WHERE {key}=?', (1, identifier), (0, identifier)),
+                )
+                for statement, invalid, original in changes:
+                    with self.subTest(change=invalid[0]):
+                        with store.db:
+                            store.db.execute(statement, invalid)
+                        try:
+                            with self.assertRaisesRegex(ValueError, 'integridad'):
+                                download(*args, identifier)
+                            with self.assertRaisesRegex(ValueError, 'integridad'):
+                                add(*args, 'reintento.png', payload)
+                        finally:
+                            with store.db:
+                                store.db.execute(statement, original)
+                self.assertEqual(download(*args, identifier)['content'], payload)
+
     def test_finalized_projects_and_voided_expenses_keep_receipts_readable(self):
         store = self.store
         pid, expense = self.projects[0]

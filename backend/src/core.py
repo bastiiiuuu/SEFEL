@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
+from attachment_integrity import verify_stored_attachment
+
 VERSION = '1.8.0-rc5'
 CATEGORIES = ('Material', 'Mano de obra', 'Equipo', 'Herramienta')
 ITERATIONS = 600_000
@@ -1568,12 +1570,10 @@ class Store(AcademicFeatures, Workers):
         if row is None:
             raise ValueError('Adjunto no disponible para este registro.')
         attachment = dict(row)
-        parts = self.db.execute(f'SELECT content FROM {scope.chunks_table} WHERE {scope.chunk_key}=? ORDER BY part_number',
-                                (attachment_id,)).fetchall()
-        content = b''.join(part['content'] for part in parts)
-        if len(content) != attachment['size_bytes'] or hashlib.sha256(content).hexdigest() != attachment['sha256']:
-            raise ValueError('El adjunto almacenado no supera la verificación de integridad.')
-        attachment['content'] = content
+        metadata = tuple(attachment[key] for key in ('file_name', 'media_type', 'size_bytes', 'sha256'))
+        attachment['content'] = verify_stored_attachment(
+            self.db, scope.chunks_table, scope.chunk_key, attachment_id, metadata, collect=True,
+        )
         return attachment
 
     def _add_attachment(self, pid, scope, owner_id, file_name, content):

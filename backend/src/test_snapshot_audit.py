@@ -56,6 +56,20 @@ class SnapshotAuditTests(unittest.TestCase):
         store.advance_project(pid, 'Proyecto Aprobado')
         return original, pid
 
+    def test_reports_attachment_metadata_that_disagrees_with_the_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'document.sqlite3'
+            with closing(Store(path)) as store, io.BytesIO() as image:
+                _, pid = self._project_fixture(store)
+                Image.new('RGB', (2, 2)).save(image, format='PNG')
+                store.add_project_document(pid, 'documento.png', image.getvalue())
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute("UPDATE project_documents SET file_name='documento.pdf',media_type='application/pdf'")
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'project_document_invalid': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_exact_legacy_payments_detect_overpaid_commitment(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'legacy.sqlite3'
