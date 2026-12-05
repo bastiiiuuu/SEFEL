@@ -249,3 +249,7 @@ En `820a365`, una transacción sobre un borrador sintético, confirmada entre la
 ## B-051 · Restauración de un respaldo con huella discrepante · 2026-12-04
 
 El importador de la base `67e6f2b` admitía archivos SQLite válidos modificados después de publicar su huella y leía el WAL vecino aunque el archivo principal conservara el SHA-256 esperado. En `acf4344`, una huella publicada inválida o discrepante interrumpe la restauración y un WAL vecino queda fuera de la copia comprobada. Las dos regresiones se validaron con MariaDB 11.4.13 aislada. Pendiente de integración por PR.
+
+## B-052 · Períodos incoherentes aceptados al importar · 2026-12-04
+
+El ensayo en `488135a` confirmó cuatro casos aceptados por el importador que el servicio de emisión nunca genera. La corrección `8aacecf` los rechaza antes de crear tablas. El ensayo de MariaDB restauró el plazo de tres días del 28 de febrero al 1 de marzo de 2028 y recuperó el PDF original. Pendiente integración por PR.
