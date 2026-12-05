@@ -23,7 +23,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "tauri:dev": "tauri dev",
-    "tauri:build": "npm run build && tauri build --target x86_64-pc-windows-gnu",
+    "tauri:build": "powershell -NoProfile -File tools/build-production.ps1",
     "tauri:build:staging": "npm run build:staging && tauri build --config src-tauri/tauri.staging.conf.json --target x86_64-pc-windows-gnu",
     "preview": "vite preview",
     "test:regression": "npm run build && node tests/regression/audit.cjs"
