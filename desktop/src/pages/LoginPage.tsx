@@ -106,11 +106,11 @@ export function LoginPage() {
     };
   }, []);
 
-  const handleTestConnection = async () => {
+  const handleTestConnection = async (url = apiUrl) => {
     setIsTesting(true);
     setTestResult(null);
     try {
-      const normalized = api.normalizeApiUrl(apiUrl);
+      const normalized = api.normalizeApiUrl(url);
       api.setApiBaseUrl(normalized);
       setApiUrl(normalized);
       const health = await api.healthCheck();
@@ -143,7 +143,7 @@ export function LoginPage() {
     api.setApiBaseUrl(null);
     const def = api.getApiBaseUrl();
     setApiUrl(def);
-    void handleTestConnection();
+    void handleTestConnection(def);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
