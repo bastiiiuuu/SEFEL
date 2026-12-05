@@ -45,6 +45,8 @@ class Connection:
                 raise ValueError('Entrada de bitácora inmutable.') from None
             if exc.args == (1644, 'Historial de precios inmutable'):
                 raise ValueError('Historial de precios inmutable.') from None
+            if exc.args == (1644, 'Historial de revisión de gasto inmutable'):
+                raise ValueError('Historial de revisión de gasto inmutable.') from None
             if exc.args[0]==1644:raise ValueError('Documento emitido protegido.') from None
             raise
         return cursor
@@ -191,7 +193,7 @@ def schema_from_sqlite(source):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'
             else:sqltype='VARCHAR(1000)'
             part='`'+name+'` '+sqltype
-            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'budget_revisions', 'quote_validity_settings', 'budget_quote_validity'):part+=' NOT NULL AUTO_INCREMENT'
+            if pk and len(primary)==1 and kind=='INTEGER' and table not in ('installation_owner', 'budget_revisions', 'quote_validity_settings', 'budget_quote_validity', 'expense_reviews'):part+=' NOT NULL AUTO_INCREMENT'
             elif notnull or pk:part+=' NOT NULL'
             if default is not None:part+=' DEFAULT '+str(default)
             definitions.append(part)
@@ -236,6 +238,10 @@ def schema_from_sqlite(source):
             sign = '>' if table == 'supplier_price_offers' else '>='
             for name in sorted(names & {'package_quantity', 'published_price', 'old_price', 'new_price'}):
                 definitions.append(f"CHECK (`{name}` REGEXP '^[0-9]+([.][0-9]+)?$' AND CAST(`{name}` AS DECIMAL(30,8)){sign}0)")
+        if table == 'expense_reviews':
+            definitions.append("CHECK ((status='pendiente' AND reviewed_by IS NULL AND reviewed_at IS NULL AND reason='') "
+                               "OR (status IN ('aprobado','rechazado') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL "
+                               "AND (status='aprobado' OR CHAR_LENGTH(reason)>0)))")
         if table == 'financial_idempotency':
             definitions.extend(("CHECK (operation IN ('add_expense','add_commitment'))",
                                 'CHECK (CHAR_LENGTH(key_sha256)=64)', 'CHECK (CHAR_LENGTH(request_sha256)=64)',
@@ -280,4 +286,11 @@ def protection_triggers():
         for event in ('UPDATE', 'DELETE'):
             statements.append(f'CREATE TRIGGER keep_{table}_{event.lower()} BEFORE {event} ON {table} FOR EACH ROW '
                               "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Historial de precios inmutable'")
+    for action, predicate in (
+        ('UPDATE', "OLD.status<>'pendiente' OR NEW.status='pendiente' OR NEW.expense_id<>OLD.expense_id"),
+        ('DELETE', 'TRUE'),
+    ):
+        statements.append(f'CREATE TRIGGER keep_expense_review_{action.lower()} BEFORE {action} ON expense_reviews '
+                          f"FOR EACH ROW BEGIN IF {predicate} THEN SIGNAL SQLSTATE '45000' "
+                          "SET MESSAGE_TEXT='Historial de revisión de gasto inmutable'; END IF; END")
     return statements

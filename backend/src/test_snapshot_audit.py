@@ -68,6 +68,7 @@ class SnapshotAuditTests(unittest.TestCase):
                 extra = store.add_expense(pid, 'Material', '2026-01-02', 'Exceso sintético', '0.01')
                 with store.db:
                     store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (extra, cid))
+                    store.db.execute('DROP TABLE expense_reviews')
             result = audit(path)
             self.assertEqual(result['errors'], {'commitment_overpaid': 1})
             self.assertNotIn('expense_reviews', result['checked_optional_groups'])
@@ -81,14 +82,14 @@ class SnapshotAuditTests(unittest.TestCase):
                 store.issue_quote_with_validity(revised, '2028-02-28', store.quote_validity_days())
                 store.document_bytes(revised, b'%PDF-correccion-sintetica')
                 cid = store.add_commitment(pid, 'Material', 'Reserva', '0.30')
+                with store.db:
+                    store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'staging_site'))
+                author = store.actor
+                store.actor = 'staging_site'
+                pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10', commitment_id=cid)
+                store.actor = author
                 paid = store.add_expense_once('confirmacion-auditada', pid, 'Material', '2026-01-02',
                                               'Reconocido', '0.30', commitment_id=cid)
-                pending = store.add_expense(pid, 'Material', '2026-01-02', 'Por revisar', '0.10')
-                with store.db:
-                    store.db.execute('CREATE TABLE expense_reviews '
-                                     '(expense_id INTEGER PRIMARY KEY, status TEXT, reviewed_by TEXT)')
-                    store.db.execute('INSERT INTO expense_commitments VALUES(?,?)', (pending, cid))
-                    store.db.execute("INSERT INTO expense_reviews VALUES(?,'pendiente',NULL)", (pending,))
                 with io.BytesIO() as image:
                     Image.new('RGB', (2, 2)).save(image, format='PNG')
                     content = image.getvalue()
@@ -109,8 +110,8 @@ class SnapshotAuditTests(unittest.TestCase):
                 with store.db:
                     store.db.execute("INSERT INTO projects(budget_id,state,updated_at) VALUES(?,'Enviado a cliente',?)",
                                      (revised, '2026-01-03'))
-                    store.db.execute("UPDATE expense_reviews SET status='aprobado',reviewed_by=? WHERE expense_id=?",
-                                     (store.actor, pending))
+                    store.db.execute("""UPDATE expense_reviews SET status='aprobado',reviewed_by=?,reviewed_at=?
+                                      WHERE expense_id=?""", ('staging_site', '2026-01-03', pending))
                     store.db.execute('UPDATE project_document_chunks SET part_number=1')
                     # Represent corruption in the synthetic copy after testing the healthy schema.
                     store.db.execute('DROP TRIGGER keep_resource_price_changes_update')

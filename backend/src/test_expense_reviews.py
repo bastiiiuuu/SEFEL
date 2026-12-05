@@ -1,0 +1,226 @@
+import json
+import os
+import secrets
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from decimal import Decimal
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
+
+from core import PROJECT_STATES, Store
+from maria_store import MariaStore
+from migrate_to_maria import migrate
+
+
+class ExpenseReviewCases:
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.path = self.root / 'source.sqlite3'
+        with closing(Store(self.path)) as source:
+            with source.db:
+                for account, role in (('manager', 'Cargo Mayor'), ('reviewer', 'Cargo Mayor'),
+                                      ('terrain', 'Jefe de Terreno'), ('other_terrain', 'Jefe de Terreno'),
+                                      ('technical', 'Administrador')):
+                    source.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                      (account, b'0', b'0', 1000, role))
+            source.actor = 'manager'
+            source.seed_demo()
+            projects = []
+            for label in ('Obra A', 'Obra B'):
+                bid = source.save_budget(None, '2026-12-01', label, 'Cliente sintético')
+                source.add_line(bid, source.items()[0]['id'], '1')
+                source.issue(bid)
+                source.document_bytes(bid, b'%PDF-canonical-audit')
+                source.mark_sent(bid)
+                pid = source.projects()[0]['id']
+                source.advance_project(pid, PROJECT_STATES[1])
+                projects.append(pid)
+            self.pid, self.other_pid = projects
+            with source.db:
+                source.db.execute('INSERT INTO project_assignments VALUES(?,?)', (self.pid, 'terrain'))
+                source.db.execute('INSERT INTO project_assignments VALUES(?,?)', (self.pid, 'other_terrain'))
+            self.legacy = source.add_expense(self.pid, 'Material', '2026-12-01', 'Histórico', '4.25')
+        self.prepare_storage()
+
+    def connect(self, actor='manager'):
+        store = self.open_store()
+        store.actor = actor
+        return closing(store)
+
+    def submit(self, store, amount='15.23', commitment_id=None):
+        saved_actor = store.actor
+        store.actor = 'terrain'
+        try:
+            return store.add_expense(self.pid, 'Material', '2026-12-02', 'Compra sintética', amount,
+                                     commitment_id=commitment_id)
+        finally:
+            store.actor = saved_actor
+
+    def status(self, store, expense_id):
+        return next(row for row in store.expenses(self.pid) if row['id'] == expense_id)
+
+    def test_pending_rejected_and_approved_values_in_project_and_dashboard(self):
+        with self.connect() as store:
+            legacy = self.status(store, self.legacy)
+            self.assertEqual(legacy['review_status'], 'registrado')
+            self.assertIsNone(legacy['reviewed_by'])
+            first = self.submit(store)
+            second = self.submit(store, '9.77')
+            self.assertEqual(self.status(store, first)['review_status'], 'pendiente')
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('4.25'))
+            self.assertEqual(store.active_project_financials()['actual'], Decimal('4.25'))
+            result = store.review_expense(self.pid, first, 'aprobado', 'Respaldo revisado')
+            self.assertEqual(result['reviewed_by'], 'manager')
+            self.assertTrue(result['reviewed_at'])
+            store.review_expense(self.pid, second, 'rechazado', 'Comprobante incorrecto')
+            rejected = self.status(store, second)
+            self.assertEqual((rejected['review_status'], rejected['review_reason']),
+                             ('rechazado', 'Comprobante incorrecto'))
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('19.48'))
+            self.assertEqual(store.active_project_financials()['actual'], Decimal('19.48'))
+            for statement in ("UPDATE expense_reviews SET reason='Cambio' WHERE expense_id=?",
+                              'DELETE FROM expense_reviews WHERE expense_id=?'):
+                with self.assertRaisesRegex((ValueError, sqlite3.IntegrityError), 'inmutable'), store.db:
+                    store.db.execute(statement, (first,))
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('19.48'))
+
+    def test_roles_scope_own_approval_and_withdrawing_only_own_pending(self):
+        with self.connect() as store:
+            first = self.submit(store)
+            other = self.submit(store)
+            for account in ('terrain', 'technical'):
+                store.actor = account
+                with self.assertRaises(PermissionError):
+                    store.review_expense(self.pid, first, 'aprobado')
+            store.actor = 'other_terrain'
+            with self.assertRaises(PermissionError):
+                store.void_expense(self.pid, first, 'Retiro de otra cuenta')
+            store.actor = 'terrain'
+            store.void_expense(self.pid, other, 'Retiro propio')
+            self.assertEqual(self.status(store, other)['review_status'], 'anulado')
+            store.actor = 'manager'
+            with self.assertRaises(ValueError):
+                store.review_expense(self.other_pid, first, 'aprobado')
+            with self.assertRaisesRegex(ValueError, 'ya no está pendiente'):
+                store.review_expense(self.pid, other, 'aprobado')
+            with store.db:
+                store.db.execute("UPDATE users SET role='Cargo Mayor' WHERE name='terrain'")
+            store.actor = 'terrain'
+            with self.assertRaisesRegex(PermissionError, 'cuenta distinta'):
+                store.review_expense(self.pid, first, 'aprobado')
+            store.actor = 'reviewer'
+            store.review_expense(self.pid, first, 'aprobado')
+            with store.db:
+                store.db.execute("UPDATE users SET role='Jefe de Terreno' WHERE name='terrain'")
+            store.actor = 'terrain'
+            with self.assertRaises(PermissionError):
+                store.void_expense(self.pid, first, 'Una aprobación previa')
+
+    def test_concurrent_reviews_do_not_overpay_or_post_the_same_expense_twice(self):
+        with self.connect() as store:
+            commitment = store.add_commitment(self.pid, 'Material', 'Compra comprometida', '100')
+            pending = [self.submit(store, '60', commitment), self.submit(store, '60', commitment)]
+            row, = store.commitments(self.pid)
+            self.assertEqual((row['paid'], row['outstanding']), (Decimal('0'), Decimal('100')))
+        barrier = Barrier(2)
+
+        def review(account, expense):
+            barrier.wait(timeout=10)
+            with self.connect(account) as store:
+                try:
+                    store.review_expense(self.pid, expense, 'aprobado')
+                    return expense
+                except ValueError as error:
+                    if 'supera el compromiso' not in str(error):
+                        raise
+                    return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(review, ('manager', 'reviewer'), pending))
+        self.assertEqual(results.count(None), 1)
+        approved = next(expense for expense in results if expense is not None)
+        with self.connect() as store:
+            with self.assertRaisesRegex(ValueError, 'ya no está pendiente'):
+                store.review_expense(self.pid, approved, 'aprobado')
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('64.25'))
+            row, = store.commitments(self.pid)
+            self.assertEqual((row['paid'], row['outstanding']), (Decimal('60'), Decimal('40')))
+            self.assertEqual(sum(self.status(store, expense)['review_status'] == 'pendiente'
+                                 for expense in pending), 1)
+
+    def test_closed_commitment_failed_audit_and_project_finalization(self):
+        with self.connect() as store:
+            commitment = store.add_commitment(self.pid, 'Material', 'Compra comprometida', '100')
+            linked = self.submit(store, '25', commitment)
+            store.close_commitment(self.pid, commitment, 'Cierre sintético')
+            with self.assertRaisesRegex(ValueError, 'compromiso abierto'):
+                store.review_expense(self.pid, linked, 'aprobado')
+            store.review_expense(self.pid, linked, 'rechazado', 'Compromiso cerrado')
+            independent = self.submit(store)
+            with patch.object(store, 'event', side_effect=RuntimeError('Falla de auditoría sintética')):
+                with self.assertRaises(RuntimeError):
+                    store.review_expense(self.pid, independent, 'aprobado')
+            self.assertEqual(self.status(store, independent)['review_status'], 'pendiente')
+            store.advance_project(self.pid, PROJECT_STATES[2])
+            with self.assertRaisesRegex(ValueError, 'Resuelve los gastos pendientes'):
+                store.advance_project(self.pid, PROJECT_STATES[-1])
+            store.review_expense(self.pid, independent, 'rechazado', 'Gasto de ensayo')
+            store.advance_project(self.pid, PROJECT_STATES[-1])
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('4.25'))
+
+
+class SQLiteExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
+    def prepare_storage(self):
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute('DROP TABLE expense_reviews')
+
+    def open_store(self):
+        return Store(self.path)
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
+class MariaExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
+    def prepare_storage(self):
+        import pymysql
+
+        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(self.config['host'], '127.0.0.1')
+        self.assertTrue(self.config['database'].startswith('sefel_test_'))
+        self.config['database'] = 'sefel_test_expense_review_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
+                                     password=self.config['password'], autocommit=True)
+        with connection, connection.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        migrate(self.path, self.config, self.root / 'migration.json')
+
+    def open_store(self):
+        return MariaStore(self.config, self.root / 'cache')
+
+    def test_reapply_migration_and_restore_pending_and_approved_costs(self):
+        with self.connect() as store:
+            store.db.execute('DROP TABLE expense_reviews')
+            script = Path(__file__).resolve().parents[2] / 'database' / '009_expense_reviews.sql'
+            table, triggers = script.read_text(encoding='utf-8').split('DELIMITER //', 1)
+            update, delete = triggers.split('DELIMITER ;', 1)
+            statements = [table.strip().removesuffix(';'), update.strip().removesuffix('//'),
+                          delete.strip().removesuffix(';')]
+            for statement in statements:
+                store.db.execute(statement)
+            approved = self.submit(store, '25')
+            pending = self.submit(store, '50')
+            store.review_expense(self.pid, approved, 'aprobado')
+            for statement in statements:
+                store.db.execute(statement)
+            backup = self.root / 'backup.sqlite3'
+            store.backup(backup)
+        with closing(Store(backup)) as store:
+            store.actor = 'manager'
+            self.assertEqual(self.status(store, pending)['review_status'], 'pendiente')
+            self.assertEqual(self.status(store, approved)['review_status'], 'aprobado')
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('29.25'))

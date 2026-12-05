@@ -6,7 +6,6 @@ En un esquema 6 existente, aplicar las migraciones pendientes 007, 008 y 011 en 
 
 La migración 009 va con el flujo de revisión de gastos de Terreno y su aprobación desde el cliente. Su incorporación depende de la coordinación documentada en el PR #63.
 
-
 ## Historial referencial en una instalación existente de esquema 6
 
 El comparador integrado en el PR #34 crea su tabla al provisionar un esquema vacío. Para una instalación anterior, aplicar `database/003_price_reference_history.sql` con la cuenta de mantenimiento sobre un clon aislado antes de habilitar el nuevo backend. En caso de éxito, A define y aprueba por separado la ventana y el procedimiento comercial. La operación es aditiva, no cambia el marcador de esquema y no recalcula recursos, APU ni emitidos.
@@ -55,6 +54,12 @@ El DDL admite una segunda ejecución en la misma base. Ensayar antes del desplie
 Aplicar `database/008_quote_validity.sql` al esquema 6 existente antes de desplegar este backend. Añade el ajuste de plazo y el registro inmutable del período confirmado de cada emisión, con índice por fecha de vencimiento. La migración no rellena plazos en documentos previos. En SQLite las tablas se crean al abrir y en MariaDB nuevo se crean durante la importación.
 
 Ensayar la migración repetida y la restauración en otra instancia. Verificar el ajuste actual, el plazo guardado en cada cotización, los dos disparadores y los bytes de los PDF emitidos. Para revertir el servicio, conservar las tablas y exportar un respaldo nativo. Conservar también el binario compatible con la vigencia para poder regenerar un PDF cuyo ejemplar todavía no se haya guardado.
+
+## 009 · Revisión de gastos de Terreno
+
+Aplicar `database/009_expense_reviews.sql` al esquema 6 existente antes de desplegar el backend de revisión. Ejecutar el archivo con un cliente MariaDB que interprete `DELIMITER`. Añade la tabla de revisión y dos disparadores de protección. Las cifras históricas se conservan y la migración no atribuye revisiones retrospectivas. SQLite añade la tabla al abrirse y las instalaciones MariaDB nuevas la reciben durante la importación.
+
+Ensayar la aplicación repetida y una restauración en otra instancia MariaDB. Verificar la conservación de gastos pendientes, decisiones, costo real, saldo de compromisos y definidores de los disparadores. Tras crear pendientes, volver a un backend anterior requiere una revisión previa de datos. Las versiones anteriores pueden contar esas filas como costo real. Conservar las tablas y un respaldo completo para que los estados puedan recuperarse.
 
 ## 011 · Confirmaciones de altas financieras
 

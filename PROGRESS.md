@@ -622,9 +622,17 @@ B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofert
 ## B-017 · Vigencia de cotizaciones · 2026-12-03
 
 B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
-A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
-A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
+
+## B-018 · Revisión de gastos de Terreno · 2026-12-03
+
+B desarrolla en `develop/backend-expense-approval` desde `820a365`. Los gastos nuevos de Terreno quedan pendientes. Los resúmenes y pagos de compromisos solo incluyen movimientos reconocidos o aprobados. La revisión exige una cuenta distinta del autor, deja historial y revalida el saldo al aprobar. El issue #59 registra las decisiones pendientes sobre reservas, contrato RPC y despliegue coordinado con A.
+
+## Bloqueo de puesta en servicio de la revisión de gastos
+
+Sobre la migración 009, el ensayo con FastAPI y MariaDB 11.4.13 comprobó que un gasto creado por Terreno queda pendiente. La sesión propietaria obtiene 404 al solicitar `review_expense` por RPC. El dominio permite resolver el gasto y conserva su historial. El PR #63 queda en revisión de contrato y cliente en el issue #59.
 
 ## B-019 · Reintentos financieros · 2026-12-03
 
 B reprodujo el caso del issue #64 con dos FastAPI y MariaDB aislada. La revisión anterior rechazó el reintento, pero una revisión recién leída permitió duplicar el movimiento. La rama `develop/backend-financial-retries` desde `820a365` conserva el resultado de las altas de gasto y compromiso en la transacción original y revalida permisos al recuperar la confirmación. Falta acuerdo con A para activar la cabecera en el RPC y definir retención.
+A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
+A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
