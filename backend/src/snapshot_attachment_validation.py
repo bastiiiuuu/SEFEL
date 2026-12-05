@@ -1,10 +1,7 @@
 """Verify private attachments in an offline SQLite snapshot."""
 
-import hashlib
-from contextlib import closing
-
+from attachment_integrity import verify_stored_attachment
 from core import EXPENSE_RECEIPTS, PROJECT_DOCUMENTS
-from receipts import MAX_RECEIPT_BYTES, RECEIPT_CHUNK_BYTES
 
 
 class AttachmentSnapshotError(ValueError):
@@ -13,29 +10,12 @@ class AttachmentSnapshotError(ValueError):
 
 def invalid_attachment_ids(source, scope):
     """Yield invalid attachment IDs without loading complete files into memory."""
-    metadata = f'SELECT id,size_bytes,sha256 FROM {scope.table}'
-    chunks = (
-        f'SELECT part_number, CASE WHEN length(content) BETWEEN 1 AND ? THEN content END '
-        f'FROM {scope.chunks_table} WHERE {scope.chunk_key}=? ORDER BY part_number'
-    )
-    for identifier, size, expected in source.execute(metadata):
-        if type(size) is not int or not 1 <= size <= MAX_RECEIPT_BYTES:
+    metadata = f'SELECT id,file_name,media_type,size_bytes,sha256 FROM {scope.table}'
+    for identifier, *fields in source.execute(metadata):
+        try:
+            verify_stored_attachment(source, scope.chunks_table, scope.chunk_key, identifier, fields)
+        except ValueError:
             yield identifier
-            continue
-        digest = hashlib.sha256()
-        length = 0
-        with closing(source.execute(chunks, (RECEIPT_CHUNK_BYTES, identifier))) as pieces:
-            for position, (part, data) in enumerate(pieces):
-                if part != position or not isinstance(data, bytes):
-                    break
-                length += len(data)
-                if length > size:
-                    break
-                digest.update(data)
-            else:
-                if length == size and digest.hexdigest() == expected:
-                    continue
-        yield identifier
 
 
 def validate_attachment_records(source):

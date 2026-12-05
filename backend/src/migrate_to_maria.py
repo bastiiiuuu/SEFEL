@@ -8,16 +8,24 @@ import sqlite3
 import tempfile
 from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime,timezone
+from itertools import chain
 from pathlib import Path
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
+from expense_review_integrity import ExpenseReviewSnapshotError, validate_expense_reviews
+from financial_idempotency import FinancialConfirmationError, validate_financial_confirmations
 from snapshot_checksum import SnapshotChecksumError, verified_snapshot
 from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
+from project_log_integrity import ProjectLogSnapshotError, validate_project_log
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
 
 
 class RestoreInProgress(ValueError):
+    pass
+
+
+class RestorePacketLimitError(ValueError):
     pass
 
 
@@ -43,7 +51,13 @@ def validate_source_schema(source):
                 if any(not re.fullmatch('[a-z_]+',name) for name in tables):raise ValueError('Identificador no admitido.')
                 return {name:{r[1]:(r[2],r[5]) for r in db.execute('PRAGMA table_info('+name+')')} for name in tables}
             expected_shape=shape(reference.db)
-            if shape(source)!=expected_shape:raise ValueError('La estructura de origen no coincide con SEFEL esquema 6.')
+            source_shape = shape(source)
+            if 'project_log_entries' in source_shape:
+                source_shape['project_log_entries'].setdefault(
+                    'author_account', expected_shape['project_log_entries']['author_account'],
+                )
+            if source_shape != expected_shape:
+                raise ValueError('La estructura de origen no coincide con SEFEL esquema 6.')
             for table in expected_shape:
                 expected={(r[2],r[3],r[4]) for r in reference.db.execute('PRAGMA foreign_key_list('+table+')')}
                 actual={(r[2],r[3],r[4]) for r in source.execute('PRAGMA foreign_key_list('+table+')')}
@@ -73,14 +87,40 @@ def _fingerprint_and_count(rows):
     return len(serialized), digest.hexdigest()
 
 
+def _insert_statement(table, columns):
+    names = ','.join(f'`{column}`' for column in columns)
+    parameters = ','.join('?' for _ in columns)
+    return f'INSERT INTO `{table}` ({names}) VALUES ({parameters})'
+
+
+def _check_pdf_packet_sizes(source, target):
+    with closing(source.execute('SELECT budget_id,content,sha256,created_at FROM customer_documents')) as documents:
+        first = documents.fetchone()
+        if first is None:
+            return
+        limit = target.max_packet_bytes()
+        query = _insert_statement('customer_documents', [column[0] for column in documents.description])
+        for record in chain((first,), documents):
+            if target.statement_packet_bytes(query, tuple(record)) > limit:
+                raise RestorePacketLimitError(
+                    'Un PDF válido supera max_allowed_packet del destino al codificar su inserción. '
+                    'Comprueba el tamaño de paquete en el servidor autorizado y vuelve a intentar la restauración.'
+                )
+
+
 def _insert_source_rows(source, target, table):
     with closing(source.execute(f'SELECT * FROM {table}')) as rows:
-        columns = ','.join(f'`{column[0]}`' for column in rows.description)
-        parameters = ','.join('?' for _ in rows.description)
-        insert = f'INSERT INTO `{table}` ({columns}) VALUES ({parameters})'
+        columns = [column[0] for column in rows.description]
+        legacy_log = table == 'project_log_entries' and 'author_account' not in columns
+        if legacy_log:
+            columns.append('author_account')
+        insert = _insert_statement(table, columns)
         for row in rows:
-            target.execute(insert, tuple(row)).close()
-            yield dict(row)
+            values = tuple(row)
+            if legacy_log:
+                values += (None,)
+            target.execute(insert, values).close()
+            yield dict(zip(columns, values))
 
 
 @contextmanager
@@ -129,6 +169,9 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         table_definitions = validate_source_schema(source)
         validate_issued_records(source)
+        validate_project_log(source)
+        validate_expense_reviews(source)
+        validate_financial_confirmations(source)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional
         # but contacts must exist before resources, budgets and documents.
@@ -141,6 +184,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         if target is None:
             target = resources.enter_context(locked_restore_destination(config))
+        _check_pdf_packet_sizes(source, target)
         if create_destination is not None:
             backup_source(source, source_path)
             create_destination()
@@ -176,12 +220,13 @@ def main():
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
         try:
             result = migrate(args.source, config, args.report)
-        except (IssuedSnapshotError, AttachmentSnapshotError) as error:
+        except (IssuedSnapshotError, AttachmentSnapshotError, ExpenseReviewSnapshotError, FinancialConfirmationError,
+                ProjectLogSnapshotError) as error:
             raise SystemExit(str(error)) from None
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:
         raise SystemExit('El informe de migración ya existe. Selecciona una ruta nueva.') from None
-    except (CommitmentSnapshotError, RestoreInProgress, SnapshotChecksumError) as error:
+    except (CommitmentSnapshotError, RestoreInProgress, RestorePacketLimitError, SnapshotChecksumError) as error:
         raise SystemExit(str(error)) from None
     except Exception:
         raise SystemExit('No se completó la migración. Conserva el origen y revisa el destino aislado; no publiques el servicio.') from None

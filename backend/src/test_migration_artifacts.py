@@ -304,6 +304,9 @@ class MigrationArtifactTests(unittest.TestCase):
                 ('changed-receipt', 'comprobante', 'UPDATE expense_receipt_chunks SET content=?', (b'x' * len(content),)),
                 ('missing-fragment', 'documento de proyecto', 'DELETE FROM project_document_chunks', ()),
                 ('numbered-fragment', 'documento de proyecto', 'UPDATE project_document_chunks SET part_number=1', ()),
+                ('wrong-name', 'comprobante', 'UPDATE expense_receipts SET file_name=?', ('comprobante.jpg',)),
+                ('wrong-media', 'documento de proyecto', 'UPDATE project_documents SET file_name=?,media_type=?',
+                 ('documento.pdf', 'application/pdf')),
             )
             for index, (name, error, statement, values) in enumerate(cases):
                 with self.subTest(case=name):

@@ -558,3 +558,39 @@ El importador usa las reglas de calendario de emisión para comparar el plazo y 
 ## B-053 · Equivalencias de unidades de cotización · 2026-12-04
 
 Las referencias y las ofertas manuales reconocen las grafías m2/m² y m3/m³ como la misma unidad. La conversión g a g usa factor uno, igual que las demás unidades admitidas. El cálculo conserva la moneda, la base, la precisión y las unidades originales de cada registro.
+
+## B-054 · Cuenta registrada en la bitácora · 2026-12-05
+
+La observación guarda la cuenta autenticada junto con el nombre visible. Ambas conservan la atribución de la escritura cuando se revoca el acceso de la cuenta o cambia su nombre visible. La migración conserva los registros anteriores con cuenta nula. La visibilidad de este dato se coordina en el contrato de bitácora del issue #53.
+
+## B-055 · Integridad del adjunto durante todo su uso · 2026-12-05
+
+Descarga, reintento de carga, diagnóstico y restauración comparten la verificación del nombre, extensión, tipo, firma de formato, secuencia de fragmentos, tamaño y SHA-256. El diagnóstico y la restauración procesan los fragmentos por bloques. La validación completa de PDF e imágenes se aplica cuando se carga un archivo.
+
+## B-056 · Elegibilidad de PDF y obras al restaurar · 2026-12-05
+
+La restauración aplica las condiciones de emisión y envío ya vigentes. Un PDF archivado o un proyecto requiere un presupuesto emitido. Lectura, restauración y diagnóstico verifican tamaño, prefijo PDF y SHA-256. El límite previo de 20 MB se aplica antes de recuperar el archivo archivado. Las cotizaciones emitidas que esperan la generación del PDF siguen siendo restaurables.
+
+## B-057 · Igualdad de unidad en los catálogos · 2026-12-05
+
+Las comparaciones de unidades de Recursos, APU y Partidas reutilizan las equivalencias m2/m² y m3/m³ del comparador. Se conservan los símbolos guardados y los consumos y factores ingresados. La igualdad opera al asociar y detectar duplicados. El catálogo sigue rechazando relaciones entre unidades distintas, como área y volumen.
+
+## B-058 · Vincular la confirmación con el contenido del movimiento · 2026-12-05
+
+La huella normalizada de una alta se vuelve a calcular con los campos financieros persistidos y el vínculo con su compromiso, cuando corresponde. La comprobación incluye cuenta y proyecto. La revisión, el cierre y la anulación dejan disponible la confirmación original. Restauración y auditoría usan la misma comprobación que el reintento.
+
+## B-059 · Historial de revisión válido en restauración · 2026-12-05
+
+Antes de crear tablas, la restauración verifica autoría, metadatos y estado de cada revisión. El diagnóstico SQLite usa la misma comprobación. Los pendientes retirados y los gastos reconocidos anteriores a la migración 009 se conservan de acuerdo con las reglas vigentes. La comprobación evita atribuir retrospectivamente permisos según el rol actual de cada cuenta.
+
+## B-060 · Separar el estado de reintentos de la descarga empresarial · 2026-12-05
+
+La descarga empresarial elimina las confirmaciones de reintento junto con las identidades. La clave identifica una solicitud dentro de una cuenta y su operación. Los gastos, compromisos e importes siguen siendo datos empresariales. El respaldo completo conserva las confirmaciones para recuperar el funcionamiento de la instalación original.
+
+## B-061 · Confirmar la sesión bajo el bloqueo del servicio de datos · 2026-12-05
+
+La API comprueba la vigencia antes de abrir el almacén y la verifica de nuevo antes de despachar la operación. Cuando la solicitud declara actividad, la segunda comprobación y la renovación se ejecutan en una sola transacción del estado de sesiones. El reloj se consulta después de adquirir el bloqueo de escritura y la renovación sigue limitada por la vigencia absoluta. Compatible con el contrato de sesión v1 y con las sesiones vigentes antes de la actualización.
+
+## B-062 · Validar las observaciones antes de restaurarlas · 2026-12-05
+
+El respaldo aplica la misma validación de texto que el alta y comprueba el responsable visible y la fecha en UTC. Se conservan los registros tal como fueron guardados. La atribución de cuenta puede estar ausente en respaldos anteriores a la migración 014 y en exportaciones empresariales.

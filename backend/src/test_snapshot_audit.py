@@ -56,6 +56,69 @@ class SnapshotAuditTests(unittest.TestCase):
         store.advance_project(pid, 'Proyecto Aprobado')
         return original, pid
 
+    def test_reports_attachment_metadata_that_disagrees_with_the_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'document.sqlite3'
+            with closing(Store(path)) as store, io.BytesIO() as image:
+                _, pid = self._project_fixture(store)
+                Image.new('RGB', (2, 2)).save(image, format='PNG')
+                store.add_project_document(pid, 'documento.png', image.getvalue())
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute("UPDATE project_documents SET file_name='documento.pdf',media_type='application/pdf'")
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'project_document_invalid': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
+    def test_reports_archived_pdf_and_project_associated_with_drafts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'draft-documents.sqlite3'
+            with closing(Store(path)) as store:
+                self._project_fixture(store)
+                draft_pdf = store.save_budget(None, '2026-12-04', 'Borrador con PDF')
+                draft_project = store.save_budget(None, '2026-12-04', 'Borrador con obra')
+                payload = b'%PDF-fixture'
+                with store.db:
+                    store.db.execute('INSERT INTO customer_documents VALUES(?,?,?,?)',
+                                     (draft_pdf, payload, hashlib.sha256(payload).hexdigest(), '2026-12-04'))
+                    store.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',
+                                     (draft_project, 'Enviado a cliente', '2026-12-04'))
+            expected = {'pdf_without_issued_budget': 1, 'project_without_issued_budget': 1}
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], expected)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
+    def test_confirmation_audit_detects_a_different_result_in_the_same_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'confirmaciones.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                key = secrets.token_urlsafe(24)
+                store.add_expense_once(key, pid, 'Material', '2026-12-05', 'Compra original', '10')
+                another = store.add_expense(pid, 'Material', '2026-12-05', 'Compra distinta', '20')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute('UPDATE financial_idempotency SET result_id=?', (another,))
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'financial_confirmation_mismatch': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
+    def test_reports_pending_expense_in_finalized_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'review.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                with store.db:
+                    store.db.execute('INSERT OR IGNORE INTO project_assignments VALUES(?,?)', (pid, 'staging_site'))
+                store.actor = 'staging_site'
+                store.add_expense(pid, 'Material', '2026-12-05', 'Pendiente de ensayo', '12')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute("UPDATE projects SET state='Proyecto Finalizado' WHERE id=?", (pid,))
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'expense_review_pending_on_finalized_project': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_exact_legacy_payments_detect_overpaid_commitment(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'legacy.sqlite3'

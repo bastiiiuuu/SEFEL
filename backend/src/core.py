@@ -13,6 +13,9 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
+from attachment_integrity import verify_stored_attachment
+from customer_pdf_integrity import BOUNDED_PDF_CONTENT, matches_customer_pdf_hash, valid_customer_pdf
+
 VERSION = '1.8.0-rc5'
 CATEGORIES = ('Material', 'Mano de obra', 'Equipo', 'Herramienta')
 ITERATIONS = 600_000
@@ -69,6 +72,7 @@ def required(value, label, limit=180):
 
 from academic_features import AcademicFeatures
 from business_rules import MONEY, decimal_product, decimal_sum, decimal_text, rut, iso_date
+from project_log_integrity import normalize_observation
 from quote_validity import DEFAULT_QUOTE_VALIDITY_DAYS, validated_days, validity_dates, validity_status
 
 
@@ -160,7 +164,8 @@ class Store(AcademicFeatures, Workers):
                     project_id INTEGER NOT NULL REFERENCES projects(id),
                     author TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000)
+                    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000),
+                    author_account TEXT
                 );
                 CREATE INDEX IF NOT EXISTS project_log_history ON project_log_entries(project_id, id);
                 CREATE TRIGGER IF NOT EXISTS keep_project_log_update BEFORE UPDATE ON project_log_entries
@@ -168,6 +173,12 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_project_log_delete BEFORE DELETE ON project_log_entries
                     BEGIN SELECT RAISE(ABORT,'Entrada de bitácora inmutable'); END;
             """)
+            log_author = "SELECT 1 FROM pragma_table_info('project_log_entries') WHERE name='author_account'"
+            if self.db.execute(log_author).fetchone() is None:
+                with self.db:
+                    self.db.execute('BEGIN IMMEDIATE')
+                    if self.db.execute(log_author).fetchone() is None:
+                        self.db.execute('ALTER TABLE project_log_entries ADD COLUMN author_account TEXT')
             self.db.execute("""CREATE TABLE IF NOT EXISTS expense_receipts (
                 id INTEGER PRIMARY KEY,
                 expense_id INTEGER NOT NULL REFERENCES project_expenses(id),
@@ -1250,20 +1261,20 @@ class Store(AcademicFeatures, Workers):
         if self.budget(bid)['status']!='Emitido':raise ValueError('Emite el presupuesto antes de generar su documento.')
         with self.db:
             if content is not None:
-                if not content.startswith(b'%PDF-') or len(content)>20_000_000:raise ValueError('Documento PDF inválido.')
+                if not valid_customer_pdf(content):raise ValueError('Documento PDF inválido.')
                 self.db.execute('INSERT OR IGNORE INTO customer_documents VALUES(?,?,?,?)',
                     (bid,content,hashlib.sha256(content).hexdigest(),now()))
                 self.event('generar / recuperar PDF de cliente',detail=bid)
             return self._read_customer_pdf(bid)
 
     def _read_customer_pdf(self, bid):
-        row = self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?', (bid,)).fetchone()
+        row = self.db.execute(f'SELECT {BOUNDED_PDF_CONTENT},d.sha256 FROM customer_documents d WHERE d.budget_id=?',
+                              (bid,)).fetchone()
         if row is None:
             return None
-        stored = bytes(row['content'])
-        if hashlib.sha256(stored).hexdigest() != row['sha256']:
+        if not matches_customer_pdf_hash(row['content'], row['sha256']):
             raise ValueError('El PDF almacenado no supera la verificación de integridad.')
-        return stored
+        return row['content']
 
     def projects(self):
         self.guard()
@@ -1339,18 +1350,14 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.cost_project(pid, write=True)
-            if not isinstance(body, str):
-                raise ValueError('Ingresa una observación de texto.')
-            body = body.replace('\r\n', '\n').replace('\r', '\n').strip()
-            if not 1 <= len(body) <= 1000 or any(not (char.isprintable() or char in '\n\t') for char in body):
-                raise ValueError('La observación debe tener entre 1 y 1000 caracteres imprimibles.')
+            body = normalize_observation(body)
             worker = self.db.execute('SELECT first_name,last_name FROM worker_enrollment WHERE account=?',
                                      (self.actor,)).fetchone()
             name = ' '.join(part for part in (worker['first_name'], worker['last_name']) if part) if worker else ''
             author = name or self.actor
             entry = self.db.execute(
-                'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
-                (pid, author, now(), body),
+                'INSERT INTO project_log_entries(project_id,author,created_at,body,author_account) VALUES(?,?,?,?,?)',
+                (pid, author, now(), body, self.actor),
             ).lastrowid
             self.event('agregar observación de proyecto', detail=f'{pid}: {entry}')
         return entry
@@ -1561,12 +1568,10 @@ class Store(AcademicFeatures, Workers):
         if row is None:
             raise ValueError('Adjunto no disponible para este registro.')
         attachment = dict(row)
-        parts = self.db.execute(f'SELECT content FROM {scope.chunks_table} WHERE {scope.chunk_key}=? ORDER BY part_number',
-                                (attachment_id,)).fetchall()
-        content = b''.join(part['content'] for part in parts)
-        if len(content) != attachment['size_bytes'] or hashlib.sha256(content).hexdigest() != attachment['sha256']:
-            raise ValueError('El adjunto almacenado no supera la verificación de integridad.')
-        attachment['content'] = content
+        metadata = tuple(attachment[key] for key in ('file_name', 'media_type', 'size_bytes', 'sha256'))
+        attachment['content'] = verify_stored_attachment(
+            self.db, scope.chunks_table, scope.chunk_key, attachment_id, metadata, collect=True,
+        )
         return attachment
 
     def _add_attachment(self, pid, scope, owner_id, file_name, content):

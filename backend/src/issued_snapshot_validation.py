@@ -1,7 +1,8 @@
 """Preflight validation of the issued records in an offline SQLite snapshot."""
-import hashlib
+from contextlib import closing
 from decimal import Decimal, InvalidOperation
 
+from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from quote_validity import validated_days, validity_dates
 
 
@@ -59,10 +60,15 @@ def validate_issued_records(source):
         if not amount.is_finite() or amount < 0:
             raise IssuedSnapshotError(error)
 
-    for content, expected in source.execute('SELECT content,sha256 FROM customer_documents'):
-        if (not isinstance(content, bytes) or not content.startswith(b'%PDF-')
-                or hashlib.sha256(content).hexdigest() != expected):
-            raise IssuedSnapshotError('El origen contiene un PDF con huella inválida.')
+    if source.execute(f'SELECT 1 {DRAFT_PROJECTS} LIMIT 1').fetchone() is not None:
+        raise IssuedSnapshotError('El origen contiene un proyecto asociado a un borrador.')
+
+    with closing(archived_pdf_rows(source)) as documents:
+        for status, content, expected in documents:
+            if status != 'Emitido':
+                raise IssuedSnapshotError('El origen contiene un PDF asociado a un borrador.')
+            if not matches_customer_pdf_hash(content, expected):
+                raise IssuedSnapshotError('El origen contiene un PDF con huella inválida, formato incorrecto o tamaño excesivo.')
 
     families = budget_revision_integrity_counts(source)
     if families['budget_revision_lineage']:

@@ -1,7 +1,6 @@
 """Content and file name validation for private receipts."""
 
 import io
-import unicodedata
 import warnings
 
 from PIL import Image
@@ -10,12 +9,12 @@ from pypdf.errors import PyPdfError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
 
-MAX_RECEIPT_BYTES = 10_000_000
-RECEIPT_CHUNK_BYTES = 256 * 1024
+from attachment_integrity import MAX_RECEIPT_BYTES, RECEIPT_CHUNK_BYTES, attachment_file_name, check_attachment_extension
+
+
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_PDF_OBJECTS = 20_000
 FORMATS = {'JPEG': 'image/jpeg', 'PNG': 'image/png'}
-EXTENSIONS = {'application/pdf': {'.pdf'}, 'image/jpeg': {'.jpg', '.jpeg'}, 'image/png': {'.png'}}
 PDF_ACTIVE_KEYS = frozenset(('/A', '/AA', '/AcroForm', '/AF', '/EmbeddedFiles', '/EF', '/JS',
                              '/JavaScript', '/OpenAction', '/RichMediaContent', '/XFA'))
 PDF_ACTIVE_SUBTYPES = frozenset(('/3D', '/FileAttachment', '/Movie', '/RichMedia', '/Screen', '/Sound'))
@@ -78,19 +77,12 @@ def _image_media_type(content):
 def validate_receipt(filename, content):
     if not isinstance(content, bytes) or not 1 <= len(content) <= MAX_RECEIPT_BYTES:
         raise ValueError('El comprobante debe tener contenido y pesar como máximo 10 MB.')
-    if not isinstance(filename, str):
-        raise ValueError('Indica el nombre del archivo.')
-    filename = unicodedata.normalize('NFC', filename.strip())
-    if (not 1 <= len(filename) <= 150 or filename.startswith('.')
-            or any(not char.isprintable() or char in '\\/:*?"<>|' for char in filename)):
-        raise ValueError('Usa un nombre de archivo válido de hasta 150 caracteres.')
+    filename = attachment_file_name(filename)
 
     if content.startswith(b'%PDF-'):
         _validate_pdf(content)
         media_type = 'application/pdf'
     else:
         media_type = _image_media_type(content)
-    stem, dot, extension = filename.rpartition('.')
-    if not stem or (dot + extension.lower()) not in EXTENSIONS[media_type]:
-        raise ValueError('La extensión no corresponde al contenido del comprobante.')
+    check_attachment_extension(filename, media_type)
     return filename, media_type

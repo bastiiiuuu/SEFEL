@@ -262,3 +262,38 @@ El RPC de `4f8c2c7` devolvía 422 al registrar presentaciones en gramos para rec
 ## A-002 · Respaldo programado del esquema comercial
 
 La tarea SEFEL-Backup respalda sefel_main. El proxy comercial utiliza el backend asociado a sefel_2_0_prod. Una copia comercial del 01-12-2026 se restauró de forma aislada con diez disparadores y sin PDF presentes. Se requiere autorización específica para configurar respaldo periódico del esquema activo y acordar retención y copia externa. Ver PROGRESS.md.
+## B-054 · Autores homónimos en la bitácora · 2026-12-05
+
+En `ddfb129`, dos observaciones de trabajadores distintos podían quedar con el mismo nombre visible como única atribución en la bitácora. La corrección `53a99b3` conserva la cuenta de quien escribe y el nombre visible original. La atribución también se conserva en respaldos nuevos restaurados en MariaDB. Los respaldos previos a la migración conservan nombre, texto y fecha, con cuenta desconocida.
+
+## B-055 · Metadatos y fragmentos incoherentes en adjuntos · 2026-12-05
+
+En `3029e8f`, una descarga permitía metadatos incoherentes o una secuencia incompleta con bytes intactos. La restauración también admitía nombres y tipos que discrepaban del archivo. La corrección `ccf9571` valida ambos casos sin cambiar los adjuntos correctos. Los ensayos usan archivos sintéticos en MariaDB aislada.
+
+## B-056 · Artefactos de envío asociados a borradores · 2026-12-05
+
+En `609add3` fue posible restaurar un PDF histórico bajo un borrador de revisión y crear el vínculo de obra durante la importación de un borrador. Un PDF superior a 20 MB falló durante el copiado de filas de MariaDB. La corrección `075325d` detiene esos casos antes de crear tablas y conserva los documentos válidos.
+
+## B-057 · Unidades equivalentes tratadas como distintas al importar · 2026-12-05
+
+Se reprodujeron en MariaDB el rechazo de una Partida m² vinculada a un APU m2, un duplicado de APU por esa diferencia y duplicados de Recursos por m3/m³. La corrección `9b14ac4` reconoce las grafías equivalentes y mantiene el rechazo de dimensiones incompatibles. Los casos pasaron en MariaDB aislada.
+
+## B-058 · Confirmación de alta asociada a otro movimiento · 2026-12-05
+
+En `4f4e5f1` se reprodujo la recuperación de un ID erróneo y la importación de confirmaciones cruzadas en MariaDB aislada. `2eb30b4` exige que los datos registrados correspondan a la huella original. La restauración interrumpe el proceso antes de crear tablas o publicar el informe si existe una discrepancia.
+
+## B-059 · Revisiones incompatibles admitidas en una restauración · 2026-12-05
+
+Un respaldo podía restaurar revisiones que el flujo activo rechaza, incluida una aprobación realizada por quien creó el gasto. Se reprodujeron cuatro casos en MariaDB. La corrección `94bebf4` identifica esas inconsistencias antes de crear tablas o emitir el informe de restauración.
+
+## B-060 · Confirmaciones financieras incluidas en la descarga empresarial · 2026-12-05
+
+El RPC `backup` entregaba dos confirmaciones técnicas en un respaldo empresarial sintético del que se habían retirado los usuarios. La corrección `b6486dd` excluye esas filas y verifica que sus huellas también se eliminen de los bytes compactados. La restauración ensayada conservó los importes y vínculos de los movimientos.
+
+## B-061 · Sesión que pierde vigencia durante una espera · 2026-12-05
+
+La prueba controlada de sesión sobre `8602f1d` devolvía 200 en cuatro casos de inactividad o revocación durante la espera, con y sin actividad declarada. `820374e` verifica la vigencia al abrir el almacén y rechaza esos casos con 401 sin prolongar la sesión. La regresión cubre el estado de sesión antes y después de la solicitud.
+
+## B-062 · Entradas de bitácora incompletas en una restauración · 2026-12-05
+
+La integridad SQLite no verificaba una observación de solo espacios, una fecha inexistente ni un responsable vacío. La regresión de MariaDB demuestra el rechazo temprano y verifica el destino vacío. El informe del intento queda sin publicar.

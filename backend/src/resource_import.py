@@ -13,7 +13,7 @@ from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
 from openpyxl.utils.exceptions import CellCoordinatesException, InvalidFileException
 from openpyxl.xml.constants import SHEET_MAIN_NS
 
-from business_rules import decimal_text
+from business_rules import catalog_unit_key, decimal_text
 from core import CATEGORIES, amount, required
 
 
@@ -42,7 +42,7 @@ def import_template(file_format, headers, sheet_title):
 
 
 def resource_identity(name, category, unit, price):
-    return name.strip().casefold(), category.strip().casefold(), unit.strip().casefold(), Decimal(price)
+    return name.strip().casefold(), category.strip().casefold(), catalog_unit_key(unit), Decimal(price)
 
 
 def template_decimal(value, *, positive=False, scale=4):

@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from decimal import Decimal
 
+from business_rules import catalog_unit_key
 from core import required
 from resource_import import import_template, read_template_rows, template_decimal
 
@@ -26,7 +27,7 @@ def catalog_template(catalog, file_format):
 
 
 def _metadata_key(row):
-    return row['name'].strip().casefold(), row['unit'].strip().casefold(), row['description'].strip().casefold()
+    return row['name'].strip().casefold(), catalog_unit_key(row['unit']), row['description'].strip().casefold()
 
 
 def _existing_fingerprints(store, catalog):
@@ -82,7 +83,7 @@ def import_plan(store, catalog, content, file_format):
             if len(candidates) != 1 or not candidates[0]['active']:
                 raise ValueError('El código relacionado debe identificar un registro activo sin ambigüedad.')
             target = candidates[0]
-            if catalog == 'partidas' and target['unit'].strip().casefold() != group['unit'].casefold():
+            if catalog == 'partidas' and catalog_unit_key(target['unit']) != catalog_unit_key(group['unit']):
                 raise ValueError('La unidad del APU debe coincidir con la unidad de la partida.')
             key = group['reference'].casefold()
             planned = groups.setdefault(key, {**group, 'row': number, 'links': []})

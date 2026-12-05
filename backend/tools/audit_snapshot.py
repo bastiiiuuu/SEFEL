@@ -1,8 +1,8 @@
 """Check a SQLite backup copy without opening a service or modifying the file."""
 import argparse
-import hashlib
 import json
 import sqlite3
+import sys
 from collections import Counter
 from contextlib import closing
 from datetime import date
@@ -11,8 +11,15 @@ from fractions import Fraction
 from itertools import groupby
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from attachment_integrity import verify_stored_attachment
+from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
+from expense_review_integrity import expense_review_problems
+from financial_idempotency import financial_confirmation_checks
+
 
 ERROR_COUNTS = {
+    'project_without_issued_budget': f'SELECT COUNT(*) {DRAFT_PROJECTS}',
     'empty_issued_budget': "SELECT COUNT(*) FROM budgets b WHERE b.status='Emitido' AND NOT EXISTS (SELECT 1 FROM budget_lines l WHERE l.budget_id=b.id)",
     'missing_frozen_subtotal': "SELECT COUNT(*) FROM budget_lines l JOIN budgets b ON b.id=l.budget_id LEFT JOIN issued_totals t ON t.line_id=l.id WHERE b.status='Emitido' AND t.line_id IS NULL",
     'payment_mismatch': """SELECT COUNT(*) FROM expense_commitments x
@@ -95,27 +102,11 @@ def _check_commitments(db, has_reviews, errors):
 
 def _attachment_errors(db, table, chunks, chunk_key):
     failures = 0
-    for identifier, size, expected in db.execute(f'SELECT id,size_bytes,sha256 FROM {table}'):
-        if type(size) is not int or not 1 <= size <= 10_000_000:
+    for identifier, *fields in db.execute(f'SELECT id,file_name,media_type,size_bytes,sha256 FROM {table}'):
+        try:
+            verify_stored_attachment(db, chunks, chunk_key, identifier, fields)
+        except ValueError:
             failures += 1
-            continue
-        pieces = db.execute(
-            f'SELECT part_number,CASE WHEN length(content) BETWEEN 1 AND 262144 THEN content END '
-            f'FROM {chunks} WHERE {chunk_key}=? ORDER BY part_number', (identifier,),
-        )
-        digest = hashlib.sha256()
-        length = 0
-        for position, (part, data) in enumerate(pieces):
-            if part != position or not isinstance(data, bytes):
-                failures += 1
-                break
-            length += len(data)
-            if length > size:
-                failures += 1
-                break
-            digest.update(data)
-        else:
-            failures += length != size or digest.hexdigest() != expected
     return failures
 
 
@@ -125,8 +116,7 @@ def _check_optional_domains(db, groups, errors, observations):
     if 'project_documents' in groups:
         errors['project_document_invalid'] = _attachment_errors(db, 'project_documents', 'project_document_chunks', 'document_id')
     if 'expense_reviews' in groups:
-        errors['expense_review_same_author'] = db.execute('''SELECT COUNT(*) FROM expense_reviews r
-            JOIN project_expenses e ON e.id=r.expense_id WHERE r.reviewed_by=e.account''').fetchone()[0]
+        errors.update(expense_review_problems(db))
         observations['expenses_awaiting_review'] = db.execute('''SELECT COUNT(*) FROM expense_reviews r
             JOIN project_expenses e ON e.id=r.expense_id WHERE r.status='pendiente' AND e.void_reason IS NULL''').fetchone()[0]
     if 'budget_revisions' in groups:
@@ -152,11 +142,7 @@ def _check_optional_domains(db, groups, errors, observations):
                 duration = None
             errors['quote_validity_mismatch'] += duration != days or status != 'Emitido'
     if 'financial_idempotency' in groups:
-        errors['financial_confirmation_mismatch'] = db.execute('''SELECT COUNT(*) FROM financial_idempotency f
-            LEFT JOIN project_expenses e ON f.operation='add_expense' AND e.id=f.result_id
-            LEFT JOIN project_commitments c ON f.operation='add_commitment' AND c.id=f.result_id
-            WHERE COALESCE(e.project_id,c.project_id) IS NOT f.project_id
-               OR COALESCE(e.account,c.account) IS NOT f.account''').fetchone()[0]
+        errors['financial_confirmation_mismatch'] = sum(not valid for valid in financial_confirmation_checks(db))
 
 
 def audit(path):
@@ -190,9 +176,10 @@ def audit(path):
                             errors[name] += 1
                     except (InvalidOperation, TypeError, ValueError):
                         errors[name] += 1
-        for content, expected in db.execute('SELECT content,sha256 FROM customer_documents'):
-            if not isinstance(content, bytes) or not content.startswith(b'%PDF-') or hashlib.sha256(content).hexdigest() != expected:
-                errors['pdf_invalid'] += 1
+        with closing(archived_pdf_rows(db)) as documents:
+            for status, content, expected in documents:
+                errors['pdf_without_issued_budget'] += status != 'Emitido'
+                errors['pdf_invalid'] += not matches_customer_pdf_hash(content, expected)
         groups = _installed_groups(db, errors)
         _check_commitments(db, 'expense_reviews' in groups, errors)
         _check_optional_domains(db, groups, errors, findings)

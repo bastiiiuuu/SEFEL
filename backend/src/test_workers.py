@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from api_server import create_app
+from api_server import create_app, state_connection
 from core import Store
 from wire import decode
 from workers import normalize_rut
@@ -384,6 +384,44 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(len(target['session_id']), 12)
         self.assertEqual(self.rpc(self.owner, 'revoke_session', target['session_id'], write=True).status_code, 200)
         self.assertEqual(self.rpc(worker_token, 'role').status_code, 401)
+
+    def test_session_validity_is_required_after_opening_the_store(self):
+        cases = (('inactividad', True), ('inactividad', False), ('revocada', True), ('revocada', False))
+        for index, (condition, activity) in enumerate(cases):
+            with self.subTest(condition=condition, activity=activity):
+                state_path = Path(self.tmp.name) / f'validation-{index}.sqlite3'
+                current = 1_000.0
+                waiting = False
+
+                def store_factory():
+                    nonlocal current
+                    if waiting:
+                        if condition == 'inactividad':
+                            current = deadline
+                        else:
+                            with state_connection(state_path) as state:
+                                state.execute('DELETE FROM sessions')
+                    return self.factory()
+
+                app = create_app(self.path, state_path, store_factory=store_factory, clock=lambda: current)
+                with TestClient(app, base_url='http://localhost') as client:
+                    login = client.post('/v1/login', json={
+                        'name': 'propietario', 'password': 'clave-ficticia-propietario',
+                    })
+                    self.assertEqual(login.status_code, 200)
+                    headers = {'Authorization': 'Bearer ' + login.json()['token']}
+                    with state_connection(state_path) as state:
+                        before = state.execute('SELECT expires,last_activity FROM sessions').fetchall()
+                    deadline = before[0][0]
+                    current = deadline - 1
+                    if activity:
+                        headers['X-SEFEL-User-Activity'] = '1'
+                    waiting = True
+                    response = client.post('/v1/call', headers=headers, json={'method': 'role'})
+                    self.assertEqual(response.status_code, 401)
+                    with state_connection(state_path) as state:
+                        after = state.execute('SELECT expires,last_activity FROM sessions').fetchall()
+                    self.assertEqual(after, before if condition == 'inactividad' else [])
 
     def test_session_inventory_excludes_logically_revoked_sessions(self):
         invitation = self.rpc(self.owner, 'authorize_worker', '12.345.678-5', write=True).json()['invitation']

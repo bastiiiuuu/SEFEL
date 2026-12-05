@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request,build_opener,HTTPRedirectHandler
 
-from business_rules import CALCULATION_PRECISION, decimal_sum
+from business_rules import CALCULATION_PRECISION, UNIT_ALIASES, decimal_sum
 
 MAX_BYTES=8_000_000
 ALLOWED_UNITS = {'kg', 'g', 'un', 'm', 'm²', 'm³', 'l', 'saco'}
@@ -17,7 +17,6 @@ UNIT_CONVERSIONS = {
     ('g', 'kg'): Decimal('0.001'),
     ('kg', 'g'): Decimal('1000'),
 }
-UNIT_ALIASES = {'m2': 'm²', 'm3': 'm³'}
 
 
 def reference_unit_factor(package_unit, target_unit):

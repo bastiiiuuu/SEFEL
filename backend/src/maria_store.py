@@ -51,6 +51,16 @@ class Connection:
             raise
         return cursor
 
+    def max_packet_bytes(self):
+        with self.raw.cursor() as cursor:
+            cursor.execute('SELECT @@session.max_allowed_packet AS packet_size')
+            return cursor.fetchone()['packet_size']
+
+    def statement_packet_bytes(self, query, parameters):
+        with self.raw.cursor() as cursor:
+            statement = cursor.mogrify(mysql_sql(query), parameters)
+        return len(statement.encode(self.raw.encoding)) + 1
+
     @contextmanager
     def read_snapshot(self):
         if self.depth:
@@ -188,6 +198,7 @@ def schema_from_sqlite(source):
             elif table=='budget_quote_validity' and name in ('valid_from', 'valid_until'):sqltype='CHAR(10)'
             elif table=='financial_idempotency' and name in ('key_sha256', 'request_sha256'):sqltype='CHAR(64)'
             elif table=='financial_idempotency' and name=='operation':sqltype='VARCHAR(60)'
+            elif table=='project_log_entries' and name=='author_account':sqltype='VARCHAR(180)'
             elif name in ('breakdown','client_snapshot'):sqltype='LONGTEXT'
             elif name in ('code','name','kind','category','role','unit','status','state') or (name in ('rut','account') and table in ('worker_enrollment','installation_owner','project_assignments','financial_idempotency')):
                 sqltype='VARCHAR(180)' if name in ('name','account') else 'VARCHAR(60)'

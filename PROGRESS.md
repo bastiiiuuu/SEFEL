@@ -716,3 +716,42 @@ A-002: el directorio de la copia comercial verificada más reciente tiene herenc
 A-002: el volumen de C:\SEFEL informó 9,98 GiB libres durante la auditoría. Las tareas del backend comercial y HTTPS aparecieron en ejecución. SEFEL-Backup informó resultado 0 y próxima ejecución el 05-12-2026 a las 03:00, pero apunta al esquema anterior según la comprobación registrada.
 
 A-001: en staging nativo aa81f94 se detuvo y reinició exclusivamente el backend aislado local. El indicador del login pasó de conectado a desconectado y volvió a conectado al reintentar desde WebView2. La compilación GNU/NSIS terminó correctamente.
+## B-054 · Atribución de bitácora · 2026-12-05
+
+La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura incluso cuando dos trabajadores comparten el nombre visible. `3acaa6f` probó 33 casos de bitácora, migración, restauración y descarga empresarial en MariaDB 11.4.13 aislada. El ensayo adicional abrió la base actualizada con el backend anterior, escribió una observación y comprobó que el exportador actual recuperó ambas entradas. La copia empresarial conserva nombre y texto y omite la cuenta. Siguiente acción: verificar los controles de GitHub y coordinar la puesta en servicio en #53.
+
+## B-055 · Integridad de comprobantes y documentos · 2026-12-05
+
+Se reprodujeron descargas con nombres, tipos declarados y secuencias de fragmentos incoherentes en `3029e8f`. `ccf9571` comparte la comprobación de metadatos y contenido entre lectura, reintentos, diagnóstico y restauración. La rama `develop/backend-attachment-integrity` pasa a validación en MariaDB aislada y en GitHub. El transporte al cliente se coordina en #57.
+
+## B-056 · Presupuestos, PDF y obras restauradas · 2026-12-05
+
+En `609add3` se restauraron PDF y proyectos vinculados a borradores, y un PDF mayor al límite llegó al copiado de filas. El backend aceptaba descargar texto archivado con una huella correcta. La rama `develop/backend-issued-pdf-integrity` aplica la comprobación antes de cambiar el destino. La corrección `075325d` conserva la familia de revisión y los bytes del PDF válido. Un PDF válido de 17.000.448 bytes también alcanzaba el copiado con el límite de paquete predeterminado. La comprobación anticipada rechazó ese archivo sin tablas con 16 MiB y lo restauró byte por byte con 64 MiB. Siguiente acción: verificar los controles de la rama.
+
+## B-057 · Unidades equivalentes en el catálogo · 2026-12-05
+
+Sobre `c569a95`, un APU en m2 no podía vincularse a una Partida m² importada. Las grafías de área y volumen también ocultaban duplicados en Recursos y APU. La corrección `9b14ac4` aprobó 63 pruebas de importación, ofertas y referencias en MariaDB 11.4.13 aislada. Un recorrido adicional importó un APU XLSX y una Partida CSV, vinculó otro APU por RPC y comprobó el costo exacto 0,750006. Rama `develop/backend-catalog-unit-aliases` para validación en GitHub y coordinación de transporte en #98.
+
+## B-058 · Conciliación de confirmaciones financieras · 2026-12-05
+
+En `4f4e5f1` una confirmación con el ID de otro gasto o compromiso de la misma cuenta y obra podía devolver ese ID. La importación admitía el ID cruzado o una huella distinta. `2eb30b4` reconstruye la huella desde los datos registrados y la coteja al recuperar la confirmación, auditar y restaurar. Se verificaron en MariaDB 11.4.13 el rechazo antes de crear tablas, el rechazo de un movimiento ausente y la recuperación de un reintento válido posterior a una anulación. Rama `develop/backend-financial-confirmation-integrity` pendiente de controles y de coordinación de transporte en #64.
+
+## B-059 · Revisiones de gastos al restaurar · 2026-12-05
+
+En `b185ea2` cuatro respaldos sintéticos permitían importar una aprobación propia, una aprobación sin responsable, una revisión pendiente en una obra finalizada o un gasto rechazado y anulado. `94bebf4` reutiliza las condiciones del flujo de revisión para auditar y comprobar el respaldo. El ensayo conserva el saldo válido y el historial de retiros en obras finalizadas. Rama `develop/backend-expense-review-integrity` en validación con MariaDB aislada y GitHub.
+
+## B-060 · Confirmaciones de reintento en respaldos · 2026-12-05
+
+El RPC de respaldo empresarial en `3134545` entregaba las confirmaciones de gasto y compromiso ligadas a cuentas retiradas del archivo. `b6486dd` comprobó mediante FastAPI y MariaDB 11.4.13 que la descarga y su restauración conservan ambos movimientos y sus importes. El respaldo completo y la base de origen mantienen sus confirmaciones. Pasaron 25 pruebas locales. Rama `develop/backend-business-backup-confirmations` pendiente de controles e integración.
+
+## B-061 · Vigencia de las sesiones antes de ejecutar operaciones · 2026-12-05
+
+En `8602f1d`, cuatro solicitudes sintéticas obtuvieron 200 al vencer o revocarse la sesión mientras se abría el almacén. `820374e` confirma su vigencia antes de ejecutar la operación y responde 401 en los cuatro casos. La actividad solo se renueva si la segunda comprobación pasa. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-session-dispatch-validation` pendiente de controles e integración.
+
+## Verificación de las integraciones de B-051 a B-061 · 2026-12-05
+
+El tablero enlaza los once PR integrados y los commits presentes en main. Los acuerdos transversales siguen en sus issues. La corrección de sesiones B-061 se integró en `7dd3c08` con 41 pruebas locales, 329 pruebas de backend en GitHub Actions y los siete controles obligatorios aprobados.
+
+## B-062 · Validación de la bitácora al restaurar · 2026-12-05
+
+El importador de `48b9e2b` aceptó tres SQLite sintéticos con una observación vacía, una fecha imposible o un responsable vacío. `bd727c3` rechaza los tres casos antes de crear tablas o publicar un informe de restauración. El ensayo conserva las entradas anteriores a la atribución de cuenta y las entradas recientes, incluidos autor, fecha y texto. Pasaron 31 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-project-log-restore` pendiente de controles. El contrato con el cliente sigue en [#53](https://github.com/bastiiiuuu/SEFEL/issues/53).
