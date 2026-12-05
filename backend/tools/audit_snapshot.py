@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from attachment_integrity import verify_stored_attachment
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
+from financial_idempotency import financial_confirmation_checks
 
 
 ERROR_COUNTS = {
@@ -141,11 +142,7 @@ def _check_optional_domains(db, groups, errors, observations):
                 duration = None
             errors['quote_validity_mismatch'] += duration != days or status != 'Emitido'
     if 'financial_idempotency' in groups:
-        errors['financial_confirmation_mismatch'] = db.execute('''SELECT COUNT(*) FROM financial_idempotency f
-            LEFT JOIN project_expenses e ON f.operation='add_expense' AND e.id=f.result_id
-            LEFT JOIN project_commitments c ON f.operation='add_commitment' AND c.id=f.result_id
-            WHERE COALESCE(e.project_id,c.project_id) IS NOT f.project_id
-               OR COALESCE(e.account,c.account) IS NOT f.account''').fetchone()[0]
+        errors['financial_confirmation_mismatch'] = sum(not valid for valid in financial_confirmation_checks(db))
 
 
 def audit(path):

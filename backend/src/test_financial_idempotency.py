@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from core import PROJECT_STATES, Store
 from financial_idempotency import FinancialKeyConflict
-from maria_store import MariaStore
+from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 
 
@@ -95,6 +95,26 @@ class FinancialIdempotencyCases:
             with self.assertRaises(PermissionError):
                 self.expense(store)
 
+    def test_corrupt_confirmation_cannot_return_a_different_expense_or_commitment(self):
+        with self.connect() as store:
+            self.expense(store)
+            other_expense = self.expense(store, key=secrets.token_urlsafe(24), amount='18')
+            store.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100')
+            other_commitment = store.add_commitment_once(secrets.token_urlsafe(24), self.pid, 'Material', 'Reserva', '150')
+            key_hash = hashlib.sha256(self.key.encode()).hexdigest()
+            with store.db:
+                for operation, identifier in (('add_expense', other_expense), ('add_commitment', other_commitment)):
+                    store.db.execute('UPDATE financial_idempotency SET result_id=? WHERE operation=? AND key_sha256=?',
+                                     (identifier, operation, key_hash))
+            before = store.cost_summary(self.pid)
+            with self.assertRaisesRegex(ValueError, 'confirmación financiera'):
+                self.expense(store)
+            with self.assertRaisesRegex(ValueError, 'confirmación financiera'):
+                store.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100')
+            self.assertEqual(store.cost_summary(self.pid), before)
+            self.assertEqual(len(store.expenses(self.pid)), 2)
+            self.assertEqual(len(store.commitments(self.pid)), 2)
+
     def test_same_key_on_two_connections_records_only_one_financial_write(self):
         barrier = Barrier(2)
 
@@ -138,21 +158,64 @@ class SQLiteFinancialIdempotencyTests(FinancialIdempotencyCases, unittest.TestCa
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
 class MariaFinancialIdempotencyTests(FinancialIdempotencyCases, unittest.TestCase):
-    def prepare_storage(self):
+    def new_database(self):
         import pymysql
 
-        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
-        self.assertEqual(self.config['host'], '127.0.0.1')
-        self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_financial_key_' + secrets.token_hex(8)
-        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
-                                     password=self.config['password'], autocommit=True)
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_financial_key_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
+
+    def prepare_storage(self):
+        self.config = self.new_database()
         migrate(self.path, self.config, self.root / 'migration.json')
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
+
+    def test_restore_rejects_confirmation_for_a_different_request_before_ddl(self):
+        backup = self.root / 'confirmaciones.sqlite3'
+        with self.connect() as store:
+            commitment = store.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100')
+            arguments = (self.pid, 'Material', '2026-12-02', 'Compra sintética', '15.23', '', commitment)
+            original = store.add_expense_once(self.key, *arguments)
+            another = store.add_expense_once(secrets.token_urlsafe(24), *arguments[:4], '25.23', '', commitment)
+            store.void_expense(self.pid, original, 'Anulación de ensayo')
+            store.backup(backup)
+        key_hash = hashlib.sha256(self.key.encode()).hexdigest()
+        cases = (
+            ('otro-gasto', 'UPDATE financial_idempotency SET result_id=?', another),
+            ('sin-gasto', 'UPDATE financial_idempotency SET result_id=?', 2**62),
+            ('huella-distinta', 'UPDATE financial_idempotency SET request_sha256=?', '0' * 64),
+        )
+        for name, statement, value in cases:
+            with self.subTest(case=name):
+                path = self.root / f'{name}.sqlite3'
+                path.write_bytes(backup.read_bytes())
+                with closing(sqlite3.connect(path)) as copy, copy:
+                    copy.execute(statement + " WHERE operation='add_expense' AND key_sha256=?", (value, key_hash))
+                target = self.new_database()
+                report = self.root / f'{name}.json'
+                with self.assertRaisesRegex(ValueError, 'confirmación financiera'):
+                    migrate(path, target, report)
+                self.assertFalse(report.exists())
+                self.assertFalse(list(self.root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                with closing(Connection(target)) as db:
+                    self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+        target = self.new_database()
+        migrate(backup, target, self.root / 'restaurado.json')
+        with closing(MariaStore(target, self.root / 'cache-restaurada')) as restored:
+            restored.actor = 'manager'
+            self.assertEqual(restored.add_expense_once(self.key, *arguments), original)
+            self.assertEqual(restored.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100'),
+                             commitment)
+            self.assertEqual(restored.cost_summary(self.pid)[0]['actual'], Decimal('25.23'))
 
     def test_migration_and_restore_preserve_confirmation_and_cost(self):
         with self.connect() as store:

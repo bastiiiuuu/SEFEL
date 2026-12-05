@@ -706,3 +706,7 @@ En `609add3` se restauraron PDF y proyectos vinculados a borradores, y un PDF ma
 ## B-057 · Unidades equivalentes en el catálogo · 2026-12-05
 
 Sobre `c569a95`, un APU en m2 no podía vincularse a una Partida m² importada. Las grafías de área y volumen también ocultaban duplicados en Recursos y APU. La corrección `9b14ac4` aprobó 63 pruebas de importación, ofertas y referencias en MariaDB 11.4.13 aislada. Un recorrido adicional importó un APU XLSX y una Partida CSV, vinculó otro APU por RPC y comprobó el costo exacto 0,750006. Rama `develop/backend-catalog-unit-aliases` para validación en GitHub y coordinación de transporte en #98.
+
+## B-058 · Conciliación de confirmaciones financieras · 2026-12-05
+
+En `4f4e5f1` una confirmación con el ID de otro gasto o compromiso de la misma cuenta y obra podía devolver ese ID. La importación admitía el ID cruzado o una huella distinta. `2eb30b4` reconstruye la huella desde los datos registrados y la coteja al recuperar la confirmación, auditar y restaurar. Se verificaron en MariaDB 11.4.13 el rechazo antes de crear tablas, el rechazo de un movimiento ausente y la recuperación de un reintento válido posterior a una anulación. Rama `develop/backend-financial-confirmation-integrity` pendiente de controles y de coordinación de transporte en #64.
