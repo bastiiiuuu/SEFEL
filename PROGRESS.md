@@ -766,4 +766,6 @@ El monitor aclara que detectar un respaldo y su archivo de checksum no acredita 
 
 La regresión Playwright confirmó el aviso en Administración con una respuesta API simulada; también pasaron los demás recorridos de la suite. Esto no acredita el comportamiento del servidor comercial ni sustituye la inspección en WebView2.
 
+El 05-12-2026 la compilación nativa de staging aprobó. Una variante local apuntó a una API sintética en loopback: WebView2 mostró el respaldo, el checksum presente y el aviso íntegro. Captura privada en `A-monitor-native/monitor-native.png`; no acredita el estado del respaldo comercial.
+
 A-002: consulta HTTPS de solo lectura a `/health` el 05-12-2026 devolvió HTTP 200 y `1.8.0-rc5`. La ruta `/v1/health` devolvió 404; el cliente consulta primero `/health`. La etiqueta no identifica por sí sola el commit desplegado ni acredita el funcionamiento de autenticación o respaldos.
