@@ -287,11 +287,13 @@ export function useBudget(bid: number) {
   });
 }
 
-export function useBudgetLines(bid: number) {
+export function useBudgetLines(bid: number, live = false) {
   return useQuery({
     queryKey: queryKeys.budgetLines(bid),
     queryFn: () => api.getLines(bid),
     enabled: bid > 0,
+    refetchInterval: live ? 5000 : false,
+    refetchOnWindowFocus: live ? 'always' : false,
   });
 }
 
