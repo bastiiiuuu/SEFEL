@@ -87,6 +87,56 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
                 self.assertEqual([row['budget_id'] for row in store.projects()], [original])
                 self.assertEqual(store.document_bytes(revised), revised_pdf)
 
+    def test_restore_validates_quote_periods_and_configured_days_before_creating_tables(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'vigencia.sqlite3'
+            with closing(Store(source)) as store:
+                store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+                store.actor = 'fixture_owner'
+                store.seed_demo()
+                store.set_quote_validity_days(3)
+                issued = store.save_budget(None, '2028-02-28', 'Proyecto emitido', 'Cliente sintético')
+                draft = store.save_budget(None, '2028-02-28', 'Proyecto en borrador')
+                store.add_line(issued, store.items()[0]['id'], '2')
+                store.issue_quote_with_validity(issued, '2028-02-28', 3)
+                pdf = store.document_bytes(issued, build_pdf(store.customer_document(issued)))
+
+            cases = (
+                ('plazo-distinto', 'período de vigencia',
+                 "UPDATE budget_quote_validity SET valid_until='2028-03-02'", ()),
+                ('fecha-inexistente', 'período de vigencia',
+                 "UPDATE budget_quote_validity SET valid_until='2028-02-30'", ()),
+                ('borrador', 'período de vigencia',
+                 'INSERT INTO budget_quote_validity VALUES(?,?,?,?)', (draft, 3, '2028-02-28', '2028-03-01')),
+                ('configuracion', 'configuración de vigencia',
+                 'UPDATE quote_validity_settings SET days=4000000', ()),
+            )
+            for name, pattern, statement, values in cases:
+                with self.subTest(case=name):
+                    config = self.empty_database()
+                    report = root / f'{name}.json'
+                    invalid_path = root / f'{name}.sqlite3'
+                    invalid_path.write_bytes(source.read_bytes())
+                    with closing(sqlite3.connect(invalid_path)) as invalid, invalid:
+                        invalid.execute('DROP TRIGGER keep_budget_validity_update')
+                        invalid.execute(statement, values)
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        migrate(invalid_path, config, report)
+                    self.assertFalse(report.exists())
+                    self.assertFalse(list(root.glob(f'{name}-antes-mariadb-*.sqlite3')))
+                    with closing(Connection(config)) as db:
+                        self.assertFalse(db.execute('SHOW TABLES').fetchall())
+
+            config = self.empty_database()
+            migrate(source, config, root / 'restore.json')
+            with closing(MariaStore(config, root / 'cache')) as store:
+                store.actor = 'fixture_owner'
+                self.assertEqual(store.quote_validity_days(), 3)
+                self.assertEqual(store.quote_validity(issued, '2028-03-01', 0)['days_remaining'], 0)
+                self.assertEqual(store.quote_validity(draft, '2028-03-01', 0), {'status': 'sin_vigencia_registrada'})
+                self.assertEqual(store.document_bytes(issued), pdf)
+
     def test_restore_checks_issued_records_before_creating_target_tables(self):
         config = self.empty_database()
         password = secrets.token_urlsafe(20)
