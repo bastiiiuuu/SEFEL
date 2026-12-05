@@ -520,3 +520,9 @@ A-007: en Windows con NSIS por usuario, el servidor HTTPS cortó la entrega del 
 A-007: se guardó tema claro en el almacenamiento del perfil WebView2 aislado del 2.0.0 y se verificó que la aplicación lo aplicaba antes de actualizar. Tras instalar 2.0.1 con el actualizador firmado por HTTPS, se comprobó el metadato de versión y que el mismo perfil conservaba y aplicaba el tema. Se retiró la instalación de ensayo.
 A-001: package-portable.ps1 generó el ZIP del candidato local y verificó SHA-256 de ambos archivos dentro del paquete. Se comprobó el rechazo de un destino ocupado y de una compilación sin WebView2Loader.dll.
 A-001: se recompiló el candidato desde 29afd8e, basado en main c2ca507. El script de empaquetado generó el portable, se cotejó el manifiesto y el ZIP extraído arrancó en Windows. La interfaz mostró Servidor Central 1.8.0-rc5 · Conectado. Pendiente probar NSIS y autenticación en otro equipo.
+
+## Homologación integrada de A · 2026-12-04
+
+A-001: PR #102 integrado en `0e6127c` tras aprobar los siete controles obligatorios. El portable del candidato `29afd8e` abrió en Windows con WebView2 y mostró conexión central a la API 1.8.0-rc5. El instalador NSIS y el portable son artefactos locales sin firma Authenticode. Falta verificar instalación, reversión e inicio de sesión comercial con TOTP en otro equipo.
+
+A-006: sobre `ec13ff4` se aprobaron 25 pruebas Vitest de precisión y H09 y ocho pruebas Python de precisión MariaDB, PDF y estabilidad. El recorrido nativo completo, CSV y el segundo equipo siguen pendientes.
