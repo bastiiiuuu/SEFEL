@@ -50,7 +50,7 @@ La opción Cargo `staging-updater` habilita el plugin de Tauri en el cliente de 
 3. Ejecutar `--staging-verify-update` desde la versión anterior. El código 3 indica que el manifiesto anuncia la versión vigente, 0 indica descarga y firma válidas, y 1 indica un fallo. Comparar el caso válido con una copia modificada que conserve la firma original.
 4. Con el manifiesto válido, ejecutar `--staging-install-update` desde la instalación anterior. Verificar la versión en el ejecutable y en la entrada de desinstalación de Windows. Para revertir el ensayo, retirar la versión nueva y reinstalar la anterior desde la copia local verificada. Comprobar ambos registros de versión y conservar los resultados en la ficha privada.
 
-La prueba local 2.0.0 → 2.0.1 acreditó firma, rechazo de un paquete alterado, instalación y reversión manual. Un corte comprobado durante la descarga conservó la instalación anterior. Quedan la conservación de ajustes, la compatibilidad comercial y la validación física en otro Windows. El canal comercial requiere su propia configuración y custodia de firma.
+La prueba local 2.0.0 → 2.0.1 acreditó firma, rechazo de un paquete alterado, instalación y reversión manual. Un corte comprobado durante la descarga conservó la instalación anterior. WebView2 conservó el tema claro en el perfil de ensayo tras actualizar. Quedan la compatibilidad comercial y la validación física en otro Windows. El canal comercial requiere su propia configuración y custodia de firma.
 
 ## Homologación de dos clientes Windows (A-006)
 
