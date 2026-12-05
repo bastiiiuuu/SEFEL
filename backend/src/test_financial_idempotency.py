@@ -12,10 +12,15 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from fastapi.testclient import TestClient
+
+from api_server import create_app
 from core import PROJECT_STATES, Store
 from financial_idempotency import FinancialKeyConflict
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
+from wire import decode
+from workers import password_material
 
 
 class FinancialIdempotencyCases:
@@ -177,6 +182,52 @@ class MariaFinancialIdempotencyTests(FinancialIdempotencyCases, unittest.TestCas
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
+
+    def test_business_backup_omits_confirmation_keys_and_preserves_movements(self):
+        password = 'Aa9!' + secrets.token_urlsafe(20)
+        full = self.root / 'complete.sqlite3'
+        business = self.root / 'business.sqlite3'
+        with self.connect() as store:
+            with store.db:
+                salt, digest, iterations = password_material(password)
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (salt, digest, iterations, 'manager'))
+            expense = self.expense(store)
+            commitment = store.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100')
+            store.backup(full)
+
+        app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name': 'manager', 'password': password})
+            self.assertEqual(login.status_code, 200)
+            token = login.json()['token']
+            result = client.post('/v1/call', headers={'Authorization': 'Bearer ' + token},
+                                 json={'method': 'backup'})
+            self.assertEqual(result.status_code, 200, result.text)
+            business.write_bytes(decode(result.json()))
+
+        with closing(sqlite3.connect(full)) as disaster_recovery:
+            rows = disaster_recovery.execute('SELECT operation,result_id FROM financial_idempotency').fetchall()
+            self.assertEqual(dict(rows), {'add_expense': expense, 'add_commitment': commitment})
+        with closing(sqlite3.connect(business)) as exported:
+            self.assertEqual(exported.execute('SELECT COUNT(*) FROM users').fetchone()[0], 0)
+            self.assertEqual(exported.execute('SELECT COUNT(*) FROM financial_idempotency').fetchone()[0], 0)
+            self.assertEqual(exported.execute('PRAGMA foreign_key_check').fetchall(), [])
+        self.assertNotIn(hashlib.sha256(self.key.encode()).hexdigest().encode('ascii'), business.read_bytes())
+
+        target = self.new_database()
+        migrate(business, target, self.root / 'business-restore.json')
+        with closing(Connection(target)) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) AS n FROM financial_idempotency').fetchone()['n'], 0)
+            self.assertEqual(db.execute('SELECT amount FROM project_expenses WHERE id=?', (expense,)).fetchone()['amount'],
+                             '15.23')
+            self.assertEqual(db.execute('SELECT amount FROM project_commitments WHERE id=?', (commitment,)).fetchone()['amount'],
+                             '100.00')
+        with self.connect() as store:
+            self.assertEqual(self.expense(store), expense)
+            self.assertEqual(store.add_commitment_once(self.key, self.pid, 'Material', 'Reserva', '100'), commitment)
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('15.23'))
 
     def test_restore_rejects_confirmation_for_a_different_request_before_ddl(self):
         backup = self.root / 'confirmaciones.sqlite3'
