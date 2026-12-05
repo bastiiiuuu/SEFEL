@@ -653,6 +653,19 @@ A-006: el diálogo Win32 del cliente de staging guardó el CSV del mismo presupu
 
 A-006: el cliente nativo de staging descargó el PDF del presupuesto sintético D-01 desde FastAPI y MariaDB 11.4 aislada. El PDF muestra 0,0049000098000049 y 0,49. Su SHA-256 coincide con el documento canónico recuperado por API: 69E60D8E567F207EC55837EC8BFB0D5F59F3CC532A71AC5B5B48281BE6847BC2. PDF y CSV del mismo presupuesto conservados junto a la captura en la carpeta privada de ensayo. Queda repetir el recorrido con la compilación comercial candidata y en el segundo equipo.
 
+A-002: sobre el candidato d0c26f5, cuatro pruebas de integración aprobaron en MariaDB 11.4.14 y un esquema sintético nuevo. Incluyeron migración, conservación del PDF inmutable y actualización v5 con reversión comprobada. La primera ejecución reutilizó un esquema con tablas y se repitió con uno vacío. Falta acreditar el volcado nativo y su restauración en la VPS.
+
+A-002: se exportó el esquema sintético D-01 con mariadb-dump 11.4.14 y se importó el mismo volcado en un esquema aislado vacío. Los 14 disparadores quedaron presentes. El servidor rechazó dos mutaciones del emitido con error 1644 y el PDF recuperado coincidió byte por byte con el descargado por el cliente. El ensayo independiente de definidor bloqueado y permisos directos también aprobó. El volcado y su hash se conservan de forma privada. La acreditación del respaldo comercial de la VPS sigue pendiente.
+
+A-001: se generó un candidato Windows GNU/NSIS desde el código de main b05d026. Las diferencias locales respecto de main se limitaban a PROGRESS.md. Se verificaron el manifiesto, la extracción del portable y los hashes del EXE y WebView2Loader.dll contra el build. EXE e instalador sin firma Authenticode. Artefactos privados en LocalAppData/SEFEL/A001-candidato-b05d026, pendientes de instalación y autenticación en el segundo Windows.
+
+A-001: comprobación externa actual de HTTPS devuelve HTTP 200 en /health y declara SEFEL 1.8.0-rc5. La ruta /v1/health devuelve 404; el cliente consulta primero la raíz /health. Esta comprobación acredita disponibilidad y validación TLS desde este equipo, no autenticación ni compatibilidad funcional completa.
+
+A-001: corrección de la evidencia anterior. El primer build b05d026 utilizó la dirección de ejemplo y no era apto para conexión comercial. Se recompiló mediante build-production.ps1 con el origen HTTPS autorizado. El portable corregido, abierto en Windows, mostró SEFEL 1.8.0-rc5 conectado y el control de segundo factor. Artefactos privados en LocalAppData/SEFEL/A001-candidato-b05d026-corregido. La autenticación y el segundo equipo permanecen pendientes. El primer candidato queda descartado para distribución.
+
+A-001: el comando npm de compilación comercial ahora exige el origen HTTPS y utiliza el mismo script que configura URL, CSP y permiso HTTP. Se rechazó un origen HTTP local; TypeScript y ESLint aprobaron. El instalador corregido se compiló con el script explícito y mostró conexión central.
+
+A-001: se comprobó el comando npm completo con el origen HTTPS autorizado. La primera ejecución detectó que Windows PowerShell 5 no admite ConvertFrom-Json -AsHashtable; se corrigió el comando para utilizar PowerShell 7 (pwsh). La compilación GNU/NSIS posterior terminó correctamente.
 ## B-051 · Huella del respaldo antes de restaurar · 2026-12-04
 
 B reprodujo dos fallos del importador: aceptaba un SQLite que ya no coincidía con su huella publicada e incorporaba cambios de un WAL ajeno a los bytes verificados. La corrección `acf4344` toma una copia temporal por bloques antes de crear el destino y la usa para todas las comprobaciones y la importación. Se comprobaron en MariaDB 11.4.13 aislada el rechazo sin tablas ni artefactos persistentes y la recuperación de los datos comprobados. Evidencia reproducible en `backend/src/test_migration_artifacts.py`. La regresión completa sobre `67e6f2b` aprobó 302 pruebas. La rama `develop/backend-verify-restore-checksum` actualiza la base al PR #105, que corrigió el falso positivo del control de historial.
@@ -664,3 +677,6 @@ En `488135a` se importaban períodos con fechas inexistentes o distintos del pla
 A-004: Configuración dejó de afirmar una firma institucional no verificada y muestra la versión real tras comprobar conexión. Un servidor incompatible se identifica como tal. El build y la regresión Playwright aprobaron con respuestas simuladas compatibles e incompatibles. Queda inspección nativa.
 
 A-004: compilación nativa de staging 87f94e0 probada en WebView2 contra FastAPI y MariaDB aisladas. Configuración mostró la versión devuelta tras la comprobación y no afirmó una firma institucional. Captura privada en LocalAppData/SEFEL/A006-D01-167da688426e495e9e13799fff4ccee7/settings-webview2.png.
+## B-053 · Unidades equivalentes en el comparador · 2026-12-04
+
+En `4f8c2c7`, el RPC rechazaba referencias de g a g y de m³ a m3. El comparador manual marcaba m2/m² y m3/m³ como incompatibles. `3e20992` emplea equivalencias compartidas al calcular precios y conserva los textos de las unidades en el historial. Pasaron 44 pruebas en MariaDB 11.4.13 aislada, incluidas las regresiones de comparación, importación e historial. Rama `develop/backend-price-unit-aliases`, pendiente de controles e integración.
