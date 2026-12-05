@@ -115,6 +115,7 @@ export function LoginPage() {
       setApiUrl(normalized);
       const health = await api.healthCheck();
       setHealthStatus(health);
+      setHealthError(health.compatible ? null : health.message || 'Servidor con versión incompatible');
       if (health.compatible) {
         setTestResult({
           success: true,
@@ -127,6 +128,8 @@ export function LoginPage() {
         });
       }
     } catch (err) {
+      setHealthStatus(null);
+      setHealthError(err instanceof Error ? err.message : String(err));
       setTestResult({
         success: false,
         message: err instanceof Error ? err.message : String(err),
