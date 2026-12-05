@@ -71,22 +71,26 @@ def migrate(source_path,config,report_path):
         return import_snapshot(source_path, config, report_file)
 
 
-def import_snapshot(source_path, config, report_file):
+def import_snapshot(source_path, config, report_file, *, create_destination=None):
     if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
     source_path = Path(source_path)
     if not source_path.is_file():raise ValueError('No existe la base de origen.')
     with ExitStack() as resources:
         source = resources.enter_context(closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True)))
         source.row_factory = sqlite3.Row
-        target = resources.enter_context(closing(Connection(config)))
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         validate_source_schema(source)
         validate_issued_records(source)
+        if create_destination is not None:
+            backup_source(source, source_path)
+            create_destination()
+        target = resources.enter_context(closing(Connection(config)))
         if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
-        backup_source(source, source_path)
+        if create_destination is None:
+            backup_source(source, source_path)
         for statement in schema_from_sqlite(source):target.execute(statement)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional

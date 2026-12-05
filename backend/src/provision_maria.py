@@ -30,8 +30,13 @@ def provision(source,admin_config,database,runtime_path,report_path):
             if cursor.fetchone():raise ValueError('La base ya existe. No se modificó.')
             cursor.execute('SELECT 1 FROM mysql.user WHERE User=%s',(user,))
             if cursor.fetchone():raise ValueError('La identidad ya existe. No se modificó.')
-            cursor.execute('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
-        import_snapshot(source, {**admin_config, 'database':database}, report_file)
+
+        def create_destination():
+            with connection.cursor() as cursor:
+                cursor.execute(f'CREATE DATABASE `{database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
+
+        import_snapshot(source, {**admin_config, 'database': database}, report_file,
+                        create_destination=create_destination)
         with connection.cursor() as cursor:
             for host in ('127.0.0.1','localhost'):
                 cursor.execute('CREATE USER %s@%s IDENTIFIED BY %s',(user,host,password))
