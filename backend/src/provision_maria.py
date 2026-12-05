@@ -13,6 +13,7 @@ from migrate_to_maria import RestoreInProgress, RestorePacketLimitError, import_
 from maria_store import MariaStore
 from project_log_integrity import ProjectLogSnapshotError
 from snapshot_checksum import SnapshotChecksumError
+from supplier_price_integrity import SupplierPriceSnapshotError
 
 
 def provision(source,admin_config,database,runtime_path,report_path):
@@ -58,7 +59,7 @@ def main():
     args=parser.parse_args()
     try:provision(args.source,json.loads(args.admin_config.read_text(encoding='utf-8-sig')),args.database,args.runtime_config,args.report)
     except (ExpenseReviewSnapshotError, FinancialConfirmationError, IssuedSnapshotError, RestoreInProgress,
-            RestorePacketLimitError, SnapshotChecksumError, ProjectLogSnapshotError) as error:raise SystemExit(str(error)) from None
+            RestorePacketLimitError, SnapshotChecksumError, ProjectLogSnapshotError, SupplierPriceSnapshotError) as error:raise SystemExit(str(error)) from None
     except Exception:raise SystemExit('Provisión no completada. Conserva el origen y revisa el destino aislado. No se modificó FiveM.') from None
     print('Base SEFEL importada y configuración privada creada. No se publicaron puertos ni se activó el servicio.')
 

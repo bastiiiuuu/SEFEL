@@ -188,17 +188,21 @@ class SQLiteSupplierPricingTests(SupplierPricingCases, unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
 class MariaSupplierPricingTests(SupplierPricingCases, unittest.TestCase):
-    def prepare_storage(self):
+    def new_database(self):
         import pymysql
 
-        self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
-        self.assertEqual(self.config['host'], '127.0.0.1')
-        self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_suppliers_' + secrets.token_hex(8)
-        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
-                                     password=self.config['password'], autocommit=True)
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_suppliers_' + secrets.token_hex(8)
+        connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
+
+    def prepare_storage(self):
+        self.config = self.new_database()
         migrate(self.path, self.config, self.root / 'migration.json')
 
     def open_store(self):
@@ -211,6 +215,44 @@ class MariaSupplierPricingTests(SupplierPricingCases, unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Faltan tablas: resource_price_changes'):
                 store.backup(destination)
             self.assertFalse(destination.exists())
+
+    def test_restore_reconciles_approved_catalog_prices_with_historical_offers(self):
+        import pymysql
+
+        backup = self.root / 'price-backup.sqlite3'
+        with self.connect() as store:
+            offer = self.offer(store)
+            change = store.apply_supplier_offer(self.rid, offer, 'kg', '100')
+            store.save_resource('REC-A', 'Arena', 'Material', 'g', '5', rid=self.rid)
+            store.save_contact('Proveedor', 'PRO-A', 'Proveedor retirado', active=False, cid=self.supplier_a)
+            expected_history = store.resource_price_changes(self.rid)
+            store.backup(backup)
+
+        for field, value in (('new_price', '130'), ('supplier_id', self.supplier_b)):
+            with self.subTest(field=field):
+                snapshot = self.root / f'wrong-{field}.sqlite3'
+                snapshot.write_bytes(backup.read_bytes())
+                with closing(sqlite3.connect(snapshot)) as source, source:
+                    source.execute('DROP TRIGGER keep_resource_price_changes_update')
+                    source.execute(f'UPDATE resource_price_changes SET {field}=? WHERE id=?', (value, change))
+                    self.assertEqual(source.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+                    self.assertEqual(source.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+                target = self.new_database()
+                report = self.root / f'wrong-{field}.json'
+                with self.assertRaisesRegex(ValueError, 'selección de precio'):
+                    migrate(snapshot, target, report)
+                self.assertFalse(report.exists())
+                with closing(pymysql.connect(**target)) as connection, connection.cursor() as cursor:
+                    cursor.execute('SHOW TABLES')
+                    self.assertEqual(cursor.fetchall(), ())
+
+        target = self.new_database()
+        migrate(backup, target, self.root / 'price-restore.json')
+        with closing(MariaStore(target, self.root / 'restored-prices')) as restored:
+            restored.actor = 'manager'
+            self.assertEqual(restored.resource_price_changes(self.rid), expected_history)
+            self.assertEqual(restored.document_bytes(self.original), self.pdf)
 
     def test_reapply_migration_and_restore_approved_cost_and_offers(self):
         with self.connect() as store:

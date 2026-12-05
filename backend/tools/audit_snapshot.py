@@ -16,6 +16,7 @@ from attachment_integrity import verify_stored_attachment
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
+from supplier_price_integrity import supplier_price_change_mismatches
 
 
 ERROR_COUNTS = {
@@ -127,9 +128,7 @@ def _check_optional_domains(db, groups, errors, observations):
             SELECT COALESCE(r.root_id,p.budget_id) AS root FROM projects p
             LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id GROUP BY root HAVING COUNT(*)>1)''').fetchone()[0]
     if 'supplier_pricing' in groups:
-        errors['supplier_price_change_mismatch'] = db.execute('''SELECT COUNT(*) FROM resource_price_changes c
-            JOIN supplier_price_offers o ON o.id=c.offer_id
-            WHERE o.resource_id<>c.resource_id OR c.supplier_id IS NOT o.supplier_id''').fetchone()[0]
+        errors['supplier_price_change_mismatch'] = sum(1 for _ in supplier_price_change_mismatches(db))
     if 'quote_validity' in groups:
         for start, end, days, status in db.execute('''SELECT v.valid_from,v.valid_until,v.days,b.status
             FROM budget_quote_validity v JOIN budgets b ON b.id=v.budget_id'''):
