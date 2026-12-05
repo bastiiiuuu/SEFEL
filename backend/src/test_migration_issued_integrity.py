@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 import pymysql
 
@@ -14,6 +15,7 @@ from core import Store
 from documents import build_pdf
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
+from provision_maria import provision
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -183,6 +185,23 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
                         self.assertFalse(db.execute('SHOW TABLES').fetchall())
 
             target = self.empty_database()
+            report = root / 'packet-limited.json'
+            runtime = root / 'runtime-limited.json'
+            new_database = target['database'] + '_new'
+            with patch.object(Connection, 'max_packet_bytes', return_value=len(pdf)):
+                with self.assertRaisesRegex(ValueError, 'max_allowed_packet'):
+                    migrate(source, target, report)
+                with self.assertRaisesRegex(ValueError, 'max_allowed_packet'):
+                    provision(source, target, new_database, runtime, report)
+            self.assertFalse(report.exists())
+            self.assertFalse(runtime.exists())
+            self.assertFalse(list(root.glob('familia-valida-antes-mariadb-*.sqlite3')))
+            with closing(Connection(target)) as db:
+                self.assertFalse(db.execute('SHOW TABLES').fetchall())
+                self.assertIsNone(db.execute(
+                    'SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?', (new_database,),
+                ).fetchone())
+
             migrate(source, target, root / 'restore-valid.json')
             with closing(MariaStore(target, root / 'cache')) as store:
                 store.actor = 'fixture_owner'

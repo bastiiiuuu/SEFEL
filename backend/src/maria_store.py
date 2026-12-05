@@ -51,6 +51,16 @@ class Connection:
             raise
         return cursor
 
+    def max_packet_bytes(self):
+        with self.raw.cursor() as cursor:
+            cursor.execute('SELECT @@session.max_allowed_packet AS packet_size')
+            return cursor.fetchone()['packet_size']
+
+    def statement_packet_bytes(self, query, parameters):
+        with self.raw.cursor() as cursor:
+            statement = cursor.mogrify(mysql_sql(query), parameters)
+        return len(statement.encode(self.raw.encoding)) + 1
+
     @contextmanager
     def read_snapshot(self):
         if self.depth:

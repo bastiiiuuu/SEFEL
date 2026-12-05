@@ -7,7 +7,7 @@ import secrets
 from contextlib import ExitStack
 from pathlib import Path
 from issued_snapshot_validation import IssuedSnapshotError
-from migrate_to_maria import RestoreInProgress, import_snapshot, locked_restore_destination, reserve_output
+from migrate_to_maria import RestoreInProgress, RestorePacketLimitError, import_snapshot, locked_restore_destination, reserve_output
 from maria_store import MariaStore
 from snapshot_checksum import SnapshotChecksumError
 
@@ -54,7 +54,7 @@ def main():
     parser.add_argument('--runtime-config',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args()
     try:provision(args.source,json.loads(args.admin_config.read_text(encoding='utf-8-sig')),args.database,args.runtime_config,args.report)
-    except (IssuedSnapshotError, RestoreInProgress, SnapshotChecksumError) as error:raise SystemExit(str(error)) from None
+    except (IssuedSnapshotError, RestoreInProgress, RestorePacketLimitError, SnapshotChecksumError) as error:raise SystemExit(str(error)) from None
     except Exception:raise SystemExit('Provisión no completada. Conserva el origen y revisa el destino aislado. No se modificó FiveM.') from None
     print('Base SEFEL importada y configuración privada creada. No se publicaron puertos ni se activó el servicio.')
 
