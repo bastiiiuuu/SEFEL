@@ -79,7 +79,7 @@ export function ReportsPage() {
   const { data: apuComponents, isLoading: loadingApuComponents } = apuComponentsQuery;
 
   const currentBudgetId = selectedBudgetId ? parseInt(selectedBudgetId, 10) : 0;
-  const budgetLinesQuery = useBudgetLines(currentBudgetId);
+  const budgetLinesQuery = useBudgetLines(currentBudgetId, selectedReport === 'budget-detail');
   const budgetLines = budgetLinesQuery.data?.lines ?? [];
   const loadingBudgetLines = budgetLinesQuery.isLoading;
 

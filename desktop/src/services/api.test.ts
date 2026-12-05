@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError } from './api';
+import { toWire, APIError, normalizeApiUrl, testCompatibility } from './api';
 
 describe('API Service', () => {
   it('converts Decimal to wire format', () => {
@@ -21,5 +21,21 @@ describe('API Service', () => {
     expect(err.status).toBe(404);
     expect(err.message).toBe('Recurso no encontrado');
     expect(err.method).toBe('GET');
+  });
+});
+
+describe('Central server validation', () => {
+  it('normalizes an approved HTTPS server and rejects credentials and parameters', () => {
+    expect(normalizeApiUrl('https://central.example.cl/')).toBe('https://central.example.cl/v1');
+    for (const url of ['https://user:pass@central.example.cl', 'https://central.example.cl/?token=123', 'https://central.example.cl/#fragment']) {
+      expect(() => normalizeApiUrl(url)).toThrow();
+    }
+  });
+
+  it('rejects unknown and obsolete services while accepting the current protocol', () => {
+    expect(testCompatibility({ service: 'otro', version: '1.8.0-rc5' }).compatible).toBe(false);
+    expect(testCompatibility({ service: 'SEFEL', version: '1.8.0-rc1' }).compatible).toBe(false);
+    expect(testCompatibility({ service: 'SEFEL', version: '0.9.0' }).compatible).toBe(false);
+    expect(testCompatibility({ service: 'SEFEL', version: '1.8.0-rc5' }).compatible).toBe(true);
   });
 });
