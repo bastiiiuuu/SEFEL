@@ -714,3 +714,5 @@ A-002: conexión TLS validada externamente con TLS 1.3; el certificado vigente d
 A-002: el directorio de la copia comercial verificada más reciente tiene herencia de permisos desactivada y no presenta entradas de concesión para Everyone, usuarios autenticados o usuarios estándar. La copia data del 01-12-2026 y ocupa 61.837 bytes. Esto no acredita copia externa ni respaldo automático del esquema comercial.
 
 A-002: el volumen de C:\SEFEL informó 9,98 GiB libres durante la auditoría. Las tareas del backend comercial y HTTPS aparecieron en ejecución. SEFEL-Backup informó resultado 0 y próxima ejecución el 05-12-2026 a las 03:00, pero apunta al esquema anterior según la comprobación registrada.
+
+A-001: en staging nativo aa81f94 se detuvo y reinició exclusivamente el backend aislado local. El indicador del login pasó de conectado a desconectado y volvió a conectado al reintentar desde WebView2. La compilación GNU/NSIS terminó correctamente.
