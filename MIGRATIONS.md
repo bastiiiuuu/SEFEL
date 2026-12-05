@@ -43,6 +43,12 @@ Aplicar `database/007_supplier_pricing.sql` al esquema 6 existente antes de desp
 
 El DDL admite una segunda ejecución en la misma base. Ensayar antes del despliegue la repetición de la migración y la restauración con una oferta aplicada, una edición manual y un PDF emitido. Verificar los definidores de los disparadores. Para revertir la aplicación, mantener las tablas y el respaldo nativo que conserva las ofertas y el historial.
 
+## 008 · Vigencia de cotizaciones emitidas
+
+Aplicar `database/008_quote_validity.sql` al esquema 6 existente antes de desplegar este backend. Añade el ajuste de plazo y el registro inmutable del período confirmado de cada emisión, con índice por fecha de vencimiento. La migración no rellena plazos en documentos previos. En SQLite las tablas se crean al abrir y en MariaDB nuevo se crean durante la importación.
+
+Ensayar la migración repetida y la restauración en otra instancia. Verificar el ajuste actual, el plazo guardado en cada cotización, los dos disparadores y los bytes de los PDF emitidos. Para revertir el servicio, conservar las tablas y exportar un respaldo nativo. Conservar también el binario compatible con la vigencia para poder regenerar un PDF cuyo ejemplar todavía no se haya guardado.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.

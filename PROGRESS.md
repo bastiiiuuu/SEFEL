@@ -618,3 +618,7 @@ B desarrolla en `develop/backend-snapshot-domain-audit` desde `820a365`. El diag
 ## B-016 · Comparador manual de proveedores · 2026-12-03
 
 B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofertas quedan registradas por proveedor y recurso. El servicio compara dentro de la misma moneda y base, verifica la unidad, calcula el impacto y exige confirmación para cambiar un costo maestro. La edición manual y la selección conservan historial. La evidencia usa datos sintéticos en MariaDB aislada. La activación en la interfaz queda coordinada en el issue #54.
+
+## B-017 · Vigencia de cotizaciones · 2026-12-03
+
+B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
