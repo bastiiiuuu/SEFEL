@@ -708,3 +708,5 @@ A-002: inventario de solo lectura posterior a recuperar SSH confirmó que el ups
 A-002: consulta de solo lectura de privilegios de la identidad configurada para el backend comercial en 127.0.0.1. Se observó USAGE global y SELECT, INSERT, UPDATE y DELETE sobre sefel_2_0_prod. Esta comprobación cubre la identidad y el host configurados; no acredita privilegios heredados de roles ni otras identidades.
 
 A-002: la identidad MariaDB del backend comercial no tiene roles asignados, concesiones directas por tabla ni concesiones de esquema fuera de sefel_2_0_prod, según las tablas de permisos consultadas para su host configurado.
+
+A-002: conexión TLS validada externamente con TLS 1.3; el certificado vigente de Let's Encrypt vence el 10-12-2026 a las 13:32:09 UTC. El registro reciente de Caddy contiene eventos de renovación y ninguna línea coincidente con errores de certificado en las últimas 300 líneas. Esto no demuestra una renovación futura ni sustituye vigilar su fecha.
