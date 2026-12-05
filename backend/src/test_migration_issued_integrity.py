@@ -187,7 +187,7 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
             target = self.empty_database()
             report = root / 'packet-limited.json'
             runtime = root / 'runtime-limited.json'
-            new_database = target['database'] + '_new'
+            new_database = 'sefel_test_pdf_' + secrets.token_hex(5)
             with patch.object(Connection, 'max_packet_bytes', return_value=len(pdf)):
                 with self.assertRaisesRegex(ValueError, 'max_allowed_packet'):
                     migrate(source, target, report)
