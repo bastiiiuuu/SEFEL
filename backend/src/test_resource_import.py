@@ -142,6 +142,20 @@ class ResourceImportCases:
         self.assertEqual([error['row'] for error in retry['errors']], [2, 3])
         self.assertEqual(len(store.resources()), 2)
 
+    def test_import_rejects_existing_and_in_file_duplicates_with_equivalent_units(self):
+        store = self.store
+        store.save_resource(None, 'Arena', 'Material', 'm3', '90')
+        source = resource_template('csv') + (
+            'Arena;Material;m³;90\nAgua;Material;m3;100\nAgua;Material;m³;100\n'
+        ).encode('utf-8')
+        report = store.preview_resource_import(source, 'csv')
+        self.assertEqual([error['row'] for error in report['errors']], [2, 4])
+        before = store.resources()
+        outcome = store.confirm_resource_import(source, 'csv', report['sha256'])
+        self.assertEqual(outcome['created'], [])
+        self.assertEqual(store.resources(), before)
+        self.assertEqual(before[0]['unit'], 'm3')
+
     def test_invalid_row_or_late_insert_failure_leaves_catalog_unchanged(self):
         store = self.store
         invalid = self.source.replace(b';12', b';-12')

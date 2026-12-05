@@ -105,6 +105,42 @@ class CatalogImportCases:
                              {apu['id']: Decimal('1.25'), self.apu: Decimal('0.5')})
             self.assertEqual(store.apu_cost(item['id']), Decimal('17.637514'))
 
+    def test_partida_import_and_manual_links_accept_equivalent_unit_spellings(self):
+        with self.connect() as store:
+            preview, result = self.import_bundle(store, 'partidas', 'xlsx', [
+                ('base', 'Partida de ensayo', 'Descripción', 'm²', 'APU-BASE', 0.5),
+            ])
+            self.assertEqual(preview['groups'][0]['links'][0]['unit'], 'm2')
+            item, = result['created']
+            self.assertEqual(store.apu_cost(item['id']), Decimal('11.2'))
+            self.assertEqual(next(row['unit'] for row in store.items() if row['id'] == item['id']), 'm²')
+            duplicate = template_with_data('partidas', 'csv', [
+                ('otra', 'Partida de ensayo', 'Descripción', 'm2', 'APU-BASE', '0.5'),
+            ])
+            result = store.preview_catalog_import('partidas', duplicate, 'csv')
+            self.assertIn('Ya existe', result['errors'][0]['message'])
+
+            manual = store.save_item(None, 'Partida manual', 'Descripción', 'm²', create_apu=False)
+            store.link_apu(manual, self.apu, '1.25')
+            self.assertEqual(store.apu_cost(manual), Decimal('28'))
+            volume = store.save_item(None, 'Partida de volumen', 'Descripción', 'm³', create_apu=False)
+            with self.assertRaisesRegex(ValueError, 'unidad'):
+                store.link_apu(volume, self.apu)
+            self.assertEqual(store.item_apus(volume), [])
+
+    def test_apu_import_reports_duplicate_when_only_unit_spelling_changes(self):
+        with self.connect() as store:
+            template = template_with_data('apu', 'csv', [
+                ('base', 'Base manual', 'm²', 'REC-ACERO', '2'),
+            ])
+            preview = store.preview_catalog_import('apu', template, 'csv')
+            self.assertEqual([entry['row'] for entry in preview['errors']], [2])
+            self.assertIn('Ya existe', preview['errors'][0]['message'])
+            before = store.apus()
+            result = store.confirm_catalog_import('apu', template, 'csv', preview['sha256'])
+            self.assertEqual(result['created'], [])
+            self.assertEqual(store.apus(), before)
+
     def test_excel_numeric_cells_accept_six_decimal_places_without_rounding(self):
         with self.connect() as store:
             preview, result = self.import_bundle(store, 'apu', 'xlsx', [
