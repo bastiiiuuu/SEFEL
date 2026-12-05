@@ -258,6 +258,10 @@ El ensayo en `488135a` confirmó cuatro casos aceptados por el importador que el
 
 El RPC de `4f8c2c7` devolvía 422 al registrar presentaciones en gramos para recursos en gramos y referencias en m³ para recursos en m3. El comparador manual también quedaba sin un grupo válido al recibir esas grafías de área o volumen. `3e20992` corrige ambos casos y mantiene el rechazo de unidades físicamente incompatibles. Validado en MariaDB aislada, con integración por PR pendiente.
 
+
+## A-002 · Respaldo programado del esquema comercial
+
+La tarea SEFEL-Backup respalda sefel_main. El proxy comercial utiliza el backend asociado a sefel_2_0_prod. Una copia comercial del 01-12-2026 se restauró de forma aislada con diez disparadores y sin PDF presentes. Se requiere autorización específica para configurar respaldo periódico del esquema activo y acordar retención y copia externa. Ver PROGRESS.md.
 ## B-054 · Autores homónimos en la bitácora · 2026-12-05
 
 En `ddfb129`, dos observaciones de trabajadores distintos podían quedar con el mismo nombre visible como única atribución en la bitácora. La corrección `53a99b3` conserva la cuenta de quien escribe y el nombre visible original. La atribución también se conserva en respaldos nuevos restaurados en MariaDB. Los respaldos previos a la migración conservan nombre, texto y fecha, con cuenta desconocida.

@@ -691,6 +691,31 @@ A-001: el recorrido Playwright comprobó que Reportes refleja un subtotal modifi
 
 A-001: staging 8102ae5 en WebView2 consultó un presupuesto sintético en FastAPI/MariaDB local. Una sesión API independiente cambió la cubicación con If-Match y Reportes reflejó el subtotal actualizado en 4536 ms. Captura privada en la carpeta A006-D01. Este ensayo usa un cliente nativo y una sesión API en el mismo equipo; faltan dos clientes físicos.
 
+A-001: el estado de conexión del inicio de sesión ahora se actualiza al reintentar, tanto si la conexión falla como si el servidor vuelve a estar disponible. TypeScript y ESLint aprobaron; pendiente una regresión funcional.
+
+A-001: la regresión Playwright verificó que el indicador del login cambia a desconectado tras un fallo simulado y vuelve a conectado al recuperar el servidor y reintentar. El build y los recorridos de regresión aprobaron.
+
+A-002: SSH autorizado recuperado y tarea SEFEL-Backup con último resultado 0. El ensayo del respaldo comercial en instancia aislada sin TCP importó el volcado y contó diez disparadores, pero se detuvo al comprobar definidores ausentes. La instancia temporal se cerró y su directorio fue retirado. No se acredita recuperación comercial; investigar la comparación de identidades y repetir el ensayo.
+
+A-002: el ensayo comercial aislado restauró 23 tablas y 10 disparadores de la copia identificada. El definidor fue recreado bloqueado con permisos directos en la instancia aislada; quedaron cero ausentes. La emisión sintética funcionó y actualización y borrado fueron rechazados con SQLSTATE 45000. La importación tardó 1,02 s. La copia no contenía PDF, por lo que su recuperación no se acreditó en este ensayo. Se corrigieron para el ensayo el separador de salida MariaDB y la columna budget_id; no se alteró el esquema comercial.
+
+A-002: se repitió el ensayo aislado con la copia comercial verificada más reciente de las tres identificadas, fechada 01-12-2026. La restauración tardó 1,02 s y mostró 24 tablas, diez disparadores y cero definidores ausentes tras crear la identidad bloqueada. Emisión sintética y rechazo de actualización y borrado aprobaron. La copia tampoco contenía PDF. Falta comprobar la política y recuperación del respaldo periódico actual.
+
+A-002: la tarea programada SEFEL-Backup usa database.json y el esquema sefel_main. El proxy comercial apunta a 127.0.0.1:8769 y su tarea usa maria-runtime.json con sefel_2_0_prod. Por tanto, el resultado exitoso de la tarea no acredita respaldo periódico del esquema comercial activo. No se cambió la configuración. Prioridad P0: identificar o configurar una copia periódica del esquema correcto y restaurarla antes de afirmar cobertura.
+
+A-002: inventario de solo lectura posterior a recuperar SSH confirmó que el upstream comercial 8769 y MariaDB 3307 escuchan en loopback. El backend usa sefel_2_0_prod, cuenta MariaDB distinta de root, TOTP configurado y códigos automáticos. No se observaron permisos amplios en los archivos de configuración, clave y sesión examinados. La tarea HTTPS tiene disparador de arranque. No se verificaron todos los permisos efectivos ni la restauración del respaldo periódico comercial.
+
+A-002: consulta de solo lectura de privilegios de la identidad configurada para el backend comercial en 127.0.0.1. Se observó USAGE global y SELECT, INSERT, UPDATE y DELETE sobre sefel_2_0_prod. Esta comprobación cubre la identidad y el host configurados; no acredita privilegios heredados de roles ni otras identidades.
+
+A-002: la identidad MariaDB del backend comercial no tiene roles asignados, concesiones directas por tabla ni concesiones de esquema fuera de sefel_2_0_prod, según las tablas de permisos consultadas para su host configurado.
+
+A-002: conexión TLS validada externamente con TLS 1.3; el certificado vigente de Let's Encrypt vence el 10-12-2026 a las 13:32:09 UTC. El registro reciente de Caddy contiene eventos de renovación y ninguna línea coincidente con errores de certificado en las últimas 300 líneas. Esto no demuestra una renovación futura ni sustituye vigilar su fecha.
+
+A-002: el directorio de la copia comercial verificada más reciente tiene herencia de permisos desactivada y no presenta entradas de concesión para Everyone, usuarios autenticados o usuarios estándar. La copia data del 01-12-2026 y ocupa 61.837 bytes. Esto no acredita copia externa ni respaldo automático del esquema comercial.
+
+A-002: el volumen de C:\SEFEL informó 9,98 GiB libres durante la auditoría. Las tareas del backend comercial y HTTPS aparecieron en ejecución. SEFEL-Backup informó resultado 0 y próxima ejecución el 05-12-2026 a las 03:00, pero apunta al esquema anterior según la comprobación registrada.
+
+A-001: en staging nativo aa81f94 se detuvo y reinició exclusivamente el backend aislado local. El indicador del login pasó de conectado a desconectado y volvió a conectado al reintentar desde WebView2. La compilación GNU/NSIS terminó correctamente.
 ## B-054 · Atribución de bitácora · 2026-12-05
 
 La rama `develop/backend-project-log-authorship` conserva la cuenta de escritura incluso cuando dos trabajadores comparten el nombre visible. `3acaa6f` probó 33 casos de bitácora, migración, restauración y descarga empresarial en MariaDB 11.4.13 aislada. El ensayo adicional abrió la base actualizada con el backend anterior, escribió una observación y comprobó que el exportador actual recuperó ambas entradas. La copia empresarial conserva nombre y texto y omite la cuenta. Siguiente acción: verificar los controles de GitHub y coordinar la puesta en servicio en #53.
