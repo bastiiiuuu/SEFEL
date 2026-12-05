@@ -4,7 +4,7 @@ import re
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from business_rules import CALCULATION_PRECISION, decimal_text
-from sodimac_reference import UNIT_CONVERSIONS
+from sodimac_reference import reference_unit_factor
 
 
 PRICE_BASES = ('neto', 'total', 'sin_confirmar')
@@ -17,7 +17,7 @@ def currency_code(value):
 
 
 def offer_unit_price(published_price, package_quantity, package_unit, target_unit):
-    factor = Decimal(1) if package_unit == target_unit else UNIT_CONVERSIONS.get((package_unit, target_unit))
+    factor = Decimal(1) if package_unit == target_unit else reference_unit_factor(package_unit, target_unit)
     if factor is None:
         return None
     with localcontext(prec=CALCULATION_PRECISION):

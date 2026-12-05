@@ -82,6 +82,27 @@ class SupplierPricingCases:
             self.assertEqual(Decimal(store.resources()[0]['price']), Decimal('100'))
             self.assertEqual(store.resource_price_changes(self.rid), [])
 
+    def test_area_and_volume_aliases_preserve_prices_and_report_the_catalog_unit(self):
+        with self.connect() as store:
+            for catalog_unit, quoted_unit in (('m2', 'm²'), ('m³', 'm3')):
+                with self.subTest(catalog_unit=catalog_unit):
+                    rid = store.save_resource(None, 'Recurso de ensayo', 'Material', catalog_unit, '90')
+                    offer = store.record_supplier_offer(
+                        rid, self.supplier_a, 'SKU-ALIAS', 'Cotización sintética',
+                        '2026-12-04', '2', quoted_unit, '240', 'CLP', 'total',
+                    )
+                    incompatible = store.record_supplier_offer(
+                        rid, self.supplier_b, 'SKU-INCOMPATIBLE', 'Cotización sintética',
+                        '2026-12-04', '2', 'kg', '240', 'CLP', 'total',
+                    )
+                    comparison = {row['id']: row for row in store.supplier_offers(rid)}
+                    self.assertEqual(comparison[offer]['package_unit'], quoted_unit)
+                    self.assertEqual(comparison[offer]['target_unit'], catalog_unit)
+                    self.assertEqual(comparison[offer]['comparison_key'], ['CLP', 'total', catalog_unit])
+                    self.assertEqual(comparison[offer]['normalized_price'], '120')
+                    self.assertEqual(comparison[incompatible]['status'], 'unidad_incompatible')
+                    self.assertEqual(store.supplier_offer_impact(rid, offer)['current_master_price'], Decimal('90'))
+
     def test_selection_is_atomic_and_preserves_existing_budget_snapshots(self):
         with self.connect() as store:
             offer = self.offer(store)
