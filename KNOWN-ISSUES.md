@@ -289,3 +289,7 @@ El RPC `backup` entregaba dos confirmaciones técnicas en un respaldo empresaria
 ## B-061 · Sesión que pierde vigencia durante una espera · 2026-12-05
 
 La prueba controlada de sesión sobre `8602f1d` devolvía 200 en cuatro casos de inactividad o revocación durante la espera, con y sin actividad declarada. `820374e` verifica la vigencia al abrir el almacén y rechaza esos casos con 401 sin prolongar la sesión. La regresión cubre el estado de sesión antes y después de la solicitud.
+
+## B-062 · Entradas de bitácora incompletas en una restauración · 2026-12-05
+
+La integridad SQLite no verificaba una observación de solo espacios, una fecha inexistente ni un responsable vacío. La regresión de MariaDB demuestra el rechazo temprano y verifica el destino vacío. El informe del intento queda sin publicar.

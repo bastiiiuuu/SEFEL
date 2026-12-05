@@ -726,3 +726,7 @@ En `8602f1d`, cuatro solicitudes sintéticas obtuvieron 200 al vencer o revocars
 ## Verificación de las integraciones de B-051 a B-061 · 2026-12-05
 
 El tablero enlaza los once PR integrados y los commits presentes en main. Los acuerdos transversales siguen en sus issues. La corrección de sesiones B-061 se integró en `7dd3c08` con 41 pruebas locales, 329 pruebas de backend en GitHub Actions y los siete controles obligatorios aprobados.
+
+## B-062 · Validación de la bitácora al restaurar · 2026-12-05
+
+El importador de `48b9e2b` aceptó tres SQLite sintéticos con una observación vacía, una fecha imposible o un responsable vacío. `bd727c3` rechaza los tres casos antes de crear tablas o publicar un informe de restauración. El ensayo conserva las entradas anteriores a la atribución de cuenta y las entradas recientes, incluidos autor, fecha y texto. Pasaron 31 pruebas locales con MariaDB 11.4.13 aislada y SQLite de pruebas. Rama `develop/backend-project-log-restore` pendiente de controles. El contrato con el cliente sigue en [#53](https://github.com/bastiiiuuu/SEFEL/issues/53).

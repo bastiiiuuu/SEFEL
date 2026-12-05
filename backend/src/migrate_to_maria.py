@@ -17,6 +17,7 @@ from financial_idempotency import FinancialConfirmationError, validate_financial
 from snapshot_checksum import SnapshotChecksumError, verified_snapshot
 from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
+from project_log_integrity import ProjectLogSnapshotError, validate_project_log
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
 
 
@@ -168,6 +169,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         table_definitions = validate_source_schema(source)
         validate_issued_records(source)
+        validate_project_log(source)
         validate_expense_reviews(source)
         validate_financial_confirmations(source)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
@@ -218,7 +220,8 @@ def main():
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
         try:
             result = migrate(args.source, config, args.report)
-        except (IssuedSnapshotError, AttachmentSnapshotError, ExpenseReviewSnapshotError, FinancialConfirmationError) as error:
+        except (IssuedSnapshotError, AttachmentSnapshotError, ExpenseReviewSnapshotError, FinancialConfirmationError,
+                ProjectLogSnapshotError) as error:
             raise SystemExit(str(error)) from None
         print('Importación verificada; tablas:',len(result['tables']),'. El origen y FiveM permanecen intactos.')
     except FileExistsError:

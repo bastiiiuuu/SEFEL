@@ -590,3 +590,7 @@ La descarga empresarial elimina las confirmaciones de reintento junto con las id
 ## B-061 · Confirmar la sesión bajo el bloqueo del servicio de datos · 2026-12-05
 
 La API comprueba la vigencia antes de abrir el almacén y la verifica de nuevo antes de despachar la operación. Cuando la solicitud declara actividad, la segunda comprobación y la renovación se ejecutan en una sola transacción del estado de sesiones. El reloj se consulta después de adquirir el bloqueo de escritura y la renovación sigue limitada por la vigencia absoluta. Compatible con el contrato de sesión v1 y con las sesiones vigentes antes de la actualización.
+
+## B-062 · Validar las observaciones antes de restaurarlas · 2026-12-05
+
+El respaldo aplica la misma validación de texto que el alta y comprueba el responsable visible y la fecha en UTC. Se conservan los registros tal como fueron guardados. La atribución de cuenta puede estar ausente en respaldos anteriores a la migración 014 y en exportaciones empresariales.
