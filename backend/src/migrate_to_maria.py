@@ -134,6 +134,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         order.extend(('project_log_entries', 'project_documents', 'project_document_chunks', 'budget_revisions'))
         order.extend(('supplier_price_offers', 'resource_price_changes'))
         order.extend(('quote_validity_settings', 'budget_quote_validity'))
+        order.append('financial_idempotency')
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         if target is None:
             target = resources.enter_context(locked_restore_destination(config))

@@ -473,6 +473,14 @@ El requisito 19 fija 30 días iniciales configurables. El servicio guarda la vig
 - `quote_validity(bid, as_of, warning_days)` devuelve estado de consulta, fechas y días restantes si existe el período. `expiring_quotes(as_of, warning_days)` devuelve las próximas a vencer e incluye el estado actual de la obra si existe. La fecha de consulta y el margen del aviso son explícitos. Los emitidos previos aparecen con `sin_vigencia_registrada`.
 - Las escrituras propuestas usan `If-Match` y verifican el plazo confirmado dentro de la transacción. Las consultas calculan un estado de vigencia y conservan los estados financieros y operativos. Queda por acordar con A el origen de la fecha de inicio, el margen mostrado y las operaciones permitidas al vencer.
 
+## Propuesta para revisión de A · Reintentos de altas financieras
+
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+
+- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
+- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
