@@ -301,3 +301,7 @@ La integridad SQLite no verificaba una observación de solo espacios, una fecha 
 ## B-063 · Costo o proveedor histórico ajeno a la oferta elegida · 2026-12-05
 
 La integridad estructural de SQLite aceptaba un importe cambiado o el ID válido de otro proveedor. La regresión prueba el rechazo antes de crear tablas o publicar el informe y comprueba los mismos importes y PDF en una vuelta completa válida.
+
+## B-064 · Diagnóstico limpio para un plazo de cotización inválido · 2026-12-05
+
+El diagnóstico anterior examinaba los períodos históricos y podía omitir la configuración. La regresión muestra que una fuente sintética con integridad SQLite correcta requiere corregir el plazo antes de restaurarla. La huella permanece igual durante la auditoría.
