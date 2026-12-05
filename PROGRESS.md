@@ -486,6 +486,8 @@ B amplió el PR #58 desde `820a365`. Los documentos de obra usan el mismo flujo 
 ## B-015 · Revisiones de presupuestos · 2026-12-03
 
 B desarrolla en `develop/backend-budget-revisions` desde `1984b24`. El servicio crea una corrección a partir del emitido, conserva el precio unitario y la composición al corregir cantidades y registra el vínculo al padre y al original. El presupuesto original conserva sus datos, importes y PDF. El registro de envío protege la relación de un solo proyecto por familia. Permanecen en revisión el contrato del issue #51, el código visible y la aplicación de una revisión sobre una obra vinculada.
+A-004: commit a27236f desde main 2bf07c2. Las tablas financieras de Proyectos usan colores de ambos temas y mantienen importes largos en una línea. En WebView2 local, el panel conservó esas propiedades, dirigió el foco a Cerrar y lo restituyó tras Escape. También se verificaron Tab y Escape en dos formularios de Administración. Datos sintéticos en FastAPI/SQLite. Queda homologar un segundo Windows.
+
 
 ## A-007 · Actualizador nativo en staging · 2026-12-04
 
