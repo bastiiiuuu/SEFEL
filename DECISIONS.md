@@ -500,6 +500,10 @@ Reservar rutas exclusivas para informes y archivos privados de provisión antes 
 
 Comprobar el tamaño y SHA-256 del archivo almacenado antes de confirmar un reenvío idéntico. Si difiere, devolver un error de integridad y conservar los datos para revisión.
 
+## B-048 · Orden de validación en la provisión MariaDB · 2026-12-04
+
+La provisión conserva sus comprobaciones de esquema y usuario disponibles. Aplaza la creación del destino hasta después de validar y copiar el mismo snapshot SQLite que se importará. En la integración con B-047 se conserva la reserva por base durante toda la operación, desde las comprobaciones de destino hasta la concesión de permisos.
+
 ## Definidores en restauración nativa · 2026-11-30
 
 La restauración aislada debe reproducir las identidades bloqueadas y sus permisos acotados antes de certificar los disparadores. El rollback de aplicación se hace por el proxy mientras ambos ejecutables sean compatibles con el mismo esquema.

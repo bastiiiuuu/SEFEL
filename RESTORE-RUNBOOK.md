@@ -20,6 +20,8 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 - Si el esquema 6 tiene tablas visibles más nuevas que el exportador, el respaldo lógico cancela el intento y las identifica. El formato omite las vistas, el marcador de versión y los códigos de recuperación pendientes. Cuando se revierte temporalmente a un binario anterior a una migración aditiva, conservar un respaldo nativo hasta volver a usar un exportador compatible con las tablas nuevas.
 - El snapshot recupera el dominio SEFEL. Para recuperación completa de infraestructura, A debe respaldar por separado configuración de servicio y MariaDB, y evaluar un respaldo nativo cuando se necesite recuperación a un punto en el tiempo o conservación de objetos fuera de SEFEL.
 
+Al usar `provision`, un rechazo del SQLite anterior a la creación del esquema permite corregir el origen y reintentar con el mismo nombre de destino. Si el fallo ocurrió después de crear el esquema, aislarlo para diagnóstico y verificar su estado antes de preparar un destino nuevo.
+
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
 
 El respaldo programado registra el evento de éxito después de verificar el SQLite y escribir su SHA-256. Si falla esa publicación, retira los archivos creados por el intento y conserva los que ya existían. Si falla el registro del evento después de publicar el par, el comando informa el error y la copia verificada queda disponible para restauración.

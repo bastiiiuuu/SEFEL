@@ -83,6 +83,37 @@ class MigrationArtifactTests(unittest.TestCase):
         return pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
                                password=self.config['password'], autocommit=True)
 
+    def test_provision_rejects_invalid_source_before_reserving_the_database(self):
+        for problem in ('missing', 'invalid', 'schema'):
+            with self.subTest(problem=problem), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / 'origen.sqlite3'
+                if problem == 'invalid':
+                    source.write_text('archivo de prueba', encoding='utf-8')
+                if problem == 'schema':
+                    with closing(Store(source)) as store, store.db:
+                        store.db.execute('CREATE TABLE unexpected_source(id INTEGER PRIMARY KEY)')
+                database = self.config['database'] + '_' + problem
+                runtime, report = root / 'entorno.json', root / 'informe.json'
+                with self.assertRaises((ValueError, sqlite3.DatabaseError)):
+                    provision(source, self.config, database, runtime, report)
+                self.assertFalse(runtime.exists())
+                self.assertFalse(report.exists())
+                with closing(self.admin()) as admin, admin.cursor() as cursor:
+                    cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s', (database,))
+                    self.assertIsNone(cursor.fetchone())
+
+                valid = root / 'valido.sqlite3'
+                with closing(Store(valid)) as store, store.db:
+                    store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa de recuperación')")
+                self.assertEqual(provision(valid, self.config, database, runtime, report), database)
+                self.assertTrue(runtime.exists())
+                self.assertEqual(json.loads(report.read_text(encoding='utf-8'))['status'],
+                                 'IMPORTED_VERIFIED_NOT_CUTOVER')
+                with closing(Connection({**self.config, 'database': database})) as db:
+                    self.assertEqual(db.execute('SELECT name FROM company').fetchone()['name'],
+                                     'Empresa de recuperación')
+
     def empty_database(self):
         with closing(self.admin()) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{self.config['database']}`")

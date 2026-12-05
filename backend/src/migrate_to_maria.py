@@ -114,7 +114,7 @@ def migrate(source_path,config,report_path):
         return import_snapshot(source_path, config, report_file)
 
 
-def import_snapshot(source_path, config, report_file, *, target=None):
+def import_snapshot(source_path, config, report_file, *, target=None, create_destination=None):
     if not config['database'].startswith('sefel_'):raise ValueError('Solo se permite una base dedicada sefel_*.')
     source_path = Path(source_path)
     if not source_path.is_file():raise ValueError('No existe la base de origen.')
@@ -135,9 +135,14 @@ def import_snapshot(source_path, config, report_file, *, target=None):
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         if target is None:
             target = resources.enter_context(locked_restore_destination(config))
+        if create_destination is not None:
+            backup_source(source, source_path)
+            create_destination()
         target.raw.select_db(config['database'])
-        if target.execute('SHOW TABLES').fetchall():raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
-        backup_source(source, source_path)
+        if target.execute('SHOW TABLES').fetchall():
+            raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
+        if create_destination is None:
+            backup_source(source, source_path)
         for statement in table_definitions:target.execute(statement)
         report={'captured_utc':datetime.now(timezone.utc).isoformat(),'target_database':config['database'],'schema':6,'tables':{}}
         with target:

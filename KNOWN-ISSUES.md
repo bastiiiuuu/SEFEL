@@ -187,6 +187,10 @@ El esquema 6 previo convertía el costo de partida a `DECIMAL(30,8)` para valida
 
 En `2bf07c2` la vista previa rechazaba consumos y factores válidos cuando la lectura de una celda numérica representaba su valor en notación exponencial. La corrección normaliza la representación antes de validar los decimales permitidos. Pendiente de integración.
 
+## B-048 · El origen inválido bloqueaba un reintento de provisión
+
+En `2bf07c2`, un SQLite ausente, inválido o con esquema incompatible dejaba un destino vacío que impedía reintentar con el mismo nombre. `ead7356` aplaza la creación y conserva el diagnóstico de origen. Pendiente la integración del [hallazgo #96](https://github.com/bastiiiuuu/SEFEL/issues/96).
+
 ## Diferencias de la cotización con la planilla
 
 Queda pendiente homologar visualmente el detalle y el desglose económico completo con la planilla institucional.
