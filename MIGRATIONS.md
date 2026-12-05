@@ -41,6 +41,8 @@ Ensayar la migración repetida y la restauración en dos instancias aisladas. Ve
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
 
+Para `upgrade --report`, elegir una ruta nueva o reutilizar un informe de actualización verificado de la misma base. El actualizador reserva la salida antes de crear la copia previa y las tablas. Si falla la escritura de un reemplazo, se conserva el informe anterior.
+
 Esta estabilización no añade tablas/columnas ni modifica emitidos. Si A acredita esquema 6 compatible, no se necesita migración 6→5 para aplicar el cambio de aplicación. No ejecutar rollback porque exista el comando. Si el inventario muestra esquema 5 u otro backend, acordar una transición específica; no suponer RC5 en la VPS.
 
 Reversión histórica representativa: **bloqueada por A / infraestructura** hasta recibir versión exacta de backend/esquema, DDL sanitizado, índices, restricciones, triggers e historial de migraciones. No se requieren credenciales, acceso remoto ni datos reales. El ensayo sintético prueba el mecanismo, no la instalación real. Véanse RESTORE-RUNBOOK.md y REQUIREMENTS-MATRIX.md.
