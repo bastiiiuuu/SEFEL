@@ -55,6 +55,12 @@ Aplicar `database/009_expense_reviews.sql` al esquema 6 existente antes de despl
 
 Ensayar la aplicación repetida y una restauración en otra instancia MariaDB. Verificar la conservación de gastos pendientes, decisiones, costo real, saldo de compromisos y definidores de los disparadores. Tras crear pendientes, volver a un backend anterior requiere una revisión previa de datos. Las versiones anteriores pueden contar esas filas como costo real. Conservar las tablas y un respaldo completo para que los estados puedan recuperarse.
 
+## 011 · Confirmaciones de altas financieras
+
+Aplicar `database/011_financial_idempotency.sql` al esquema 6 existente antes de habilitar los reintentos con clave. Añade una tabla con alcance por cuenta y operación, huellas de solicitud y clave, y el identificador del resultado. El DDL es aditivo y puede repetirse. Los datos históricos se conservan.
+
+Ensayar recuperación de la misma confirmación en otra instancia sin duplicar filas ni importes. Antes de volver a un backend anterior, suspender los reenvíos automáticos que dependan de la clave y conservar un respaldo nativo con la tabla de resultados. La política de retención se acuerda en el issue #64.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.

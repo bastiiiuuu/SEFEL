@@ -294,6 +294,16 @@ class Store(AcademicFeatures, Workers):
                 CREATE TRIGGER IF NOT EXISTS keep_expense_review_delete BEFORE DELETE ON expense_reviews
                     BEGIN SELECT RAISE(ABORT,'Historial de revisión de gasto inmutable'); END;
             """)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS financial_idempotency (
+                account TEXT NOT NULL,
+                operation TEXT NOT NULL CHECK(operation IN ('add_expense','add_commitment')),
+                key_sha256 TEXT NOT NULL CHECK(length(key_sha256)=64),
+                request_sha256 TEXT NOT NULL CHECK(length(request_sha256)=64),
+                project_id INTEGER NOT NULL REFERENCES projects(id),
+                result_id INTEGER NOT NULL CHECK(result_id>0),
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (account, operation, key_sha256)
+            )""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS price_reference_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 resource_id INTEGER NOT NULL REFERENCES resources(id),
@@ -1423,6 +1433,20 @@ class Store(AcademicFeatures, Workers):
         return row
 
     def add_expense(self,pid,category,date,description,value,reference='',commitment_id=None):
+        return self._create_expense(pid, category, date, description, value, reference, commitment_id)
+
+    def add_expense_once(self, key, pid, category, date, description, value, reference='', commitment_id=None):
+        from financial_idempotency import financial_key
+
+        self.guard()
+        if commitment_id is not None and (type(commitment_id) is not int or not 1 <= commitment_id < 2**63):
+            raise ValueError('Compromiso inválido.')
+        return self._create_expense(pid, category, date, description, value, reference, commitment_id,
+                                    key_hash=financial_key(key))
+
+    def _create_expense(self, pid, category, date, description, value, reference, commitment_id, *, key_hash=None):
+        from financial_idempotency import execute_financial_write
+
         self.guard()
         if category not in CATEGORIES:raise ValueError('Categoría inválida.')
         description=required(description,'Detalle',250)
@@ -1431,9 +1455,8 @@ class Store(AcademicFeatures, Workers):
         date=iso_date(date)
         value=rounded(amount(value,positive=True))
         if value<=0:raise ValueError('El gasto debe ser de al menos $0,01.')
-        with self.db:
-            self.db.execute('BEGIN IMMEDIATE')
-            project = self.cost_project(pid, write=True)
+
+        def insert(project):
             self._validate_expense_commitment(pid, commitment_id, category, value)
             if project['state']==PROJECT_STATES[0]:raise ValueError('Aprueba el proyecto antes de registrar gastos reales.')
             eid=self.db.execute('''INSERT INTO project_expenses(project_id,category,date,description,reference,amount,account,created_at)
@@ -1444,7 +1467,10 @@ class Store(AcademicFeatures, Workers):
                 self.event('registrar gasto pendiente', detail=f'{pid}: {eid}: {value}')
             else:
                 self.event('registrar costo real',detail=f'{pid}: {eid}: {value}')
-        return eid
+            return eid
+
+        return execute_financial_write(self, pid, 'add_expense',
+                                       (category, date, description, str(value), reference, commitment_id), key_hash, insert)
 
     def review_expense(self, pid, eid, decision, reason=''):
         self.guard_commercial()

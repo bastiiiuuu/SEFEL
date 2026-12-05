@@ -481,6 +481,14 @@ El requisito 28 excluye los gastos pendientes del costo real. `expenses(pid)` co
 - El saldo del compromiso se consulta al ingresar y se valida de nuevo dentro de la transacción de aprobación. Mientras el gasto está pendiente no suma al gasto real ni se cuenta como pago. Las reglas de reserva para pendientes se coordinan en el issue #59. La obra conserva lectura del historial. Para finalizarla se resuelven sus gastos pendientes.
 - Respuestas propuestas `403` fuera de permiso o al intentar revisar un gasto propio, `409` para `If-Match` obsoleto y `422` si el gasto o compromiso ya no admite la decisión. El RPC de revisión queda pendiente de acuerdo con A. La puesta en servicio necesita una interfaz que muestre los estados y permita resolver la cola.
 
+## Propuesta para revisión de A · Reintentos de altas financieras
+
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+
+- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
+- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
+
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 
 - **Endpoint:** `POST /v1/call` con `method: "system_metrics"`, `args: []`.
