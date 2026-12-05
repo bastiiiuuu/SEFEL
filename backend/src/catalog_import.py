@@ -8,6 +8,7 @@ from decimal import Decimal
 from business_rules import catalog_unit_key
 from core import required
 from resource_import import import_template, read_template_rows, template_decimal
+from wire import encode
 
 
 HEADERS = {
@@ -62,6 +63,22 @@ def _decode_row(catalog, values):
     )
 
 
+def _catalog_dependencies(store, catalog, groups):
+    target_ids = sorted({link['target_id'] for group in groups for link in group['links']})
+    if not target_ids:
+        return []
+
+    markers = ','.join('?' for _ in target_ids)
+    if catalog == 'apu':
+        return store.rows(f'SELECT id,category,price FROM resources WHERE id IN ({markers}) ORDER BY id', target_ids)
+    return store.rows(f"""
+        SELECT c.apu_id,c.resource_id,c.consumption,r.code,r.name,r.category,r.unit,r.price,r.active
+        FROM apu_components c JOIN resources r ON r.id=c.resource_id
+        WHERE c.apu_id IN ({markers})
+        ORDER BY c.apu_id,c.resource_id
+    """, target_ids)
+
+
 def import_plan(store, catalog, content, file_format):
     headers = _headers(catalog)
     targets = defaultdict(list)
@@ -110,8 +127,9 @@ def import_plan(store, catalog, content, file_format):
         elif previous != group['row']:
             errors.append({'row': group['row'], 'message': f'El registro repite los datos y relaciones de la fila {previous}.'})
 
-    # Bind confirmation to resolved links too. The same code can identify a new record after a rename.
+    # Bind confirmation to resolved links and their current prices and components.
     digest = hashlib.sha256(catalog.encode('ascii') + b'\0' + file_format.encode('ascii') + b'\0')
     digest.update(hashlib.sha256(content).digest())
-    digest.update(json.dumps(planned, sort_keys=True, ensure_ascii=False).encode('utf-8'))
+    dependencies = _catalog_dependencies(store, catalog, planned)
+    digest.update(json.dumps(encode((planned, dependencies)), sort_keys=True, ensure_ascii=False).encode('utf-8'))
     return {'groups': planned, 'errors': sorted(errors, key=lambda row: row['row']), 'sha256': digest.hexdigest()}
