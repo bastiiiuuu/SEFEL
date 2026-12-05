@@ -763,3 +763,7 @@ En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la 
 ## A-005 · Alcance de la indicación de respaldo · 2026-12-05
 
 El monitor aclara que detectar un respaldo y su archivo de checksum no acredita integridad, alcance ni restauración. Pasaron 53 pruebas Vitest, TypeScript y ESLint, incluida la prueba de interfaz para un respaldo visible. La comprobación operativa del respaldo comercial y la homologación nativa siguen pendientes. Rama local `fix/a-monitoreo-respaldo`.
+
+La regresión Playwright confirmó el aviso en Administración con una respuesta API simulada; también pasaron los demás recorridos de la suite. Esto no acredita el comportamiento del servidor comercial ni sustituye la inspección en WebView2.
+
+A-002: consulta HTTPS de solo lectura a `/health` el 05-12-2026 devolvió HTTP 200 y `1.8.0-rc5`. La ruta `/v1/health` devolvió 404; el cliente consulta primero `/health`. La etiqueta no identifica por sí sola el commit desplegado ni acredita el funcionamiento de autenticación o respaldos.
