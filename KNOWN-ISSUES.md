@@ -285,3 +285,7 @@ Un respaldo podía restaurar revisiones que el flujo activo rechaza, incluida un
 ## B-060 · Confirmaciones financieras incluidas en la descarga empresarial · 2026-12-05
 
 El RPC `backup` entregaba dos confirmaciones técnicas en un respaldo empresarial sintético del que se habían retirado los usuarios. La corrección `b6486dd` excluye esas filas y verifica que sus huellas también se eliminen de los bytes compactados. La restauración ensayada conservó los importes y vínculos de los movimientos.
+
+## B-061 · Sesión que pierde vigencia durante una espera · 2026-12-05
+
+La prueba controlada de sesión sobre `8602f1d` devolvía 200 en cuatro casos de inactividad o revocación durante la espera, con y sin actividad declarada. `820374e` verifica la vigencia al abrir el almacén y rechaza esos casos con 401 sin prolongar la sesión. La regresión cubre el estado de sesión antes y después de la solicitud.

@@ -586,3 +586,7 @@ Antes de crear tablas, la restauración verifica autoría, metadatos y estado de
 ## B-060 · Separar el estado de reintentos de la descarga empresarial · 2026-12-05
 
 La descarga empresarial elimina las confirmaciones de reintento junto con las identidades. La clave identifica una solicitud dentro de una cuenta y su operación. Los gastos, compromisos e importes siguen siendo datos empresariales. El respaldo completo conserva las confirmaciones para recuperar el funcionamiento de la instalación original.
+
+## B-061 · Confirmar la sesión bajo el bloqueo del servicio de datos · 2026-12-05
+
+La API comprueba la vigencia antes de abrir el almacén y la verifica de nuevo antes de despachar la operación. Cuando la solicitud declara actividad, la segunda comprobación y la renovación se ejecutan en una sola transacción del estado de sesiones. El reloj se consulta después de adquirir el bloqueo de escritura y la renovación sigue limitada por la vigencia absoluta. Compatible con el contrato de sesión v1 y con las sesiones vigentes antes de la actualización.
