@@ -660,3 +660,5 @@ B reprodujo dos fallos del importador: aceptaba un SQLite que ya no coincidía c
 ## B-052 · Validar vigencias en restauración · 2026-12-04
 
 En `488135a` se importaban períodos con fechas inexistentes o distintos del plazo declarado, vigencias ligadas a borradores y una configuración fuera del calendario. La rama `develop/backend-quote-restore` reutiliza el cálculo de emisión durante la comprobación del respaldo. En `8aacecf` aprobaron 26 pruebas locales en MariaDB 11.4.13, incluido el rechazo de los cuatro casos en destinos vacíos y la recuperación de un emitido del año bisiesto con PDF idéntico. Siguiente acción: verificar la suite de GitHub e integrar.
+
+A-004: Configuración dejó de afirmar una firma institucional no verificada y muestra la versión real tras comprobar conexión. Un servidor incompatible se identifica como tal. El build y la regresión Playwright aprobaron con respuestas simuladas compatibles e incompatibles. Queda inspección nativa.

@@ -94,7 +94,9 @@ export function SettingsPage() {
       const health = await api.healthCheck();
       setServerVersion(health.version);
       setServerStatus(
-        `Conectado: ${health.service} versión ${health.version} · ${health.compatible ? 'API compatible' : 'API incompatible'}`
+        health.compatible
+          ? `Conectado: ${health.service} versión ${health.version} · API compatible`
+          : `Incompatible: ${health.message || health.version}`
       );
     } catch (err) {
       setServerVersion(null);
