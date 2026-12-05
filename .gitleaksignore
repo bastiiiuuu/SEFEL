@@ -1,3 +1,6 @@
 # Huellas de integridad verificadas contra el ZIP original RC5.
 614d2a149351b0633360f6c47ce0b5f78f75006c:backend/PROVENANCE.json:generic-api-key:7
 614d2a149351b0633360f6c47ce0b5f78f75006c:backend/PROVENANCE.json:generic-api-key:21
+
+# SHA-256 del PDF sintético D-01, comprobado contra el documento canónico.
+9846a0288f12483c44214af514574bb9463012e2:PROGRESS.md:generic-api-key:538
