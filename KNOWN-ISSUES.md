@@ -253,3 +253,7 @@ El importador de la base `67e6f2b` admitía archivos SQLite válidos modificados
 ## B-052 · Períodos incoherentes aceptados al importar · 2026-12-04
 
 El ensayo en `488135a` confirmó cuatro casos aceptados por el importador que el servicio de emisión nunca genera. La corrección `8aacecf` los rechaza antes de crear tablas. El ensayo de MariaDB restauró el plazo de tres días del 28 de febrero al 1 de marzo de 2028 y recuperó el PDF original. Pendiente integración por PR.
+
+## B-053 · Cotizaciones con unidades del catálogo CSV · 2026-12-04
+
+El RPC de `4f8c2c7` devolvía 422 al registrar presentaciones en gramos para recursos en gramos y referencias en m³ para recursos en m3. El comparador manual también quedaba sin un grupo válido al recibir esas grafías de área o volumen. `3e20992` corrige ambos casos y mantiene el rechazo de unidades físicamente incompatibles. Validado en MariaDB aislada, con integración por PR pendiente.

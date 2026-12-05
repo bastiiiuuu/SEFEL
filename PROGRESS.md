@@ -660,3 +660,7 @@ B reprodujo dos fallos del importador: aceptaba un SQLite que ya no coincidía c
 ## B-052 · Validar vigencias en restauración · 2026-12-04
 
 En `488135a` se importaban períodos con fechas inexistentes o distintos del plazo declarado, vigencias ligadas a borradores y una configuración fuera del calendario. La rama `develop/backend-quote-restore` reutiliza el cálculo de emisión durante la comprobación del respaldo. En `8aacecf` aprobaron 26 pruebas locales en MariaDB 11.4.13, incluido el rechazo de los cuatro casos en destinos vacíos y la recuperación de un emitido del año bisiesto con PDF idéntico. Siguiente acción: verificar la suite de GitHub e integrar.
+
+## B-053 · Unidades equivalentes en el comparador · 2026-12-04
+
+En `4f8c2c7`, el RPC rechazaba referencias de g a g y de m³ a m3. El comparador manual marcaba m2/m² y m3/m³ como incompatibles. `3e20992` emplea equivalencias compartidas al calcular precios y conserva los textos de las unidades en el historial. Pasaron 44 pruebas en MariaDB 11.4.13 aislada, incluidas las regresiones de comparación, importación e historial. Rama `develop/backend-price-unit-aliases`, pendiente de controles e integración.
