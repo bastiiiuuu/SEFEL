@@ -664,3 +664,5 @@ A-001: comprobación externa actual de HTTPS devuelve HTTP 200 en /health y decl
 A-001: corrección de la evidencia anterior. El primer build b05d026 utilizó la dirección de ejemplo y no era apto para conexión comercial. Se recompiló mediante build-production.ps1 con el origen HTTPS autorizado. El portable corregido, abierto en Windows, mostró SEFEL 1.8.0-rc5 conectado y el control de segundo factor. Artefactos privados en LocalAppData/SEFEL/A001-candidato-b05d026-corregido. La autenticación y el segundo equipo permanecen pendientes. El primer candidato queda descartado para distribución.
 
 A-001: el comando npm de compilación comercial ahora exige el origen HTTPS y utiliza el mismo script que configura URL, CSP y permiso HTTP. Se rechazó un origen HTTP local; TypeScript y ESLint aprobaron. El instalador corregido se compiló con el script explícito y mostró conexión central.
+
+A-001: se comprobó el comando npm completo con el origen HTTPS autorizado. La primera ejecución detectó que Windows PowerShell 5 no admite ConvertFrom-Json -AsHashtable; se corrigió el comando para utilizar PowerShell 7 (pwsh). La compilación GNU/NSIS posterior terminó correctamente.
