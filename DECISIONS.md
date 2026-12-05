@@ -606,3 +606,7 @@ La auditoría agrupa los hallazgos de configuración y períodos de vigencia. La
 ## B-065 · Conservar el significado de la cubicación al duplicar · 2026-12-05
 
 La duplicación mantiene cantidades e interpreta las grafías con la misma normalización que usa el catálogo. Si una unidad cambió, se detiene la duplicación antes de guardar la partida incompatible. Las partidas compatibles siguen tomando los precios vigentes.
+
+## B-066 · Revalidar los vínculos de importación y su contenido · 2026-12-05
+
+El resumen de la vista previa incorpora los precios y componentes de los registros que resuelve cada lote. Las consultas agrupan esas dependencias por identificador y la confirmación vuelve a generarlas dentro de su transacción. Una vista previa anterior al cambio debe generarse nuevamente.
