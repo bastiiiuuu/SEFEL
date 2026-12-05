@@ -706,3 +706,5 @@ A-002: la tarea programada SEFEL-Backup usa database.json y el esquema sefel_mai
 A-002: inventario de solo lectura posterior a recuperar SSH confirmó que el upstream comercial 8769 y MariaDB 3307 escuchan en loopback. El backend usa sefel_2_0_prod, cuenta MariaDB distinta de root, TOTP configurado y códigos automáticos. No se observaron permisos amplios en los archivos de configuración, clave y sesión examinados. La tarea HTTPS tiene disparador de arranque. No se verificaron todos los permisos efectivos ni la restauración del respaldo periódico comercial.
 
 A-002: consulta de solo lectura de privilegios de la identidad configurada para el backend comercial en 127.0.0.1. Se observó USAGE global y SELECT, INSERT, UPDATE y DELETE sobre sefel_2_0_prod. Esta comprobación cubre la identidad y el host configurados; no acredita privilegios heredados de roles ni otras identidades.
+
+A-002: la identidad MariaDB del backend comercial no tiene roles asignados, concesiones directas por tabla ni concesiones de esquema fuera de sefel_2_0_prod, según las tablas de permisos consultadas para su host configurado.
