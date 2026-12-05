@@ -189,7 +189,9 @@ class AcademicFeatures:
         rows = self.rows('SELECT * FROM project_commitments WHERE project_id=? ORDER BY id', (pid,))
         for row in rows:
             paid = self.db.execute('''SELECT e.amount FROM project_expenses e JOIN expense_commitments l ON l.expense_id=e.id
-              WHERE l.commitment_id=? AND e.void_reason IS NULL''', (row['id'],)).fetchall()
+              LEFT JOIN expense_reviews r ON r.expense_id=e.id
+              WHERE l.commitment_id=? AND e.void_reason IS NULL AND (r.expense_id IS NULL OR r.status='aprobado')''',
+              (row['id'],)).fetchall()
             row['paid'] = sum((Decimal(expense['amount']) for expense in paid), Decimal(0))
             row['outstanding'] = max(Decimal(0), Decimal(row['amount']) - row['paid']) if row['closed_reason'] is None else Decimal(0)
         return rows

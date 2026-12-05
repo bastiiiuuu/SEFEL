@@ -622,3 +622,7 @@ B desarrolla en `develop/backend-supplier-comparison` desde `1984b24`. Las ofert
 ## B-017 · Vigencia de cotizaciones · 2026-12-03
 
 B desarrolla en `develop/backend-quote-validity` desde `0831331`. El plazo inicia en 30 días, se configura con permiso de empresa y queda fijado con fecha explícita al emitir. El PDF del cliente muestra las fechas guardadas. La consulta de vencimientos usa fecha y margen elegidos y conserva el estado del presupuesto y de la obra. Las decisiones sobre fecha inicial, avisos y transiciones permanecen en el issue #55.
+
+## B-018 · Revisión de gastos de Terreno · 2026-12-03
+
+B desarrolla en `develop/backend-expense-approval` desde `820a365`. Los gastos nuevos de Terreno quedan pendientes. Los resúmenes y pagos de compromisos solo incluyen movimientos reconocidos o aprobados. La revisión exige una cuenta distinta del autor, deja historial y revalida el saldo al aprobar. El issue #59 registra las decisiones pendientes sobre reservas, contrato RPC y despliegue coordinado con A.

@@ -49,6 +49,12 @@ Aplicar `database/008_quote_validity.sql` al esquema 6 existente antes de desple
 
 Ensayar la migración repetida y la restauración en otra instancia. Verificar el ajuste actual, el plazo guardado en cada cotización, los dos disparadores y los bytes de los PDF emitidos. Para revertir el servicio, conservar las tablas y exportar un respaldo nativo. Conservar también el binario compatible con la vigencia para poder regenerar un PDF cuyo ejemplar todavía no se haya guardado.
 
+## 009 · Revisión de gastos de Terreno
+
+Aplicar `database/009_expense_reviews.sql` al esquema 6 existente antes de desplegar el backend de revisión. Ejecutar el archivo con un cliente MariaDB que interprete `DELIMITER`. Añade la tabla de revisión y dos disparadores de protección. Las cifras históricas se conservan y la migración no atribuye revisiones retrospectivas. SQLite añade la tabla al abrirse y las instalaciones MariaDB nuevas la reciben durante la importación.
+
+Ensayar la aplicación repetida y una restauración en otra instancia MariaDB. Verificar la conservación de gastos pendientes, decisiones, costo real, saldo de compromisos y definidores de los disparadores. Tras crear pendientes, volver a un backend anterior requiere una revisión previa de datos. Las versiones anteriores pueden contar esas filas como costo real. Conservar las tablas y un respaldo completo para que los estados puedan recuperarse.
+
 ## Criterio para el próximo despliegue
 
 `migrate` y `provision` requieren rutas nuevas para sus salidas. Una colisión se detecta antes de crear tablas o bases. Las copias previas de SQLite se crean con nombres exclusivos aun cuando se migre más de una vez en el mismo segundo. El inicializador de desarrollo conserva un informe por esquema en `backend/runtime/`.
