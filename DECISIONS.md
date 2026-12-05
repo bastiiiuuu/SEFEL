@@ -566,3 +566,7 @@ La observación guarda la cuenta autenticada junto con el nombre visible. Ambas 
 ## B-055 · Integridad del adjunto durante todo su uso · 2026-12-05
 
 Descarga, reintento de carga, diagnóstico y restauración comparten la verificación del nombre, extensión, tipo, firma de formato, secuencia de fragmentos, tamaño y SHA-256. El diagnóstico y la restauración procesan los fragmentos por bloques. La validación completa de PDF e imágenes se aplica cuando se carga un archivo.
+
+## B-056 · Elegibilidad de PDF y obras al restaurar · 2026-12-05
+
+La restauración aplica las condiciones de emisión y envío ya vigentes. Un PDF archivado o un proyecto requiere un presupuesto emitido. Lectura, restauración y diagnóstico verifican tamaño, prefijo PDF y SHA-256. El límite previo de 20 MB se aplica antes de recuperar el archivo archivado. Las cotizaciones emitidas que esperan la generación del PDF siguen siendo restaurables.
