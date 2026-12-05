@@ -3,28 +3,38 @@ import argparse
 import hashlib
 import json
 import sqlite3
+from contextlib import ExitStack, closing
 from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import MariaStore
 
 
-def backup(config,destination):
-    destination=Path(destination);destination.mkdir(parents=True,exist_ok=True)
-    stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-    path=destination/('SEFEL-'+stamp+'.sqlite3')
-    store=MariaStore(config,destination/'cache')
-    try:
-        store._export_snapshot(path)
-        with store.db:store.event('respaldo programado',account='servicio-respaldo')
-    finally:store.close()
-    db=sqlite3.connect(path)
-    try:
-        if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or db.execute('PRAGMA foreign_key_check').fetchone():
-            raise ValueError('El respaldo no supera integridad; no se declara válido.')
-    finally:db.close()
-    with path.open('rb') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    path.with_suffix('.sha256').write_text(digest,encoding='ascii')
+def backup(config, destination):
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    path = destination / f'SEFEL-{stamp}.sqlite3'
+    marker = path.with_suffix('.sha256')
+    cache = destination / 'cache'
+
+    with ExitStack() as incomplete:
+        with closing(MariaStore(config, cache)) as store:
+            store._export_snapshot(path)
+            incomplete.callback(path.unlink, missing_ok=True)
+        with closing(sqlite3.connect(path)) as db:
+            if (db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok'
+                    or db.execute('PRAGMA foreign_key_check').fetchone()):
+                raise ValueError('El respaldo no supera integridad; no se declara válido.')
+        with path.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        with marker.open('x', encoding='ascii') as stream:
+            incomplete.callback(marker.unlink, missing_ok=True)
+            stream.write(digest)
+        incomplete.pop_all()
+
+    # Preserve a verified copy if the audit database is temporarily unavailable.
+    with closing(MariaStore(config, cache)) as store, store.db:
+        store.event('respaldo programado', account='servicio-respaldo')
     return path
 
 

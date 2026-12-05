@@ -15,4 +15,6 @@ migrate solo admite destino vacío y esquema fuente 6, valida estructura y compa
 
 Antes de crear tablas en MariaDB, `migrate` comprueba que los emitidos tengan partidas y subtotales congelados válidos. Si existe un PDF almacenado, compara su SHA-256 con el contenido. Los emitidos pendientes de generación de PDF conservan ese estado. Si aparece un error en el ensayo, conservar el archivo de origen y el diagnóstico y revisar una copia con `backend/tools/audit_snapshot.py`.
 
+Antes de crear la copia previa y las tablas de destino, la restauración lógica verifica que cada abono corresponda al mismo proyecto y categoría que su compromiso. La suma exacta de los pagos contabilizables se compara con el importe del compromiso. Los gastos anulados quedan fuera de la suma. Una inconsistencia se informa antes de copiar las filas.
+
 upgrade es la transición original 5 -> 6, no una migración del rediseño RC5. Su rollback valida huellas originales y rechaza cambios posteriores incompatibles; no es restauración universal ni debe forzarse. Las migraciones experimentales deben versionarse aparte y ensayarse en una instancia desechable. Este paquete no autoriza cambios en producción ni ejecuta servicios remotos.

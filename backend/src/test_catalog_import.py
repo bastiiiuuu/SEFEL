@@ -67,6 +67,23 @@ class CatalogImportCases:
         self.assertEqual(result['errors'], [])
         return preview, result
 
+    def test_malformed_catalog_csv_blocks_the_whole_import(self):
+        with self.connect() as store:
+            before = (store.apus(), store.items())
+            examples = (
+                ('apu', ('nuevo', 'APU sintético', 'm2', 'REC-ACERO', '1')),
+                ('partidas', ('nueva', 'Partida sintética', 'Descripción', 'm2', 'APU-BASE', '1')),
+            )
+            for catalog, row in examples:
+                with self.subTest(catalog=catalog):
+                    source = template_with_data(catalog, 'csv', [row]) + b'"registro sin cierre\n'
+                    report = store.preview_catalog_import(catalog, source, 'csv')
+                    self.assertEqual([group['row'] for group in report['groups']], [2])
+                    self.assertEqual([error['row'] for error in report['errors']], [3])
+                    result = store.confirm_catalog_import(catalog, source, 'csv', report['sha256'])
+                    self.assertEqual(result, {'created': [], 'errors': report['errors']})
+                    self.assertEqual((store.apus(), store.items()), before)
+
     def test_xlsx_apu_and_csv_partida_preserve_relationships_and_precision(self):
         with self.connect() as store:
             preview, apus = self.import_bundle(store, 'apu', 'xlsx', [
@@ -87,6 +104,30 @@ class CatalogImportCases:
             self.assertEqual({row['id']: Decimal(row['factor']) for row in store.item_apus(item['id'])},
                              {apu['id']: Decimal('1.25'), self.apu: Decimal('0.5')})
             self.assertEqual(store.apu_cost(item['id']), Decimal('17.637514'))
+
+    def test_excel_numeric_cells_accept_six_decimal_places_without_rounding(self):
+        with self.connect() as store:
+            preview, result = self.import_bundle(store, 'apu', 'xlsx', [
+                ('num', 'APU de precisión', 'm2', 'REC-ACERO', 0.000001),
+            ])
+            apu, = result['created']
+            self.assertEqual(preview['groups'][0]['links'][0]['quantity'], '0.000001')
+            self.assertEqual(store.apu_template_cost(apu['id']), Decimal('0.0000112'))
+
+            preview, result = self.import_bundle(store, 'partidas', 'xlsx', [
+                ('num', 'Partida de precisión', 'Descripción', 'm2', 'APU-BASE', 0.000001),
+            ])
+            item, = result['created']
+            self.assertEqual(preview['groups'][0]['links'][0]['quantity'], '0.000001')
+            self.assertEqual(store.apu_cost(item['id']), Decimal('0.0000224'))
+
+            invalid = template_with_data('apu', 'xlsx', [
+                ('escala', 'Consumo fuera de escala', 'm2', 'REC-ACERO', 0.0000001),
+                ('texto', 'Consumo en texto exponencial', 'm2', 'REC-ACERO', '1e-6'),
+            ])
+            rejected = store.preview_catalog_import('apu', invalid, 'xlsx')
+            self.assertEqual([error['row'] for error in rejected['errors']], [2, 3])
+            self.assertEqual(store.confirm_catalog_import('apu', invalid, 'xlsx', rejected['sha256'])['created'], [])
 
     def test_csv_and_xlsx_import_alternate_formats_and_report_replayed_group(self):
         with self.connect() as store:

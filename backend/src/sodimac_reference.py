@@ -63,9 +63,12 @@ def normalize_unit_price(price_clp, package_quantity, package_unit, target_unit)
     try:
         with localcontext(prec=CALCULATION_PRECISION):
             converted_qty = qty * UNIT_CONVERSIONS[units]
-            return (price / converted_qty).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+            normalized = (price / converted_qty).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
     except DecimalException:
         raise ValueError('El precio de referencia queda fuera del rango de cálculo.') from None
+    if normalized.is_zero():
+        raise ValueError('El precio de referencia queda fuera del rango de cálculo al redondear a cuatro decimales.')
+    return normalized
 
 
 class PriceHistoryStore:
