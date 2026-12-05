@@ -51,9 +51,11 @@ class SnapshotAuditTests(unittest.TestCase):
             path = Path(directory) / 'quote-settings.sqlite3'
             with closing(Store(path)) as store:
                 self._project_fixture(store)
+                store.set_quote_validity_days(30)
                 self.assertEqual(audit(path)['errors'], {})
                 with store.db:
-                    store.db.execute('UPDATE quote_validity_settings SET days=4000000')
+                    changed = store.db.execute('UPDATE quote_validity_settings SET days=4000000')
+                    self.assertEqual(changed.rowcount, 1)
                 self.assertEqual(store.db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
 
             before = hashlib.sha256(path.read_bytes()).hexdigest()
