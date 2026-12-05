@@ -578,3 +578,7 @@ Las comparaciones de unidades de Recursos, APU y Partidas reutilizan las equival
 ## B-058 · Vincular la confirmación con el contenido del movimiento · 2026-12-05
 
 La huella normalizada de una alta se vuelve a calcular con los campos financieros persistidos y el vínculo con su compromiso, cuando corresponde. La comprobación incluye cuenta y proyecto. La revisión, el cierre y la anulación dejan disponible la confirmación original. Restauración y auditoría usan la misma comprobación que el reintento.
+
+## B-059 · Historial de revisión válido en restauración · 2026-12-05
+
+Antes de crear tablas, la restauración verifica autoría, metadatos y estado de cada revisión. El diagnóstico SQLite usa la misma comprobación. Los pendientes retirados y los gastos reconocidos anteriores a la migración 009 se conservan de acuerdo con las reglas vigentes. La comprobación evita atribuir retrospectivamente permisos según el rol actual de cada cuenta.

@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from attachment_integrity import verify_stored_attachment
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
+from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
 
 
@@ -115,8 +116,7 @@ def _check_optional_domains(db, groups, errors, observations):
     if 'project_documents' in groups:
         errors['project_document_invalid'] = _attachment_errors(db, 'project_documents', 'project_document_chunks', 'document_id')
     if 'expense_reviews' in groups:
-        errors['expense_review_same_author'] = db.execute('''SELECT COUNT(*) FROM expense_reviews r
-            JOIN project_expenses e ON e.id=r.expense_id WHERE r.reviewed_by=e.account''').fetchone()[0]
+        errors.update(expense_review_problems(db))
         observations['expenses_awaiting_review'] = db.execute('''SELECT COUNT(*) FROM expense_reviews r
             JOIN project_expenses e ON e.id=r.expense_id WHERE r.status='pendiente' AND e.void_reason IS NULL''').fetchone()[0]
     if 'budget_revisions' in groups:

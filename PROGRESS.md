@@ -710,3 +710,7 @@ Sobre `c569a95`, un APU en m2 no podía vincularse a una Partida m² importada. 
 ## B-058 · Conciliación de confirmaciones financieras · 2026-12-05
 
 En `4f4e5f1` una confirmación con el ID de otro gasto o compromiso de la misma cuenta y obra podía devolver ese ID. La importación admitía el ID cruzado o una huella distinta. `2eb30b4` reconstruye la huella desde los datos registrados y la coteja al recuperar la confirmación, auditar y restaurar. Se verificaron en MariaDB 11.4.13 el rechazo antes de crear tablas, el rechazo de un movimiento ausente y la recuperación de un reintento válido posterior a una anulación. Rama `develop/backend-financial-confirmation-integrity` pendiente de controles y de coordinación de transporte en #64.
+
+## B-059 · Revisiones de gastos al restaurar · 2026-12-05
+
+En `b185ea2` cuatro respaldos sintéticos permitían importar una aprobación propia, una aprobación sin responsable, una revisión pendiente en una obra finalizada o un gasto rechazado y anulado. `94bebf4` reutiliza las condiciones del flujo de revisión para auditar y comprobar el respaldo. El ensayo conserva el saldo válido y el historial de retiros en obras finalizadas. Rama `develop/backend-expense-review-integrity` en validación con MariaDB aislada y GitHub.
