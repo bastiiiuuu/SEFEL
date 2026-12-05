@@ -872,8 +872,11 @@ class Store(AcademicFeatures, Workers):
             line = self.db.execute('SELECT id FROM budget_lines WHERE id=? AND budget_id=?', (line_id, bid)).fetchone()
             if line is None:
                 raise ValueError('La línea no pertenece a esta revisión.')
-            self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
-            self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
+            self._set_revision_line_quantity(bid, line_id, quantity)
+
+    def _set_revision_line_quantity(self, bid, line_id, quantity):
+        self.db.execute('UPDATE budget_lines SET quantity=? WHERE id=? AND budget_id=?', (quantity, line_id, bid))
+        self.event('ajustar cantidad de revisión', detail=f'{bid}: {line_id}')
 
     def duplicate_budget(self, source_bid, date):
         self.guard_commercial()
@@ -901,6 +904,13 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
+            revision_line = self.db.execute(
+                'SELECT l.id FROM budget_lines l JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? AND l.item_id=?', (bid, iid),
+            ).fetchone()
+            if revision_line is not None:
+                self._set_revision_line_quantity(bid, revision_line['id'], quantity)
+                return
             self._write_budget_line(bid, iid, quantity)
             self.event('agregar / actualizar partida de presupuesto',detail=bid)
 
@@ -969,7 +979,10 @@ class Store(AcademicFeatures, Workers):
                 self.db.execute('INSERT OR IGNORE INTO customer_documents VALUES(?,?,?,?)',
                     (bid,content,hashlib.sha256(content).hexdigest(),now()))
                 self.event('generar / recuperar PDF de cliente',detail=bid)
-            row=self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone()
+            return self._read_customer_pdf(bid)
+
+    def _read_customer_pdf(self, bid):
+        row = self.db.execute('SELECT content,sha256 FROM customer_documents WHERE budget_id=?', (bid,)).fetchone()
         if row is None:
             return None
         stored = bytes(row['content'])
@@ -993,7 +1006,8 @@ class Store(AcademicFeatures, Workers):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
-            if not self.db.execute('SELECT 1 FROM customer_documents WHERE budget_id=?',(bid,)).fetchone():raise ValueError('Genera primero el PDF del cliente.')
+            if self._read_customer_pdf(bid) is None:
+                raise ValueError('Genera primero el PDF del cliente.')
             root = self._budget_family_root(bid)
             linked = self.db.execute(
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
@@ -1001,6 +1015,8 @@ class Store(AcademicFeatures, Workers):
             ).fetchone()
             if linked:
                 raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
+            if self.db.execute('SELECT 1 FROM projects WHERE budget_id=?', (bid,)).fetchone():
+                return
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
 
@@ -1207,6 +1223,7 @@ class Store(AcademicFeatures, Workers):
             existing = self.db.execute(f'SELECT id FROM {scope.table} WHERE {scope.scope_key}=? AND sha256=?',
                                        (owner_id, digest)).fetchone()
             if existing is not None:
+                self._attachment(pid, scope, owner_id, existing['id'])
                 return existing['id']
             attachment_id = self.db.execute(
                 f'INSERT INTO {scope.table}({scope.scope_key},file_name,media_type,size_bytes,sha256,uploader,created_at) '

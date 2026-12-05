@@ -121,7 +121,10 @@ class MariaStore(Store):
 
     def _copy_snapshot_tables(self, path):
         schema_version = self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
-        available = {next(iter(row.values())) for row in self.db.execute('SHOW TABLES').fetchall()}
+        available = {row['name'] for row in self.db.execute(
+            "SELECT TABLE_NAME AS name FROM information_schema.TABLES "
+            "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE NOT IN ('VIEW','SYSTEM VIEW')"
+        ).fetchall()}
         db = sqlite3.connect(path)
         try:
             db.execute('PRAGMA foreign_keys=OFF')
@@ -132,6 +135,11 @@ class MariaStore(Store):
                 missing = set(tables) - available
                 if missing:
                     raise ValueError('No se puede verificar el respaldo. Faltan tablas: ' + ', '.join(sorted(missing)))
+                # The marker is recreated on import. Reset codes are intentionally transient.
+                unexpected = available - set(tables) - {'sefel_metadata', 'worker_password_resets'}
+                if unexpected:
+                    raise ValueError('El respaldo lógico no admite estas tablas del servidor: '
+                                     + ', '.join(sorted(unexpected)))
             else:
                 from academic_features import TABLES
                 tables = [table for table in tables if table in available and table not in TABLES]

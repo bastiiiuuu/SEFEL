@@ -14,7 +14,7 @@ El requisito 18 dispone de servicio de dominio. El contrato sigue en revisión e
 
 - `create_budget_revision(source_bid, date)` devuelve el ID del borrador asociado a un emitido. Usa `YYYY-MM-DD`, el permiso comercial y un código institucional único. Copia cantidades, unidades, precios y composiciones del emitido.
 - `budget_revision_history(bid)` devuelve la familia ordenada por ID. Cada registro incluye el ID, código, fecha, estado, fecha de emisión, padre inmediato, fecha de creación de la revisión y autor. La entrada original tiene padre nulo.
-- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. Las escrituras propuestas requieren `If-Match`. Respuestas propuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
+- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. El RPC existente `add_line` también conserva precio y composición al cambiar una partida ya incluida en una revisión. Al agregar una partida nueva toma los datos vigentes del catálogo. Las escrituras propuestas requieren `If-Match`. Respuestas propuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
 - La emisión de una corrección sigue el flujo habitual y genera un PDF propio. Mientras se define el traspaso a una obra ya creada, el registro de un envío adicional falla cuando otro documento de la familia tiene proyecto. La estructura admite ramas concurrentes y conserva el padre de cada revisión. Quedan por acordar los borradores paralelos, el código comercial visible y la aplicación de la revisión a una obra vinculada.
 
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
@@ -121,7 +121,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
 | `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
 | `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
-| `mark_sent` | `[bid]` | — | `business` | Registrar envío → crea proyecto |
+| `mark_sent` | `[bid]` | — | `business` | Registra el envío y crea el proyecto. Un reintento del mismo presupuesto con `If-Match` vigente confirma el envío sin agregar otro evento. |
 | `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
 | `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
 | `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto real |
@@ -453,7 +453,7 @@ En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfi
 Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. La coordinación de rutas y cliente continúa en el issue #57.
 
 - Colecciones propuestas de archivos en `/v1/projects/{pid}/documents` y `/v1/projects/{pid}/expenses/{eid}/receipts`, con listado, carga y descarga por ID de archivo. En los comprobantes se valida que el gasto pertenezca a la obra de la solicitud. La carga requiere `If-Match`. Cada lectura y escritura comprueba la sesión y el alcance vigente del proyecto.
-- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico para el mismo proyecto o gasto devuelve el ID previo.
+- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. Las rutas quedan pendientes de acuerdo con A.
 
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
@@ -482,7 +482,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 - **Registrar referencia controlada (`POST /v1/call`, `method: "record_price_reference"`)**
   - **Permiso:** `catalog` (`Cargo Mayor` o `Administrador principal`) + cabecera `If-Match`. Nunca modifica `resources.price` ni presupuestos emitidos.
   - **Argumentos:** `args: [resource_id, source, product_id, sku_id, url, package_quantity, package_unit, price_clp]`.
-  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión no cabe en la precisión de cálculo del comparador, se devuelve `422` sin crear historial.
+  - **Validación:** La cantidad de presentación debe ser un decimal finito y positivo. Si la conversión excede la precisión de cálculo o redondea a cero con cuatro decimales, se devuelve `422` sin crear historial.
   - **Validaciones:** URL estricta `https://www.sodimac.cl/...`, precio entero `> 0`, conversión de unidad soportada hacia la unidad del recurso.
   - **Respuesta (200):** `{ id, resource_id, normalized_unit_price, observed_at }`.
 - **Evaluar impacto económico (`POST /v1/call`, `method: "evaluate_price_impact"`)**
@@ -497,6 +497,7 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
 
 - **Cabecera de actividad explícita:** El cliente envía `X-SEFEL-User-Activity: 1` en `/v1/call` únicamente para operaciones iniciadas por el usuario (nunca en sondeos periódicos, refetch automático ni `/health`).
 - **Expiración:** Inactividad inicial de **15 minutos (`900s`)**, configurable por el propietario entre `300s` y `1800s`, con tope absoluto de `1800s` desde el inicio de sesión. Ante vencimiento o revocación, la API devuelve HTTP `401`.
+- **Actualización de instalaciones anteriores:** Si la sesión todavía carece de límite absoluto, su fecha tope queda en el menor plazo entre el vencimiento que ya tenía y 30 minutos desde la actualización. Los límites absolutos existentes se conservan.
 - **Login (`POST /v1/login`):** Acepta cabecera opcional `X-SEFEL-Device` (sanitizada, máx. 60 caracteres) y devuelve `token`, `account`, `expires_in`, `idle_timeout` y `absolute_expires_in`.
 - **Métodos RPC (`POST /v1/call`):**
   - `session_policy()` *(cualquier perfil autenticado)*: retorna `{ idle_seconds, min_idle_seconds, max_idle_seconds, absolute_seconds }`.

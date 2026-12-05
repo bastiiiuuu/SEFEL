@@ -6,11 +6,12 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 from core import Store
-from maria_store import Connection
+from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from server_backup import backup
 
@@ -29,6 +30,34 @@ class BackupCompletenessTests(unittest.TestCase):
             with admin.cursor() as cursor:
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
         return config
+
+    def test_backup_rejects_domain_tables_from_a_newer_schema_revision(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            with closing(Connection(config)) as connection:
+                connection.execute('CREATE VIEW project_overview AS SELECT id FROM projects')
+            previous = backup(config, destination)
+            marker = previous.with_suffix('.sha256')
+            expected = marker.read_text(encoding='ascii')
+
+            with closing(Connection(config)) as connection:
+                connection.execute('CREATE TABLE newer_project_ledger(id INT PRIMARY KEY, amount INT NOT NULL)')
+                connection.execute('INSERT INTO newer_project_ledger VALUES(1,200)')
+
+            with self.assertRaisesRegex(ValueError, 'newer_project_ledger'):
+                backup(config, destination)
+            self.assertEqual(set(destination.iterdir()), {previous, marker})
+            self.assertEqual(marker.read_text(encoding='ascii'), expected)
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
+            with closing(Connection(config)) as connection:
+                self.assertEqual(connection.execute('SELECT amount FROM newer_project_ledger').fetchone(),
+                                 {'amount': 200})
 
     def test_backup_rejects_schema_six_missing_mandatory_table(self):
         config = self.isolated_database()
@@ -50,6 +79,81 @@ class BackupCompletenessTests(unittest.TestCase):
             snapshot = backup(config, destination)
             expected = snapshot.with_suffix('.sha256').read_text(encoding='ascii')
             self.assertEqual(hashlib.sha256(snapshot.read_bytes()).hexdigest(), expected)
+
+    def test_failed_digest_keeps_previous_backup_and_does_not_audit_success(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+
+            good = backup(config, destination)
+            good_marker = good.with_suffix('.sha256')
+            expected = good_marker.read_text(encoding='ascii')
+            event_count = "SELECT COUNT(*) AS total FROM audit WHERE event='respaldo programado'"
+            with closing(Connection(config)) as connection:
+                self.assertEqual(connection.execute(event_count).fetchone()['total'], 1)
+
+            with patch('server_backup.hashlib.file_digest', side_effect=OSError('fallo de lectura simulado')):
+                with self.assertRaisesRegex(OSError, 'fallo de lectura'):
+                    backup(config, destination)
+
+            with closing(Connection(config)) as connection:
+                self.assertEqual(connection.execute(event_count).fetchone()['total'], 1)
+            self.assertEqual(set(destination.iterdir()), {good, good_marker})
+            self.assertEqual(good_marker.read_text(encoding='ascii'), expected)
+            self.assertEqual(hashlib.sha256(good.read_bytes()).hexdigest(), expected)
+
+    def test_reserved_digest_path_is_never_overwritten(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            destination.mkdir()
+            instant = datetime(2026, 12, 4, tzinfo=timezone.utc)
+            marker = destination / ('SEFEL-' + instant.strftime('%Y%m%dT%H%M%S%fZ') + '.sha256')
+            marker.write_text('marca ya existente', encoding='ascii')
+            with patch('server_backup.datetime') as timestamp:
+                timestamp.now.return_value = instant
+                with self.assertRaises(FileExistsError):
+                    backup(config, destination)
+
+            self.assertEqual(marker.read_text(encoding='ascii'), 'marca ya existente')
+            self.assertEqual(list(destination.iterdir()), [marker])
+            with closing(Connection(config)) as connection:
+                total = connection.execute(
+                    "SELECT COUNT(*) AS total FROM audit WHERE event='respaldo programado'"
+                ).fetchone()['total']
+                self.assertEqual(total, 0)
+
+    def test_verified_backup_stays_restorable_if_audit_write_fails(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            with patch.object(MariaStore, 'event', side_effect=OSError('auditoría no disponible')):
+                with self.assertRaisesRegex(OSError, 'auditoría no disponible'):
+                    backup(config, destination)
+
+            snapshot, = destination.glob('*.sqlite3')
+            expected = snapshot.with_suffix('.sha256').read_text(encoding='ascii')
+            self.assertEqual(hashlib.sha256(snapshot.read_bytes()).hexdigest(), expected)
+            restored_config = self.isolated_database()
+            migrate(snapshot, restored_config, root / 'restore.json')
+            with closing(Connection(restored_config)) as connection:
+                self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone(),
+                                 {'schema_version': 6})
 
     def test_backup_reads_budget_and_lines_from_the_same_snapshot(self):
         config = self.isolated_database()

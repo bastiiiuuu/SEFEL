@@ -229,6 +229,10 @@ Requisitos: "Apache ECharts para gráficas." 8 tipos listados (barras, líneas, 
 - Lazy load: `dynamic(() => import('./charts/...'), {ssr: false})`.
 ---
 
+## B-049 · Inventario previo a revertir el actualizador histórico · 2026-12-04
+
+La reversión 6→5 exige que coincidan las tablas presentes, las tablas originales y nuevas del informe y las huellas de datos. El marcador `sefel_metadata` se incluye en el inventario. Una migración posterior que añade una tabla requiere revisión antes de cambiar el marcador. Mantener la ventana operativa de mantenimiento.
+
 ## ADR-013: Migraciones BD — Solo versionadas, probadas, con rollback
 
 **Fecha**: 2026-11-27
@@ -433,6 +437,10 @@ Las pruebas confirman que If-Match del RC5 rechaza la versión original obsoleta
 
 En la importación SQLite a MariaDB, comprobar los subtotales congelados y la huella de los PDF guardados antes del DDL. Preservar el historial y las cotizaciones cuyo PDF sigue pendiente de generación.
 
+## Definiciones del destino de una restauración lógica · 2026-12-04
+
+B-040 utiliza el esquema de instalación de SEFEL para crear las tablas MariaDB. Las tablas, columnas y referencias del SQLite se validan como datos de origen. Los índices, valores por defecto y restricciones adicionales de una instalación local no se reproducen en el destino. La copia original conserva esas definiciones para una revisión posterior.
+
 ## Especificación maestra · 2026-11-30
 
 ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustituye decisiones anteriores incompatibles. La visibilidad pública, el registro sin invitación con aprobación y las restricciones por proyecto se registran como objetivos de aceptación hasta que se compruebe su aplicación.
@@ -440,6 +448,10 @@ ESPECIFICACION-MAESTRA.md conserva íntegramente el documento aprobado y sustitu
 ## Estado temporal del restablecimiento de contraseña · 2026-12-04
 
 Guardar en MariaDB una huella por trabajador activo. Consumir el código, cambiar la contraseña y avanzar la versión de autenticación en la misma transacción. Mantener los códigos fuera del respaldo lógico SQLite. Conservar la recuperación por consola del propietario y acordar el contrato de acceso con A antes de habilitar rutas HTTP.
+
+## Integridad documental al registrar un envío · 2026-12-04
+
+B-033 comparte la comprobación SHA-256 entre la descarga del PDF emitido y el registro de su envío. La lectura y verificación se ejecutan en la transacción que registra el envío, antes de crear el proyecto y escribir el evento. Se conserva el RPC existente y la etapa comercial en que se crea el proyecto.
 
 ## Autorización de proyectos asignados · 2026-11-30
 
@@ -452,6 +464,14 @@ El despliegue de presentación debe iniciar con --admin-totp-key apuntando a una
 ## Jerarquía de bloqueos administrativos · 2026-12-04
 
 Validar el actor y la cuenta objetivo en la misma transacción que modifica el bloqueo. Con una instalación que tiene propietario, reservarle la gestión de bloqueos administrativos. En una instalación histórica sin propietario, conservar la delegación existente al perfil de seguridad.
+
+## Decimales de celdas numéricas de Excel · 2026-12-04
+
+Convertir las celdas numéricas a texto decimal antes de aplicar la validación de dominio. Mantener las escalas fijadas para precios, consumos y factores. La importación rechaza las filas que exceden esas escalas y presenta sus errores en la vista previa.
+
+## Compatibilidad del vencimiento de sesiones · 2026-12-04
+
+B-037 fija una fecha tope a las sesiones antiguas que carecen de fecha de inicio registrada. Usa el menor plazo entre el vencimiento existente y treinta minutos desde la actualización. La consulta de sesiones, la renovación por actividad y la limpieza aplican esa fecha tope a partir del primer arranque.
 
 ## Compatibilidad de registro · 2026-11-30
 
@@ -472,9 +492,21 @@ Conservar los workflows y los siete controles de main. El PR #11 consolidó los 
 
 Se asigna un color estable a cada categoría canónica de recurso. Las leyendas desplazables mantienen espacio para el gráfico y la tabla conserva el detalle completo. El lienzo recibe una proyección numérica para dibujar, mientras que las etiquetas monetarias usan el formato de dominio sobre el valor original. Los informes muestran un estado vacío cuando no existen valores que graficar.
 
+## B-046 · Verificación de la importación SQLite a MariaDB · 2026-12-04
+
+Leer e insertar cada fila de origen y comprobar el destino con el cursor MariaDB sin búfer. La firma canónica conserva el orden por JSON y calcula SHA-256 sobre los bytes de cada fila separados por saltos de línea. Para los BLOB se ordena solo su representación con huella y longitud. El verificador conserva las representaciones canónicas de una tabla para ordenarlas.
+
 ## Archivos de la migración SQLite a MariaDB · 2026-12-04
 
 Reservar rutas exclusivas para informes y archivos privados de provisión antes de crear estructuras en MariaDB. Crear cada copia previa SQLite mediante un nombre único. Conservar una copia previa terminada aunque después falle la importación. Eliminar el informe reservado si la operación termina con error.
+
+## Integridad de un adjunto al confirmar un reenvío · 2026-12-04
+
+Comprobar el tamaño y SHA-256 del archivo almacenado antes de confirmar un reenvío idéntico. Si difiere, devolver un error de integridad y conservar los datos para revisión.
+
+## B-048 · Orden de validación en la provisión MariaDB · 2026-12-04
+
+La provisión conserva sus comprobaciones de esquema y usuario disponibles. Aplaza la creación del destino hasta después de validar y copiar el mismo snapshot SQLite que se importará. En la integración con B-047 se conserva la reserva por base durante toda la operación, desde las comprobaciones de destino hasta la concesión de permisos.
 
 ## Definidores en restauración nativa · 2026-11-30
 
@@ -486,6 +518,10 @@ El 4 de diciembre, B-022 añadió una comprobación de solo lectura sobre la cop
 
 Las tablas consumen los colores del tema para conservar contraste. Las columnas económicas mantienen cifras tabulares en una línea y admiten desplazamiento horizontal en ventanas estrechas. La auditoría permite leer el detalle largo dentro de la fila.
 
+## B-050 · Publicación del informe de actualización histórica · 2026-12-04
+
+Reservar las rutas nuevas antes de la copia y el DDL. Si existe un informe de actualización previa para el mismo destino, escribir el reemplazo en un archivo temporal vecino y publicar tras cerrar su escritura. Obtener el informe publicado antes de cambiar el marcador de esquema.
+
 ## Movimiento por capas · 2026-12-01
 
 Separar el ancho de layout del desplazamiento visual al cambiar el menú. Mantener su interpolación física en el indicador y bloquear interacción y foco de la ruta saliente. La preferencia del sistema se observa en vivo junto con la preferencia de SEFEL. La caché autenticada y los permisos conservan su ciclo de vida habitual.
@@ -495,6 +531,10 @@ Separar el ancho de layout del desplazamiento visual al cambiar el menú. Manten
 Bastián (A) y Richard (B) tienen límites técnicos y operativos complementarios. AGENTS es la entrada canónica. TASKS dirige la ejecución y la matriz registra trazabilidad. Solo A administra VPS y publica. La evidencia pública se mantiene sanitizada. Se conservan un único producto y un contrato API compartido.
 
 La protección observada de main exige siete controles, deshabilita force push y borrado y configura cero aprobaciones. Mantenerla. Propuesta para A: cuando se confirme que ambos colaboradores pueden revisar y que no se bloquean las intervenciones urgentes, evaluar una aprobación en cambios conjuntos de contrato, datos o seguridad. Registrar la decisión y aplicar cambios de permisos o reglas únicamente con autorización específica.
+
+## B-047 · Exclusión entre importaciones al mismo destino MariaDB · 2026-12-04
+
+La conexión que escribe en MariaDB adquiere un bloqueo nombrado asociado al nombre de la base. La provisión inicia la reserva antes de crear el esquema y usa la misma conexión para importar y conceder los permisos. El bloqueo se adquiere sin espera, dura durante los commits implícitos de DDL y finaliza al cerrar la conexión. Mantener el requisito de destino vacío y la ventana operativa de restauración.
 
 ## Lectura consistente del respaldo MariaDB · 2026-12-04
 

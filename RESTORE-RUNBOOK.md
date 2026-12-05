@@ -17,9 +17,14 @@ Comandos de servicio/proxy y ejecución en producción: bloqueados por inventari
 - `server_main.py backup` crea un snapshot SQLite completo de las tablas de negocio y autenticación y un archivo `.sha256`. Tratar ambos como material privado. Las sesiones temporales están en otra SQLite y no se restauran con el snapshot.
 - Las filas InnoDB se leen desde una única transacción de solo lectura con snapshot consistente. La copia escribe las filas de forma incremental y el cálculo de SHA-256 lee el archivo por bloques. Programar las migraciones de esquema en una ventana separada del respaldo.
 - En esquema 6, el exportador exige que todas las tablas obligatorias sean visibles para la cuenta que realiza el respaldo. Si informa tablas faltantes, comprobar en una copia aislada que se apuntó al esquema correcto, que se aplicaron sus migraciones y que la identidad de respaldo tiene acceso autorizado. El intento fallido no deja un SQLite ni un SHA-256 para restaurar. Mantener el último respaldo comprobado. El snapshot previo a la migración histórica 5→6 conserva sus reglas de compatibilidad.
+- Si el esquema 6 tiene tablas visibles más nuevas que el exportador, el respaldo lógico cancela el intento y las identifica. El formato omite las vistas, el marcador de versión y los códigos de recuperación pendientes. Cuando se revierte temporalmente a un binario anterior a una migración aditiva, conservar un respaldo nativo hasta volver a usar un exportador compatible con las tablas nuevas.
 - El snapshot recupera el dominio SEFEL. Para recuperación completa de infraestructura, A debe respaldar por separado configuración de servicio y MariaDB, y evaluar un respaldo nativo cuando se necesite recuperación a un punto en el tiempo o conservación de objetos fuera de SEFEL.
 
+Al usar `provision`, un rechazo del SQLite anterior a la creación del esquema permite corregir el origen y reintentar con el mismo nombre de destino. Si el fallo ocurrió después de crear el esquema, aislarlo para diagnóstico y verificar su estado antes de preparar un destino nuevo.
+
 Para restaurar en un ensayo, preparar una MariaDB aislada con esquema de destino nuevo y vacío. Crear dos configuraciones privadas con destinos distintos. Sustituir las rutas de ejemplo por archivos privados fuera del repositorio.
+
+El respaldo programado registra el evento de éxito después de verificar el SQLite y escribir su SHA-256. Si falla esa publicación, retira los archivos creados por el intento y conserva los que ya existían. Si falla el registro del evento después de publicar el par, el comando informa el error y la copia verificada queda disponible para restauración.
 
 Elegir una ruta nueva para `--report`. El comando reserva el archivo antes de escribir en MariaDB y rechaza rutas ocupadas, incluso la del origen. Conserva junto al origen una copia con prefijo `-antes-mariadb-` y un sufijo exclusivo para el intento.
 
@@ -29,13 +34,21 @@ Get-FileHash -Algorithm SHA256 -LiteralPath runtime/backups/RESPALDO.sqlite3
 python backend/src/server_main.py migrate --source runtime/backups/RESPALDO.sqlite3 --config runtime/destino-privado.json --report runtime/restauracion.json
 ```
 
-Comparar el hash con el `.sha256` antes de importar. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Conservar el origen. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
+Comparar el hash con el `.sha256` antes de importar. La restauración lógica crea tablas e índices según el esquema vigente de SEFEL y coteja los datos con el SQLite de origen. Conservar la copia original para revisar cualquier índice o ajuste local. Revisar que las tablas del informe coincidan. Iniciar con una cuenta de ensayo y comparar número de registros, estado del emitido, cantidades, importes y SHA-256 del PDF recuperado. Ante una verificación fallida, aislar el destino incompleto y mantener el servicio en la base anterior. Un cambio de base operativa corresponde a A.
+
+La importación lee las filas de origen y destino de forma incremental, resume cada binario por SHA-256 y longitud, y ordena las representaciones canónicas para cotejar el recuento y la huella por tabla. En el ensayo con adjuntos se comprobó además que el contenido descargado coincidiera byte por byte con el origen.
 
 ## Homologación comercial del árbol integrado
 
-El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Tras una importación aceptada, comprobar la apertura del PDF restaurado y cotejar los importes con el respaldo original.
+El método de restauración SQLite verifica antes de crear tablas los subtotales congelados y la huella individual de cada PDF almacenado. Comprueba también la secuencia de fragmentos, el tamaño y el SHA-256 de cada comprobante y documento de proyecto. Tras una importación aceptada, comprobar la apertura del PDF y los adjuntos restaurados y cotejar los importes con el respaldo original.
 
 El candidato 64f85b6 corresponde al código del cliente y el servidor de main en 52e5495. La consulta /health informa 1.8.0-rc5 tanto en el servidor anterior como en el candidato. Identificar el binario mediante el manifiesto SHA-256, la ruta del servicio y su puerto antes de cambiar tráfico.
+
+### Familias de presupuestos en la restauración lógica
+
+Antes de crear tablas en MariaDB, comprobar que cada revisión tenga un padre emitido y la misma raíz que su padre. La copia admite un proyecto por familia. Si falla esta validación, conservar el origen para conciliar los vínculos antes de intentar otra restauración.
+
+Ante el mensaje «El destino ya tiene otra restauración o provisión en curso», confirmar el estado de la primera operación antes de reintentar. Al cerrar la conexión se libera la reserva. Si la primera operación llegó a crear tablas, mantener el destino aislado y preparar un esquema nuevo y vacío después de revisar su informe.
 
 ### Restauración nativa
 
@@ -47,7 +60,7 @@ Después de importar el volcado en `sefel_test_*` sobre `127.0.0.1`, ejecutar la
 python backend/tools/check_native_restore.py --maria-config runtime/destino-privado.json --definer-user sefel_fixture_definer --definer-host localhost
 ```
 
-El código `0` confirma los diez disparadores previstos, las definiciones, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre las cuatro tablas protegidas. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional descrita arriba con el emitido sintético y comparar el PDF recuperado.
+El código `0` confirma los disparadores que define el backend del candidato, sus cuerpos, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre sus tablas. El árbol integrado de revisiones y bitácora verifica catorce disparadores en seis tablas. El verificador acepta las dos formas oficiales de los disparadores de revisión, instaladas por la migración 006 o por el aprovisionamiento. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional con el emitido sintético y comparar el PDF recuperado.
 
 El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó migración, retroceso de esquema 5 a 6 con verificación de cambios e inmutabilidad. Un respaldo nativo sintético restauró diez disparadores y un PDF. Un segundo ensayo con definidor bloqueado rechazó la edición del presupuesto emitido con SQLSTATE 45000. El nuevo EXE del backend importó la base de ensayo y la API devolvió HTTP 200 para el catálogo autenticado. Falta volver a ejecutar la restauración del respaldo comercial en la VPS y verificar el cliente en otro computador.
 
