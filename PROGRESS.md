@@ -766,3 +766,7 @@ En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la 
 ## B-064 · Vigencia en la auditoría y la restauración · 2026-12-05
 
 En `aa1cab7`, la auditoría dio un resultado limpio para un respaldo con un plazo fuera del calendario que la restauración rechazaba. `8b1ffd9` aplica a ambos controles las reglas del dominio. La auditoría informa el hallazgo sin escribir en la fuente. Pasaron 21 pruebas locales en MariaDB 11.4.13 aislada y SQLite. La rama `develop/backend-quote-audit-consistency` queda en validación. El flujo HTTP y su cliente siguen en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).
+
+## B-065 · Unidad de las partidas al duplicar · 2026-12-05
+
+En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida de catálogo expresada en m³. `852d7a7` comprueba la unidad de cada partida dentro de la transacción. Las grafías equivalentes se aceptan. Un cambio incompatible devuelve 422, revierte el borrador y conserva las partidas y el PDF del emitido. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite. La coordinación con el cliente se registra en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127).

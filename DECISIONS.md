@@ -602,3 +602,7 @@ El costo aprobado usa la oferta archivada y la unidad guardada en la decisión. 
 ## B-064 · Compartir la validación de vigencia del respaldo · 2026-12-05
 
 La auditoría agrupa los hallazgos de configuración y períodos de vigencia. La restauración informa el primer hallazgo antes de crear tablas. Ambas aplican las fechas y los límites del dominio, incluidas las cotizaciones históricas emitidas.
+
+## B-065 · Conservar el significado de la cubicación al duplicar · 2026-12-05
+
+La duplicación mantiene cantidades e interpreta las grafías con la misma normalización que usa el catálogo. Si una unidad cambió, se detiene la duplicación antes de guardar la partida incompatible. Las partidas compatibles siguen tomando los precios vigentes.
