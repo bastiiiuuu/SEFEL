@@ -520,6 +520,10 @@ Bastián (A) y Richard (B) tienen límites técnicos y operativos complementario
 
 La protección observada de main exige siete controles, deshabilita force push y borrado y configura cero aprobaciones. Mantenerla. Propuesta para A: cuando se confirme que ambos colaboradores pueden revisar y que no se bloquean las intervenciones urgentes, evaluar una aprobación en cambios conjuntos de contrato, datos o seguridad. Registrar la decisión y aplicar cambios de permisos o reglas únicamente con autorización específica.
 
+## B-047 · Exclusión entre importaciones al mismo destino MariaDB · 2026-12-04
+
+La conexión que escribe en MariaDB adquiere un bloqueo nombrado asociado al nombre de la base. La provisión inicia la reserva antes de crear el esquema y usa la misma conexión para importar y conceder los permisos. El bloqueo se adquiere sin espera, dura durante los commits implícitos de DDL y finaliza al cerrar la conexión. Mantener el requisito de destino vacío y la ventana operativa de restauración.
+
 ## Lectura consistente del respaldo MariaDB · 2026-12-04
 
 El exportador usa una transacción de solo lectura en `REPEATABLE READ` con snapshot consistente para las tablas InnoDB. Mantiene el bloqueo de las operaciones del servicio durante la exportación. Conservar el formato SQLite, la huella `.sha256` y la compatibilidad con el snapshot de la migración histórica 5→6. La exportación incremental limita la memoria de Python al procesamiento de filas y a los bloques de lectura del archivo.

@@ -46,6 +46,8 @@ El candidato 64f85b6 corresponde al código del cliente y el servidor de main en
 
 Antes de crear tablas en MariaDB, comprobar que cada revisión tenga un padre emitido y la misma raíz que su padre. La copia admite un proyecto por familia. Si falla esta validación, conservar el origen para conciliar los vínculos antes de intentar otra restauración.
 
+Ante el mensaje «El destino ya tiene otra restauración o provisión en curso», confirmar el estado de la primera operación antes de reintentar. Al cerrar la conexión se libera la reserva. Si la primera operación llegó a crear tablas, mantener el destino aislado y preparar un esquema nuevo y vacío después de revisar su informe.
+
 ### Restauración nativa
 
 El informe de restauración comercial anterior contiene diez definidores ausentes aunque las tablas y los disparadores se importaron. En la instancia aislada, recrear la identidad local del definidor con inicio de sesión bloqueado y permisos SELECT y TRIGGER sobre budgets, budget_lines, customer_documents e issued_totals. Confirmar diez disparadores y cero definidores ausentes. Sobre un presupuesto emitido sintético comprobar el rechazo SQLSTATE 45000 y preservar el hash del PDF. Guardar el resultado y el SHA-256 del respaldo en almacenamiento privado.
