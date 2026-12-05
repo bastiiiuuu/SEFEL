@@ -289,6 +289,22 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     budget_summaries: [{ id: 1, code: 'PRES-001', project: 'Obra ficticia Ñuble', client: '', date: '2026-12-04', status: 'Borrador', total: money('0.49') }],
     lines: [{ id: 1, code: 'PART-001', name: 'Partida de precisión', unit: 'm', quantity: money('100'), unit_price: money('0.0049000098000049'), subtotal: money('0.49') }],
   } });
+  const lines = [{ id: 1, code: 'PART-001', name: 'Partida de precisión', unit: 'm', quantity: money('100'), unit_price: money('0.0049'), subtotal: money('0.49') }];
+  await run('Reportes actualiza el detalle de presupuesto sin reiniciar', async (page) => {
+    await page.locator('nav a[href="/reports"]').click();
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: /Presupuesto Detallado y Cubicaciones/ }).click();
+    await page.getByRole('combobox').filter({ hasText: 'Elegir presupuesto registrado' }).click();
+    await page.getByRole('option', { name: /PRES-001/ }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Partida de precisión' });
+    await row.waitFor();
+    assert.match(await row.innerText(), /0,49/);
+    lines[0] = { ...lines[0], subtotal: money('0.98') };
+    await page.getByRole('row').filter({ hasText: 'Partida de precisión' }).getByText(/0,98/).waitFor({ timeout: 12000 });
+  }, { replies: {
+    budget_summaries: [{ id: 1, code: 'PRES-001', project: 'Obra ficticia', client: '', date: '2026-12-04', status: 'Borrador', total: money('0.49') }],
+    lines,
+  } });
   await run('Configuración muestra la versión consultada sin afirmar firma', async (page) => {
     await page.locator('nav a[href="/settings"]').click();
     await page.getByText('Comprueba la conexión para consultar la versión').waitFor();

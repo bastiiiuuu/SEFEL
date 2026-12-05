@@ -686,3 +686,5 @@ A-001: cinco pruebas locales de servicio API aprobaron, incluyendo normalizació
 A-001: la comprobación de compatibilidad aceptaba versiones 0.x pese al mínimo anunciado 1.8.0-rc2. Se corrigió el caso y aprobaron las cinco pruebas del servicio API. Las versiones mayores mantienen la política previa, pendiente de contrato explícito para cambios de protocolo.
 
 A-001: el detalle de presupuesto en Reportes consulta líneas cada cinco segundos mientras está activo y al recuperar foco. El editor de Presupuestos conserva su política de revisión H09. TypeScript y cinco pruebas API aprobaron; queda comprobar sincronización con dos clientes.
+
+A-001: el recorrido Playwright comprobó que Reportes refleja un subtotal modificado en la siguiente consulta periódica sin reiniciar. La respuesta fue simulada; permanece la prueba entre clientes nativos independientes y datos reales aislados.
