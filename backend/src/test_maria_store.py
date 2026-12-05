@@ -84,10 +84,19 @@ class MariaIntegrationTests(unittest.TestCase):
             connection = Connection(config)
             try:
                 self.assertEqual(connection.execute('SELECT code FROM items').fetchone()['code'], 'PAR-HIST')
+                original_name = connection.execute('SELECT name FROM apu_catalog WHERE id=1').fetchone()['name']
                 connection.execute('UPDATE apu_catalog SET name=? WHERE id=1', ('Cambio posterior',))
                 with self.assertRaisesRegex(ValueError, 'cambios posteriores'):
                     rollback(config, report)
                 self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version'], 6)
+
+                connection.execute('UPDATE apu_catalog SET name=? WHERE id=1', (original_name,))
+                connection.execute('CREATE TABLE project_periods (id INT PRIMARY KEY, amount INT NOT NULL)')
+                connection.execute('INSERT INTO project_periods VALUES(1,25)')
+                with self.assertRaisesRegex(ValueError, 'inventario'):
+                    rollback(config, report)
+                self.assertEqual(connection.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version'], 6)
+                self.assertEqual(connection.execute('SELECT amount FROM project_periods WHERE id=1').fetchone()['amount'], 25)
             finally:
                 connection.close()
 

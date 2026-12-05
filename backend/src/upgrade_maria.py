@@ -89,13 +89,21 @@ def rollback(config, report_path):
     report = json.loads(Path(report_path).read_text(encoding='utf-8'))
     hashes = report.get('original_hashes', {})
     new_hashes = report.get('new_hashes', {})
+    original_tables = report.get('original_tables_unchanged', [])
     if (report.get('status') != 'UPGRADED_VERIFIED' or report.get('target_database') != config['database']
-            or not hashes or set(new_hashes) != set(TABLES)):
+            or not isinstance(hashes, dict) or not hashes
+            or not isinstance(original_tables, list) or sorted(hashes) != sorted(original_tables)
+            or not isinstance(new_hashes, dict) or set(new_hashes) != set(TABLES)
+            or hashes.keys() & new_hashes.keys()):
         raise ValueError('Informe de recuperación incompleto o correspondiente a otra base.')
     store = MariaStore(config, Path(report_path).parent / 'cache', allow_legacy_export=True)
     try:
+        with store.db.execute('SHOW TABLES') as cursor:
+            current_tables = {next(iter(row.values())) for row in cursor.fetchall()}
+        if current_tables != {'sefel_metadata', *hashes, *new_hashes}:
+            raise ValueError('El inventario actual no coincide con el informe de recuperación.')
         for table, digest in {**hashes, **new_hashes}.items():
-            if (table not in TABLES and table not in report['original_tables_unchanged']) or not table.replace('_', '').isalpha():
+            if not table.replace('_', '').isalpha():
                 raise ValueError('Informe de recuperación inválido.')
             if fingerprint(store.db.execute('SELECT * FROM '+table).fetchall()) != digest:
                 raise ValueError('Hay cambios posteriores; se requiere recuperación revisada para conservarlos.')
