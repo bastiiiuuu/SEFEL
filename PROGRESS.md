@@ -106,6 +106,10 @@ Rama `develop/backend-recovery-session-revocation`, base `820a365`, herramienta 
 
 Base `2bf07c2`, corrección `72ba477`. Un volcado nativo de MariaDB 11.4.13 con los disparadores del SQL 006 produjo dos falsos positivos. La corrección reconoce la señal incondicional equivalente y verificó los catorce disparadores del volcado. La regresión conserva el rechazo de definidores sin permisos, disparadores omitidos y cuerpos alterados. En el ensayo combinado se conservaron los dos PDF, sus importes, la bitácora, los adjuntos y el alcance de Terreno.
 
+## B-024 · Último respaldo disponible en el monitor · 2026-12-04
+
+Rama `develop/backend-backup-monitoring`, base `820a365`, cambio `ca079ce`. Con FastAPI conectado a MariaDB 11.4.13 aislada, la versión previa mostraba como disponible un SQLite de cero bytes sin huella. El cambio seleccionó el respaldo programado de 208.896 bytes, cuya huella se cotejó por separado. Al retirar la huella, la API pasó a `unavailable`. Se conservaron el endpoint, sus campos y sus permisos. Queda pendiente la homologación del panel con el candidato integrado.
+
 ## Instrucciones para ejecutar la aplicación
 
 ### 1. Iniciar el servidor Backend Python

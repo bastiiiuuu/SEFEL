@@ -356,7 +356,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 74 | Destino externo | Implementado parcialmente | 1507 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 75 | Panel de infraestructura | No implementado | 1517 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 75 | Panel de infraestructura | Implementado parcialmente | 1517 | Último respaldo y disponibilidad de la API en `backend/src/test_monitoring.py`. Pendiente homologación integral del panel, almacenamiento, certificado HTTPS y última restauración comprobada. |
 | 76 | Auditoría | Implementado | 1537 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
 | 77 | Adjuntos | Implementado parcialmente | 1545 | Documentos privados por obra, alcance, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
 | 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |

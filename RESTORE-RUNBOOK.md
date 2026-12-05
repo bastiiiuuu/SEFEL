@@ -13,6 +13,8 @@
 
 Comandos de servicio/proxy y ejecución en producción: bloqueados por inventario y autorización de A. B no accedió a la VPS.
 
+El monitor muestra el último archivo SQLite con una marca SHA-256 legible y vigente respecto de su fecha de modificación. Al copiar ambos archivos a otro almacenamiento, preservar las marcas de tiempo o copiar primero el SQLite y después su huella. Antes de usar la copia, cotejar el SHA-256 completo y ejecutar el ensayo de restauración.
+
 - `backup` por RPC entrega el respaldo empresarial. Elimina usuarios y auditoría, compacta y verifica integridad y claves foráneas. Está limitado a 20 MB. Sirve para datos empresariales, sin recuperación de identidad.
 - `server_main.py backup` crea un snapshot SQLite completo de las tablas de negocio y autenticación y un archivo `.sha256`. Tratar ambos como material privado. Las sesiones temporales están en otra SQLite y no se restauran con el snapshot.
 - Las filas InnoDB se leen desde una única transacción de solo lectura con snapshot consistente. La copia escribe las filas de forma incremental y el cálculo de SHA-256 lee el archivo por bloques. Programar las migraciones de esquema en una ventana separada del respaldo.
