@@ -522,6 +522,10 @@ Las tablas consumen los colores del tema para conservar contraste. Las columnas 
 
 Reservar las rutas nuevas antes de la copia y el DDL. Si existe un informe de actualización previa para el mismo destino, escribir el reemplazo en un archivo temporal vecino y publicar tras cerrar su escritura. Obtener el informe publicado antes de cambiar el marcador de esquema.
 
+## Estado de seguridad durante la recuperación · 2026-12-04
+
+Conservar el estado de la API y la clave del segundo factor al volver a abrir el servicio con otra base MariaDB. Revocar de forma transaccional las sesiones del archivo de estado antes del arranque. El proceso conserva las inscripciones, la política de inactividad, las restricciones de IP y el consumo de códigos de recuperación. Aplicar el mismo procedimiento si se revierte el cambio de base.
+
 ## Movimiento por capas · 2026-12-01
 
 Separar el ancho de layout del desplazamiento visual al cambiar el menú. Mantener su interpolación física en el indicador y bloquear interacción y foco de la ruta saliente. La preferencia del sistema se observa en vivo junto con la preferencia de SEFEL. La caché autenticada y los permisos conservan su ciclo de vida habitual.

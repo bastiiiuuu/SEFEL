@@ -12,6 +12,10 @@ En `2bf07c2`, la segunda importación podía completar la carga mientras la prim
 
 En el backend base un esquema 6 con una tabla obligatoria ausente podía producir un SQLite aparentemente íntegro. La plantilla SQLite creaba la tabla vacía y la exportación omitía el origen faltante. Se reprodujo en MariaDB aislada al retirar temporalmente la tabla de asignaciones de un esquema sintético. La corrección `3f99ae8` rechaza el respaldo y retira el archivo de ese intento. Pendiente la revisión del PR. Véase `RESTORE-RUNBOOK.md`.
 
+## B-023 · Sesiones durante la recuperación de datos
+
+El archivo `--state` de la API contiene tanto sesiones como inscripciones TOTP, códigos de recuperación y política de inactividad. El procedimiento de recuperación requiere revocar las sesiones sin reemplazar ni recuperar una versión anterior del estado de seguridad. La prueba con una segunda instancia MariaDB acredita el procedimiento manual en ensayo.
+
 > **SEFEL 2.0** — Cliente Desktop Windows x64
 
 ---

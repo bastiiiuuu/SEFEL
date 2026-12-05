@@ -67,6 +67,10 @@ B trabaja en `develop/backend-native-restore-check` desde `820a365`. La herramie
 
 ---
 
+## B-023 · Sesiones al restaurar MariaDB · 2026-12-04
+
+Rama `develop/backend-recovery-session-revocation`, base `820a365`, herramienta `4aa1bef`. En FastAPI sobre MariaDB 11.4.13, Propietario y Terreno podían usar sus sesiones antes del respaldo. Se restauró la copia en una instancia distinta y la revocación fuera de línea invalidó ambas sesiones. El arranque posterior devolvió `401` para los tokens anteriores y para un código de recuperación ya consumido, y `200` para un ingreso nuevo con TOTP. Se conservaron los controles del archivo de estado y la política de 600 segundos del ensayo. Queda pendiente la aceptación del candidato integrado.
+
 ## Tareas completadas (Integración real y flujos funcionales)
 
 - [x] Corregir JSX de Layout, APU, Budgets, Admin, Projects, Reports y Settings
