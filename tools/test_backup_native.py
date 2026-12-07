@@ -24,7 +24,7 @@ class NativeBackupSafetyTests(unittest.TestCase):
         }), encoding='utf-8')
         self.script = Path(__file__).with_name('backup-native-mariadb.ps1')
         self.client = self.folder / 'fake-client.cmd'
-        self.client.write_text('@echo off\necho 1\t0\nexit /b 0\n', encoding='ascii')
+        self.client.write_text('@echo off\necho 1\t0\t5\nexit /b 0\n', encoding='ascii')
 
     def run_backup(self, expected='sefel_test_fixture', executable=None):
         env = {**os.environ, 'SEFEL_FAKE_RAN': str(self.folder / 'fake-ran'), 'SEFEL_FAKE_WROTE': str(self.folder / 'fake-wrote'), 'SEFEL_FAKE_DIR': str(self.folder), 'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')}
@@ -75,10 +75,17 @@ class NativeBackupSafetyTests(unittest.TestCase):
 
     def test_nontransactional_table_is_refused(self):
         self.protect_folder()
-        self.client.write_text('@echo off\necho 1\t1\nexit /b 0\n', encoding='ascii')
+        self.client.write_text('@echo off\necho 1\t1\t5\nexit /b 0\n', encoding='ascii')
         result = self.run_backup()
         self.assert_refused(result)
         self.assertIn('innodb', result.stderr.lower())
+
+    def test_missing_backup_privilege_is_refused(self):
+        self.protect_folder()
+        self.client.write_text('@echo off\necho 1\t0\t4\nexit /b 0\n', encoding='ascii')
+        result = self.run_backup()
+        self.assert_refused(result)
+        self.assertIn('concesiones directas', result.stderr.lower())
 
     def test_broad_config_access_is_refused(self):
         self.protect_folder()

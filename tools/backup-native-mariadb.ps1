@@ -61,7 +61,11 @@ try {
     try { $lockHandle = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
     catch { throw 'Ya existe un respaldo en curso o no se pudo reservar el destino.' }
     [Environment]::SetEnvironmentVariable('MYSQL_PWD', [string]$config.password, 'Process')
-    $query = "SELECT COUNT(*),COALESCE(SUM(ENGINE IS NULL OR ENGINE <> 'InnoDB'),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$ExpectedSchema' AND TABLE_TYPE='BASE TABLE'"
+    $query = "SELECT COUNT(*),COALESCE(SUM(ENGINE IS NULL OR ENGINE <> 'InnoDB'),0)," +
+        "(SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES " +
+        "WHERE GRANTEE=CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',1)),'@',QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',-1))) " +
+        "AND TABLE_SCHEMA='$ExpectedSchema' AND PRIVILEGE_TYPE IN ('SELECT','SHOW VIEW','TRIGGER','EVENT','SHOW CREATE ROUTINE')) " +
+        "FROM information_schema.TABLES WHERE TABLE_SCHEMA='$ExpectedSchema' AND TABLE_TYPE='BASE TABLE'"
     $clientArguments = @('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', "--port=$($config.port)",
         "--user=$($config.user)", '--batch', '--skip-column-names', "--execute=$query")
     $ErrorActionPreference = 'Continue'
@@ -69,8 +73,9 @@ try {
     $preflightResult = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($preflightResult -ne 0 -or $engineRows.Count -ne 1 -or
-        $engineRows[0] -notmatch '^(\d+)\s+(\d+)$' -or [int]$Matches[1] -lt 1 -or [int]$Matches[2] -ne 0) {
-        throw 'No se pudo comprobar que las tablas visibles utilizan InnoDB; no se generó el respaldo.'
+        $engineRows[0] -notmatch '^(\d+)\s+(\d+)\s+(\d+)$' -or [int]$Matches[1] -lt 1 -or
+        [int]$Matches[2] -ne 0 -or [int]$Matches[3] -ne 5) {
+        throw 'No se pudieron comprobar InnoDB y las cinco concesiones directas requeridas; no se generó el respaldo.'
     }
     $reservation = [IO.File]::Open($partial, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
     $ownsPartial = $true
