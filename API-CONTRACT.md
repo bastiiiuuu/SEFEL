@@ -1,12 +1,12 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
-## Propuesta para revisión de A · Duplicación de presupuestos
+## Contrato coordinado A/B · Duplicación de presupuestos
 
-- `duplicate_budget(source_bid: int, date: string)` se propone como método nuevo de `POST /v1/call`. Requiere sesión de Propietario o Cargo Mayor y `If-Match` con la revisión global vigente. La fecha nueva es explícita y usa `YYYY-MM-DD`. Respuesta 200 con el ID entero del borrador.
+- `duplicate_budget(source_bid: int, date: string)` es un método de `POST /v1/call`. Requiere sesión de Propietario o Cargo Mayor y `If-Match` con la revisión global capturada al abrir el diálogo. La fecha nueva es explícita y usa `YYYY-MM-DD`. Respuesta 200 con el ID entero del borrador.
 - Genera un código institucional nuevo, conserva obra y cantidades y toma una fotografía de los APU y precios de catálogo vigentes. Si existe un cliente enlazado, usa sus datos vigentes y exige que siga activo. Si el origen tenía nombre libre, lo conserva. La copia omite estado de emisión, PDF, totales congelados y vínculo al proyecto. No es una revisión documental.
 - Una partida, APU, recurso o cliente enlazado que ya no esté disponible devuelve 422 y revierte todo el borrador. Se devuelve 403 si el rol no tiene alcance comercial y 409 si la revisión global es obsoleta. Si se pierde la respuesta, verificar si la copia existe antes de reenviar.
 
-Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. A debe revisar las decisiones sobre fecha explícita y catálogos inactivos antes de integrar el cliente.
+Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. Si se pierde la respuesta, el cliente bloquea el reintento mientras consulta los registros nuevos y solicita su revisión; esta conciliación manual no garantiza idempotencia tras cerrar la aplicación. La versión comunicada por `/health` no identifica el commit: no distribuir este cliente hasta verificar que el backend desplegado admite el método.
 
 ## Propuesta para revisión de A · Historial de revisiones
 
