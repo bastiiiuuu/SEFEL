@@ -56,7 +56,7 @@ export function Modal({
           style={{ animationDuration: duration }}
           aria-describedby={description ? id : undefined}
           className={cn(
-            'cx-form-dialog fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-5 text-[var(--cx-ink)] shadow-2xl',
+            'cx-form-dialog fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-5 text-[var(--cx-ink)] shadow-2xl',
             sizes[size]
           )}
           onOpenAutoFocus={() => {

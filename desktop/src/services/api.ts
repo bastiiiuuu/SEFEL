@@ -717,6 +717,17 @@ export async function unlinkAPU(iid: number, aid: number) {
   return data;
 }
 
+export async function duplicateBudget(sourceId: number, date: string, revision: number) {
+  if (!Number.isSafeInteger(sourceId) || sourceId <= 0 || !Number.isSafeInteger(revision) || revision < 0) {
+    throw new Error('Se requiere un presupuesto y una revisión global válidos.');
+  }
+  const { data } = await mutate<number>('duplicate_budget', [sourceId, date], {}, { ifMatch: revision });
+  if (!Number.isSafeInteger(data) || data <= 0) {
+    throw new Error('No se pudo identificar el borrador creado. Revise la lista antes de reintentar.');
+  }
+  return data;
+}
+
 export async function saveBudget(
   code: string,
   date: string,

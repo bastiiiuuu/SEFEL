@@ -1,0 +1,85 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type * as api from '../services/api';
+import { APIError, duplicateBudget, getBudgetSummaries, getRevision } from '../services/api';
+import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
+
+vi.mock('../services/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof api>()),
+  duplicateBudget: vi.fn(),
+  getBudgetSummaries: vi.fn(),
+  getRevision: vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+async function openDialog() {
+  vi.mocked(getBudgetSummaries).mockResolvedValue([]);
+  vi.mocked(getRevision).mockResolvedValue(12);
+  const created = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DuplicateBudgetDialog sourceId={3} sourceCode="PRE-3" onCreated={created} />
+    </QueryClientProvider>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicar presupuesto' }));
+  const date = await screen.findByLabelText('Fecha del nuevo presupuesto');
+  await waitFor(() => expect(date).toBeEnabled());
+  fireEvent.change(date, { target: { value: '2026-12-07' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Crear copia' })).toBeEnabled());
+  return created;
+}
+
+it('envía la fecha y la revisión obtenida al abrir y abre el borrador devuelto', async () => {
+  vi.mocked(duplicateBudget).mockResolvedValue(8);
+  const created = await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  await waitFor(() => expect(created).toHaveBeenCalledWith(8));
+  expect(duplicateBudget).toHaveBeenCalledExactlyOnceWith(3, '2026-12-07', 12);
+});
+
+it('bloquea el reintento tras una respuesta incierta hasta consultar y revisar la lista', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(
+    new APIError(0, 'sin conexión', 'POST', 'CONNECTION')
+  );
+  await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('podría haberse creado');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
+  vi.mocked(getBudgetSummaries).mockResolvedValueOnce([
+    {
+      id: 8,
+      code: 'PRE-8',
+      project: 'Obra',
+      client: 'Cliente',
+      date: '2026-12-07',
+      status: 'En elaboración',
+      total: '0',
+    },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar presupuestos nuevos' }));
+  expect(await screen.findByText('PRE-8 · Obra · 2026-12-07')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Ya revisé la lista' }));
+  expect(duplicateBudget).toHaveBeenCalledTimes(1);
+});
+
+it('exige volver a abrir tras un conflicto 409', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(new APIError(409, 'conflicto'));
+  await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('vuelva');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
+});
+
+it('muestra el rechazo de catálogo sin afirmar que se creó una copia', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(new APIError(422, 'La partida ya no está activa.'));
+  const created = await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('La partida ya no está activa.');
+  expect(created).not.toHaveBeenCalled();
+});

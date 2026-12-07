@@ -785,3 +785,15 @@ En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida 
 ## B-066 · Dependencias del catálogo en la confirmación de importación · 2026-12-05
 
 En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el precio de su recurso o importar una partida tras cambiar la composición del APU enlazado. `e0a3926` incluye esas dependencias en el resumen y las vuelve a leer dentro de la confirmación. Los dos casos se rechazan sin altas parciales. Una vista previa nueva confirma con éxito aunque cambie un registro ajeno al lote. Pasaron 40 pruebas locales con MariaDB 11.4.13 aislada y SQLite. El transporte HTTP y la interfaz siguen en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
+
+## A-009 · Cliente de duplicación de presupuestos · 2026-12-07
+
+La rama local `develop/a-duplicar-presupuesto` incorpora fecha explícita, captura de revisión global y apertura del borrador devuelto. Ante resultado incierto exige consultar y revisar los registros nuevos antes de reintentar; 409 exige recargar y 422 presenta el rechazo del servidor. Pasaron TypeScript, ESLint, 56 pruebas Vitest y siete pruebas focalizadas tras ampliar la comprobación del encabezado If-Match. Pendiente: integración con FastAPI y MariaDB aisladas, H09, PDF histórico, pruebas nativas y regresión completa. No se ha publicado. La comprobación manual no garantiza idempotencia después de cerrar la aplicación.
+
+A-009: el 07-12-2026 dos pruebas de backend aprobaron con MariaDB 11.4.14 aislada, incluidos 409, rechazo por catálogo y conservación del PDF. En WebView2, FastAPI y MariaDB sintética, la interfaz duplicó un emitido, abrió un borrador con código propio y precio actualizado, y el PDF original conservó su SHA-256. Captura privada `A009-duplicacion-aislada/duplicacion-native.png`. Falta probar los rechazos y la recuperación de respuesta incierta desde el cliente nativo, además de la regresión integrada.
+
+A-009: en WebView2 contra FastAPI y MariaDB aisladas se comprobaron 409 por revisión obsoleta y 422 por recurso inactivo sin crear otro borrador. Un proxy local descartó deliberadamente la respuesta después de una escritura exitosa: la aplicación bloqueó el reintento y mostró la copia al consultar nuevamente. Se detectó además un diálogo desplazado; el centrado corregido pasó la regresión a 820×520 con y sin movimiento reducido. La recompilación nativa confirmó el diálogo centrado y visible; la captura privada es `A009-duplicacion-aislada/respuesta-incierta-native.png`. Pendiente revisión final del contrato y de la compatibilidad comercial.
+
+A-009: pasaron 14 pruebas H09 y duplicación sobre MariaDB 11.4.14 aislada, además de 57 pruebas Vitest y la regresión de interfaz. La compatibilidad del backend comercial con el RPC sigue sin acreditar; la etiqueta de `/health` no identifica el commit desplegado. No publicar ni activar el cliente comercial hasta homologar ambos componentes.
+
+A-009: tras integrar main en la rama de trabajo aprobaron TypeScript, ESLint, 58 pruebas Vitest y la regresión Playwright, incluido el centrado del diálogo. La prueba nativa anterior usó API y MariaDB aisladas, no el backend comercial.
