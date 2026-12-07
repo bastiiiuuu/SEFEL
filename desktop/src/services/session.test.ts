@@ -6,6 +6,7 @@ import {
   setAuthToken,
   setRevision,
   getCurrentRevision,
+  duplicateBudget,
 } from './api';
 
 describe('sesión expirada', () => {
@@ -47,5 +48,14 @@ describe('sesión expirada', () => {
     expect(expired).toHaveBeenCalledOnce();
     expect(persist).not.toHaveBeenCalledWith('sefel_token', 'token-ficticio');
     window.removeEventListener('sefel-session-expired', expired);
+  });
+
+  it('duplica con la revisión explícita y sin sustituirla por una revisión más reciente', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(Response.json(8));
+    setRevision(99);
+    await expect(duplicateBudget(3, '2026-12-07', 12)).resolves.toBe(8);
+    const [, init] = fetch.mock.calls[0];
+    expect(new Headers(init?.headers).get('If-Match')).toBe('12');
+    expect(JSON.parse(String(init?.body))).toMatchObject({ method: 'duplicate_budget', args: [3, '2026-12-07'] });
   });
 });

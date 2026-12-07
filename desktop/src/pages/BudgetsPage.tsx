@@ -46,6 +46,7 @@ import {
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
+import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
 
 const statusOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -1242,6 +1243,7 @@ export function BudgetsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <DuplicateBudgetDialog sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />
                 {!isIssued ? (
                   <>
                     <button

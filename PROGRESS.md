@@ -774,3 +774,7 @@ En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida 
 ## B-066 · Dependencias del catálogo en la confirmación de importación · 2026-12-05
 
 En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el precio de su recurso o importar una partida tras cambiar la composición del APU enlazado. `e0a3926` incluye esas dependencias en el resumen y las vuelve a leer dentro de la confirmación. Los dos casos se rechazan sin altas parciales. Una vista previa nueva confirma con éxito aunque cambie un registro ajeno al lote. Pasaron 40 pruebas locales con MariaDB 11.4.13 aislada y SQLite. El transporte HTTP y la interfaz siguen en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
+
+## A-009 · Cliente de duplicación de presupuestos · 2026-12-07
+
+La rama local `develop/a-duplicar-presupuesto` incorpora fecha explícita, captura de revisión global y apertura del borrador devuelto. Ante resultado incierto exige consultar y revisar los registros nuevos antes de reintentar; 409 exige recargar y 422 presenta el rechazo del servidor. Pasaron TypeScript, ESLint, 56 pruebas Vitest y siete pruebas focalizadas tras ampliar la comprobación del encabezado If-Match. Pendiente: integración con FastAPI y MariaDB aisladas, H09, PDF histórico, pruebas nativas y regresión completa. No se ha publicado. La comprobación manual no garantiza idempotencia después de cerrar la aplicación.
