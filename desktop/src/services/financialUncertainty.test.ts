@@ -5,12 +5,13 @@ import { clearFinancialAttempt, financialMarkerKey, startFinancialAttempt, uncer
 it('conserva solo un marcador por cuenta, proyecto y tipo hasta la revisión', () => {
   const data = new Map<string, string>();
   const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } } as Storage;
-  const key = financialMarkerKey('Andrea', 4, 'expense');
+  const key = financialMarkerKey('https://central.example/v1', 'Andrea', 4, 'expense');
   startFinancialAttempt(storage, key);
   expect(storage.getItem(key)).toBe('1');
-  expect(storage.getItem(financialMarkerKey('Andrea', 5, 'expense'))).toBeNull();
-  expect(storage.getItem(financialMarkerKey('Andrea', 4, 'commitment'))).toBeNull();
-  expect(storage.getItem(financialMarkerKey('Otra', 4, 'expense'))).toBeNull();
+  expect(storage.getItem(financialMarkerKey('https://central.example/v1', 'Andrea', 5, 'expense'))).toBeNull();
+  expect(storage.getItem(financialMarkerKey('https://central.example/v1', 'Andrea', 4, 'commitment'))).toBeNull();
+  expect(storage.getItem(financialMarkerKey('https://central.example/v1', 'Otra', 4, 'expense'))).toBeNull();
+  expect(storage.getItem(financialMarkerKey('https://otra.example/v1', 'Andrea', 4, 'expense'))).toBeNull();
   clearFinancialAttempt(storage, key);
   expect(storage.getItem(key)).toBeNull();
 });

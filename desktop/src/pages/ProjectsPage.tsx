@@ -117,7 +117,7 @@ export function ProjectsPage() {
   const financialLock = useRef(false);
 
   const keyFor = (kind: 'expense' | 'commitment') =>
-    user && selectedProject ? financialMarkerKey(user.name, selectedProject.id, kind) : null;
+    user && selectedProject ? financialMarkerKey(api.getApiBaseUrl(), user.name, selectedProject.id, kind) : null;
 
   const openFinancialForm = (kind: 'expense' | 'commitment') => {
     setFinancialError('');
