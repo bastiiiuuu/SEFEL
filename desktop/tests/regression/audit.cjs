@@ -77,6 +77,24 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Nuevo Presupuesto');
     assert(!calls.includes('save_budget'));
   });
+  await run('El diálogo permanece centrado y visible con y sin movimiento', async (page) => {
+    await page.locator('nav a[href="/budgets"]').click();
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      await page.emulateMedia({ reducedMotion });
+      await page.getByRole('button', { name: 'Nuevo Presupuesto', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Nuevo Presupuesto' });
+      await dialog.waitFor();
+      await page.waitForTimeout(300);
+      const box = await dialog.boundingBox();
+      const viewport = await page.evaluate(() => ({ width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }));
+      assert(box && viewport);
+      assert(Math.abs(box.x + box.width / 2 - viewport.width / 2) <= 8, JSON.stringify({ box, viewport, reducedMotion }));
+      assert(Math.abs(box.y + box.height / 2 - viewport.height / 2) <= 8, JSON.stringify({ box, viewport, reducedMotion }));
+      assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    }
+  }, { viewport: { width: 820, height: 520 } });
   await run('Token en memoria y cierre de interfaz tras 401', async (page, calls, expire) => {
     assert.equal(await page.evaluate(() => localStorage.getItem('sefel_token')), null);
     await page.clock.install({ time: new Date(Date.now() + 301000) });
