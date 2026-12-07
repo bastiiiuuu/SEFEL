@@ -812,3 +812,7 @@ A-009: en WebView2 contra FastAPI y MariaDB aisladas se comprobaron 409 por revi
 A-009: pasaron 14 pruebas H09 y duplicación sobre MariaDB 11.4.14 aislada, además de 57 pruebas Vitest y la regresión de interfaz. La compatibilidad del backend comercial con el RPC sigue sin acreditar; la etiqueta de `/health` no identifica el commit desplegado. No publicar ni activar el cliente comercial hasta homologar ambos componentes.
 
 A-009: tras integrar main en la rama de trabajo aprobaron TypeScript, ESLint, 58 pruebas Vitest y la regresión Playwright, incluido el centrado del diálogo. La prueba nativa anterior usó API y MariaDB aisladas, no el backend comercial.
+
+## A-010 · Protección local de altas financieras · 2026-12-07
+
+La rama `develop/a-alta-financiera-segura` conserva un marcador sin datos del movimiento antes de enviar gastos y compromisos. Si la respuesta es incierta, bloquea nuevas altas del mismo tipo, cuenta y proyecto en ese perfil hasta consultar y revisar movimientos; el marcador persiste al reiniciar. TypeScript, ESLint, 60 Vitest y regresión Playwright aprobaron con API simulada. La solución no garantiza idempotencia entre equipos, perfiles o tras limpiar almacenamiento; sigue pendiente el contrato servidor de #64 y la prueba nativa con pérdida de respuesta real.
