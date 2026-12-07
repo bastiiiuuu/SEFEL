@@ -795,3 +795,5 @@ A-002: se añadió una reserva exclusiva por destino para impedir dos respaldos 
 A-002: la preparación local ahora exige las cinco concesiones directas de lectura de tablas, vistas, disparadores, eventos y rutinas en MariaDB 11.4. Se rechazaron cuatro cuentas sintéticas con una concesión faltante y una tabla MyISAM real antes de volcar; la cuenta sintética autorizada generó el archivo. Ocho pruebas negativas aprobaron. El resultado sigue sin acreditar cobertura comercial ni autorización de despliegue.
 
 A-002: el último volcado sintético generado con la comprobación de permisos se restauró en otra instancia MariaDB sin TCP. Se cotejó SHA-256 y se verificaron datos, vista, rutina, evento y ejecución del disparador. La prueba usa datos sintéticos y no acredita el respaldo comercial.
+
+A-002: el 07-12-2026 se restauró un volcado nativo de un esquema SEFEL sintético en una instancia MariaDB 11.4.14 sin TCP. Coincidieron los conteos de 37 tablas y los 22 disparadores; el PDF conservó su SHA-256 y un intento de editar líneas de un emitido fue rechazado. El ensayo no verificó autenticación ni sustituye la recuperación de un respaldo comercial.
