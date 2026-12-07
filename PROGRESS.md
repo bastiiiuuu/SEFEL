@@ -829,3 +829,7 @@ A-010: tras sincronizar main aprobaron TypeScript, ESLint, 61 Vitest y la regres
 A-010: GitHub no registró ejecuciones de Actions para el SHA `44c6b62` ni para el merge temporal del PR #134; los cuatro workflows figuran activos. Los siete controles siguen obligatorios. No se modifica la protección ni se integrará sin resultados reales. Investigar el origen del evento y continuar trabajo local independiente.
 
 A-010: la revisión de movimientos presenta categoría, cuenta, fecha de registro y referencia cuando existe. La regresión Playwright verificó que el marcador persiste al recargar y volver a autenticarse con datos simulados. TypeScript, ESLint y 61 Vitest aprobaron. La revisión no constituye idempotencia entre dispositivos.
+
+A-010: para el head `5bfb53b` del PR #134, GitHub registró `startup_failure` en Backend CI y Secret scan antes de iniciar jobs. No hay resultados reconocidos de las comprobaciones obligatorias; no se integra el PR hasta que se ejecuten y aprueben. No se ha identificado la causa de infraestructura.
+
+A-002: el 07-12-2026 se recuperó SSH con la regla autorizada. Una consulta de solo lectura informa que `SEFEL-Backup` está disponible y que su última ejecución fue a las 03:00:01 con código 0. La tarea conocida respalda `sefel_main`, por lo que ese resultado no acredita un respaldo de `sefel_2_0_prod`. La instalación del respaldo comercial sigue pendiente de autorización específica, retención y destino externo.
