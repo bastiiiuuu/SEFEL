@@ -833,3 +833,5 @@ A-010: la revisión de movimientos presenta categoría, cuenta, fecha de registr
 A-010: para el head `5bfb53b` del PR #134, GitHub registró `startup_failure` en Backend CI y Secret scan antes de iniciar jobs. No hay resultados reconocidos de las comprobaciones obligatorias; no se integra el PR hasta que se ejecuten y aprueben. No se ha identificado la causa de infraestructura.
 
 A-002: el 07-12-2026 se recuperó SSH con la regla autorizada. Una consulta de solo lectura informa que `SEFEL-Backup` está disponible y que su última ejecución fue a las 03:00:01 con código 0. La tarea conocida respalda `sefel_main`, por lo que ese resultado no acredita un respaldo de `sefel_2_0_prod`. La instalación del respaldo comercial sigue pendiente de autorización específica, retención y destino externo.
+
+A-010: la protección ahora considera inciertos los estados HTTP no reconocidos, incluidas redirecciones y respuestas 425 o 499, en vez de permitir un reintento inmediato. Se mantienen los rechazos conocidos; aprobaron dos pruebas unitarias y ESLint. La protección sigue siendo local al cliente y no sustituye la idempotencia del servidor.

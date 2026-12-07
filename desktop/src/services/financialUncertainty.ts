@@ -3,7 +3,7 @@ import { APIError } from './api';
 export type FinancialKind = 'expense' | 'commitment';
 
 export function uncertainFinancialResult(error: unknown): boolean {
-  return !(error instanceof APIError) || error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500;
+  return !(error instanceof APIError) || ![400, 401, 403, 404, 409, 422].includes(error.status);
 }
 
 export function financialMarkerKey(server: string, account: string, projectId: number, kind: FinancialKind): string {

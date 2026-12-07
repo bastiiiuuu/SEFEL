@@ -17,6 +17,6 @@ it('conserva solo un marcador por cuenta, proyecto y tipo hasta la revisión', (
 });
 
 it('trata fallos de transporte, servidor y respuesta desconocida como inciertos', () => {
-  for (const error of [new APIError(0, 'red'), new APIError(408, 'tiempo'), new APIError(429, 'límite'), new APIError(500, 'servidor'), new Error('fallo')]) expect(uncertainFinancialResult(error)).toBe(true);
+  for (const error of [new APIError(0, 'red'), new APIError(302, 'redirección'), new APIError(408, 'tiempo'), new APIError(425, 'pendiente'), new APIError(429, 'límite'), new APIError(499, 'interrumpido'), new APIError(500, 'servidor'), new Error('fallo')]) expect(uncertainFinancialResult(error)).toBe(true);
   for (const status of [400, 401, 403, 404, 409, 422]) expect(uncertainFinancialResult(new APIError(status, 'rechazo'))).toBe(false);
 });
