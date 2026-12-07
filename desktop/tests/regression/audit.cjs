@@ -216,6 +216,16 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await opener.click();
     dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
     assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isDisabled());
+    await page.reload();
+    await page.locator('#username').fill('auditoria');
+    await page.locator('#password').fill('solo-fixture');
+    await page.locator('#password').press('Enter');
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    await page.getByRole('button', { name: 'Registrar Gasto Real' }).click();
+    dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isDisabled());
     await dialog.getByRole('button', { name: 'Consultar movimientos' }).click();
     await dialog.getByText('No hay movimientos visibles.').waitFor();
     await dialog.getByRole('button', { name: 'Ya revisé los movimientos' }).click();

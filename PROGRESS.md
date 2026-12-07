@@ -827,3 +827,5 @@ A-009: el cliente muestra una explicación específica y bloquea el reintento cu
 A-010: tras sincronizar main aprobaron TypeScript, ESLint, 61 Vitest y la regresión Playwright. La protección local no reemplaza la idempotencia coordinada con B.
 
 A-010: GitHub no registró ejecuciones de Actions para el SHA `44c6b62` ni para el merge temporal del PR #134; los cuatro workflows figuran activos. Los siete controles siguen obligatorios. No se modifica la protección ni se integrará sin resultados reales. Investigar el origen del evento y continuar trabajo local independiente.
+
+A-010: la revisión de movimientos presenta categoría, cuenta, fecha de registro y referencia cuando existe. La regresión Playwright verificó que el marcador persiste al recargar y volver a autenticarse con datos simulados. TypeScript, ESLint y 61 Vitest aprobaron. La revisión no constituye idempotencia entre dispositivos.

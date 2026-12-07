@@ -113,7 +113,7 @@ export function ProjectsPage() {
   const [financialError, setFinancialError] = useState('');
   const [financialBusy, setFinancialBusy] = useState(false);
   const [uncertainKind, setUncertainKind] = useState<'expense' | 'commitment' | null>(null);
-  const [reviewedRows, setReviewedRows] = useState<Array<{id: number; description: string; amount: string}> | null>(null);
+  const [reviewedRows, setReviewedRows] = useState<Array<{id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string}> | null>(null);
   const financialLock = useRef(false);
 
   const keyFor = (kind: 'expense' | 'commitment') =>
@@ -140,7 +140,7 @@ export function ProjectsPage() {
     setFinancialError('');
     try {
       const rows: Array<Expense | Commitment> = kind === 'expense' ? await api.getExpenses(selectedProject.id) : await api.getCommitments(selectedProject.id);
-      setReviewedRows(rows.map((row) => ({ id: row.id, description: row.description, amount: String(row.amount) })));
+      setReviewedRows(rows.map((row) => ({ id: row.id, description: row.description, amount: String(row.amount), category: row.category, account: row.account, createdAt: row.created_at, ...('reference' in row ? {reference: row.reference, date: row.date} : {}) })));
     } catch {
       setFinancialError('No se pudieron consultar los movimientos. No repita el registro hasta revisarlos.');
     } finally { setFinancialBusy(false); }
@@ -1374,13 +1374,13 @@ export function ProjectsPage() {
 
 function FinancialReview({ busy, rows, onReview, onAcknowledge }: {
   busy: boolean;
-  rows: Array<{ id: number; description: string; amount: string }> | null;
+  rows: Array<{ id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string }> | null;
   onReview: () => void;
   onAcknowledge: () => void;
 }) {
   return <section aria-label="Revisión de operación pendiente" className="space-y-3 rounded-lg border border-amber-500/50 p-3 text-sm text-[var(--cx-ink)]">
     <p>Una operación anterior puede haberse registrado. Consulte los movimientos y confirme su revisión antes de intentar otra alta.</p>
     <button type="button" disabled={busy} onClick={onReview} className="rounded border border-[var(--cx-line)] px-3 py-2">Consultar movimientos</button>
-    {rows && <><ul className="max-h-36 overflow-auto">{rows.map(row => <li key={row.id}>#{row.id} · {row.description} · {formatMoney(row.amount)}</li>)}</ul>{rows.length === 0 && <p>No hay movimientos visibles.</p>}<button type="button" onClick={onAcknowledge} className="rounded border border-[var(--cx-line)] px-3 py-2">Ya revisé los movimientos</button></>}
+    {rows && <><ul className="max-h-48 space-y-2 overflow-auto">{rows.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] pb-2">#{row.id} · {row.description} · {formatMoney(row.amount)}<br /><span className="text-xs text-[var(--cx-muted)]">{row.category} · {row.account} · Registrado: {row.createdAt}{row.date ? ` · Fecha: ${row.date}` : ''}{row.reference ? ` · Referencia: ${row.reference}` : ''}</span></li>)}</ul>{rows.length === 0 && <p>No hay movimientos visibles.</p>}<button type="button" onClick={onAcknowledge} className="rounded border border-[var(--cx-line)] px-3 py-2">Ya revisé los movimientos</button></>}
   </section>;
 }
