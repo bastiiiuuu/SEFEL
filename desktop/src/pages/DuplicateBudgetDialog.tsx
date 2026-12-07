@@ -59,11 +59,13 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
         err.status !== 429
       ) {
         setError(
-          err.status === 409
+          err.status === 404
+            ? 'El servidor no ofrece la duplicación de presupuestos. Contacte al administrador para actualizarlo.'
+            : err.status === 409
             ? 'El catálogo o los presupuestos cambiaron. Cierre y vuelva a abrir el diálogo para revisar los datos.'
             : err.message
         );
-        if (err.status === 409) setRevision(null);
+        if (err.status === 404 || err.status === 409) setRevision(null);
       } else {
         setUncertain(true);
         setCandidates(null);

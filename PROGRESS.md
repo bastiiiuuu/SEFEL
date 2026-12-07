@@ -812,3 +812,5 @@ A-009: en WebView2 contra FastAPI y MariaDB aisladas se comprobaron 409 por revi
 A-009: pasaron 14 pruebas H09 y duplicación sobre MariaDB 11.4.14 aislada, además de 57 pruebas Vitest y la regresión de interfaz. La compatibilidad del backend comercial con el RPC sigue sin acreditar; la etiqueta de `/health` no identifica el commit desplegado. No publicar ni activar el cliente comercial hasta homologar ambos componentes.
 
 A-009: tras integrar main en la rama de trabajo aprobaron TypeScript, ESLint, 58 pruebas Vitest y la regresión Playwright, incluido el centrado del diálogo. La prueba nativa anterior usó API y MariaDB aisladas, no el backend comercial.
+
+A-009: el cliente muestra una explicación específica y bloquea el reintento cuando la API responde 404 al método de duplicación. Probados TypeScript, ESLint, 59 Vitest y regresión Playwright con respuesta simulada. El backend comercial activo 31e8705 no incluye el RPC; esta mejora no habilita su distribución antes de homologar el servidor actualizado. Rama local `fix/a-compatibilidad-duplicacion`.
