@@ -799,3 +799,5 @@ A-002: el último volcado sintético generado con la comprobación de permisos s
 A-002: el 07-12-2026 se restauró un volcado nativo de un esquema SEFEL sintético en una instancia MariaDB 11.4.14 sin TCP. Coincidieron los conteos de 37 tablas y los 22 disparadores; el PDF conservó su SHA-256 y un intento de editar líneas de un emitido fue rechazado. El ensayo no verificó autenticación ni sustituye la recuperación de un respaldo comercial.
 
 A-002: en una segunda restauración sintética sin TCP se comprobó además que el material de autenticación del propietario coincide con su contraseña de ensayo mediante PBKDF2. Es una verificación de credencial restaurada, no una prueba de inicio de sesión de la aplicación ni de producción.
+
+A-002: en otra restauración SEFEL sintética sin TCP, FastAPI TestClient autenticó al propietario restaurado y consultó recursos. Se utilizó un adaptador de ensayo mediante pipe Windows para conectar PyMySQL a la instancia aislada; no se alteró el código de la aplicación ni se verificó producción. La prueba volvió a cotejar 37 tablas, 22 disparadores, PDF y rechazo de edición.
