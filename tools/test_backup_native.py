@@ -2,6 +2,8 @@
 import json
 import os
 import csv
+import ctypes
+from ctypes import wintypes
 from pathlib import Path
 import subprocess
 import tempfile
@@ -92,6 +94,23 @@ class NativeBackupSafetyTests(unittest.TestCase):
         result = self.run_backup()
         self.assert_refused(result)
         self.assertIn('configuraci', result.stderr.lower())
+
+    def test_concurrent_backup_is_refused_before_dump(self):
+        self.protect_folder()
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                      wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.CreateFileW(str(self.folder / '.sefel-native-backup.lock'), 0xC0000000,
+                                    0, None, 4, 0x80, None)
+        self.assertNotEqual(handle, ctypes.c_void_p(-1).value)
+        try:
+            result = self.run_backup()
+            self.assert_refused(result)
+            self.assertIn('respaldo en curso', result.stderr.lower())
+        finally:
+            kernel.CloseHandle(handle)
 
 
 if __name__ == '__main__':

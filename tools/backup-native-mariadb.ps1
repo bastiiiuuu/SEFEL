@@ -49,10 +49,17 @@ $partial = Join-Path $directory.FullName ($name + '.sql.partial')
 $sql = Join-Path $directory.FullName ($name + '.sql')
 $markerPartial = Join-Path $directory.FullName ($name + '.sha256.partial')
 $marker = Join-Path $directory.FullName ($name + '.sha256')
+$lockPath = Join-Path $directory.FullName '.sefel-native-backup.lock'
 $previousPassword = [Environment]::GetEnvironmentVariable('MYSQL_PWD', 'Process')
 $ownsPartial = $false
 $ownsMarker = $false
+$lockHandle = $null
 try {
+    if ((Test-Path -LiteralPath $lockPath) -and ((Get-Item -LiteralPath $lockPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'La reserva de respaldo no puede ser un enlace.'
+    }
+    try { $lockHandle = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch { throw 'Ya existe un respaldo en curso o no se pudo reservar el destino.' }
     [Environment]::SetEnvironmentVariable('MYSQL_PWD', [string]$config.password, 'Process')
     $query = "SELECT COUNT(*),COALESCE(SUM(ENGINE IS NULL OR ENGINE <> 'InnoDB'),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$ExpectedSchema' AND TABLE_TYPE='BASE TABLE'"
     $clientArguments = @('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', "--port=$($config.port)",
@@ -96,4 +103,5 @@ try {
     [Environment]::SetEnvironmentVariable('MYSQL_PWD', $previousPassword, 'Process')
     if ($ownsPartial) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
     if ($ownsMarker) { Remove-Item -LiteralPath $markerPartial -Force -ErrorAction SilentlyContinue }
+    if ($null -ne $lockHandle) { $lockHandle.Dispose() }
 }

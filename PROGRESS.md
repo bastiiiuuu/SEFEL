@@ -789,3 +789,5 @@ En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el prec
 ## A-002 · Preparación local del respaldo nativo · 2026-12-07
 
 En `develop/a-respaldo-nativo` se prepara un volcado MariaDB local con validación de esquema, ACL, cuenta y motores visibles, publicación de SHA-256 y rechazo de fallos sin publicar marca. Pasaron seis pruebas negativas en Windows y se restauró un volcado sintético de MariaDB 11.4.14 en otra instancia sin TCP: datos, vista, rutina, evento y disparador funcional. Un primer intento en otro esquema de la misma instancia detectó referencias cualificadas al esquema de origen; no utilizar ese método con datos comerciales. No se instaló ni programó nada en la VPS. Faltan autorización, cuenta y permisos de respaldo comerciales, demostración con una copia real, retención, copia externa y monitoreo.
+
+A-002: se añadió una reserva exclusiva por destino para impedir dos respaldos simultáneos. Siete pruebas negativas aprobaron, incluida la concurrencia; dos volcados secuenciales funcionaron con MariaDB sintética. El archivo de reserva persiste sin contener credenciales. No se ha configurado ninguna tarea en la VPS.
