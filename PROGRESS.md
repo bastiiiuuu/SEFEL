@@ -823,3 +823,5 @@ A-010: el marcador se separó también por origen de API para evitar mezclar ent
 
 A-010: la versión con marcador por servidor se recompiló y volvió a aprobar en WebView2 con FastAPI y MariaDB aisladas. Tras perder respuestas de gasto y compromiso se bloquearon reintentos y se consultaron los registros creados. No demuestra idempotencia entre dispositivos.
 A-009: el cliente muestra una explicación específica y bloquea el reintento cuando la API responde 404 al método de duplicación. Probados TypeScript, ESLint, 59 Vitest y regresión Playwright con respuesta simulada. El backend comercial activo 31e8705 no incluye el RPC; esta mejora no habilita su distribución antes de homologar el servidor actualizado. Rama local `fix/a-compatibilidad-duplicacion`.
+
+A-010: tras sincronizar main aprobaron TypeScript, ESLint, 61 Vitest y la regresión Playwright. La protección local no reemplaza la idempotencia coordinada con B.
