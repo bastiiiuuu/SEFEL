@@ -786,6 +786,21 @@ En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida 
 
 En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el precio de su recurso o importar una partida tras cambiar la composición del APU enlazado. `e0a3926` incluye esas dependencias en el resumen y las vuelve a leer dentro de la confirmación. Los dos casos se rechazan sin altas parciales. Una vista previa nueva confirma con éxito aunque cambie un registro ajeno al lote. Pasaron 40 pruebas locales con MariaDB 11.4.13 aislada y SQLite. El transporte HTTP y la interfaz siguen en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
 
+## A-002 · Preparación local del respaldo nativo · 2026-12-07
+
+En `develop/a-respaldo-nativo` se prepara un volcado MariaDB local con validación de esquema, ACL, cuenta y motores visibles, publicación de SHA-256 y rechazo de fallos sin publicar marca. Pasaron seis pruebas negativas en Windows y se restauró un volcado sintético de MariaDB 11.4.14 en otra instancia sin TCP: datos, vista, rutina, evento y disparador funcional. Un primer intento en otro esquema de la misma instancia detectó referencias cualificadas al esquema de origen; no utilizar ese método con datos comerciales. No se instaló ni programó nada en la VPS. Faltan autorización, cuenta y permisos de respaldo comerciales, demostración con una copia real, retención, copia externa y monitoreo.
+
+A-002: se añadió una reserva exclusiva por destino para impedir dos respaldos simultáneos. Siete pruebas negativas aprobaron, incluida la concurrencia; dos volcados secuenciales funcionaron con MariaDB sintética. El archivo de reserva persiste sin contener credenciales. No se ha configurado ninguna tarea en la VPS.
+
+A-002: la preparación local ahora exige las cinco concesiones directas de lectura de tablas, vistas, disparadores, eventos y rutinas en MariaDB 11.4. Se rechazaron cuatro cuentas sintéticas con una concesión faltante y una tabla MyISAM real antes de volcar; la cuenta sintética autorizada generó el archivo. Ocho pruebas negativas aprobaron. El resultado sigue sin acreditar cobertura comercial ni autorización de despliegue.
+
+A-002: el último volcado sintético generado con la comprobación de permisos se restauró en otra instancia MariaDB sin TCP. Se cotejó SHA-256 y se verificaron datos, vista, rutina, evento y ejecución del disparador. La prueba usa datos sintéticos y no acredita el respaldo comercial.
+
+A-002: el 07-12-2026 se restauró un volcado nativo de un esquema SEFEL sintético en una instancia MariaDB 11.4.14 sin TCP. Coincidieron los conteos de 37 tablas y los 22 disparadores; el PDF conservó su SHA-256 y un intento de editar líneas de un emitido fue rechazado. El ensayo no verificó autenticación ni sustituye la recuperación de un respaldo comercial.
+
+A-002: en una segunda restauración sintética sin TCP se comprobó además que el material de autenticación del propietario coincide con su contraseña de ensayo mediante PBKDF2. Es una verificación de credencial restaurada, no una prueba de inicio de sesión de la aplicación ni de producción.
+
+A-002: en otra restauración SEFEL sintética sin TCP, FastAPI TestClient autenticó al propietario restaurado y consultó recursos. Se utilizó un adaptador de ensayo mediante pipe Windows para conectar PyMySQL a la instancia aislada; no se alteró el código de la aplicación ni se verificó producción. La prueba volvió a cotejar 37 tablas, 22 disparadores, PDF y rechazo de edición.
 ## A-009 · Cliente de duplicación de presupuestos · 2026-12-07
 
 La rama local `develop/a-duplicar-presupuesto` incorpora fecha explícita, captura de revisión global y apertura del borrador devuelto. Ante resultado incierto exige consultar y revisar los registros nuevos antes de reintentar; 409 exige recargar y 422 presenta el rechazo del servidor. Pasaron TypeScript, ESLint, 56 pruebas Vitest y siete pruebas focalizadas tras ampliar la comprobación del encabezado If-Match. Pendiente: integración con FastAPI y MariaDB aisladas, H09, PDF histórico, pruebas nativas y regresión completa. No se ha publicado. La comprobación manual no garantiza idempotencia después de cerrar la aplicación.
