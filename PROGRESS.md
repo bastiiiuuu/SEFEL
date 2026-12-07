@@ -771,6 +771,8 @@ La regresión Playwright confirmó el aviso en Administración con una respuesta
 
 El 05-12-2026 la compilación nativa de staging aprobó. Una variante local apuntó a una API sintética en loopback: WebView2 mostró el respaldo, el checksum presente y el aviso íntegro. Captura privada en `A-monitor-native/monitor-native.png`; no acredita el estado del respaldo comercial.
 
+A-002: el 07-12-2026 se validó externamente el certificado HTTPS comercial con la cadena de confianza del equipo. La conexión negoció TLS 1.3 y el certificado presentado vence el 13-12-2026 a las 21:42:17 UTC; su vencimiento es posterior al certificado observado el 05-12. Esto acredita el certificado servido en esa consulta, no futuras renovaciones.
+
 A-002: consulta HTTPS de solo lectura a `/health` el 05-12-2026 devolvió HTTP 200 y `1.8.0-rc5`. La ruta `/v1/health` devolvió 404; el cliente consulta primero `/health`. La etiqueta no identifica por sí sola el commit desplegado ni acredita el funcionamiento de autenticación o respaldos.
 ## B-064 · Vigencia en la auditoría y la restauración · 2026-12-05
 
