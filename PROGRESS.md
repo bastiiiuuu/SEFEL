@@ -779,3 +779,7 @@ En `aa1cab7`, la auditoría dio un resultado limpio para un respaldo con un plaz
 ## B-065 · Unidad de las partidas al duplicar · 2026-12-05
 
 En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida de catálogo expresada en m³. `852d7a7` comprueba la unidad de cada partida dentro de la transacción. Las grafías equivalentes se aceptan. Un cambio incompatible devuelve 422, revierte el borrador y conserva las partidas y el PDF del emitido. Pasaron 41 pruebas locales con MariaDB 11.4.13 aislada y SQLite. La coordinación con el cliente se registra en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127).
+
+## B-066 · Dependencias del catálogo en la confirmación de importación · 2026-12-05
+
+En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el precio de su recurso o importar una partida tras cambiar la composición del APU enlazado. `e0a3926` incluye esas dependencias en el resumen y las vuelve a leer dentro de la confirmación. Los dos casos se rechazan sin altas parciales. Una vista previa nueva confirma con éxito aunque cambie un registro ajeno al lote. Pasaron 40 pruebas locales con MariaDB 11.4.13 aislada y SQLite. El transporte HTTP y la interfaz siguen en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).

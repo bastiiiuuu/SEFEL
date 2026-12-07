@@ -309,3 +309,7 @@ El diagnóstico anterior examinaba los períodos históricos y podía omitir la 
 ## B-065 · Cantidades históricas aplicadas a otra unidad · 2026-12-05
 
 El RPC devolvía éxito cuando una partida había cambiado de unidad desde la emisión. La regresión conserva el historial del emitido y comprueba que el error no aumenta el número de presupuestos ni la revisión global.
+
+## B-066 · Confirmación con un catálogo asociado distinto · 2026-12-05
+
+La regresión reproduce una confirmación XLSX después de cambiar el precio del recurso y una confirmación CSV después de cambiar el consumo de un APU. El resumen anterior deja de ser válido en ambos casos. El lote puede importarse después de generar una nueva vista previa.
