@@ -763,6 +763,17 @@ A-001: Playwright en Vite de desarrollo verificó que Restablecer sustituye una 
 
 En `58d49d6`, dos respaldos sintéticos con un costo o proveedor distinto de la oferta elegida se importaron a MariaDB. `6de2b3a` comparte la comprobación entre auditoría, migración y provisión. El respaldo válido conservó el historial y el PDF emitido tras editar la unidad y retirar al proveedor. Pasaron 35 pruebas locales en MariaDB 11.4.13 aislada y SQLite. Rama `develop/backend-supplier-price-restore` en validación. La exposición del comparador sigue en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).
 
+## A-005 · Alcance de la indicación de respaldo · 2026-12-05
+
+El monitor aclara que detectar un respaldo y su archivo de checksum no acredita integridad, alcance ni restauración. Pasaron 53 pruebas Vitest, TypeScript y ESLint, incluida la prueba de interfaz para un respaldo visible. La comprobación operativa del respaldo comercial y la homologación nativa siguen pendientes. Rama local `fix/a-monitoreo-respaldo`.
+
+La regresión Playwright confirmó el aviso en Administración con una respuesta API simulada; también pasaron los demás recorridos de la suite. Esto no acredita el comportamiento del servidor comercial ni sustituye la inspección en WebView2.
+
+El 05-12-2026 la compilación nativa de staging aprobó. Una variante local apuntó a una API sintética en loopback: WebView2 mostró el respaldo, el checksum presente y el aviso íntegro. Captura privada en `A-monitor-native/monitor-native.png`; no acredita el estado del respaldo comercial.
+
+A-002: el 07-12-2026 se validó externamente el certificado HTTPS comercial con la cadena de confianza del equipo. La conexión negoció TLS 1.3 y el certificado presentado vence el 13-12-2026 a las 21:42:17 UTC; su vencimiento es posterior al certificado observado el 05-12. Esto acredita el certificado servido en esa consulta, no futuras renovaciones.
+
+A-002: consulta HTTPS de solo lectura a `/health` el 05-12-2026 devolvió HTTP 200 y `1.8.0-rc5`. La ruta `/v1/health` devolvió 404; el cliente consulta primero `/health`. La etiqueta no identifica por sí sola el commit desplegado ni acredita el funcionamiento de autenticación o respaldos.
 ## B-064 · Vigencia en la auditoría y la restauración · 2026-12-05
 
 En `aa1cab7`, la auditoría dio un resultado limpio para un respaldo con un plazo fuera del calendario que la restauración rechazaba. `8b1ffd9` aplica a ambos controles las reglas del dominio. La auditoría informa el hallazgo sin escribir en la fuente. Pasaron 21 pruebas locales en MariaDB 11.4.13 aislada y SQLite. La rama `develop/backend-quote-audit-consistency` queda en validación. El flujo HTTP y su cliente siguen en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).

@@ -78,10 +78,16 @@ export function SystemMetricsPanel() {
               }
             />
             {data.backup.status === 'available' && (
-              <Metric
-                title="Archivo de checksum"
-                value={data.backup.sha256_present ? 'Presente' : 'Ausente'}
-              />
+              <>
+                <Metric
+                  title="Archivo de checksum"
+                  value={data.backup.sha256_present ? 'Presente' : 'Ausente'}
+                />
+                <p className="text-xs text-[var(--cx-muted)] sm:col-span-2">
+                  La presencia del archivo no verifica su integridad, el alcance del respaldo ni su
+                  restauración. Comprueba estos puntos antes de darlo por recuperable.
+                </p>
+              </>
             )}
             <Metric
               title="Recursos de la VPS"
