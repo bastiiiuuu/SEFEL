@@ -129,7 +129,12 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
           {error && <p role="alert">{error}</p>}
           {uncertain && (
             <div className="space-y-2">
-              <button type="button" disabled={pending} onClick={() => void reconcile()}>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void reconcile()}
+                className="rounded-lg border border-[var(--cx-line)] px-3 py-2 font-semibold hover:bg-[var(--cx-glow)] disabled:opacity-50"
+              >
                 Consultar presupuestos nuevos
               </button>
               {candidates && (
@@ -138,7 +143,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
                     Registros posteriores a la consulta inicial; compruebe cuáles corresponden a su
                     operación:
                   </p>
-                  <ul>
+                  <ul className="max-h-32 list-inside list-disc overflow-y-auto rounded-lg border border-[var(--cx-line)] p-3">
                     {candidates.map((row) => (
                       <li key={row.id}>
                         {row.code} · {row.project} · {row.date}
@@ -150,6 +155,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
                   )}
                   <button
                     type="button"
+                    className="rounded-lg border border-[var(--cx-line)] px-3 py-2 font-semibold hover:bg-[var(--cx-glow)]"
                     onClick={() => {
                       setUncertain(false);
                       setOpen(false);
