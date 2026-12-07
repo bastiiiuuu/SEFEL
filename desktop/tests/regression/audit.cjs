@@ -169,6 +169,18 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     backup: { status: 'unavailable' },
     host_resources: { status: 'unavailable' },
   } } });
+  await run('Monitoreo no presenta la presencia de checksum como recuperación verificada', async (page) => {
+    await page.getByRole('button', { name: 'Monitoreo', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Estado operativo' });
+    await panel.getByText('Archivo de checksum', { exact: true }).waitFor();
+    assert.equal(await panel.getByText(/no verifica su integridad, el alcance del respaldo/i).count(), 1);
+  }, { role: 'Administrador', replies: { system_metrics: {
+    service: { status: 'available', version: '1.8.0-rc5', engine: 'mariadb' },
+    database: { status: 'available', users: 4, locked_accounts: 0, pending_workers: 0, audit_revision: 18 },
+    sessions: { status: 'available', active_sessions: 2, blocked_ips: 0 },
+    backup: { status: 'available', modified_epoch: 1700000000, sha256_present: true },
+    host_resources: { status: 'unavailable' },
+  } } });
   await run('Proyectos mantiene y devuelve el foco al cancelar un gasto', async (page, calls) => {
     await page.locator('nav a[href="/projects"]').click();
     await page.getByRole('button', { name: 'Control Financiero' }).click();
