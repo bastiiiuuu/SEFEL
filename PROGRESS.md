@@ -820,3 +820,5 @@ La rama `develop/a-alta-financiera-segura` conserva un marcador sin datos del mo
 A-010: WebView2, FastAPI y MariaDB 11.4.14 aisladas verificaron gastos y compromisos cuando un proxy descartó la respuesta después de escribir. El cliente bloqueó el reintento, conservó el aviso al reabrir el formulario y mostró el movimiento registrado tras consultar; se comprobó un único registro por operación. Captura privada `A009-duplicacion-aislada/financial-uncertain-native.png`. Sigue pendiente idempotencia entre equipos y sesiones en el servidor (#64).
 
 A-010: el marcador se separó también por origen de API para evitar mezclar entornos. TypeScript, ESLint, 60 Vitest y la regresión Playwright volvieron a aprobar. La prueba nativa anterior verificó el flujo con el mismo entorno y marcador previo; queda volver a validar la versión final en WebView2.
+
+A-010: la versión con marcador por servidor se recompiló y volvió a aprobar en WebView2 con FastAPI y MariaDB aisladas. Tras perder respuestas de gasto y compromiso se bloquearon reintentos y se consultaron los registros creados. No demuestra idempotencia entre dispositivos.
