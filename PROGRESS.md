@@ -825,3 +825,5 @@ A-010: la versión con marcador por servidor se recompiló y volvió a aprobar e
 A-009: el cliente muestra una explicación específica y bloquea el reintento cuando la API responde 404 al método de duplicación. Probados TypeScript, ESLint, 59 Vitest y regresión Playwright con respuesta simulada. El backend comercial activo 31e8705 no incluye el RPC; esta mejora no habilita su distribución antes de homologar el servidor actualizado. Rama local `fix/a-compatibilidad-duplicacion`.
 
 A-010: tras sincronizar main aprobaron TypeScript, ESLint, 61 Vitest y la regresión Playwright. La protección local no reemplaza la idempotencia coordinada con B.
+
+A-010: GitHub no registró ejecuciones de Actions para el SHA `44c6b62` ni para el merge temporal del PR #134; los cuatro workflows figuran activos. Los siete controles siguen obligatorios. No se modifica la protección ni se integrará sin resultados reales. Investigar el origen del evento y continuar trabajo local independiente.
