@@ -83,3 +83,12 @@ it('muestra el rechazo de catálogo sin afirmar que se creó una copia', async (
   expect(await screen.findByRole('alert')).toHaveTextContent('La partida ya no está activa.');
   expect(created).not.toHaveBeenCalled();
 });
+
+it('explica la incompatibilidad y bloquea el reintento cuando el servidor no ofrece el método', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(new APIError(404, 'Operación no disponible.'));
+  const created = await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('El servidor no ofrece la duplicación');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
+  expect(created).not.toHaveBeenCalled();
+});
