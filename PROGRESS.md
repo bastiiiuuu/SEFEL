@@ -785,3 +785,7 @@ En `a5a2567`, el RPC copió una cantidad de un presupuesto en m² a una partida 
 ## B-066 · Dependencias del catálogo en la confirmación de importación · 2026-12-05
 
 En `b7e24d8`, el resumen original permitía importar un APU tras cambiar el precio de su recurso o importar una partida tras cambiar la composición del APU enlazado. `e0a3926` incluye esas dependencias en el resumen y las vuelve a leer dentro de la confirmación. Los dos casos se rechazan sin altas parciales. Una vista previa nueva confirma con éxito aunque cambie un registro ajeno al lote. Pasaron 40 pruebas locales con MariaDB 11.4.13 aislada y SQLite. El transporte HTTP y la interfaz siguen en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
+
+## A-002 · Preparación local del respaldo nativo · 2026-12-07
+
+En `develop/a-respaldo-nativo` se prepara un volcado MariaDB local con validación de esquema, ACL, cuenta y motores visibles, publicación de SHA-256 y rechazo de fallos sin publicar marca. Pasaron seis pruebas negativas en Windows y se restauró un volcado sintético de MariaDB 11.4.14 en otra instancia sin TCP: datos, vista, rutina, evento y disparador funcional. Un primer intento en otro esquema de la misma instancia detectó referencias cualificadas al esquema de origen; no utilizar ese método con datos comerciales. No se instaló ni programó nada en la VPS. Faltan autorización, cuenta y permisos de respaldo comerciales, demostración con una copia real, retención, copia externa y monitoreo.
