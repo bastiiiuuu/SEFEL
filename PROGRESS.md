@@ -922,4 +922,6 @@ A-008: el PR #140 se integró el 10-12-2026 mediante `8c69994` después de aprob
 
 A-002: una consulta HTTPS posterior validó la cadena y negoció TLS 1.3; el certificado servido vence el 17-12-2026 a las 04:52:25 UTC, posterior al observado el 10-12. Esta observación acredita el certificado servido en ese momento, no la renovación futura ni la recuperación de MariaDB.
 
+A-009/A-010: el 10-12-2026 los issues #127 y #64 seguían abiertos; el transporte `Idempotency-Key` y su retención no están acordados. Se corrigió el contrato de duplicación para reflejar el marcador local integrado en el PR #135 y sus límites entre cuentas y dispositivos, sin presentar esa conciliación como idempotencia del servidor.
+
 A-008: el cliente descarta también el detalle de un error si la sesión cambia durante su lectura. Una prueba simuló un 403 diferido con detalle de la sesión anterior; TypeScript y ESLint aprobaron. Cambio local posterior al PR #141.

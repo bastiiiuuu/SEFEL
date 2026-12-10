@@ -6,7 +6,7 @@
 - Genera un código institucional nuevo, conserva obra y cantidades y toma una fotografía de los APU y precios de catálogo vigentes. Si existe un cliente enlazado, usa sus datos vigentes y exige que siga activo. Si el origen tenía nombre libre, lo conserva. La copia omite estado de emisión, PDF, totales congelados y vínculo al proyecto. No es una revisión documental.
 - Una partida, APU, recurso o cliente enlazado que ya no esté disponible devuelve 422 y revierte todo el borrador. Se devuelve 403 si el rol no tiene alcance comercial y 409 si la revisión global es obsoleta. Si se pierde la respuesta, verificar si la copia existe antes de reenviar.
 
-Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. Si se pierde la respuesta, el cliente bloquea el reintento mientras consulta los registros nuevos y solicita su revisión; esta conciliación manual no garantiza idempotencia tras cerrar la aplicación. La versión comunicada por `/health` no identifica el commit: no distribuir este cliente hasta verificar que el backend desplegado admite el método.
+Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. Si se pierde la respuesta, el cliente conserva en el equipo un marcador por servidor, cuenta y presupuesto de origen; bloquea el reintento y solicita revisar los registros nuevos, incluso después de volver a abrir la aplicación. Esta conciliación manual no garantiza idempotencia entre cuentas o dispositivos ni cuando se pierde el almacenamiento local. La versión comunicada por `/health` no identifica el commit: no distribuir este cliente hasta verificar que el backend desplegado admite el método.
 
 ## Propuesta para revisión de A · Historial de revisiones
 
