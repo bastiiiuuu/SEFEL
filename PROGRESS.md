@@ -845,3 +845,5 @@ A-010: una regresión Playwright con API simulada devolvió HTTP 425 tras el env
 A-009: la duplicación también trata como inciertos los estados HTTP no reconocidos y bloquea otro envío hasta revisar los presupuestos nuevos; conserva el tratamiento explícito de 404, 409 y 422. Aprobaron ocho pruebas unitarias relacionadas, TypeScript y ESLint. La revisión se mantiene en memoria y no garantiza idempotencia tras cerrar la aplicación o entre equipos.
 
 A-009: se añadió un marcador local por servidor, cuenta y presupuesto de origen antes del envío. Tras volver a abrir el componente, exige consultar y confirmar la revisión; si no puede guardar el marcador, no envía la operación. Se guardan solo identificadores de referencia, sin datos empresariales. Aprobaron 64 pruebas Vitest, TypeScript y ESLint de archivos afectados. Falta homologación nativa y la idempotencia entre equipos sigue dependiendo del servidor.
+
+A-009: una prueba adicional confirmó que un marcador dañado bloquea la duplicación y evita enviar la operación. Aprobó la suite del diálogo y TypeScript; la verificación usa almacenamiento simulado.

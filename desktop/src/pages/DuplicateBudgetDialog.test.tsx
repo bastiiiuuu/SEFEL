@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
-import { APIError, duplicateBudget, getBudgetSummaries, getRevision } from '../services/api';
+import { APIError, duplicateBudget, getApiBaseUrl, getBudgetSummaries, getRevision } from '../services/api';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
 
 vi.mock('../services/api', async (importOriginal) => ({
@@ -113,6 +113,17 @@ it('no envía la duplicación si no puede guardar el marcador', async () => {
   vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('sin almacenamiento'); });
   fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No se envió la duplicación');
+  expect(duplicateBudget).not.toHaveBeenCalled();
+});
+
+it('mantiene bloqueada la operación cuando el marcador guardado está dañado', async () => {
+  const key = `sefel_duplicate_pending_${encodeURIComponent(getApiBaseUrl())}_auditoria_3`;
+  localStorage.setItem(key, '{');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DuplicateBudgetDialog sourceId={3} sourceCode="PRE-3" onCreated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicar presupuesto' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo recuperar');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
   expect(duplicateBudget).not.toHaveBeenCalled();
 });
 
