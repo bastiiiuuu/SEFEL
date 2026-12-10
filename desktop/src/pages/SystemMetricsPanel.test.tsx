@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
 import { getSystemMetrics } from '../services/api';
@@ -12,6 +12,8 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 afterEach(() => {
   cleanup();
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
   vi.resetAllMocks();
 });
 
@@ -28,4 +30,19 @@ it('distingue un respaldo visible de uno cuya recuperación se ha comprobado', a
 
   expect(await screen.findByText('Archivo de checksum')).toBeInTheDocument();
   expect(screen.getByText(/no verifica su integridad, el alcance del respaldo ni su/i)).toBeInTheDocument();
+});
+
+it('refresca métricas recientes al recuperar foco y conexión', async () => {
+  vi.mocked(getSystemMetrics).mockResolvedValue({
+    service: { status: 'unavailable' }, database: { status: 'unavailable' },
+    sessions: { status: 'unavailable' }, backup: { status: 'unavailable' },
+    host_resources: { status: 'unavailable' },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><SystemMetricsPanel /></QueryClientProvider>);
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(1));
+  act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(2));
+  act(() => { onlineManager.setOnline(false); onlineManager.setOnline(true); });
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(3));
 });

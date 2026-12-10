@@ -9,8 +9,8 @@ export function SystemMetricsPanel() {
     queryKey: ['system-metrics'],
     queryFn: getSystemMetrics,
     staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
     refetchInterval: 5_000,
     refetchIntervalInBackground: false,
   });
