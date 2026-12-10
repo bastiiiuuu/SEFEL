@@ -857,3 +857,5 @@ A-009: se verificó con almacenamiento simulado que el marcador de una cuenta no
 A-002: se corrigió una indicación ambigua de puesta en marcha que sugería restaurar en otro esquema sin exigir otra instancia y no distinguía el respaldo lógico del nativo. El procedimiento remite ahora al runbook de recuperación nativa y a las condiciones aún pendientes para producción. No se modificó la VPS.
 
 A-009: el PR #135 se integró el 10-12-2026 mediante `9279bc1` tras aprobar los siete controles obligatorios en `53d6d1e`. La compatibilidad con el backend comercial y la homologación entre equipos siguen pendientes; no se publicó ni desplegó una versión comercial nueva.
+
+A-002: una prueba local confirmó que un volcado vacío con código de salida cero no publica SQL ni marcador SHA-256. Las nueve pruebas Windows del respaldo nativo aprobaron con ejecutables simulados; no se ejecutó el respaldo comercial ni se acredita una restauración real nueva.
