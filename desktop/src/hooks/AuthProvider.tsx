@@ -19,6 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const sessionGeneration = useRef(0);
+  const closingSession = useRef(false);
 
   useEffect(() => {
     localStorage.removeItem('sefel_token');
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = async (name: string, password: string, secondFactor?: string) => {
+    if (closingSession.current) throw new Error('Espere a que termine el cierre de sesión.');
     setIsLoading(true);
     try {
       const data = await api.login({ name, password, second_factor: secondFactor || undefined });
@@ -66,6 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    if (closingSession.current) return;
+    closingSession.current = true;
     const closingGeneration = sessionGeneration.current;
     setIsLoading(true);
     try {
@@ -73,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore logout network errors
     } finally {
+      closingSession.current = false;
       if (sessionGeneration.current === closingGeneration) {
         sessionGeneration.current += 1;
         setUser(null);

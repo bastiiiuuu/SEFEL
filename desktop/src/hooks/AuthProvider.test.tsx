@@ -85,4 +85,18 @@ describe('AuthProvider', () => {
     expect(api.getAuthToken()).toBe('token-nuevo');
     expect(client.getQueryData(['resources'])).toEqual(['datos nuevos']);
   });
+
+  it('impide iniciar otra sesión mientras se completa el cierre anterior', async () => {
+    vi.spyOn(api, 'getRole').mockResolvedValue('Cargo Mayor');
+    const { result } = setup();
+    await act(async () => { await result.current.login('ensayo', 'fixture'); });
+    let finish!: () => void;
+    vi.mocked(api.logout).mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.logout(); });
+    await act(async () => { await expect(result.current.login('otra', 'fixture')).rejects.toThrow('Espere'); });
+    expect(api.login).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(); await pending; });
+    expect(result.current.isAuthenticated).toBe(false);
+  });
 });
