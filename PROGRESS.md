@@ -901,3 +901,5 @@ A-008: una respuesta 401 tardía de una sesión anterior ya no borra el token de
 A-008: se descarta también una respuesta exitosa de una sesión anterior si el token cambió antes de recibirla. Las pruebas simularon respuesta exitosa tardía, 401 tardío y 401 de la sesión vigente; pasaron junto con las pruebas del proveedor de autenticación, TypeScript y ESLint. No sustituye la autorización del servidor.
 
 A-008: el servicio de cierre remoto conserva un token posterior cuando la respuesta de logout corresponde al token anterior. Se probó ese orden en el servicio API; queda revisar la coordinación de operaciones concurrentes en AuthProvider antes de considerar el flujo completo protegido.
+
+A-008: AuthProvider conserva usuario, token y caché de una sesión establecida mientras terminaba un cierre anterior. La prueba del proveedor y la del servicio aprobaron junto con TypeScript y ESLint. El ensayo usa respuestas simuladas; no acredita dos computadores físicos.
