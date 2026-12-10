@@ -903,3 +903,5 @@ A-008: se descarta también una respuesta exitosa de una sesión anterior si el 
 A-008: el servicio de cierre remoto conserva un token posterior cuando la respuesta de logout corresponde al token anterior. Se probó ese orden en el servicio API; queda revisar la coordinación de operaciones concurrentes en AuthProvider antes de considerar el flujo completo protegido.
 
 A-008: AuthProvider conserva usuario, token y caché de una sesión establecida mientras terminaba un cierre anterior. La prueba del proveedor y la del servicio aprobaron junto con TypeScript y ESLint. El ensayo usa respuestas simuladas; no acredita dos computadores físicos.
+
+A-008: la suite completa aprobó 75 pruebas Vitest y ESLint. La protección aún debe cubrir un inicio de sesión que esté en curso cuando finaliza un cierre anterior; no publicar el bloque hasta reproducir y resolver ese orden de operaciones.
