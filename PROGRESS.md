@@ -855,3 +855,5 @@ A-002: el 10-12-2026 la conexión HTTPS validada negoció TLS 1.3 y el certifica
 A-009: se verificó con almacenamiento simulado que el marcador de una cuenta no se reutiliza ni elimina al abrir el diálogo con otra. Esta separación protege el contexto local, pero tampoco impide que otra cuenta o equipo repita la operación; la idempotencia debe implementarse en el servidor.
 
 A-002: se corrigió una indicación ambigua de puesta en marcha que sugería restaurar en otro esquema sin exigir otra instancia y no distinguía el respaldo lógico del nativo. El procedimiento remite ahora al runbook de recuperación nativa y a las condiciones aún pendientes para producción. No se modificó la VPS.
+
+A-009: el PR #135 se integró el 10-12-2026 mediante `9279bc1` tras aprobar los siete controles obligatorios en `53d6d1e`. La compatibilidad con el backend comercial y la homologación entre equipos siguen pendientes; no se publicó ni desplegó una versión comercial nueva.
