@@ -71,6 +71,17 @@ describe('Central server validation', () => {
     await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(getAuthToken()).toBe('sesion-nueva');
   });
+  it('no sobrescribe la revisión nueva con una respuesta de la sesión anterior', async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    setAuthToken('sesion-nueva');
+    setRevision(5);
+    resolveResponse(new Response('[]', { status: 200, headers: { 'X-SEFEL-Revision': '999' } }));
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getCurrentRevision()).toBe(5);
+  });
   it('descarta datos si la sesión cambia mientras se lee el cuerpo', async () => {
     let finishBody!: (body: unknown) => void;
     const response = new Response('[]', { status: 200 });

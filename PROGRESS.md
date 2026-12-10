@@ -915,3 +915,5 @@ A-008: el 10-12-2026 WebView2 con FastAPI y MariaDB 11.4.14 aisladas inició ses
 A-008: se cubrió también el cambio de sesión mientras se lee el cuerpo de una respuesta exitosa: el cliente descarta esos datos. La prueba simuló la lectura diferida; TypeScript y ESLint aprobaron. Cambio local posterior al PR #140.
 
 A-008: al cambiar el token se limpia la revisión global anterior; volver a asignar el mismo token conserva la revisión. Las pruebas del servicio y AuthProvider, TypeScript y ESLint aprobaron. Cambio local posterior al PR #140.
+
+A-008: una prueba adicional confirmó que la cabecera de revisión de una respuesta tardía de otra sesión no sobrescribe la revisión vigente. La prueba del servicio y ESLint aprobaron con respuestas simuladas.
