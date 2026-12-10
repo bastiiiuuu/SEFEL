@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, normalizeApiUrl, testCompatibility } from './api';
+import { toWire, APIError, normalizeApiUrl, parseHealthResponse, testCompatibility } from './api';
 
 describe('API Service', () => {
   it('converts Decimal to wire format', () => {
@@ -25,6 +25,12 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('rechaza respuestas de estado sin los campos de texto esperados', () => {
+    for (const value of [null, [], {}, { service: 'SEFEL', version: 18 }, { service: 1, version: '1.8.0' }, { service: 'x'.repeat(101), version: '1.8.0' }]) {
+      expect(() => parseHealthResponse(value)).toThrow('respuesta de estado inválida');
+    }
+    expect(parseHealthResponse({ service: 'SEFEL', version: '1.8.0-rc5' })).toEqual({ service: 'SEFEL', version: '1.8.0-rc5' });
+  });
   it('normalizes an approved HTTPS server and rejects credentials and parameters', () => {
     expect(normalizeApiUrl('https://central.example.cl/')).toBe('https://central.example.cl/v1');
     for (const url of ['https://user:pass@central.example.cl', 'https://central.example.cl/?token=123', 'https://central.example.cl/#fragment']) {

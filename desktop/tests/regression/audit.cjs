@@ -405,6 +405,13 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByText(/Funciones sujetas a la versión instalada/).waitFor();
     assert.equal(await page.getByText(/API compatible/i).count(), 0);
   });
+  await run('Login informa una respuesta de estado malformada sin fallar', async (page) => {
+    await page.route('**/health', route => route.fulfill({ json: { service: 'SEFEL', version: 18 } }));
+    await page.goto(origin + '/login');
+    await page.getByText(/respuesta de estado inválida/i).waitFor();
+    assert(await page.locator('#username').isVisible());
+    assert(await page.locator('#password').isVisible());
+  });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
       await run(`Login visible ${width}x${height}, escala de dispositivo ${scale}`, async (page) => {

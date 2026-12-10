@@ -879,3 +879,15 @@ A-005: una prueba del componente simuló la ventana sin foco y confirmó que no 
 A-005: el PR #137 se integró el 10-12-2026 mediante `411d7df` tras aprobar los siete controles obligatorios en `d6cbdc3`. La detención del sondeo ante 401/403 se conserva en un commit local posterior y aún no está integrada.
 
 A-005: tras simular un 403, la prueba confirmó que una actualización manual exitosa vuelve a habilitar el sondeo periódico. La suite del panel y ESLint aprobaron con API simulada; no se alteraron permisos del servidor.
+
+A-001: dos pruebas Windows con archivos sintéticos verificaron que el empaquetador portable conserva los bytes del ejecutable y WebView2Loader, rechaza sobrescribir un ZIP existente y no publica uno cuando falta el cargador. No son una instalación ni homologación de un paquete comercial.
+
+A-001: el 10-12-2026 la copia local de `release_production/131d11d` coincidió con su manifiesto SHA-256 en los cuatro archivos. El ZIP pasó la comprobación de integridad y sus dos entradas coincidieron en bytes con el EXE y WebView2Loader locales. No acredita la copia descargada por otra persona, firma de editor ni compatibilidad con el backend actualizado.
+
+A-001: el 10-12-2026 se descargó sin autenticación el portable de la Release pública `v2.0.0-131d11d`: 9.214.030 bytes y SHA-256 coincidente con el manifiesto local. No acredita la copia transferida por disco, la instalación en otro Windows ni la compatibilidad con un backend actualizado.
+
+A-001: el cliente valida la forma y los tipos de la respuesta de salud antes de interpretar la versión. Una respuesta malformada produce un mensaje controlado en lugar de una excepción de propiedades; las pruebas del servicio, TypeScript y ESLint aprobaron. No cambia el contrato API.
+
+A-005: el PR #138 se integró el 10-12-2026 mediante `eba459d` después de aprobar los siete controles obligatorios en `5d1056c`. La medición de carga y homologación nativa contra el servidor autorizado continúan pendientes.
+
+A-001: la regresión Playwright comprobó que una respuesta `/health` con versión numérica presenta un error de estado inválido y mantiene visibles los campos de ingreso. La suite de interfaz y la compilación web aprobaron con API simulada.

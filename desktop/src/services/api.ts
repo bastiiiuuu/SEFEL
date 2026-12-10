@@ -362,6 +362,18 @@ export interface HealthInfo {
   message?: string;
 }
 
+export function parseHealthResponse(value: unknown): { service: string; version: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new APIError(0, 'El servidor devolvió una respuesta de estado inválida.', 'GET', 'INCOMPATIBLE');
+  }
+  const payload = value as Record<string, unknown>;
+  if (typeof payload.service !== 'string' || typeof payload.version !== 'string' ||
+      payload.service.length > 100 || payload.version.length > 100) {
+    throw new APIError(0, 'El servidor devolvió una respuesta de estado inválida.', 'GET', 'INCOMPATIBLE');
+  }
+  return { service: payload.service, version: payload.version };
+}
+
 export function testCompatibility(health: { service: string; version: string }): {
   compatible: boolean;
   message?: string;
@@ -407,11 +419,11 @@ export function testCompatibility(health: { service: string; version: string }):
 export async function healthCheck(): Promise<HealthInfo> {
   const baseUrl = getApiBaseUrl();
   const rootUrl = baseUrl.replace(/\/v1\/?$/, '');
-  let raw: { service: string; version: string } | null = null;
+  let raw: unknown = null;
 
   try {
     const res = await httpFetch(`${rootUrl}/health`, { method: 'GET' });
-    if (res.ok) raw = (await res.json()) as { service: string; version: string };
+    if (res.ok) raw = await res.json();
   } catch {
     // fallback
   }
@@ -419,23 +431,24 @@ export async function healthCheck(): Promise<HealthInfo> {
   if (!raw) {
     try {
       const res = await httpFetch(`${baseUrl}/health`, { method: 'GET' });
-      if (res.ok) raw = (await res.json()) as { service: string; version: string };
+      if (res.ok) raw = await res.json();
     } catch {
       // fallback
     }
   }
 
   if (!raw) {
-    const { data } = await request<{ service: string; version: string }>('/health', {
+    const { data } = await request<unknown>('/health', {
       method: 'GET',
     });
     raw = data;
   }
 
-  const compat = testCompatibility(raw);
+  const health = parseHealthResponse(raw);
+  const compat = testCompatibility(health);
   return {
-    service: raw.service,
-    version: raw.version,
+    service: health.service,
+    version: health.version,
     compatible: compat.compatible,
     message: compat.message,
   };
