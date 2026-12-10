@@ -25,7 +25,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: config.healthVersion || '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
-      if (config.uncertainWrite === method) return route.fulfill({ status: 500, json: { detail: 'Fallo de ensayo después de enviar' } });
+      if (config.uncertainWrite === method) return route.fulfill({ status: config.uncertainStatus || 500, json: { detail: 'Fallo de ensayo después de enviar' } });
       if (expired && method === 'resources') {
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
@@ -231,7 +231,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByRole('button', { name: 'Ya revisé los movimientos' }).click();
     assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isEnabled());
     assert.equal(calls.filter(x => x === 'add_expense').length, 1);
-  }, { uncertainWrite: 'add_expense', replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
+  }, { uncertainWrite: 'add_expense', uncertainStatus: 425, replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });

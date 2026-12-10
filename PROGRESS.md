@@ -837,3 +837,15 @@ A-002: el 07-12-2026 se recuperó SSH con la regla autorizada. Una consulta de s
 A-010: la protección ahora considera inciertos los estados HTTP no reconocidos, incluidas redirecciones y respuestas 425 o 499, en vez de permitir un reintento inmediato. Se mantienen los rechazos conocidos; aprobaron dos pruebas unitarias y ESLint. La protección sigue siendo local al cliente y no sustituye la idempotencia del servidor.
 
 A-010: para `4673c10` aprobaron TypeScript, ESLint y la suite completa de Vitest (61 pruebas). La homologación entre equipos sigue pendiente.
+
+A-010: el 09-12-2026 el PR #134 se integró mediante `c0a06e5` tras verificar en `d12d380` las siete comprobaciones obligatorias y la protección de main. La idempotencia entre clientes y la homologación física siguen pendientes.
+
+A-010: una regresión Playwright con API simulada devolvió HTTP 425 tras el envío de un gasto. El formulario bloqueó el reintento incluso tras recargar y permitió continuar solo después de consultar y confirmar la revisión; el ensayo observó un único envío. La suite completa de regresión y la compilación web aprobaron. Esta prueba no acredita idempotencia entre equipos.
+
+A-009: la duplicación también trata como inciertos los estados HTTP no reconocidos y bloquea otro envío hasta revisar los presupuestos nuevos; conserva el tratamiento explícito de 404, 409 y 422. Aprobaron ocho pruebas unitarias relacionadas, TypeScript y ESLint. La revisión se mantiene en memoria y no garantiza idempotencia tras cerrar la aplicación o entre equipos.
+
+A-009: se añadió un marcador local por servidor, cuenta y presupuesto de origen antes del envío. Tras volver a abrir el componente, exige consultar y confirmar la revisión; si no puede guardar el marcador, no envía la operación. Se guardan solo identificadores de referencia, sin datos empresariales. Aprobaron 64 pruebas Vitest, TypeScript y ESLint de archivos afectados. Falta homologación nativa y la idempotencia entre equipos sigue dependiendo del servidor.
+
+A-009: una prueba adicional confirmó que un marcador dañado bloquea la duplicación y evita enviar la operación. Aprobó la suite del diálogo y TypeScript; la verificación usa almacenamiento simulado.
+
+A-009: el 10-12-2026, la compilación nativa de homologación desde `4eb3b58` se probó en WebView2 con FastAPI y MariaDB 11.4.14 sintéticas en loopback. Un proxy descartó la respuesta después de crear una copia; tras recargar y volver a ingresar, el cliente bloqueó el reintento y mostró la copia al consultar. Se observó una sola creación. Evidencia privada `A009-duplicacion-aislada/respuesta-incierta-persistente-native.png`. No acredita idempotencia entre dispositivos ni compatibilidad comercial.
