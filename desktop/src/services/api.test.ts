@@ -37,9 +37,30 @@ describe('Central server validation', () => {
       const pending = getResources();
       setAuthToken('sesion-nueva');
       resolveResponse(new Response(JSON.stringify({ detail: 'Expirada' }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
-      await expect(pending).rejects.toMatchObject({ status: 401 });
+      await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
       expect(getAuthToken()).toBe('sesion-nueva');
       expect(expired).not.toHaveBeenCalled();
+    } finally { window.removeEventListener('sefel-session-expired', expired); }
+  });
+  it('descarta datos de una sesión anterior aunque la respuesta tenga éxito', async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    setAuthToken('sesion-nueva');
+    resolveResponse(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json', 'X-SEFEL-Revision': '999' } }));
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
+  it('cierra la sesión vigente al recibir un 401 de esa sesión', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));
+    const expired = vi.fn();
+    window.addEventListener('sefel-session-expired', expired);
+    try {
+      setAuthToken('sesion-vigente');
+      await expect(getResources()).rejects.toMatchObject({ status: 401 });
+      expect(getAuthToken()).toBeNull();
+      expect(expired).toHaveBeenCalledOnce();
     } finally { window.removeEventListener('sefel-session-expired', expired); }
   });
   it('rechaza respuestas de estado sin los campos de texto esperados', () => {

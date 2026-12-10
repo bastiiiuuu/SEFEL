@@ -258,6 +258,10 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     );
   }
 
+  if (requestToken && requestToken !== authToken) {
+    throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
+  }
+
   const newRevision = response.headers.get('X-SEFEL-Revision');
   if (newRevision !== null && requestToken === authToken) currentRevision = parseInt(newRevision, 10);
   const budgetRevision = response.headers.get('X-SEFEL-Budget-Revision');
