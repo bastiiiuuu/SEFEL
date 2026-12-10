@@ -873,3 +873,5 @@ A-005: se corrigió la actualización al recuperar foco o conexión incluso si l
 A-005: el 10-12-2026, diez consultas secuenciales autenticadas a `system_metrics` en FastAPI y MariaDB 11.4.14 aisladas por loopback tuvieron una mediana de 80,2 ms y un máximo de 90,5 ms. Es una muestra local pequeña, no una prueba de carga, una medición de VPS ni una validación del intervalo con usuarios simultáneos.
 
 A-005: el sondeo periódico se detiene tras un rechazo 401 o 403 para no repetir solicitudes sin autorización. Una prueba del componente simuló 403 y comprobó que no se ejecutó otra consulta durante el intervalo; TypeScript y ESLint aprobaron. El servidor continúa siendo responsable de aplicar los permisos.
+
+A-005: una prueba del componente simuló la ventana sin foco y confirmó que no se ejecutó otra consulta durante el intervalo periódico. Al recuperar el foco se mantiene la consulta explícita ya verificada; la prueba no sustituye una medición física en WebView2.

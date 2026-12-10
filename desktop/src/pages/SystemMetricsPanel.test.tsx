@@ -55,3 +55,17 @@ it('detiene el sondeo cuando el servidor revoca el acceso', async () => {
   await new Promise((resolve) => setTimeout(resolve, 5500));
   expect(getSystemMetrics).toHaveBeenCalledTimes(1);
 }, 8000);
+
+it('no consulta periódicamente mientras la ventana está en segundo plano', async () => {
+  vi.mocked(getSystemMetrics).mockResolvedValue({
+    service: { status: 'unavailable' }, database: { status: 'unavailable' },
+    sessions: { status: 'unavailable' }, backup: { status: 'unavailable' },
+    host_resources: { status: 'unavailable' },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><SystemMetricsPanel /></QueryClientProvider>);
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(1));
+  act(() => focusManager.setFocused(false));
+  await new Promise((resolve) => setTimeout(resolve, 5500));
+  expect(getSystemMetrics).toHaveBeenCalledTimes(1);
+}, 8000);
