@@ -11,7 +11,10 @@ export function SystemMetricsPanel() {
     staleTime: 30_000,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
-    refetchInterval: 5_000,
+    refetchInterval: (query) =>
+      query.state.error instanceof APIError && [401, 403].includes(query.state.error.status)
+        ? false
+        : 5_000,
     refetchIntervalInBackground: false,
   });
   const data = metrics.isSuccess ? metrics.data : undefined;
