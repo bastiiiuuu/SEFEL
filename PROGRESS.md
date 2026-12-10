@@ -875,3 +875,5 @@ A-005: el 10-12-2026, diez consultas secuenciales autenticadas a `system_metrics
 A-005: el sondeo periódico se detiene tras un rechazo 401 o 403 para no repetir solicitudes sin autorización. Una prueba del componente simuló 403 y comprobó que no se ejecutó otra consulta durante el intervalo; TypeScript y ESLint aprobaron. El servidor continúa siendo responsable de aplicar los permisos.
 
 A-005: una prueba del componente simuló la ventana sin foco y confirmó que no se ejecutó otra consulta durante el intervalo periódico. Al recuperar el foco se mantiene la consulta explícita ya verificada; la prueba no sustituye una medición física en WebView2.
+
+A-005: el PR #137 se integró el 10-12-2026 mediante `411d7df` tras aprobar los siete controles obligatorios en `d6cbdc3`. La detención del sondeo ante 401/403 se conserva en un commit local posterior y aún no está integrada.
