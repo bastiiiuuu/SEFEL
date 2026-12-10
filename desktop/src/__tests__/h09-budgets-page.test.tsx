@@ -7,6 +7,8 @@ import * as api from '../services/api';
 import { Decimal } from 'decimal.js';
 import type { Budget, BudgetLine, BudgetSummary } from '../types/api';
 
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'auditoria' } }) }));
+
 vi.mock('../services/api', async () => {
   const actual = await vi.importActual<typeof api>('../services/api');
   return {

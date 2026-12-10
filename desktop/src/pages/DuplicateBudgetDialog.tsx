@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Modal } from '../components/ui/Modal';
+import { useAuth } from '../hooks/useAuth';
 import * as api from '../services/api';
 import { uncertainFinancialResult } from '../services/financialUncertainty';
 import type { BudgetSummary } from '../types/api';
@@ -9,6 +10,8 @@ type Props = { sourceId: number; sourceCode: string; onCreated: (id: number) => 
 
 export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const markerKey = user ? `sefel_duplicate_pending_${encodeURIComponent(api.getApiBaseUrl())}_${encodeURIComponent(user.name.toLowerCase())}_${sourceId}` : null;
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState('');
   const [revision, setRevision] = useState<number | null>(null);
@@ -22,6 +25,22 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
   const prepare = async () => {
     setOpen(true);
     if (uncertain) return;
+    try {
+      if (!markerKey) throw new Error();
+      const saved = localStorage.getItem(markerKey);
+      if (saved !== null) {
+        const ids: unknown = JSON.parse(saved);
+        if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Error();
+        setBaseline(ids);
+        setUncertain(true);
+        setError('No se pudo confirmar el resultado anterior. Revise la lista antes de volver a intentar.');
+        return;
+      }
+    } catch {
+      setUncertain(true);
+      setError('No se pudo recuperar el estado de la operación. Revise los presupuestos antes de continuar.');
+      return;
+    }
     setDate('');
     setError('');
     setRevision(null);
@@ -47,8 +66,21 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
     setPending(true);
     setError('');
     try {
+      if (!markerKey || localStorage.getItem(markerKey) !== null) throw new Error();
+      const saved = JSON.stringify(baseline);
+      localStorage.setItem(markerKey, saved);
+      if (localStorage.getItem(markerKey) !== saved) throw new Error();
+    } catch {
+      setError('No se pudo proteger la operación. No se envió la duplicación.');
+      setPending(false);
+      inFlight.current = false;
+      return;
+    }
+    try {
       const id = await api.duplicateBudget(sourceId, date, revision);
       await queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      localStorage.removeItem(markerKey);
+      if (localStorage.getItem(markerKey) !== null) throw new Error();
       setOpen(false);
       onCreated(id);
     } catch (err) {
@@ -56,6 +88,14 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
         err instanceof api.APIError &&
         !uncertainFinancialResult(err)
       ) {
+        try {
+          localStorage.removeItem(markerKey);
+          if (localStorage.getItem(markerKey) !== null) throw new Error();
+        } catch {
+          setUncertain(true);
+          setError('No se pudo registrar el resultado. Revise la lista antes de volver a intentar.');
+          return;
+        }
         setError(
           err.status === 404
             ? 'El servidor no ofrece la duplicación de presupuestos. Contacte al administrador para actualizarlo.'
@@ -157,8 +197,15 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
                     type="button"
                     className="rounded-lg border border-[var(--cx-line)] px-3 py-2 font-semibold hover:bg-[var(--cx-glow)]"
                     onClick={() => {
-                      setUncertain(false);
-                      setOpen(false);
+                      try {
+                        if (!markerKey) throw new Error();
+                        localStorage.removeItem(markerKey);
+                        if (localStorage.getItem(markerKey) !== null) throw new Error();
+                        setUncertain(false);
+                        setOpen(false);
+                      } catch {
+                        setError('No se pudo registrar la revisión. No vuelva a intentar todavía.');
+                      }
                     }}
                   >
                     Ya revisé la lista

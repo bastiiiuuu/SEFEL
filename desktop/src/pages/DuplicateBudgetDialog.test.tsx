@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
 import { APIError, duplicateBudget, getBudgetSummaries, getRevision } from '../services/api';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
@@ -11,10 +11,19 @@ vi.mock('../services/api', async (importOriginal) => ({
   getBudgetSummaries: vi.fn(),
   getRevision: vi.fn(),
 }));
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'auditoria' } }) }));
+
+beforeEach(() => {
+  const values = new Map<string, string>();
+  vi.spyOn(localStorage, 'getItem').mockImplementation((key) => values.get(key) ?? null);
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => { values.set(key, value); });
+  vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => { values.delete(key); });
+});
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  localStorage.clear();
 });
 
 async function openDialog() {
@@ -83,6 +92,28 @@ it('bloquea la duplicación ante un HTTP 425 de resultado incierto', async () =>
   expect(await screen.findByRole('alert')).toHaveTextContent('podría haberse creado');
   expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
   expect(duplicateBudget).toHaveBeenCalledTimes(1);
+});
+
+it('conserva el bloqueo al desmontar y volver a abrir el diálogo', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(new APIError(425, 'Pendiente'));
+  await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('podría haberse creado');
+  cleanup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DuplicateBudgetDialog sourceId={3} sourceCode="PRE-3" onCreated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicar presupuesto' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('resultado anterior');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
+  expect(duplicateBudget).toHaveBeenCalledTimes(1);
+});
+
+it('no envía la duplicación si no puede guardar el marcador', async () => {
+  await openDialog();
+  vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('sin almacenamiento'); });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se envió la duplicación');
+  expect(duplicateBudget).not.toHaveBeenCalled();
 });
 
 it('muestra el rechazo de catálogo sin afirmar que se creó una copia', async () => {
