@@ -893,3 +893,5 @@ A-005: el PR #138 se integró el 10-12-2026 mediante `eba459d` después de aprob
 A-001: la regresión Playwright comprobó que una respuesta `/health` con versión numérica presenta un error de estado inválido y mantiene visibles los campos de ingreso. La suite de interfaz y la compilación web aprobaron con API simulada.
 
 A-001: el 10-12-2026 se compiló el cliente nativo de homologación desde `70d8f0d`. En WebView2, una API simulada en loopback devolvió una versión numérica; el login informó la respuesta inválida y conservó visibles ambos campos. Evidencia privada `A009-duplicacion-aislada/health-invalida-native.png`. No se accedió al servidor comercial para este ensayo.
+
+A-001: el PR #139 se integró el 10-12-2026 mediante `9251431` tras aprobar los siete controles obligatorios en `70d8f0d`. Continúa pendiente la homologación comercial en otro computador.
