@@ -909,3 +909,5 @@ A-008: la suite completa aprobó 75 pruebas Vitest y ESLint. La protección aún
 A-008: el proveedor rechaza un nuevo inicio mientras está pendiente el cierre anterior, con un mensaje para esperar. La prueba reprodujo la solicitud concurrente y comprobó que no se envía otro login; las pruebas relacionadas, TypeScript y ESLint aprobaron. Queda validar la regresión completa y el cliente nativo.
 
 A-008: para `7e4025f` aprobaron 76 pruebas Vitest, ESLint, compilación web y regresión Playwright completa. La homologación del orden concurrente en WebView2 sigue pendiente.
+
+A-008: el 10-12-2026 WebView2 con FastAPI y MariaDB 11.4.14 aisladas inició sesión, dejó una consulta en espera, cerró e inició otra sesión. Un proxy devolvió después 401 a la consulta anterior; la sesión nueva permaneció abierta. Evidencia privada `A009-duplicacion-aislada/session-late-native.png`. El ensayo usa un solo Windows y no acredita la homologación física entre equipos.
