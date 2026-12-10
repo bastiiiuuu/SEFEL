@@ -879,3 +879,5 @@ A-005: una prueba del componente simuló la ventana sin foco y confirmó que no 
 A-005: el PR #137 se integró el 10-12-2026 mediante `411d7df` tras aprobar los siete controles obligatorios en `d6cbdc3`. La detención del sondeo ante 401/403 se conserva en un commit local posterior y aún no está integrada.
 
 A-005: tras simular un 403, la prueba confirmó que una actualización manual exitosa vuelve a habilitar el sondeo periódico. La suite del panel y ESLint aprobaron con API simulada; no se alteraron permisos del servidor.
+
+A-001: dos pruebas Windows con archivos sintéticos verificaron que el empaquetador portable conserva los bytes del ejecutable y WebView2Loader, rechaza sobrescribir un ZIP existente y no publica uno cuando falta el cargador. No son una instalación ni homologación de un paquete comercial.
