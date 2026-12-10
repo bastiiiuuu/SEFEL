@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import type { UserRole, Permissions } from '../types/api';
 import { getPermissionsForRole } from '../types/api';
 import { AuthContext } from './AuthContext';
@@ -18,11 +18,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<{ name: string; role: UserRole } | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const sessionGeneration = useRef(0);
+  const closingSession = useRef(false);
 
   useEffect(() => {
     localStorage.removeItem('sefel_token');
     localStorage.removeItem('sefel_user');
     const expire = () => {
+      sessionGeneration.current += 1;
       setUser(null);
       setToken(null);
       api.setAuthToken(null);
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = async (name: string, password: string, secondFactor?: string) => {
+    if (closingSession.current) throw new Error('Espere a que termine el cierre de sesión.');
     setIsLoading(true);
     try {
       const data = await api.login({ name, password, second_factor: secondFactor || undefined });
@@ -47,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('El servidor no confirmó un perfil válido.');
       }
       queryClient.clear();
+      sessionGeneration.current += 1;
       setToken(data.token);
       const userData = { name: data.account || name, role };
       setUser(userData);
@@ -63,23 +68,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    if (closingSession.current) return;
+    closingSession.current = true;
+    const closingGeneration = sessionGeneration.current;
     setIsLoading(true);
     try {
       await api.logout();
     } catch {
       // ignore logout network errors
     } finally {
-      setUser(null);
-      setToken(null);
-      api.setAuthToken(null);
-      localStorage.removeItem('sefel_token');
-      localStorage.removeItem('sefel_user');
-      queryClient.clear();
-      setIsLoading(false);
+      closingSession.current = false;
+      if (sessionGeneration.current === closingGeneration) {
+        sessionGeneration.current += 1;
+        setUser(null);
+        setToken(null);
+        api.setAuthToken(null);
+        localStorage.removeItem('sefel_token');
+        localStorage.removeItem('sefel_user');
+        queryClient.clear();
+        setIsLoading(false);
+      }
     }
   };
 
   const setAuth = (userData: { name: string; role: UserRole }, newToken: string) => {
+    sessionGeneration.current += 1;
+    setIsLoading(false);
     setUser(userData);
     setToken(newToken);
     api.setAuthToken(newToken);

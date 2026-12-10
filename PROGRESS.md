@@ -891,3 +891,23 @@ A-001: el cliente valida la forma y los tipos de la respuesta de salud antes de 
 A-005: el PR #138 se integró el 10-12-2026 mediante `eba459d` después de aprobar los siete controles obligatorios en `5d1056c`. La medición de carga y homologación nativa contra el servidor autorizado continúan pendientes.
 
 A-001: la regresión Playwright comprobó que una respuesta `/health` con versión numérica presenta un error de estado inválido y mantiene visibles los campos de ingreso. La suite de interfaz y la compilación web aprobaron con API simulada.
+
+A-001: el 10-12-2026 se compiló el cliente nativo de homologación desde `70d8f0d`. En WebView2, una API simulada en loopback devolvió una versión numérica; el login informó la respuesta inválida y conservó visibles ambos campos. Evidencia privada `A009-duplicacion-aislada/health-invalida-native.png`. No se accedió al servidor comercial para este ensayo.
+
+A-001: el PR #139 se integró el 10-12-2026 mediante `9251431` tras aprobar los siete controles obligatorios en `70d8f0d`. Continúa pendiente la homologación comercial en otro computador.
+
+A-008: una respuesta 401 tardía de una sesión anterior ya no borra el token de una sesión nueva ni dispara su expiración; tampoco aplica a la nueva sesión la revisión global de una respuesta antigua. La prueba del servicio reprodujo el cambio de token antes de recibir el 401; TypeScript y ESLint aprobaron. Falta homologación entre clientes físicos.
+
+A-008: se descarta también una respuesta exitosa de una sesión anterior si el token cambió antes de recibirla. Las pruebas simularon respuesta exitosa tardía, 401 tardío y 401 de la sesión vigente; pasaron junto con las pruebas del proveedor de autenticación, TypeScript y ESLint. No sustituye la autorización del servidor.
+
+A-008: el servicio de cierre remoto conserva un token posterior cuando la respuesta de logout corresponde al token anterior. Se probó ese orden en el servicio API; queda revisar la coordinación de operaciones concurrentes en AuthProvider antes de considerar el flujo completo protegido.
+
+A-008: AuthProvider conserva usuario, token y caché de una sesión establecida mientras terminaba un cierre anterior. La prueba del proveedor y la del servicio aprobaron junto con TypeScript y ESLint. El ensayo usa respuestas simuladas; no acredita dos computadores físicos.
+
+A-008: la suite completa aprobó 75 pruebas Vitest y ESLint. La protección aún debe cubrir un inicio de sesión que esté en curso cuando finaliza un cierre anterior; no publicar el bloque hasta reproducir y resolver ese orden de operaciones.
+
+A-008: el proveedor rechaza un nuevo inicio mientras está pendiente el cierre anterior, con un mensaje para esperar. La prueba reprodujo la solicitud concurrente y comprobó que no se envía otro login; las pruebas relacionadas, TypeScript y ESLint aprobaron. Queda validar la regresión completa y el cliente nativo.
+
+A-008: para `7e4025f` aprobaron 76 pruebas Vitest, ESLint, compilación web y regresión Playwright completa. La homologación del orden concurrente en WebView2 sigue pendiente.
+
+A-008: el 10-12-2026 WebView2 con FastAPI y MariaDB 11.4.14 aisladas inició sesión, dejó una consulta en espera, cerró e inició otra sesión. Un proxy devolvió después 401 a la consulta anterior; la sesión nueva permaneció abierta. Evidencia privada `A009-duplicacion-aislada/session-late-native.png`. El ensayo usa un solo Windows y no acredita la homologación física entre equipos.
