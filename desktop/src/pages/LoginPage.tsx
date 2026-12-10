@@ -119,7 +119,7 @@ export function LoginPage() {
       if (health.compatible) {
         setTestResult({
           success: true,
-          message: `Conectado a ${health.service} (${health.version}) · API Compatible`,
+          message: `Conectado a ${health.service} (${health.version}) · Funciones sujetas a la versión instalada`,
         });
       } else {
         setTestResult({

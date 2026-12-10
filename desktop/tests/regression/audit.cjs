@@ -395,6 +395,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     offline = false;
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
     await page.getByText(/Servidor Central .* Conectado/).waitFor();
+    await page.getByText(/Funciones sujetas a la versión instalada/).waitFor();
+    assert.equal(await page.getByText(/API compatible/i).count(), 0);
   });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
