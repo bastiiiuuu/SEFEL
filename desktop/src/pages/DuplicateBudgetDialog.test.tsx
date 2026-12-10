@@ -11,9 +11,11 @@ vi.mock('../services/api', async (importOriginal) => ({
   getBudgetSummaries: vi.fn(),
   getRevision: vi.fn(),
 }));
-vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'auditoria' } }) }));
+const identity = vi.hoisted(() => ({ name: 'auditoria' }));
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: identity.name } }) }));
 
 beforeEach(() => {
+  identity.name = 'auditoria';
   const values = new Map<string, string>();
   vi.spyOn(localStorage, 'getItem').mockImplementation((key) => values.get(key) ?? null);
   vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => { values.set(key, value); });
@@ -125,6 +127,14 @@ it('mantiene bloqueada la operación cuando el marcador guardado está dañado',
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo recuperar');
   expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
   expect(duplicateBudget).not.toHaveBeenCalled();
+});
+
+it('no reutiliza un marcador de otra cuenta', async () => {
+  const key = `sefel_duplicate_pending_${encodeURIComponent(getApiBaseUrl())}_otra-cuenta_3`;
+  localStorage.setItem(key, '[42]');
+  await openDialog();
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeEnabled();
+  expect(localStorage.getItem(key)).toBe('[42]');
 });
 
 it('muestra el rechazo de catálogo sin afirmar que se creó una copia', async () => {
