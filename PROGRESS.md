@@ -919,3 +919,5 @@ A-008: al cambiar el token se limpia la revisión global anterior; volver a asig
 A-008: una prueba adicional confirmó que la cabecera de revisión de una respuesta tardía de otra sesión no sobrescribe la revisión vigente. La prueba del servicio y ESLint aprobaron con respuestas simuladas.
 
 A-008: el PR #140 se integró el 10-12-2026 mediante `8c69994` después de aprobar los siete controles obligatorios en `5356dd4`. La protección adicional de lectura diferida y aislamiento de revisión permanece en commits locales posteriores; la homologación en dos computadores sigue pendiente.
+
+A-008: el cliente descarta también el detalle de un error si la sesión cambia durante su lectura. Una prueba simuló un 403 diferido con detalle de la sesión anterior; TypeScript y ESLint aprobaron. Cambio local posterior al PR #141.

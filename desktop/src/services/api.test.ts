@@ -95,6 +95,19 @@ describe('Central server validation', () => {
     await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(getAuthToken()).toBe('sesion-nueva');
   });
+  it('no muestra detalles de error de otra sesión si cambia durante la lectura', async () => {
+    let finishBody!: (body: unknown) => void;
+    const response = new Response('{}', { status: 403 });
+    vi.spyOn(response, 'json').mockImplementation(() => new Promise((resolve) => { finishBody = resolve; }));
+    vi.spyOn(window, 'fetch').mockResolvedValue(response);
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    await vi.waitFor(() => expect(finishBody).toBeTypeOf('function'));
+    setAuthToken('sesion-nueva');
+    finishBody({ detail: 'detalle privado anterior' });
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: 'La sesión cambió mientras se esperaba la respuesta.' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
   it('cierra la sesión vigente al recibir un 401 de esa sesión', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));
     const expired = vi.fn();
