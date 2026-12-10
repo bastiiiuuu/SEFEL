@@ -813,4 +813,27 @@ A-009: pasaron 14 pruebas H09 y duplicación sobre MariaDB 11.4.14 aislada, adem
 
 A-009: tras integrar main en la rama de trabajo aprobaron TypeScript, ESLint, 58 pruebas Vitest y la regresión Playwright, incluido el centrado del diálogo. La prueba nativa anterior usó API y MariaDB aisladas, no el backend comercial.
 
+## A-010 · Protección local de altas financieras · 2026-12-07
+
+La rama `develop/a-alta-financiera-segura` conserva un marcador sin datos del movimiento antes de enviar gastos y compromisos. Si la respuesta es incierta, bloquea nuevas altas del mismo tipo, cuenta y proyecto en ese perfil hasta consultar y revisar movimientos; el marcador persiste al reiniciar. TypeScript, ESLint, 60 Vitest y regresión Playwright aprobaron con API simulada. La solución no garantiza idempotencia entre equipos, perfiles o tras limpiar almacenamiento; sigue pendiente el contrato servidor de #64 y la prueba nativa con pérdida de respuesta real.
+
+A-010: WebView2, FastAPI y MariaDB 11.4.14 aisladas verificaron gastos y compromisos cuando un proxy descartó la respuesta después de escribir. El cliente bloqueó el reintento, conservó el aviso al reabrir el formulario y mostró el movimiento registrado tras consultar; se comprobó un único registro por operación. Captura privada `A009-duplicacion-aislada/financial-uncertain-native.png`. Sigue pendiente idempotencia entre equipos y sesiones en el servidor (#64).
+
+A-010: el marcador se separó también por origen de API para evitar mezclar entornos. TypeScript, ESLint, 60 Vitest y la regresión Playwright volvieron a aprobar. La prueba nativa anterior verificó el flujo con el mismo entorno y marcador previo; queda volver a validar la versión final en WebView2.
+
+A-010: la versión con marcador por servidor se recompiló y volvió a aprobar en WebView2 con FastAPI y MariaDB aisladas. Tras perder respuestas de gasto y compromiso se bloquearon reintentos y se consultaron los registros creados. No demuestra idempotencia entre dispositivos.
 A-009: el cliente muestra una explicación específica y bloquea el reintento cuando la API responde 404 al método de duplicación. Probados TypeScript, ESLint, 59 Vitest y regresión Playwright con respuesta simulada. El backend comercial activo 31e8705 no incluye el RPC; esta mejora no habilita su distribución antes de homologar el servidor actualizado. Rama local `fix/a-compatibilidad-duplicacion`.
+
+A-010: tras sincronizar main aprobaron TypeScript, ESLint, 61 Vitest y la regresión Playwright. La protección local no reemplaza la idempotencia coordinada con B.
+
+A-010: GitHub no registró ejecuciones de Actions para el SHA `44c6b62` ni para el merge temporal del PR #134; los cuatro workflows figuran activos. Los siete controles siguen obligatorios. No se modifica la protección ni se integrará sin resultados reales. Investigar el origen del evento y continuar trabajo local independiente.
+
+A-010: la revisión de movimientos presenta categoría, cuenta, fecha de registro y referencia cuando existe. La regresión Playwright verificó que el marcador persiste al recargar y volver a autenticarse con datos simulados. TypeScript, ESLint y 61 Vitest aprobaron. La revisión no constituye idempotencia entre dispositivos.
+
+A-010: para el head `5bfb53b` del PR #134, GitHub registró `startup_failure` en Backend CI y Secret scan antes de iniciar jobs. No hay resultados reconocidos de las comprobaciones obligatorias; no se integra el PR hasta que se ejecuten y aprueben. No se ha identificado la causa de infraestructura.
+
+A-002: el 07-12-2026 se recuperó SSH con la regla autorizada. Una consulta de solo lectura informa que `SEFEL-Backup` está disponible y que su última ejecución fue a las 03:00:01 con código 0. La tarea conocida respalda `sefel_main`, por lo que ese resultado no acredita un respaldo de `sefel_2_0_prod`. La instalación del respaldo comercial sigue pendiente de autorización específica, retención y destino externo.
+
+A-010: la protección ahora considera inciertos los estados HTTP no reconocidos, incluidas redirecciones y respuestas 425 o 499, en vez de permitir un reintento inmediato. Se mantienen los rechazos conocidos; aprobaron dos pruebas unitarias y ESLint. La protección sigue siendo local al cliente y no sustituye la idempotencia del servidor.
+
+A-010: para `4673c10` aprobaron TypeScript, ESLint y la suite completa de Vitest (61 pruebas). La homologación entre equipos sigue pendiente.

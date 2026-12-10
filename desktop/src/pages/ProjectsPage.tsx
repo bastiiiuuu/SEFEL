@@ -36,6 +36,8 @@ import { GlassChart } from '../components/charts/GlassChart';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
+import * as api from '../services/api';
+import { clearFinancialAttempt, financialMarkerKey, startFinancialAttempt, uncertainFinancialResult } from '../services/financialUncertainty';
 
 const projectStateOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -55,7 +57,8 @@ const categoryOptions = [
 const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 
 export function ProjectsPage() {
-  const owner = useAuth().user?.role === 'Administrador principal';
+  const user = useAuth().user;
+  const owner = user?.role === 'Administrador principal';
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('Todos');
 
@@ -107,6 +110,52 @@ export function ProjectsPage() {
   // Form States inside modal
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const [financialError, setFinancialError] = useState('');
+  const [financialBusy, setFinancialBusy] = useState(false);
+  const [uncertainKind, setUncertainKind] = useState<'expense' | 'commitment' | null>(null);
+  const [reviewedRows, setReviewedRows] = useState<Array<{id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string}> | null>(null);
+  const financialLock = useRef(false);
+
+  const keyFor = (kind: 'expense' | 'commitment') =>
+    user && selectedProject ? financialMarkerKey(api.getApiBaseUrl(), user.name, selectedProject.id, kind) : null;
+
+  const openFinancialForm = (kind: 'expense' | 'commitment') => {
+    setFinancialError('');
+    setReviewedRows(null);
+    try {
+      const key = keyFor(kind);
+      if (!key) throw new Error();
+      setUncertainKind(localStorage.getItem(key) !== null ? kind : null);
+    } catch {
+      setUncertainKind(kind);
+      setFinancialError('No se pudo consultar el estado de la operación. Revise los movimientos antes de continuar.');
+    }
+    if (kind === 'expense') setIsExpenseModalOpen(true);
+    else setIsCommitModalOpen(true);
+  };
+
+  const reviewFinancial = async (kind: 'expense' | 'commitment') => {
+    if (!selectedProject || financialBusy) return;
+    setFinancialBusy(true);
+    setFinancialError('');
+    try {
+      const rows: Array<Expense | Commitment> = kind === 'expense' ? await api.getExpenses(selectedProject.id) : await api.getCommitments(selectedProject.id);
+      setReviewedRows(rows.map((row) => ({ id: row.id, description: row.description, amount: String(row.amount), category: row.category, account: row.account, createdAt: row.created_at, ...('reference' in row ? {reference: row.reference, date: row.date} : {}) })));
+    } catch {
+      setFinancialError('No se pudieron consultar los movimientos. No repita el registro hasta revisarlos.');
+    } finally { setFinancialBusy(false); }
+  };
+
+  const acknowledgeFinancial = (kind: 'expense' | 'commitment') => {
+    try {
+      const key = keyFor(kind);
+      if (!key || !reviewedRows) return;
+      clearFinancialAttempt(localStorage, key);
+      setUncertainKind(null);
+      setReviewedRows(null);
+      setFinancialError('');
+    } catch { setFinancialError('No se pudo registrar la revisión. No vuelva a intentar todavía.'); }
+  };
 
   // Allocations Form
   const [isAllocModalOpen, setIsAllocModalOpen] = useState(false);
@@ -211,14 +260,21 @@ export function ProjectsPage() {
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProject) return;
-    setActionError('');
+    if (!selectedProject || financialLock.current || uncertainKind) return;
+    setFinancialError('');
 
     if (!expenseForm.value || isNaN(Number(expenseForm.value)) || Number(expenseForm.value) <= 0) {
-      setActionError('Ingrese un monto de gasto válido mayor a cero.');
+      setFinancialError('Ingrese un monto de gasto válido mayor a cero.');
       return;
     }
 
+    const key = keyFor('expense');
+    if (!key) return;
+    try {
+      if (localStorage.getItem(key) !== null) { setUncertainKind('expense'); return; }
+      startFinancialAttempt(localStorage, key);
+    } catch { setFinancialError('No se pudo proteger el registro. No se envió el gasto.'); return; }
+    financialLock.current = true;
     try {
       const commitIdNum = expenseForm.commitmentId
         ? parseInt(expenseForm.commitmentId, 10)
@@ -232,6 +288,7 @@ export function ProjectsPage() {
         reference: expenseForm.reference.trim(),
         commitmentId: commitIdNum,
       });
+      clearFinancialAttempt(localStorage, key);
       setIsExpenseModalOpen(false);
       setExpenseForm({
         category: 'Material',
@@ -243,8 +300,15 @@ export function ProjectsPage() {
       });
       setActionSuccess('Gasto real imputado con éxito al proyecto.');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Error al registrar gasto.');
-    }
+      if (uncertainFinancialResult(err)) {
+        setUncertainKind('expense');
+        setFinancialError('No se pudo confirmar el gasto. Consulte los movimientos antes de repetirlo.');
+      } else {
+        try { clearFinancialAttempt(localStorage, key); }
+        catch { setUncertainKind('expense'); }
+        setFinancialError(err instanceof Error ? err.message : 'Error al registrar gasto.');
+      }
+    } finally { financialLock.current = false; }
   };
 
   const handleVoidExpense = async (e: React.FormEvent) => {
@@ -273,14 +337,21 @@ export function ProjectsPage() {
 
   const handleAddCommitment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProject) return;
-    setActionError('');
+    if (!selectedProject || financialLock.current || uncertainKind) return;
+    setFinancialError('');
 
     if (!commitForm.value || isNaN(Number(commitForm.value)) || Number(commitForm.value) <= 0) {
-      setActionError('Ingrese un monto válido para el compromiso.');
+      setFinancialError('Ingrese un monto válido para el compromiso.');
       return;
     }
 
+    const key = keyFor('commitment');
+    if (!key) return;
+    try {
+      if (localStorage.getItem(key) !== null) { setUncertainKind('commitment'); return; }
+      startFinancialAttempt(localStorage, key);
+    } catch { setFinancialError('No se pudo proteger el registro. No se envió el compromiso.'); return; }
+    financialLock.current = true;
     try {
       await addCommitmentMutation.mutateAsync({
         pid: selectedProject.id,
@@ -288,12 +359,20 @@ export function ProjectsPage() {
         description: commitForm.description.trim(),
         value: new Decimal(commitForm.value),
       });
+      clearFinancialAttempt(localStorage, key);
       setIsCommitModalOpen(false);
       setCommitForm({ category: 'Material', description: '', value: '' });
       setActionSuccess('Compromiso registrado con éxito.');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Error al registrar compromiso.');
-    }
+      if (uncertainFinancialResult(err)) {
+        setUncertainKind('commitment');
+        setFinancialError('No se pudo confirmar el compromiso. Consulte los movimientos antes de repetirlo.');
+      } else {
+        try { clearFinancialAttempt(localStorage, key); }
+        catch { setUncertainKind('commitment'); }
+        setFinancialError(err instanceof Error ? err.message : 'Error al registrar compromiso.');
+      }
+    } finally { financialLock.current = false; }
   };
 
   const handleCloseCommitment = async (e: React.FormEvent) => {
@@ -734,7 +813,7 @@ export function ProjectsPage() {
                     Registro de facturas, compras y mano de obra imputados a este proyecto
                   </p>
                   <button
-                    onClick={() => setIsExpenseModalOpen(true)}
+                    onClick={() => openFinancialForm('expense')}
                     disabled={selectedProject.state === 'Enviado a cliente'}
                     className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
                   >
@@ -831,7 +910,7 @@ export function ProjectsPage() {
                     Órdenes de compra y compromisos de pago reservados para este proyecto
                   </p>
                   <button
-                    onClick={() => setIsCommitModalOpen(true)}
+                    onClick={() => openFinancialForm('commitment')}
                     className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -989,12 +1068,12 @@ export function ProjectsPage() {
 
       <Modal
         isOpen={isExpenseModalOpen}
-        onClose={() => setIsExpenseModalOpen(false)}
+        onClose={() => { if (!addExpenseMutation.isPending && !financialBusy) setIsExpenseModalOpen(false); }}
         title="Registrar gasto real"
         size="lg"
         closeOnOverlayClick={false}
-        closeOnEscape={!addExpenseMutation.isPending}
-        showCloseButton={!addExpenseMutation.isPending}
+        closeOnEscape={!addExpenseMutation.isPending && !financialBusy}
+        showCloseButton={!addExpenseMutation.isPending && !financialBusy}
       >
         <form
           onSubmit={(e) => {
@@ -1002,6 +1081,8 @@ export function ProjectsPage() {
           }}
           className="space-y-4"
         >
+          {financialError && <p role="alert" className="text-red-500">{financialError}</p>}
+          {uncertainKind === 'expense' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('expense')} onAcknowledge={() => acknowledgeFinancial('expense')} />}
           <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
               Categoría:
@@ -1084,13 +1165,14 @@ export function ProjectsPage() {
             <button
               type="button"
               onClick={() => setIsExpenseModalOpen(false)}
+              disabled={addExpenseMutation.isPending || financialBusy}
               className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-white"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={addExpenseMutation.isPending}
+              disabled={addExpenseMutation.isPending || financialBusy || uncertainKind !== null}
               className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
             >
               {addExpenseMutation.isPending ? 'Guardando...' : 'Registrar Gasto'}
@@ -1151,6 +1233,7 @@ export function ProjectsPage() {
               <h3 className="text-base font-bold text-white">Registrar Compromiso de Pago</h3>
               <button
                 onClick={() => setIsCommitModalOpen(false)}
+                disabled={addCommitmentMutation.isPending || financialBusy}
                 className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
@@ -1162,6 +1245,8 @@ export function ProjectsPage() {
               }}
               className="space-y-4"
             >
+              {financialError && <p role="alert" className="text-red-300">{financialError}</p>}
+              {uncertainKind === 'commitment' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('commitment')} onAcknowledge={() => acknowledgeFinancial('commitment')} />}
               <div>
                 <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
                   Categoría:
@@ -1212,13 +1297,14 @@ export function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => setIsCommitModalOpen(false)}
+                  disabled={addCommitmentMutation.isPending || financialBusy}
                   className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={addCommitmentMutation.isPending}
+                  disabled={addCommitmentMutation.isPending || financialBusy || uncertainKind !== null}
                   className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
                 >
                   {addCommitmentMutation.isPending ? 'Guardando...' : 'Crear Compromiso'}
@@ -1284,4 +1370,17 @@ export function ProjectsPage() {
       />
     </div>
   );
+}
+
+function FinancialReview({ busy, rows, onReview, onAcknowledge }: {
+  busy: boolean;
+  rows: Array<{ id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string }> | null;
+  onReview: () => void;
+  onAcknowledge: () => void;
+}) {
+  return <section aria-label="Revisión de operación pendiente" className="space-y-3 rounded-lg border border-amber-500/50 p-3 text-sm text-[var(--cx-ink)]">
+    <p>Una operación anterior puede haberse registrado. Consulte los movimientos y confirme su revisión antes de intentar otra alta.</p>
+    <button type="button" disabled={busy} onClick={onReview} className="rounded border border-[var(--cx-line)] px-3 py-2">Consultar movimientos</button>
+    {rows && <><ul className="max-h-48 space-y-2 overflow-auto">{rows.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] pb-2">#{row.id} · {row.description} · {formatMoney(row.amount)}<br /><span className="text-xs text-[var(--cx-muted)]">{row.category} · {row.account} · Registrado: {row.createdAt}{row.date ? ` · Fecha: ${row.date}` : ''}{row.reference ? ` · Referencia: ${row.reference}` : ''}</span></li>)}</ul>{rows.length === 0 && <p>No hay movimientos visibles.</p>}<button type="button" onClick={onAcknowledge} className="rounded border border-[var(--cx-line)] px-3 py-2">Ya revisé los movimientos</button></>}
+  </section>;
 }

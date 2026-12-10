@@ -25,6 +25,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: config.healthVersion || '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
+      if (config.uncertainWrite === method) return route.fulfill({ status: 500, json: { detail: 'Fallo de ensayo después de enviar' } });
       if (expired && method === 'resources') {
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
@@ -198,6 +199,39 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
     assert(!calls.includes('add_expense'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Un gasto incierto bloquea reintentos tras reabrir hasta revisar movimientos', async (page, calls) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    const opener = page.getByRole('button', { name: 'Registrar Gasto Real' });
+    await opener.click();
+    let dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    await dialog.locator('#expense-desc').fill('Material de ensayo');
+    await dialog.locator('#expense-val').fill('1000');
+    await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).click();
+    await dialog.getByRole('alert').waitFor();
+    assert.match(await dialog.getByRole('alert').innerText(), /No se pudo confirmar/);
+    assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isDisabled());
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await opener.click();
+    dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isDisabled());
+    await page.reload();
+    await page.locator('#username').fill('auditoria');
+    await page.locator('#password').fill('solo-fixture');
+    await page.locator('#password').press('Enter');
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    await page.getByRole('button', { name: 'Registrar Gasto Real' }).click();
+    dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isDisabled());
+    await dialog.getByRole('button', { name: 'Consultar movimientos' }).click();
+    await dialog.getByText('No hay movimientos visibles.').waitFor();
+    await dialog.getByRole('button', { name: 'Ya revisé los movimientos' }).click();
+    assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isEnabled());
+    assert.equal(calls.filter(x => x === 'add_expense').length, 1);
+  }, { uncertainWrite: 'add_expense', replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });
