@@ -869,3 +869,5 @@ A-002: el PR #136 se integró el 10-12-2026 mediante `cf5e2fa` tras aprobar los 
 A-005: el panel operativo consulta nuevamente cada cinco segundos mientras está abierto y visible, y al reconectar. En Playwright con API simulada se observó una consulta periódica y que no continuó después de cambiar de pestaña. La regresión completa, la compilación web y ESLint del panel aprobaron; falta medir carga y homologar contra el servidor autorizado.
 
 A-005: se corrigió la actualización al recuperar foco o conexión incluso si la consulta aún figura como reciente. La prueba del componente simuló ambos eventos y verificó nuevas consultas; TypeScript y ESLint aprobaron. No se acredita el comportamiento físico en otro equipo.
+
+A-005: el 10-12-2026, diez consultas secuenciales autenticadas a `system_metrics` en FastAPI y MariaDB 11.4.14 aisladas por loopback tuvieron una mediana de 80,2 ms y un máximo de 90,5 ms. Es una muestra local pequeña, no una prueba de carga, una medición de VPS ni una validación del intervalo con usuarios simultáneos.
