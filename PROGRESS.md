@@ -907,3 +907,5 @@ A-008: AuthProvider conserva usuario, token y caché de una sesión establecida 
 A-008: la suite completa aprobó 75 pruebas Vitest y ESLint. La protección aún debe cubrir un inicio de sesión que esté en curso cuando finaliza un cierre anterior; no publicar el bloque hasta reproducir y resolver ese orden de operaciones.
 
 A-008: el proveedor rechaza un nuevo inicio mientras está pendiente el cierre anterior, con un mensaje para esperar. La prueba reprodujo la solicitud concurrente y comprobó que no se envía otro login; las pruebas relacionadas, TypeScript y ESLint aprobaron. Queda validar la regresión completa y el cliente nativo.
+
+A-008: para `7e4025f` aprobaron 76 pruebas Vitest, ESLint, compilación web y regresión Playwright completa. La homologación del orden concurrente en WebView2 sigue pendiente.
