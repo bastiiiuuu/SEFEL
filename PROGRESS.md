@@ -889,3 +889,5 @@ A-001: el 10-12-2026 se descargó sin autenticación el portable de la Release p
 A-001: el cliente valida la forma y los tipos de la respuesta de salud antes de interpretar la versión. Una respuesta malformada produce un mensaje controlado en lugar de una excepción de propiedades; las pruebas del servicio, TypeScript y ESLint aprobaron. No cambia el contrato API.
 
 A-005: el PR #138 se integró el 10-12-2026 mediante `eba459d` después de aprobar los siete controles obligatorios en `5d1056c`. La medición de carga y homologación nativa contra el servidor autorizado continúan pendientes.
+
+A-001: la regresión Playwright comprobó que una respuesta `/health` con versión numérica presenta un error de estado inválido y mantiene visibles los campos de ingreso. La suite de interfaz y la compilación web aprobaron con API simulada.
