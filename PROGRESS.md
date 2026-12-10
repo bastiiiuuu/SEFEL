@@ -853,3 +853,5 @@ A-009: el 10-12-2026, la compilación nativa de homologación desde `4eb3b58` se
 A-002: el 10-12-2026 la conexión HTTPS validada negoció TLS 1.3 y el certificado comercial presentado vencía el 13-12-2026 a las 21:42:17 UTC. En las últimas 300 líneas del registro específico de Caddy se hallaron 11 errores que mencionaban TLS o certificados, fechados entre el 26 y el 30 de noviembre; no se inspeccionaron datos de otros servicios. Esto no acredita renovación futura ni ausencia de errores fuera de esa muestra.
 
 A-009: se verificó con almacenamiento simulado que el marcador de una cuenta no se reutiliza ni elimina al abrir el diálogo con otra. Esta separación protege el contexto local, pero tampoco impide que otra cuenta o equipo repita la operación; la idempotencia debe implementarse en el servidor.
+
+A-002: se corrigió una indicación ambigua de puesta en marcha que sugería restaurar en otro esquema sin exigir otra instancia y no distinguía el respaldo lógico del nativo. El procedimiento remite ahora al runbook de recuperación nativa y a las condiciones aún pendientes para producción. No se modificó la VPS.

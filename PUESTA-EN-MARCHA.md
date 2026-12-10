@@ -19,7 +19,7 @@ El historial anterior incluye dos archivos SQLite históricos, uno de sesiones. 
 
 ## Respaldo operativo
 
-Usar `server_main.py backup --help` con la cuenta y el destino privados aprobados. Programar la ejecución según el sistema operativo del servidor. Comprobar diariamente el marcador de último respaldo, disco, salud HTTPS y estado del servicio. Ensayar periódicamente una restauración en un esquema vacío aislado y verificar registros, usuarios, presupuestos y PDF. Definir la retención antes de automatizar la eliminación.
+El respaldo lógico de `server_main.py backup` no sustituye un volcado nativo completo de MariaDB con disparadores y demás objetos. Para la preparación y las condiciones de autorización del respaldo comercial, seguir [Restauración nativa](RESTORE-RUNBOOK.md#restauración-nativa). Comprobar el esquema activo, las credenciales restringidas, el destino protegido, el disco y la salud HTTPS. Ensayar la recuperación en una instancia MariaDB independiente y aislada, con el nombre de esquema original: un esquema diferente en la misma instancia no aísla necesariamente las referencias cualificadas de los disparadores. Verificar objetos, registros, usuarios, presupuestos y PDF. Acordar retención y copia externa antes de programar o eliminar respaldos.
 
 ## Entrega operativa de B a A
 
