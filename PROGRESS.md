@@ -841,3 +841,5 @@ A-010: para `4673c10` aprobaron TypeScript, ESLint y la suite completa de Vitest
 A-010: el 09-12-2026 el PR #134 se integró mediante `c0a06e5` tras verificar en `d12d380` las siete comprobaciones obligatorias y la protección de main. La idempotencia entre clientes y la homologación física siguen pendientes.
 
 A-010: una regresión Playwright con API simulada devolvió HTTP 425 tras el envío de un gasto. El formulario bloqueó el reintento incluso tras recargar y permitió continuar solo después de consultar y confirmar la revisión; el ensayo observó un único envío. La suite completa de regresión y la compilación web aprobaron. Esta prueba no acredita idempotencia entre equipos.
+
+A-009: la duplicación también trata como inciertos los estados HTTP no reconocidos y bloquea otro envío hasta revisar los presupuestos nuevos; conserva el tratamiento explícito de 404, 409 y 422. Aprobaron ocho pruebas unitarias relacionadas, TypeScript y ESLint. La revisión se mantiene en memoria y no garantiza idempotencia tras cerrar la aplicación o entre equipos.

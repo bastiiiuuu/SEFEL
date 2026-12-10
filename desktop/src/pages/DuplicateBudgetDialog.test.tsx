@@ -76,6 +76,15 @@ it('exige volver a abrir tras un conflicto 409', async () => {
   expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
 });
 
+it('bloquea la duplicación ante un HTTP 425 de resultado incierto', async () => {
+  vi.mocked(duplicateBudget).mockRejectedValue(new APIError(425, 'Pendiente'));
+  await openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear copia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('podría haberse creado');
+  expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
+  expect(duplicateBudget).toHaveBeenCalledTimes(1);
+});
+
 it('muestra el rechazo de catálogo sin afirmar que se creó una copia', async () => {
   vi.mocked(duplicateBudget).mockRejectedValue(new APIError(422, 'La partida ya no está activa.'));
   const created = await openDialog();

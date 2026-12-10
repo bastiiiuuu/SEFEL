@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Modal } from '../components/ui/Modal';
 import * as api from '../services/api';
+import { uncertainFinancialResult } from '../services/financialUncertainty';
 import type { BudgetSummary } from '../types/api';
 
 type Props = { sourceId: number; sourceCode: string; onCreated: (id: number) => void };
@@ -53,10 +54,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
     } catch (err) {
       if (
         err instanceof api.APIError &&
-        err.status >= 400 &&
-        err.status < 500 &&
-        err.status !== 408 &&
-        err.status !== 429
+        !uncertainFinancialResult(err)
       ) {
         setError(
           err.status === 404
