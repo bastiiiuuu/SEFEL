@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, getAuthToken, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, testCompatibility } from './api';
+import { toWire, APIError, getAuthToken, getCurrentRevision, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, setRevision, testCompatibility } from './api';
 
 afterEach(() => { vi.restoreAllMocks(); setAuthToken(null); });
 
@@ -27,6 +27,15 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('no reutiliza la revisión global de otra sesión', () => {
+    setAuthToken('sesion-anterior');
+    setRevision(42);
+    setAuthToken('sesion-nueva');
+    expect(getCurrentRevision()).toBeNull();
+    setRevision(9);
+    setAuthToken('sesion-nueva');
+    expect(getCurrentRevision()).toBe(9);
+  });
   it('no borra una sesión nueva cuando termina el cierre remoto de la anterior', async () => {
     let resolveResponse!: (response: Response) => void;
     vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
@@ -60,6 +69,43 @@ describe('Central server validation', () => {
     setAuthToken('sesion-nueva');
     resolveResponse(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json', 'X-SEFEL-Revision': '999' } }));
     await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
+  it('no sobrescribe la revisión nueva con una respuesta de la sesión anterior', async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    setAuthToken('sesion-nueva');
+    setRevision(5);
+    resolveResponse(new Response('[]', { status: 200, headers: { 'X-SEFEL-Revision': '999' } }));
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getCurrentRevision()).toBe(5);
+  });
+  it('descarta datos si la sesión cambia mientras se lee el cuerpo', async () => {
+    let finishBody!: (body: unknown) => void;
+    const response = new Response('[]', { status: 200 });
+    vi.spyOn(response, 'json').mockImplementation(() => new Promise((resolve) => { finishBody = resolve; }));
+    vi.spyOn(window, 'fetch').mockResolvedValue(response);
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    await vi.waitFor(() => expect(finishBody).toBeTypeOf('function'));
+    setAuthToken('sesion-nueva');
+    finishBody([]);
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
+  it('no muestra detalles de error de otra sesión si cambia durante la lectura', async () => {
+    let finishBody!: (body: unknown) => void;
+    const response = new Response('{}', { status: 403 });
+    vi.spyOn(response, 'json').mockImplementation(() => new Promise((resolve) => { finishBody = resolve; }));
+    vi.spyOn(window, 'fetch').mockResolvedValue(response);
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    await vi.waitFor(() => expect(finishBody).toBeTypeOf('function'));
+    setAuthToken('sesion-nueva');
+    finishBody({ detail: 'detalle privado anterior' });
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: 'La sesión cambió mientras se esperaba la respuesta.' });
     expect(getAuthToken()).toBe('sesion-nueva');
   });
   it('cierra la sesión vigente al recibir un 401 de esa sesión', async () => {

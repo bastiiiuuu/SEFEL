@@ -154,6 +154,7 @@ let authToken: string | null = null;
 let currentRevision: number | null = null;
 
 export function setAuthToken(token: string | null) {
+  if (token !== authToken) currentRevision = null;
   authToken = token;
   if (!token) currentRevision = null;
   if (typeof window !== 'undefined') {
@@ -275,6 +276,10 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       // ignore json parse error
     }
 
+    if (requestToken && requestToken !== authToken) {
+      throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
+    }
+
     if (response.status === 401) {
       if (requestToken && requestToken === authToken) {
         setAuthToken(null);
@@ -336,6 +341,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       headers: response.headers,
     };
   const raw = (await response.json()) as WireValue;
+  if (requestToken && requestToken !== authToken) {
+    throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
+  }
   const data = fromWire(raw) as T;
   return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
 }

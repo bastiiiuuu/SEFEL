@@ -911,3 +911,13 @@ A-008: el proveedor rechaza un nuevo inicio mientras está pendiente el cierre a
 A-008: para `7e4025f` aprobaron 76 pruebas Vitest, ESLint, compilación web y regresión Playwright completa. La homologación del orden concurrente en WebView2 sigue pendiente.
 
 A-008: el 10-12-2026 WebView2 con FastAPI y MariaDB 11.4.14 aisladas inició sesión, dejó una consulta en espera, cerró e inició otra sesión. Un proxy devolvió después 401 a la consulta anterior; la sesión nueva permaneció abierta. Evidencia privada `A009-duplicacion-aislada/session-late-native.png`. El ensayo usa un solo Windows y no acredita la homologación física entre equipos.
+
+A-008: se cubrió también el cambio de sesión mientras se lee el cuerpo de una respuesta exitosa: el cliente descarta esos datos. La prueba simuló la lectura diferida; TypeScript y ESLint aprobaron. Cambio local posterior al PR #140.
+
+A-008: al cambiar el token se limpia la revisión global anterior; volver a asignar el mismo token conserva la revisión. Las pruebas del servicio y AuthProvider, TypeScript y ESLint aprobaron. Cambio local posterior al PR #140.
+
+A-008: una prueba adicional confirmó que la cabecera de revisión de una respuesta tardía de otra sesión no sobrescribe la revisión vigente. La prueba del servicio y ESLint aprobaron con respuestas simuladas.
+
+A-008: el PR #140 se integró el 10-12-2026 mediante `8c69994` después de aprobar los siete controles obligatorios en `5356dd4`. La protección adicional de lectura diferida y aislamiento de revisión permanece en commits locales posteriores; la homologación en dos computadores sigue pendiente.
+
+A-008: el cliente descarta también el detalle de un error si la sesión cambia durante su lectura. Una prueba simuló un 403 diferido con detalle de la sesión anterior; TypeScript y ESLint aprobaron. Cambio local posterior al PR #141.
