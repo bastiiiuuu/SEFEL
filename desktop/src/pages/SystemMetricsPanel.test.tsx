@@ -2,7 +2,7 @@ import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
-import { getSystemMetrics } from '../services/api';
+import { APIError, getSystemMetrics } from '../services/api';
 import { SystemMetricsPanel } from './SystemMetricsPanel';
 
 vi.mock('../services/api', async (importOriginal) => ({
@@ -46,3 +46,12 @@ it('refresca métricas recientes al recuperar foco y conexión', async () => {
   act(() => { onlineManager.setOnline(false); onlineManager.setOnline(true); });
   await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(3));
 });
+
+it('detiene el sondeo cuando el servidor revoca el acceso', async () => {
+  vi.mocked(getSystemMetrics).mockRejectedValue(new APIError(403, 'Acceso denegado'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><SystemMetricsPanel /></QueryClientProvider>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron consultar');
+  await new Promise((resolve) => setTimeout(resolve, 5500));
+  expect(getSystemMetrics).toHaveBeenCalledTimes(1);
+}, 8000);

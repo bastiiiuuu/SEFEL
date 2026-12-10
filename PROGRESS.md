@@ -871,3 +871,5 @@ A-005: el panel operativo consulta nuevamente cada cinco segundos mientras está
 A-005: se corrigió la actualización al recuperar foco o conexión incluso si la consulta aún figura como reciente. La prueba del componente simuló ambos eventos y verificó nuevas consultas; TypeScript y ESLint aprobaron. No se acredita el comportamiento físico en otro equipo.
 
 A-005: el 10-12-2026, diez consultas secuenciales autenticadas a `system_metrics` en FastAPI y MariaDB 11.4.14 aisladas por loopback tuvieron una mediana de 80,2 ms y un máximo de 90,5 ms. Es una muestra local pequeña, no una prueba de carga, una medición de VPS ni una validación del intervalo con usuarios simultáneos.
+
+A-005: el sondeo periódico se detiene tras un rechazo 401 o 403 para no repetir solicitudes sin autorización. Una prueba del componente simuló 403 y comprobó que no se ejecutó otra consulta durante el intervalo; TypeScript y ESLint aprobaron. El servidor continúa siendo responsable de aplicar los permisos.
