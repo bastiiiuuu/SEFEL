@@ -837,3 +837,5 @@ A-002: el 07-12-2026 se recuperó SSH con la regla autorizada. Una consulta de s
 A-010: la protección ahora considera inciertos los estados HTTP no reconocidos, incluidas redirecciones y respuestas 425 o 499, en vez de permitir un reintento inmediato. Se mantienen los rechazos conocidos; aprobaron dos pruebas unitarias y ESLint. La protección sigue siendo local al cliente y no sustituye la idempotencia del servidor.
 
 A-010: para `4673c10` aprobaron TypeScript, ESLint y la suite completa de Vitest (61 pruebas). La homologación entre equipos sigue pendiente.
+
+A-010: el 09-12-2026 el PR #134 se integró mediante `c0a06e5` tras verificar en `d12d380` las siete comprobaciones obligatorias y la protección de main. La idempotencia entre clientes y la homologación física siguen pendientes.
