@@ -859,3 +859,13 @@ A-002: se corrigió una indicación ambigua de puesta en marcha que sugería res
 A-009: el PR #135 se integró el 10-12-2026 mediante `9279bc1` tras aprobar los siete controles obligatorios en `53d6d1e`. La compatibilidad con el backend comercial y la homologación entre equipos siguen pendientes; no se publicó ni desplegó una versión comercial nueva.
 
 A-002: una prueba local confirmó que un volcado vacío con código de salida cero no publica SQL ni marcador SHA-256. Las nueve pruebas Windows del respaldo nativo aprobaron con ejecutables simulados; no se ejecutó el respaldo comercial ni se acredita una restauración real nueva.
+
+A-001: Configuración dejó de afirmar compatibilidad completa de API a partir de la etiqueta de `/health`, que no identifica el commit ni acredita cada función. La regresión Playwright comprobó el mensaje y la compilación web; ESLint aprobó el archivo modificado. No cambia el contrato ni la lógica de conexión.
+
+A-001: el mismo mensaje se corrigió en el comprobador de conexión del inicio de sesión. La regresión Playwright comprobó recuperación tras desconexión y el mensaje de alcance en login y Configuración; ESLint aprobó ambas pantallas.
+
+A-002: el PR #136 se integró el 10-12-2026 mediante `cf5e2fa` tras aprobar los siete controles obligatorios en `4282f94`. La preparación del respaldo comercial sigue pendiente de autorización y de la restauración real correspondiente.
+
+A-005: el panel operativo consulta nuevamente cada cinco segundos mientras está abierto y visible, y al reconectar. En Playwright con API simulada se observó una consulta periódica y que no continuó después de cambiar de pestaña. La regresión completa, la compilación web y ESLint del panel aprobaron; falta medir carga y homologar contra el servidor autorizado.
+
+A-005: se corrigió la actualización al recuperar foco o conexión incluso si la consulta aún figura como reciente. La prueba del componente simuló ambos eventos y verificó nuevas consultas; TypeScript y ESLint aprobaron. No se acredita el comportamiento físico en otro equipo.

@@ -9,7 +9,10 @@ export function SystemMetricsPanel() {
     queryKey: ['system-metrics'],
     queryFn: getSystemMetrics,
     staleTime: 30_000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
   });
   const data = metrics.isSuccess ? metrics.data : undefined;
 

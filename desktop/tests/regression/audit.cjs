@@ -163,6 +163,13 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert.equal(await panel.getByText('7', { exact: true }).count(), 1);
     assert.equal(await panel.getByText('No disponible', { exact: true }).count(), 2);
     assert.equal(await panel.getByText(/presupuesto|proyectos/i).count(), 0);
+    const before = calls.filter(x => x === 'system_metrics').length;
+    await page.waitForTimeout(6000);
+    assert(calls.filter(x => x === 'system_metrics').length > before, 'Las métricas no se actualizaron');
+    await page.getByRole('button', { name: 'Solicitudes y trabajadores', exact: true }).click();
+    const afterClose = calls.filter(x => x === 'system_metrics').length;
+    await page.waitForTimeout(6000);
+    assert.equal(calls.filter(x => x === 'system_metrics').length, afterClose);
   }, { role: 'Administrador', replies: { system_metrics: {
     service: { status: 'available', version: '1.8.0-rc5', engine: 'mariadb' },
     database: { status: 'available', users: 4, locked_accounts: 0, pending_workers: 7, audit_revision: 18 },
@@ -374,6 +381,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByText('Comprueba la conexión para consultar la versión').waitFor();
     await page.getByRole('button', { name: 'Comprobar Conexión' }).click();
     await page.getByText('SEFEL 1.8.0-rc7', { exact: true }).waitFor();
+    await page.getByText(/Funciones sujetas a la versión instalada/).waitFor();
+    assert.equal(await page.getByText(/API compatible/).count(), 0);
     assert.equal(await page.getByText(/firma Authenticode de confianza/i).count(), 0);
   }, { healthVersion: '1.8.0-rc7' });
   await run('Configuración identifica un servidor incompatible', async (page) => {
@@ -393,6 +402,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     offline = false;
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
     await page.getByText(/Servidor Central .* Conectado/).waitFor();
+    await page.getByText(/Funciones sujetas a la versión instalada/).waitFor();
+    assert.equal(await page.getByText(/API compatible/i).count(), 0);
   });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const scale of [1, 1.25]) {
