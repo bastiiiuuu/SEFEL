@@ -881,3 +881,5 @@ A-005: el PR #137 se integró el 10-12-2026 mediante `411d7df` tras aprobar los 
 A-005: tras simular un 403, la prueba confirmó que una actualización manual exitosa vuelve a habilitar el sondeo periódico. La suite del panel y ESLint aprobaron con API simulada; no se alteraron permisos del servidor.
 
 A-001: dos pruebas Windows con archivos sintéticos verificaron que el empaquetador portable conserva los bytes del ejecutable y WebView2Loader, rechaza sobrescribir un ZIP existente y no publica uno cuando falta el cargador. No son una instalación ni homologación de un paquete comercial.
+
+A-001: el 10-12-2026 la copia local de `release_production/131d11d` coincidió con su manifiesto SHA-256 en los cuatro archivos. El ZIP pasó la comprobación de integridad y sus dos entradas coincidieron en bytes con el EXE y WebView2Loader locales. No acredita la copia descargada por otra persona, firma de editor ni compatibilidad con el backend actualizado.
