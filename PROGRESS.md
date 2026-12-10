@@ -885,3 +885,5 @@ A-001: dos pruebas Windows con archivos sintéticos verificaron que el empaqueta
 A-001: el 10-12-2026 la copia local de `release_production/131d11d` coincidió con su manifiesto SHA-256 en los cuatro archivos. El ZIP pasó la comprobación de integridad y sus dos entradas coincidieron en bytes con el EXE y WebView2Loader locales. No acredita la copia descargada por otra persona, firma de editor ni compatibilidad con el backend actualizado.
 
 A-001: el 10-12-2026 se descargó sin autenticación el portable de la Release pública `v2.0.0-131d11d`: 9.214.030 bytes y SHA-256 coincidente con el manifiesto local. No acredita la copia transferida por disco, la instalación en otro Windows ni la compatibilidad con un backend actualizado.
+
+A-001: el cliente valida la forma y los tipos de la respuesta de salud antes de interpretar la versión. Una respuesta malformada produce un mensaje controlado en lugar de una excepción de propiedades; las pruebas del servicio, TypeScript y ESLint aprobaron. No cambia el contrato API.
