@@ -354,11 +354,11 @@ export async function login(credentials: {
 }
 
 export async function logout() {
+  const closingToken = authToken;
   try {
     await request('/logout', { method: 'POST' });
   } finally {
-    setAuthToken(null);
-    currentRevision = null;
+    if (authToken === closingToken) setAuthToken(null);
   }
 }
 

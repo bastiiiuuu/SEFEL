@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, getAuthToken, getResources, normalizeApiUrl, parseHealthResponse, setAuthToken, testCompatibility } from './api';
+import { toWire, APIError, getAuthToken, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, testCompatibility } from './api';
 
 afterEach(() => { vi.restoreAllMocks(); setAuthToken(null); });
 
@@ -27,6 +27,16 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('no borra una sesión nueva cuando termina el cierre remoto de la anterior', async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    setAuthToken('sesion-anterior');
+    const pending = logout();
+    setAuthToken('sesion-nueva');
+    resolveResponse(new Response(null, { status: 204 }));
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
   it('no cierra una sesión nueva por un 401 tardío de la sesión anterior', async () => {
     let resolveResponse!: (response: Response) => void;
     vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));

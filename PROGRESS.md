@@ -899,3 +899,5 @@ A-001: el PR #139 se integró el 10-12-2026 mediante `9251431` tras aprobar los 
 A-008: una respuesta 401 tardía de una sesión anterior ya no borra el token de una sesión nueva ni dispara su expiración; tampoco aplica a la nueva sesión la revisión global de una respuesta antigua. La prueba del servicio reprodujo el cambio de token antes de recibir el 401; TypeScript y ESLint aprobaron. Falta homologación entre clientes físicos.
 
 A-008: se descarta también una respuesta exitosa de una sesión anterior si el token cambió antes de recibirla. Las pruebas simularon respuesta exitosa tardía, 401 tardío y 401 de la sesión vigente; pasaron junto con las pruebas del proveedor de autenticación, TypeScript y ESLint. No sustituye la autorización del servidor.
+
+A-008: el servicio de cierre remoto conserva un token posterior cuando la respuesta de logout corresponde al token anterior. Se probó ese orden en el servicio API; queda revisar la coordinación de operaciones concurrentes en AuthProvider antes de considerar el flujo completo protegido.
