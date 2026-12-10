@@ -241,7 +241,7 @@ En `820a365` un archivo vacío sin SHA-256 reemplazaba al último respaldo compl
 
 ## A-002 · acceso de solo lectura y vigencia TLS
 
-El 3 de diciembre se ejecutó el inventario de solo lectura desde la consola autorizada. El acceso SSH sigue agotando el tiempo de espera. Priorizar la comprobación de renovación TLS antes del vencimiento observado el 7 de diciembre y verificar que el respaldo automático cubra MariaDB comercial. Ver evidencia sanitizada en PROGRESS.md.
+El acceso SSH se recuperó con la IP autorizada. El 10 de diciembre el certificado comercial presentado era válido hasta el 13 de diciembre de 2026 a las 21:42:17 UTC; queda pendiente comprobar su renovación. La tarea `SEFEL-Backup` existente respalda `sefel_main`, no el esquema comercial activo `sefel_2_0_prod`. La programación de un respaldo comercial nativo, la retención y la copia externa requieren autorización y verificación de restauración. Ver evidencia sanitizada en PROGRESS.md.
 
 ## B-021 · Consistencia del respaldo MariaDB · 2026-12-04
 

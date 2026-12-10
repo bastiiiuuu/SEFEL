@@ -73,6 +73,14 @@ class NativeBackupSafetyTests(unittest.TestCase):
         self.assertTrue((self.folder / 'fake-ran').exists())
         self.assertTrue((self.folder / 'fake-wrote').exists())
 
+    def test_empty_dump_with_success_exit_is_not_published(self):
+        self.protect_folder()
+        fake = self.folder / 'fake-empty-dump.cmd'
+        fake.write_text('@echo off\nexit /b 0\n', encoding='ascii')
+        result = self.run_backup(executable=fake)
+        self.assert_refused(result)
+        self.assertIn('volcado mariadb', result.stderr.lower())
+
     def test_nontransactional_table_is_refused(self):
         self.protect_folder()
         self.client.write_text('@echo off\necho 1\t1\t5\nexit /b 0\n', encoding='ascii')

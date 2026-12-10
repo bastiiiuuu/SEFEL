@@ -849,3 +849,13 @@ A-009: se añadió un marcador local por servidor, cuenta y presupuesto de orige
 A-009: una prueba adicional confirmó que un marcador dañado bloquea la duplicación y evita enviar la operación. Aprobó la suite del diálogo y TypeScript; la verificación usa almacenamiento simulado.
 
 A-009: el 10-12-2026, la compilación nativa de homologación desde `4eb3b58` se probó en WebView2 con FastAPI y MariaDB 11.4.14 sintéticas en loopback. Un proxy descartó la respuesta después de crear una copia; tras recargar y volver a ingresar, el cliente bloqueó el reintento y mostró la copia al consultar. Se observó una sola creación. Evidencia privada `A009-duplicacion-aislada/respuesta-incierta-persistente-native.png`. No acredita idempotencia entre dispositivos ni compatibilidad comercial.
+
+A-002: el 10-12-2026 la conexión HTTPS validada negoció TLS 1.3 y el certificado comercial presentado vencía el 13-12-2026 a las 21:42:17 UTC. En las últimas 300 líneas del registro específico de Caddy se hallaron 11 errores que mencionaban TLS o certificados, fechados entre el 26 y el 30 de noviembre; no se inspeccionaron datos de otros servicios. Esto no acredita renovación futura ni ausencia de errores fuera de esa muestra.
+
+A-009: se verificó con almacenamiento simulado que el marcador de una cuenta no se reutiliza ni elimina al abrir el diálogo con otra. Esta separación protege el contexto local, pero tampoco impide que otra cuenta o equipo repita la operación; la idempotencia debe implementarse en el servidor.
+
+A-002: se corrigió una indicación ambigua de puesta en marcha que sugería restaurar en otro esquema sin exigir otra instancia y no distinguía el respaldo lógico del nativo. El procedimiento remite ahora al runbook de recuperación nativa y a las condiciones aún pendientes para producción. No se modificó la VPS.
+
+A-009: el PR #135 se integró el 10-12-2026 mediante `9279bc1` tras aprobar los siete controles obligatorios en `53d6d1e`. La compatibilidad con el backend comercial y la homologación entre equipos siguen pendientes; no se publicó ni desplegó una versión comercial nueva.
+
+A-002: una prueba local confirmó que un volcado vacío con código de salida cero no publica SQL ni marcador SHA-256. Las nueve pruebas Windows del respaldo nativo aprobaron con ejecutables simulados; no se ejecutó el respaldo comercial ni se acredita una restauración real nueva.
