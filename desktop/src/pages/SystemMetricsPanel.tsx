@@ -10,6 +10,9 @@ export function SystemMetricsPanel() {
     queryFn: getSystemMetrics,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
   });
   const data = metrics.isSuccess ? metrics.data : undefined;
 

@@ -865,3 +865,5 @@ A-001: Configuración dejó de afirmar compatibilidad completa de API a partir d
 A-001: el mismo mensaje se corrigió en el comprobador de conexión del inicio de sesión. La regresión Playwright comprobó recuperación tras desconexión y el mensaje de alcance en login y Configuración; ESLint aprobó ambas pantallas.
 
 A-002: el PR #136 se integró el 10-12-2026 mediante `cf5e2fa` tras aprobar los siete controles obligatorios en `4282f94`. La preparación del respaldo comercial sigue pendiente de autorización y de la restauración real correspondiente.
+
+A-005: el panel operativo consulta nuevamente cada cinco segundos mientras está abierto y visible, y al reconectar. En Playwright con API simulada se observó una consulta periódica y que no continuó después de cambiar de pestaña. La regresión completa, la compilación web y ESLint del panel aprobaron; falta medir carga y homologar contra el servidor autorizado.

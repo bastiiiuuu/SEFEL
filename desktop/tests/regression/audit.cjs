@@ -163,6 +163,13 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert.equal(await panel.getByText('7', { exact: true }).count(), 1);
     assert.equal(await panel.getByText('No disponible', { exact: true }).count(), 2);
     assert.equal(await panel.getByText(/presupuesto|proyectos/i).count(), 0);
+    const before = calls.filter(x => x === 'system_metrics').length;
+    await page.waitForTimeout(6000);
+    assert(calls.filter(x => x === 'system_metrics').length > before, 'Las métricas no se actualizaron');
+    await page.getByRole('button', { name: 'Solicitudes y trabajadores', exact: true }).click();
+    const afterClose = calls.filter(x => x === 'system_metrics').length;
+    await page.waitForTimeout(6000);
+    assert.equal(calls.filter(x => x === 'system_metrics').length, afterClose);
   }, { role: 'Administrador', replies: { system_metrics: {
     service: { status: 'available', version: '1.8.0-rc5', engine: 'mariadb' },
     database: { status: 'available', users: 4, locked_accounts: 0, pending_workers: 7, audit_revision: 18 },
