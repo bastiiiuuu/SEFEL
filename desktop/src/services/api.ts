@@ -207,12 +207,13 @@ export interface ApiResponse<T> {
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
+  const requestToken = authToken;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'User-Agent': 'SEFEL Desktop/2.0.0',
     ...((options.headers as Record<string, string>) || {}),
   };
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  if (requestToken) headers['Authorization'] = `Bearer ${requestToken}`;
 
   // H09 Concurrencia:
   // Si se proporciona una revisión específica (p.ej. X-SEFEL-Budget-Revision), se envía tal cual en If-Match.
@@ -258,7 +259,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   }
 
   const newRevision = response.headers.get('X-SEFEL-Revision');
-  if (newRevision !== null) currentRevision = parseInt(newRevision, 10);
+  if (newRevision !== null && requestToken === authToken) currentRevision = parseInt(newRevision, 10);
   const budgetRevision = response.headers.get('X-SEFEL-Budget-Revision');
 
   if (!response.ok) {
@@ -271,8 +272,10 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     }
 
     if (response.status === 401) {
-      setAuthToken(null);
-      window.dispatchEvent(new Event('sefel-session-expired'));
+      if (requestToken && requestToken === authToken) {
+        setAuthToken(null);
+        window.dispatchEvent(new Event('sefel-session-expired'));
+      }
       throw new APIError(
         401,
         detail || 'Usuario o contraseña incorrectos. Verifique sus credenciales.',

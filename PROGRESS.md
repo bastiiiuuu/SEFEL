@@ -895,3 +895,5 @@ A-001: la regresión Playwright comprobó que una respuesta `/health` con versi�
 A-001: el 10-12-2026 se compiló el cliente nativo de homologación desde `70d8f0d`. En WebView2, una API simulada en loopback devolvió una versión numérica; el login informó la respuesta inválida y conservó visibles ambos campos. Evidencia privada `A009-duplicacion-aislada/health-invalida-native.png`. No se accedió al servidor comercial para este ensayo.
 
 A-001: el PR #139 se integró el 10-12-2026 mediante `9251431` tras aprobar los siete controles obligatorios en `70d8f0d`. Continúa pendiente la homologación comercial en otro computador.
+
+A-008: una respuesta 401 tardía de una sesión anterior ya no borra el token de una sesión nueva ni dispara su expiración; tampoco aplica a la nueva sesión la revisión global de una respuesta antigua. La prueba del servicio reprodujo el cambio de token antes de recibir el 401; TypeScript y ESLint aprobaron. Falta homologación entre clientes físicos.

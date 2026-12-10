@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, normalizeApiUrl, parseHealthResponse, testCompatibility } from './api';
+import { toWire, APIError, getAuthToken, getResources, normalizeApiUrl, parseHealthResponse, setAuthToken, testCompatibility } from './api';
+
+afterEach(() => { vi.restoreAllMocks(); setAuthToken(null); });
 
 describe('API Service', () => {
   it('converts Decimal to wire format', () => {
@@ -25,6 +27,21 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('no cierra una sesión nueva por un 401 tardío de la sesión anterior', async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    const expired = vi.fn();
+    window.addEventListener('sefel-session-expired', expired);
+    try {
+      setAuthToken('sesion-anterior');
+      const pending = getResources();
+      setAuthToken('sesion-nueva');
+      resolveResponse(new Response(JSON.stringify({ detail: 'Expirada' }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
+      await expect(pending).rejects.toMatchObject({ status: 401 });
+      expect(getAuthToken()).toBe('sesion-nueva');
+      expect(expired).not.toHaveBeenCalled();
+    } finally { window.removeEventListener('sefel-session-expired', expired); }
+  });
   it('rechaza respuestas de estado sin los campos de texto esperados', () => {
     for (const value of [null, [], {}, { service: 'SEFEL', version: 18 }, { service: 1, version: '1.8.0' }, { service: 'x'.repeat(101), version: '1.8.0' }]) {
       expect(() => parseHealthResponse(value)).toThrow('respuesta de estado inválida');
