@@ -154,6 +154,7 @@ let authToken: string | null = null;
 let currentRevision: number | null = null;
 
 export function setAuthToken(token: string | null) {
+  if (token !== authToken) currentRevision = null;
   authToken = token;
   if (!token) currentRevision = null;
   if (typeof window !== 'undefined') {

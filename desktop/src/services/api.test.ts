@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, getAuthToken, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, testCompatibility } from './api';
+import { toWire, APIError, getAuthToken, getCurrentRevision, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, setRevision, testCompatibility } from './api';
 
 afterEach(() => { vi.restoreAllMocks(); setAuthToken(null); });
 
@@ -27,6 +27,15 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('no reutiliza la revisión global de otra sesión', () => {
+    setAuthToken('sesion-anterior');
+    setRevision(42);
+    setAuthToken('sesion-nueva');
+    expect(getCurrentRevision()).toBeNull();
+    setRevision(9);
+    setAuthToken('sesion-nueva');
+    expect(getCurrentRevision()).toBe(9);
+  });
   it('no borra una sesión nueva cuando termina el cierre remoto de la anterior', async () => {
     let resolveResponse!: (response: Response) => void;
     vi.spyOn(window, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { resolveResponse = resolve; }));
