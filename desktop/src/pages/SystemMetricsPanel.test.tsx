@@ -1,5 +1,5 @@
 import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
 import { APIError, getSystemMetrics } from '../services/api';
@@ -54,7 +54,15 @@ it('detiene el sondeo cuando el servidor revoca el acceso', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron consultar');
   await new Promise((resolve) => setTimeout(resolve, 5500));
   expect(getSystemMetrics).toHaveBeenCalledTimes(1);
-}, 8000);
+  vi.mocked(getSystemMetrics).mockResolvedValue({
+    service: { status: 'unavailable' }, database: { status: 'unavailable' },
+    sessions: { status: 'unavailable' }, backup: { status: 'unavailable' },
+    host_resources: { status: 'unavailable' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado operativo' }));
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(getSystemMetrics).toHaveBeenCalledTimes(3), { timeout: 7000 });
+}, 15000);
 
 it('no consulta periódicamente mientras la ventana está en segundo plano', async () => {
   vi.mocked(getSystemMetrics).mockResolvedValue({
