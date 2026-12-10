@@ -336,6 +336,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       headers: response.headers,
     };
   const raw = (await response.json()) as WireValue;
+  if (requestToken && requestToken !== authToken) {
+    throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
+  }
   const data = fromWire(raw) as T;
   return { data, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
 }

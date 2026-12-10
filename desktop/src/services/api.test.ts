@@ -62,6 +62,19 @@ describe('Central server validation', () => {
     await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(getAuthToken()).toBe('sesion-nueva');
   });
+  it('descarta datos si la sesión cambia mientras se lee el cuerpo', async () => {
+    let finishBody!: (body: unknown) => void;
+    const response = new Response('[]', { status: 200 });
+    vi.spyOn(response, 'json').mockImplementation(() => new Promise((resolve) => { finishBody = resolve; }));
+    vi.spyOn(window, 'fetch').mockResolvedValue(response);
+    setAuthToken('sesion-anterior');
+    const pending = getResources();
+    await vi.waitFor(() => expect(finishBody).toBeTypeOf('function'));
+    setAuthToken('sesion-nueva');
+    finishBody([]);
+    await expect(pending).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAuthToken()).toBe('sesion-nueva');
+  });
   it('cierra la sesión vigente al recibir un 401 de esa sesión', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));
     const expired = vi.fn();

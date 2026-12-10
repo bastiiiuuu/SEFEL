@@ -911,3 +911,5 @@ A-008: el proveedor rechaza un nuevo inicio mientras está pendiente el cierre a
 A-008: para `7e4025f` aprobaron 76 pruebas Vitest, ESLint, compilación web y regresión Playwright completa. La homologación del orden concurrente en WebView2 sigue pendiente.
 
 A-008: el 10-12-2026 WebView2 con FastAPI y MariaDB 11.4.14 aisladas inició sesión, dejó una consulta en espera, cerró e inició otra sesión. Un proxy devolvió después 401 a la consulta anterior; la sesión nueva permaneció abierta. Evidencia privada `A009-duplicacion-aislada/session-late-native.png`. El ensayo usa un solo Windows y no acredita la homologación física entre equipos.
+
+A-008: se cubrió también el cambio de sesión mientras se lee el cuerpo de una respuesta exitosa: el cliente descarta esos datos. La prueba simuló la lectura diferida; TypeScript y ESLint aprobaron. Cambio local posterior al PR #140.
