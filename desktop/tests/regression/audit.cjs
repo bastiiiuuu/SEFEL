@@ -374,6 +374,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByText('Comprueba la conexión para consultar la versión').waitFor();
     await page.getByRole('button', { name: 'Comprobar Conexión' }).click();
     await page.getByText('SEFEL 1.8.0-rc7', { exact: true }).waitFor();
+    await page.getByText(/Funciones sujetas a la versión instalada/).waitFor();
+    assert.equal(await page.getByText(/API compatible/).count(), 0);
     assert.equal(await page.getByText(/firma Authenticode de confianza/i).count(), 0);
   }, { healthVersion: '1.8.0-rc7' });
   await run('Configuración identifica un servidor incompatible', async (page) => {

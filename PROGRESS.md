@@ -859,3 +859,5 @@ A-002: se corrigió una indicación ambigua de puesta en marcha que sugería res
 A-009: el PR #135 se integró el 10-12-2026 mediante `9279bc1` tras aprobar los siete controles obligatorios en `53d6d1e`. La compatibilidad con el backend comercial y la homologación entre equipos siguen pendientes; no se publicó ni desplegó una versión comercial nueva.
 
 A-002: una prueba local confirmó que un volcado vacío con código de salida cero no publica SQL ni marcador SHA-256. Las nueve pruebas Windows del respaldo nativo aprobaron con ejecutables simulados; no se ejecutó el respaldo comercial ni se acredita una restauración real nueva.
+
+A-001: Configuración dejó de afirmar compatibilidad completa de API a partir de la etiqueta de `/health`, que no identifica el commit ni acredita cada función. La regresión Playwright comprobó el mensaje y la compilación web; ESLint aprobó el archivo modificado. No cambia el contrato ni la lógica de conexión.

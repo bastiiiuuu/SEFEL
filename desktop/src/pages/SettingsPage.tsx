@@ -95,7 +95,7 @@ export function SettingsPage() {
       setServerVersion(health.version);
       setServerStatus(
         health.compatible
-          ? `Conectado: ${health.service} versión ${health.version} · API compatible`
+          ? `Conectado: ${health.service} versión ${health.version} · Funciones sujetas a la versión instalada`
           : `Incompatible: ${health.message || health.version}`
       );
     } catch (err) {
