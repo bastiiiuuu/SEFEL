@@ -883,3 +883,5 @@ A-005: tras simular un 403, la prueba confirmó que una actualización manual ex
 A-001: dos pruebas Windows con archivos sintéticos verificaron que el empaquetador portable conserva los bytes del ejecutable y WebView2Loader, rechaza sobrescribir un ZIP existente y no publica uno cuando falta el cargador. No son una instalación ni homologación de un paquete comercial.
 
 A-001: el 10-12-2026 la copia local de `release_production/131d11d` coincidió con su manifiesto SHA-256 en los cuatro archivos. El ZIP pasó la comprobación de integridad y sus dos entradas coincidieron en bytes con el EXE y WebView2Loader locales. No acredita la copia descargada por otra persona, firma de editor ni compatibilidad con el backend actualizado.
+
+A-001: el 10-12-2026 se descargó sin autenticación el portable de la Release pública `v2.0.0-131d11d`: 9.214.030 bytes y SHA-256 coincidente con el manifiesto local. No acredita la copia transferida por disco, la instalación en otro Windows ni la compatibilidad con un backend actualizado.
