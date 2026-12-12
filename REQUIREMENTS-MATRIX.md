@@ -282,106 +282,106 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 
 | Requisito | Decisión | Estado | Línea | Código o evidencia inicial |
 |---|---|---|---:|---|
-| 01 | Solicitudes de registro | Verificado mediante pruebas | 467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 02 | Recuperación de contraseña | Implementado parcialmente | 511 | Emisión y canje de un código de un solo uso, revocación de sesiones y exclusión de códigos pendientes del respaldo lógico, comprobados en `backend/src/test_password_recovery.py`. Pendientes las rutas de emisión y canje y su integración con el cliente. |
-| 03 | Roles | Verificado mediante pruebas | 519 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 04 | Proyectos asignados | Verificado mediante pruebas | 539 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 05 | Auditoría | Implementado | 571 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
-| 06 | Catálogo inicial | Implementado parcialmente | 595 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
-| 07 | Historial de precios | Implementado parcialmente | 601 | Historial persistente, registro controlado y evaluación de impacto comprobados por RPC en `backend/src/test_demo_reference.py`. Pendiente integrar la consulta y el registro en el cliente. |
-| 08 | Eliminación | Implementado parcialmente | 621 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
-| 09 | Importación masiva | Implementado parcialmente | 629 | Plantillas, validación y confirmación de Recursos, APU y Partidas en `backend/src/test_resource_import.py` y `backend/src/test_catalog_import.py`. La confirmación vuelve a comprobar precios y componentes vinculados. HTTP y cliente pendientes en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98). |
-| 10 | Comparación de proveedores | Implementado parcialmente | 655 | Ofertas manuales, selección autorizada y restauración del costo comprobadas con MariaDB en `backend/src/test_supplier_pricing.py`. RPC y cliente pendientes en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54). |
-| 11 | APU reutilizables | Verificado mediante pruebas | 663 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
-| 12 | Fuentes externas | Implementado parcialmente | 671 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
-| 13 | Permisos del catálogo | Verificado mediante pruebas | 683 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
-| 14 | Composición económica | Implementado parcialmente | 709 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
-| 15 | Porcentajes | Implementado parcialmente | 733 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
-| 16 | Estados | Verificado mediante pruebas | 741 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 17 | Duplicación | Implementado parcialmente | 763 | El RPC `duplicate_budget` conserva las cantidades con unidades compatibles, usa los precios vigentes y preserva el original y su PDF. Evidencia en `backend/src/test_budget_concurrency.py`. Cliente pendiente en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127). |
-| 18 | Revisiones | Implementado parcialmente | 771 | El dominio crea revisiones vinculadas, conserva precios y PDF emitidos y prueba restauración en `backend/src/test_budget_revisions.py`. Pendiente habilitar los RPC y el cliente, según [#51](https://github.com/bastiiiuuu/SEFEL/issues/51). |
-| 19 | Vigencia | Implementado parcialmente | 777 | Plazos, consulta, PDF y restauración probados en `backend/src/test_quote_validity.py` y `backend/src/test_migration_issued_integrity.py`. Exposición por HTTP e integración del cliente pendientes en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55). |
-| 20 | PDF | Implementado parcialmente | 785 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_migration_issued_integrity.py` |
-| 21 | Identidad documental | Implementado parcialmente | 799 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
-| 22 | Exportaciones | Verificado mediante pruebas | 827 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
-| 23 | Emisión | Verificado mediante pruebas | 839 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 24 | Conversión en proyecto | Verificado mediante pruebas | 845 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 25 | Eliminación | Implementado parcialmente | 855 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
-| 26 | Asignación de proyectos | Implementado parcialmente | 865 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
-| 27 | Estados de proyectos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 28 | Gastos | Implementado parcialmente | 885 | `backend/src/test_project_costs.py` y `backend/src/test_workers.py` prueban registro, anulación y alcance. Faltan estado pendiente, aprobación autorizada y exclusión del gasto pendiente del agregado. |
-| 29 | Comprobantes | Implementado parcialmente | 895 | Persistencia por gasto, permisos, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
-| 30 | Compromisos | Verificado mediante pruebas | 911 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 31 | Distribución presupuestaria | Implementado parcialmente | 927 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
-| 32 | Alertas financieras | Implementado parcialmente | 935 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
-| 33 | Sobrecostos | Verificado mediante pruebas | 949 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 34 | Avance físico | No implementado | 959 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 35 | Bitácora | Implementado parcialmente | 969 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. Pendiente exponer lectura y escritura y conectarlas al cliente, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
-| 36 | Información de Jefe de Terreno | Implementado parcialmente | 981 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
-| 37 | Cierre de proyectos | Implementado parcialmente | 999 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
-| 38 | Reportes financieros | Implementado parcialmente | 1007 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
-| 39 | Diseño | Implementado parcialmente | 1023 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 40 | Temas | Verificado mediante pruebas | 1031 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
-| 41 | Menú lateral | Verificado mediante pruebas | 1041 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
-| 42 | Dashboard por rol | Implementado parcialmente | 1059 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 43 | Notificaciones | Implementado | 1119 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
-| 44 | Buscador global | No implementado | 1141 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 45 | Actualización central | Implementado | 1161 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
-| 46 | Formularios | Implementado parcialmente | 1177 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 47 | Tablas | Implementado parcialmente | 1189 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 48 | Preferencias | Implementado | 1211 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
-| 49 | Localización | Implementado parcialmente | 1227 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 50 | Atajos | Implementado parcialmente | 1243 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 51 | Ayuda | No implementado | 1249 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 52 | Desconexión | Pendiente de homologación | 1259 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
-| 53 | Accesibilidad | Implementado parcialmente | 1271 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 54 | Identidad empresarial | Implementado parcialmente | 1287 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 55 | Distribución | Pendiente de homologación | 1307 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
-| 56 | Actualizaciones | No implementado | 1323 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 57 | Actualizaciones obligatorias | No implementado | 1333 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 58 | Instalador | Pendiente de homologación | 1345 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
-| 59 | Compatibilidad | Pendiente de homologación | 1351 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
-| 60 | Entornos | Pendiente de homologación | 1357 | Configuraciones de build y staging separadas, generador aislado y comprobaciones CI de ambos perfiles |
-| 61 | Información de versión | Implementado parcialmente | 1367 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 62 | Servidor central | Pendiente de homologación | 1383 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
-| 63 | Inicio de sesión | Verificado mediante pruebas | 1389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 64 | GitHub Releases | Pendiente de homologación | 1397 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
-| 65 | Diagnóstico | Implementado parcialmente | 1407 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
-| 66 | Desinstalación | Pendiente de homologación | 1423 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
-| 67 | Autenticación de dos factores | Verificado mediante pruebas | 1433 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 68 | Inactividad | Implementado parcialmente | 1453 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
-| 69 | Sesiones simultáneas | Implementado parcialmente | 1461 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
-| 70 | Administración de sesiones | Verificado mediante pruebas | 1467 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `backend/src/test_recovery_session_revocation.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 71 | Restablecimiento | Implementado parcialmente | 1481 | `backend/tools/recover_owner.py` y `backend/src/test_workers.py` cubren recuperación privada del propietario y revocación. `backend/src/test_admin_totp.py` prueba códigos de segundo factor. Falta el flujo de contraseña nueva con código temporal de un solo uso. |
-| 72 | Respaldos | Implementado parcialmente | 1491 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`; A-002 constató que la tarea periódica apunta al esquema anterior. Pendiente respaldo periódico del esquema comercial activo |
-| 73 | Retención | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 74 | Destino externo | Implementado parcialmente | 1507 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 75 | Panel de infraestructura | Implementado parcialmente | 1517 | Último respaldo y disponibilidad de la API en `backend/src/test_monitoring.py`. Pendiente homologación integral del panel, almacenamiento, certificado HTTPS y última restauración comprobada. |
-| 76 | Auditoría | Implementado | 1537 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
-| 77 | Adjuntos | Implementado parcialmente | 1545 | Documentos privados por obra, alcance, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
-| 78 | Mantenimiento | Implementado parcialmente | 1557 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 79 | Alertas de seguridad | Implementado parcialmente | 1571 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
-| 80 | Descarga de respaldos | Implementado parcialmente | 1579 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 81 | Recuperación | Implementado parcialmente | 1587 | `backend/src/test_maria_store.py`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md`; copia comercial del 01-12 restaurada con diez disparadores, sin PDF presentes. Falta restaurar el respaldo periódico del esquema activo |
-| 82 | Revisión de seguridad | Implementado parcialmente | 1593 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
-| 83 | Comentarios | Implementado parcialmente | 1609 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 84 | Manual del programador | Implementado parcialmente | 1631 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 85 | Manual de usuario | Implementado parcialmente | 1637 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 86 | Diagramas | Implementado parcialmente | 1641 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 87 | Plan de pruebas | Implementado parcialmente | 1659 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
-| 88 | Pruebas por perfil | Verificado mediante pruebas | 1669 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 89 | Pruebas físicas | Pendiente de homologación | 1675 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
-| 90 | Evidencias | Implementado parcialmente | 1685 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 91 | Mantenimiento | Implementado parcialmente | 1703 | `backend/src/server_backup.py`, `backend/src/test_migration_artifacts.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 92 | Responsabilidades | Implementado | 1717 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
-| 93 | Seguimiento | Implementado | 1721 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
-| 94 | GitHub | Implementado parcialmente | 1725 | `.github/workflows/`, PR #15 y #16 integrados, revisión colaborativa por verificar |
-| 95 | Presentación académica | Implementado parcialmente | 1729 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 96 | Defensa | Implementado parcialmente | 1733 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
-| 97 | Prioridad académica | Implementado | 1751 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
-| 98 | Alcance futuro | Implementado | 1759 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
-| 99 | Control de agentes | Implementado | 1763 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
-| 100 | Finalización | Implementado | 1767 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
+| 01 | Solicitudes de registro | Verificado mediante pruebas | 389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 02 | Recuperación de contraseña | Implementado parcialmente | 433 | Emisión y canje de un código de un solo uso, revocación de sesiones y exclusión de códigos pendientes del respaldo lógico, comprobados en `backend/src/test_password_recovery.py`. Pendientes las rutas de emisión y canje y su integración con el cliente. |
+| 03 | Roles | Verificado mediante pruebas | 441 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 04 | Proyectos asignados | Verificado mediante pruebas | 461 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 05 | Auditoría | Implementado | 493 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
+| 06 | Catálogo inicial | Implementado parcialmente | 517 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 07 | Historial de precios | Implementado parcialmente | 523 | Historial persistente, registro controlado y evaluación de impacto comprobados por RPC en `backend/src/test_demo_reference.py`. Pendiente integrar la consulta y el registro en el cliente. |
+| 08 | Eliminación | Implementado parcialmente | 543 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 09 | Importación masiva | Implementado parcialmente | 551 | Plantillas, validación y confirmación de Recursos, APU y Partidas en `backend/src/test_resource_import.py` y `backend/src/test_catalog_import.py`. La confirmación vuelve a comprobar precios y componentes vinculados. HTTP y cliente pendientes en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98). |
+| 10 | Comparación de proveedores | Implementado parcialmente | 577 | Ofertas manuales, selección autorizada y restauración del costo comprobadas con MariaDB en `backend/src/test_supplier_pricing.py`. RPC y cliente pendientes en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54). |
+| 11 | APU reutilizables | Verificado mediante pruebas | 585 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 12 | Fuentes externas | Implementado parcialmente | 593 | `backend/src/core.py`, `backend/src/sodimac_reference.py`, `backend/src/assets/sodimac-referencia.json` |
+| 13 | Permisos del catálogo | Verificado mediante pruebas | 605 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 14 | Composición económica | Implementado parcialmente | 631 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_maria_unit_price.py` |
+| 15 | Porcentajes | Implementado parcialmente | 655 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 16 | Estados | Verificado mediante pruebas | 663 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 17 | Duplicación | Implementado parcialmente | 685 | El RPC `duplicate_budget` conserva las cantidades con unidades compatibles, usa los precios vigentes y preserva el original y su PDF. Evidencia en `backend/src/test_budget_concurrency.py`. Cliente pendiente en [#127](https://github.com/bastiiiuuu/SEFEL/issues/127). |
+| 18 | Revisiones | Implementado parcialmente | 693 | El dominio crea revisiones vinculadas, conserva precios y PDF emitidos y prueba restauración en `backend/src/test_budget_revisions.py`. Pendiente habilitar los RPC y el cliente, según [#51](https://github.com/bastiiiuuu/SEFEL/issues/51). |
+| 19 | Vigencia | Implementado parcialmente | 699 | Plazos, consulta, PDF y restauración probados en `backend/src/test_quote_validity.py` y `backend/src/test_migration_issued_integrity.py`. Exposición por HTTP e integración del cliente pendientes en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55). |
+| 20 | PDF | Implementado parcialmente | 707 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py`, `backend/src/test_migration_issued_integrity.py` |
+| 21 | Identidad documental | Implementado parcialmente | 721 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 22 | Exportaciones | Verificado mediante pruebas | 749 | `backend/src/test_academic_features.py`, `backend/src/test_budget_concurrency.py`, `desktop/tests/regression/audit.cjs` |
+| 23 | Emisión | Verificado mediante pruebas | 761 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 24 | Conversión en proyecto | Verificado mediante pruebas | 767 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 25 | Eliminación | Implementado parcialmente | 777 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
+| 26 | Asignación de proyectos | Implementado parcialmente | 787 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
+| 27 | Estados de proyectos | Verificado mediante pruebas | 793 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 28 | Gastos | Implementado parcialmente | 807 | `backend/src/test_project_costs.py` y `backend/src/test_workers.py` prueban registro, anulación y alcance. Faltan estado pendiente, aprobación autorizada y exclusión del gasto pendiente del agregado. |
+| 29 | Comprobantes | Implementado parcialmente | 817 | Persistencia por gasto, permisos, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
+| 30 | Compromisos | Verificado mediante pruebas | 833 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 31 | Distribución presupuestaria | Implementado parcialmente | 849 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 32 | Alertas financieras | Implementado parcialmente | 857 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 33 | Sobrecostos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
+| 34 | Avance físico | No implementado | 881 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 35 | Bitácora | Implementado parcialmente | 891 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. Pendiente exponer lectura y escritura y conectarlas al cliente, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
+| 36 | Información de Jefe de Terreno | Implementado parcialmente | 903 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 37 | Cierre de proyectos | Implementado parcialmente | 921 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 38 | Reportes financieros | Implementado parcialmente | 929 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
+| 39 | Diseño | Implementado parcialmente | 945 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 40 | Temas | Verificado mediante pruebas | 953 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
+| 41 | Menú lateral | Verificado mediante pruebas | 963 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
+| 42 | Dashboard por rol | Implementado parcialmente | 981 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 43 | Notificaciones | Implementado | 1041 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 44 | Buscador global | No implementado | 1063 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 45 | Actualización central | Implementado | 1083 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 46 | Formularios | Implementado parcialmente | 1099 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 47 | Tablas | Implementado parcialmente | 1111 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 48 | Preferencias | Implementado | 1133 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
+| 49 | Localización | Implementado parcialmente | 1149 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 50 | Atajos | Implementado parcialmente | 1165 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 51 | Ayuda | No implementado | 1171 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 52 | Desconexión | Pendiente de homologación | 1181 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
+| 53 | Accesibilidad | Implementado parcialmente | 1193 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 54 | Identidad empresarial | Implementado parcialmente | 1209 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 55 | Distribución | Pendiente de homologación | 1229 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 56 | Actualizaciones | No implementado | 1245 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 57 | Actualizaciones obligatorias | No implementado | 1255 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 58 | Instalador | Pendiente de homologación | 1267 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 59 | Compatibilidad | Pendiente de homologación | 1273 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 60 | Entornos | Pendiente de homologación | 1279 | Configuraciones de build y staging separadas, generador aislado y comprobaciones CI de ambos perfiles |
+| 61 | Información de versión | Implementado parcialmente | 1289 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 62 | Servidor central | Pendiente de homologación | 1305 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
+| 63 | Inicio de sesión | Verificado mediante pruebas | 1311 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 64 | GitHub Releases | Pendiente de homologación | 1319 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 65 | Diagnóstico | Implementado parcialmente | 1329 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
+| 66 | Desinstalación | Pendiente de homologación | 1345 | `desktop/tools/build-production.ps1`, `desktop/src-tauri/tauri.conf.json`, releases comercial y de homologación |
+| 67 | Autenticación de dos factores | Verificado mediante pruebas | 1355 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 68 | Inactividad | Implementado parcialmente | 1375 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 69 | Sesiones simultáneas | Implementado parcialmente | 1383 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 70 | Administración de sesiones | Verificado mediante pruebas | 1389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `backend/src/test_recovery_session_revocation.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 71 | Restablecimiento | Implementado parcialmente | 1403 | `backend/tools/recover_owner.py` y `backend/src/test_workers.py` cubren recuperación privada del propietario y revocación. `backend/src/test_admin_totp.py` prueba códigos de segundo factor. Falta el flujo de contraseña nueva con código temporal de un solo uso. |
+| 72 | Respaldos | Implementado parcialmente | 1413 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`; A-002 constató que la tarea periódica apunta al esquema anterior. Pendiente respaldo periódico del esquema comercial activo |
+| 73 | Retención | Implementado parcialmente | 1423 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 74 | Destino externo | Implementado parcialmente | 1429 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 75 | Panel de infraestructura | Implementado parcialmente | 1439 | Último respaldo y disponibilidad de la API en `backend/src/test_monitoring.py`. Pendiente homologación integral del panel, almacenamiento, certificado HTTPS y última restauración comprobada. |
+| 76 | Auditoría | Implementado | 1459 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |
+| 77 | Adjuntos | Implementado parcialmente | 1467 | Documentos privados por obra, alcance, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
+| 78 | Mantenimiento | Implementado parcialmente | 1479 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 79 | Alertas de seguridad | Implementado parcialmente | 1493 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 80 | Descarga de respaldos | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 81 | Recuperación | Implementado parcialmente | 1509 | `backend/src/test_maria_store.py`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md`; copia comercial del 01-12 restaurada con diez disparadores, sin PDF presentes. Falta restaurar el respaldo periódico del esquema activo |
+| 82 | Revisión de seguridad | Implementado parcialmente | 1515 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
+| 83 | Comentarios | Implementado parcialmente | 1531 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 84 | Manual del programador | Implementado parcialmente | 1553 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 85 | Manual de usuario | Implementado parcialmente | 1559 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 86 | Diagramas | Implementado parcialmente | 1563 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 87 | Plan de pruebas | Implementado parcialmente | 1581 | `backend/src/test_maria_store.py`, `backend/docs/PRUEBAS.md`, `RESTORE-RUNBOOK.md` |
+| 88 | Pruebas por perfil | Verificado mediante pruebas | 1591 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
+| 89 | Pruebas físicas | Pendiente de homologación | 1597 | `PUESTA-EN-MARCHA.md`, `desktop/src/services/api.ts`, protocolo A-006 en PUESTA-EN-MARCHA.md; ejecución en segundo equipo pendiente |
+| 90 | Evidencias | Implementado parcialmente | 1607 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 91 | Mantenimiento | Implementado parcialmente | 1625 | `backend/src/server_backup.py`, `backend/src/test_migration_artifacts.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
+| 92 | Responsabilidades | Implementado | 1639 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 93 | Seguimiento | Implementado | 1643 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
+| 94 | GitHub | Implementado parcialmente | 1647 | `.github/workflows/`, PR #15 y #16 integrados, revisión colaborativa por verificar |
+| 95 | Presentación académica | Implementado parcialmente | 1651 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 96 | Defensa | Implementado parcialmente | 1655 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
+| 97 | Prioridad académica | Implementado | 1673 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 98 | Alcance futuro | Implementado | 1681 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 99 | Control de agentes | Implementado | 1685 | `ESPECIFICACION-MAESTRA.md` y `AGENTS.md` |
+| 100 | Finalización | Implementado | 1689 | `TASKS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `PROGRESS.md` |
 
 ### Cómo computar el avance
 

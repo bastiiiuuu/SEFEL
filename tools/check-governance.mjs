@@ -26,7 +26,7 @@ for (const line of read('../TASKS.md').split(/\r?\n/).filter((row) => /^\| [AB]-
   const [id, , , owner, priority, state, , , , , , updated] = columns;
   assert(!ids.has(id), `Tarea duplicada ${id}`);
   ids.add(id);
-  assert.equal(owner, id[0]);
+  assert.equal(owner, 'Único');
   assert.match(priority, /^P[0-3]$/);
   assert(taskStates.has(state), `Estado inválido de ${id}`);
   assert.match(updated, /^\d{4}-\d{2}-\d{2}$/);
