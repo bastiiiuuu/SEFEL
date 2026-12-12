@@ -297,5 +297,35 @@ class MariaCatalogImportTests(CatalogImportCases, unittest.TestCase):
             cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
         migrate(self.path, self.config, self.root / 'migration.json')
 
+    def test_http_preview_revalidates_related_cost_before_confirmation(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        from workers import password_material
+
+        with self.connect() as store:
+            with patch('core.ITERATIONS', 1000):
+                salt, digest, iterations = password_material('synthetic-password-2026')
+            with store.db:
+                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='manager'", (salt, digest, iterations))
+        app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=lambda: self.open_store(), trusted_hosts=('testserver',))
+        content = template_with_data('apu', 'csv', [('A1', 'Estructura', 'm2', 'REC-ACERO', '2')])
+        with TestClient(app) as client:
+            token = client.post('/v1/login', json={'name':'manager', 'password':'synthetic-password-2026'}).json()['token']
+            headers = {'Authorization':'Bearer ' + token}
+            path = '/v1/catalog/import/apu/csv'
+            preview = client.post(path + '/preview', headers=headers, content=content)
+            self.assertEqual(preview.status_code, 200, preview.text)
+            self.assertEqual(preview.json()['errors'], [])
+            with self.connect() as store, store.db:
+                store.db.execute('UPDATE resources SET price=? WHERE id=?', ('13.2', self.steel))
+            confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':preview.headers['X-SEFEL-Revision'],
+                                  'X-SEFEL-Import-SHA256':preview.json()['sha256']}, content=content)
+            self.assertEqual(confirm.status_code, 422, confirm.text)
+            fresh = client.post(path + '/preview', headers=headers, content=content)
+            confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':fresh.headers['X-SEFEL-Revision'],
+                                  'X-SEFEL-Import-SHA256':fresh.json()['sha256']}, content=content)
+            self.assertEqual(confirm.status_code, 200, confirm.text)
+            self.assertEqual(len(confirm.json()['created']), 1)
+
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')

@@ -115,6 +115,31 @@ class APITests(unittest.TestCase):
         self.assertEqual(decode(after) - decode(before), Decimal('15.23'))
         self.assertEqual(self.call('review_expense', pid, eid, 'aprobado', headers=manager).status_code, 422)
 
+    def test_catalog_import_transport_checks_permissions_revision_and_preview(self):
+        from resource_import import resource_template
+        content = resource_template('csv') + 'Arena sintética;Material;m3;123.45\n'.encode()
+        root = '/v1/catalog/import/recursos/csv'
+        owner = self.headers.copy()
+        template = self.client.get(root + '/template', headers=owner)
+        self.assertEqual(template.status_code, 200)
+        self.assertEqual(template.content, resource_template('csv'))
+        preview = self.client.post(root + '/preview', headers=owner, content=content)
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['errors'], [])
+        digest, revision = preview.json()['sha256'], preview.headers['X-SEFEL-Revision']
+        unauthorized = self.login('admin')
+        self.assertEqual(self.client.post(root + '/preview', headers=unauthorized, content=content).status_code, 403)
+        preview = self.client.post(root + '/preview', headers=owner, content=content)
+        digest, revision = preview.json()['sha256'], preview.headers['X-SEFEL-Revision']
+        stale = self.client.post(root + '/confirm', headers={**owner, 'If-Match':'outdated', 'X-SEFEL-Import-SHA256':digest}, content=content)
+        self.assertEqual(stale.status_code, 409)
+        altered = self.client.post(root + '/confirm', headers={**owner, 'If-Match':revision, 'X-SEFEL-Import-SHA256':digest}, content=content + b' ')
+        self.assertEqual(altered.status_code, 422)
+        confirmed = self.client.post(root + '/confirm', headers={**owner, 'If-Match':revision, 'X-SEFEL-Import-SHA256':digest}, content=content)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual(len(confirmed.json()['created']), 1)
+        self.assertEqual(self.client.post(root + '/preview', headers=owner, content=b'x' * (1_048_576 + 1)).status_code, 413)
+
     def test_cannot_run_sql_or_provision_over_network(self):
         for method in ['rows','db','create_admin','migrate','__init__','close']:
             self.assertEqual(self.call(method).status_code,404)

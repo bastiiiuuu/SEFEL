@@ -66,3 +66,7 @@ Registrar en una ficha privada la fecha, commit de cada cliente, SHA-256 del ins
 | Accesibilidad nativa | Verificar Bloq Mayús y Bloq Num en login y registro, ambos temas, Tab, foco y Escape, escalado Windows 100 % y 125 % si está disponible | Resultado por equipo, tema y escala efectiva |
 
 Los resultados Playwright con API simulada, dos instancias en un único equipo y las pruebas unitarias aportan evidencia de sus respectivos casos. La aceptación física requiere ambos equipos.
+
+### Importación de catálogos
+
+La versión candidata requiere cliente y backend compatibles con `/v1/catalog/import/`. Antes de habilitarla en producción, comprobar la configuración del proxy para solicitudes de hasta 1 MiB, autorización de catálogo, confirmación con huella e If-Match, respaldo y rollback; realizar el ensayo completo con datos sintéticos en un entorno aislado.

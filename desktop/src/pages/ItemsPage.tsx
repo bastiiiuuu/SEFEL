@@ -1,3 +1,4 @@
+import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney, formatFactor } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2, X, Link as LinkIcon, Trash2 } from 'lucide-react';
@@ -192,6 +193,7 @@ export function ItemsPage() {
             Catálogo de actividades de obra, unidades de cubicación y enlace a rendimientos APU
           </p>
         </div>
+        {canEdit && <CatalogImport catalog="partidas" />}
         <button
           onClick={handleOpenCreate}
           disabled={!canEdit}

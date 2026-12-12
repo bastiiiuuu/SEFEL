@@ -1,3 +1,4 @@
+import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney, formatFactor, formatUnitCost, formatResourcePrice } from '../utils/money';
 import {
@@ -255,6 +256,7 @@ export function APUPage() {
             Estructuración detallada de costos directos, rendimientos e insumos por partida
           </p>
         </div>
+        {canEdit && <CatalogImport catalog="apu" />}
         <button
           onClick={handleOpenCreate}
           disabled={!canEdit}

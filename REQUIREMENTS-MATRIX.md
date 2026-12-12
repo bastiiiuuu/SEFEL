@@ -309,7 +309,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 25 | Eliminación | Implementado parcialmente | 777 | `backend/src/core.py`, `backend/src/business_rules.py`, `backend/src/documents.py`, `backend/src/test_workflows.py` |
 | 26 | Asignación de proyectos | Implementado parcialmente | 787 | `backend/src/workers.py`, `backend/tools/`, `desktop/src/pages/AdminPage.tsx` |
 | 27 | Estados de proyectos | Verificado mediante pruebas | 793 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 28 | Gastos | Implementado parcialmente | 807 | `backend/src/test_project_costs.py` y `backend/src/test_workers.py` prueban registro, anulación y alcance. Faltan estado pendiente, aprobación autorizada y exclusión del gasto pendiente del agregado. |
+| 28 | Gastos | Pendiente de homologación | 807 | `backend/src/test_expense_reviews.py`, `backend/src/test_api.py` y regresión Playwright acreditan revisión, permisos y exclusión del costo real. PR #144 integrado; faltan homologación nativa y despliegue compatible. |
 | 29 | Comprobantes | Implementado parcialmente | 817 | Persistencia por gasto, permisos, huellas y restauración en `backend/src/test_receipts.py`. Flujo HTTP y cliente pendientes en #57. |
 | 30 | Compromisos | Verificado mediante pruebas | 833 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 31 | Distribución presupuestaria | Implementado parcialmente | 849 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
