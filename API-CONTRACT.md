@@ -456,9 +456,9 @@ Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El 
 - El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. La carga transmite bytes en el cuerpo y el nombre codificado en UTF-8 con percent encoding en `X-SEFEL-Filename`. Antes de desplegar, verificar que el proxy permita el límite indicado y que estén aplicadas las migraciones 005 y 010.
 
-## Propuesta para revisión de A · Comparación manual de ofertas
+## Comparación manual de ofertas · candidato local
 
-El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+El candidato expone el registro, comparación y selección mediante RPC autenticado. Las escrituras exigen If-Match; el cliente muestra el impacto antes de confirmar y exige revisión ante una respuesta incierta. La integración y homologación comercial siguen pendientes.
 
 - `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
 - `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.
@@ -551,3 +551,7 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 ## Recuperación de contraseña de trabajador · candidato
 
 `issue_password_reset(worker_id)` exige permiso de seguridad, `If-Match`, cuenta distinta del emisor y protección de propietario y administrador técnico. Devuelve una sola vez un código temporal de 15 minutos. `POST /v1/password-reset` recibe `code` y `new_password`, limita intentos por dirección y globalmente, y canjea el código una sola vez. El cambio aumenta la época de identidad e invalida sesiones anteriores. Requiere la migración 013; no registrar códigos ni contraseñas. La cuenta propietaria se recupera por su mecanismo privado separado.
+
+## Bitácora de obra · candidato local
+
+`project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con cursor por identificador y un máximo de 100 por página. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.

@@ -1,7 +1,11 @@
 ## B-016 · Ofertas de proveedores · 2026-12-12
 
-En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 28 pruebas de ofertas y API con MariaDB aislada. Interfaz, integración y homologación comercial pendientes. No se activó extracción externa ni se modificó producción.
+En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 59 pruebas combinadas de backend con MariaDB aislada y la regresión Playwright verificó la selección explícita tras consultar el impacto. WebView2 mostró el impacto antes de aplicar una oferta con API sintética. Quedan CI y homologación comercial. No se activó extracción externa ni se modificó producción.
 
+
+## B-013 · Bitácora · 2026-12-12
+
+En la rama `develop/bitacora-integrada` se habilitan las operaciones RPC existentes y se verifica mediante API el alcance, revocación y rechazo de revisión obsoleta. Pasaron 24 pruebas SQLite (seis omitidas sin configuración) y diez pruebas de dominio y restauración con MariaDB 11.4 aislada. La regresión Playwright comprobó la revisión manual de respuestas inciertas y WebView2 registró una observación con API sintética. En el candidato combinado pasaron 45 pruebas de backend con MariaDB aislada. Quedan CI y homologación comercial.
 ## Adjuntos privados · candidato local · 2026-12-12
 
 Las rutas autenticadas y el cliente permiten listar, cargar y descargar documentos de obra y comprobantes de gasto, con revisión, alcance y verificación SHA-256. Se aprobaron 34 pruebas backend con MariaDB aislada, la regresión Playwright, ESLint y siete pruebas Rust de rutas. La compilación nativa staging pasó y WebView2 cargó bytes sintéticos contra una API simulada; la homologación comercial permanece pendiente; no se modificó producción. Ver contrato en `API-CONTRACT.md`.

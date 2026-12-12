@@ -316,7 +316,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 32 | Alertas financieras | Implementado parcialmente | 857 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 33 | Sobrecostos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 34 | Avance físico | No implementado | 881 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
-| 35 | Bitácora | Implementado parcialmente | 891 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. Pendiente exponer lectura y escritura y conectarlas al cliente, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
+| 35 | Bitácora | Implementado parcialmente | 891 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. RPC y cliente disponibles en candidato local; WebView2 comprobado con API sintética; pendientes CI y homologación comercial, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
 | 36 | Información de Jefe de Terreno | Implementado parcialmente | 903 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 37 | Cierre de proyectos | Implementado parcialmente | 921 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 38 | Reportes financieros | Implementado parcialmente | 929 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
