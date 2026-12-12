@@ -1113,3 +1113,12 @@ export async function downloadProjectAttachment(pid: number, attachment: Project
   if (bytes.byteLength !== attachment.size_bytes || hash !== attachment.sha256) throw new Error('No se pudo verificar la integridad del archivo.');
   return bytes;
 }
+
+export interface SupplierOffer { id: number; supplier_id: number; supplier_name: string; sku: string; source: string; observed_on: string; package_quantity: string; package_unit: string; published_price: string; currency: string; price_basis: string; terms: string; status: string; normalized_price: string | null; target_unit: string; catalog_price: string | null; comparison_key: string[] | null }
+export interface SupplierOfferImpact { current_master_price: Decimal | string; candidate_unit_price: Decimal | string; delta: Decimal | string; affected_apus: { id: number; code: string; name: string }[]; affected_draft_budgets: { id: number; code: string; project: string }[]; issued_budgets_modified: number }
+export interface SupplierPriceChange { id: number; old_price: string; new_price: string; old_unit: string; new_unit: string; supplier_name: string; source: string; reason: string; changed_at: string; changed_by: string }
+export async function getSupplierOffers(resourceId: number) { const { data, headers } = await call<SupplierOffer[]>('supplier_offers', [resourceId]); return { rows: data, revision: headers.get('X-SEFEL-Revision') }; }
+export async function recordSupplierOffer(args: unknown[], revision: string) { return (await mutate<number>('record_supplier_offer', args, {}, { ifMatch: revision })).data; }
+export async function getSupplierOfferImpact(resourceId: number, offerId: number) { const { data, headers } = await call<SupplierOfferImpact>('supplier_offer_impact', [resourceId, offerId]); return { impact: data, revision: headers.get('X-SEFEL-Revision') }; }
+export async function applySupplierOffer(resourceId: number, offerId: number, unit: string, current: string, reason: string, revision: string) { return (await mutate<number>('apply_supplier_offer', [resourceId, offerId, unit, current, reason], {}, { ifMatch: revision })).data; }
+export async function getSupplierPriceChanges(resourceId: number) { return (await call<SupplierPriceChange[]>('resource_price_changes', [resourceId])).data; }

@@ -456,9 +456,9 @@ Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El 
 - El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
 - Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. La carga transmite bytes en el cuerpo y el nombre codificado en UTF-8 con percent encoding en `X-SEFEL-Filename`. Antes de desplegar, verificar que el proxy permita el límite indicado y que estén aplicadas las migraciones 005 y 010.
 
-## Propuesta para revisión de A · Comparación manual de ofertas
+## Comparación manual de ofertas · candidato local
 
-El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+El candidato expone el registro, comparación y selección mediante RPC autenticado. Las escrituras exigen If-Match; el cliente muestra el impacto antes de confirmar y exige revisión ante una respuesta incierta. La integración y homologación comercial siguen pendientes.
 
 - `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
 - `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.

@@ -77,6 +77,33 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_supplier_offers_require_catalog_permission_and_current_revision(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            supplier = store.save_contact('Proveedor', 'PRO-SYN', 'Proveedor sintetico')
+            resource = store.save_resource('REC-SYN', 'Material sintetico', 'Material', 'kg', '100')
+        finally:
+            store.close()
+        manager = self.headers.copy()
+        admin = self.login('admin').copy()
+        args = (resource, supplier, 'SKU-SYN', 'Fuente declarada', '2026-12-01', '1', 'kg', '110', 'CLP', 'neto')
+        self.assertEqual(self.call('record_supplier_offer', *args, headers=admin).status_code, 403)
+        created = self.call('record_supplier_offer', *args, headers=manager)
+        self.assertEqual(created.status_code, 200, created.text)
+        offer = created.json()
+        self.assertEqual(self.call('supplier_offers', resource, headers=admin).status_code, 403)
+        self.assertEqual(self.call('supplier_offers', resource, headers=manager).json()[0]['id'], offer)
+        stale_revision = self.call('role', headers=manager).headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('save_resource', 'REC-OTH', 'Otro material', 'Material', 'un', '1', headers=manager).status_code, 200)
+        stale = self.client.post('/v1/call', headers={**manager, 'If-Match':stale_revision}, json={'method':'apply_supplier_offer','args':[resource,offer,'kg','100']})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.call('apply_supplier_offer', resource, offer, 'kg', '99', headers=manager).status_code, 422)
+        self.assertEqual(self.call('apply_supplier_offer', resource, offer, 'kg', '100', headers=manager).status_code, 200)
+        history = self.call('resource_price_changes', resource, headers=manager)
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.json()[0]['offer_id'], offer)
+
     def test_project_log_enforces_scope_and_current_revision(self):
         store = Store(self.path)
         try:
