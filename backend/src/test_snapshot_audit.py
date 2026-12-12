@@ -90,6 +90,19 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(audit(path)['errors'], {'project_log_entry_invalid': 3})
             self.assertEqual(hashlib.sha256(path.read_bytes()).digest(), before)
 
+    def test_checks_legacy_log_entries_without_author_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'legacy-log.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                store.add_project_log_entry(pid, 'Observación histórica')
+                with store.db:
+                    store.db.execute('ALTER TABLE project_log_entries DROP COLUMN author_account')
+
+            report = audit(path)
+            self.assertIn('project_log', report['checked_optional_groups'])
+            self.assertEqual(report['errors'], {})
+
     def test_reports_attachment_metadata_that_disagrees_with_the_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'document.sqlite3'

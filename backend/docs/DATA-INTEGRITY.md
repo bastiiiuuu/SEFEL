@@ -18,10 +18,11 @@ El diagnóstico usa SQLite en modo de solo lectura y una sola transacción. Mues
 | Valores no finitos, negativos o cero donde se exige un valor positivo | |
 | PDF con firma inicial o SHA-256 inválidos | |
 | Adjuntos con segmentos incompletos, desordenados o huella distinta | |
+| Entradas de bitácora con responsable visible, fecha UTC o texto inválidos | |
 | Vínculos de revisión, precios, vigencias y confirmaciones inconsistentes si existen las tablas correspondientes | |
 
 Coincidencias de compromisos requieren revisión humana porque pueden representar operaciones distintas. La herramienta tampoco vuelve a evaluar el cálculo de los emitidos con reglas actuales. La protección de bases operativas consiste en aceptar únicamente archivos locales de respaldo, sin modo servidor ni conexión MariaDB. No cubre el esquema nativo, los grants, el proxy o las sesiones. Los respaldos de dominio deben seguir pasando por un ensayo de restauración para validar el servicio.
 
-El campo `checked_optional_groups` indica qué extensiones estaban presentes y se revisaron. Los respaldos antiguos se pueden auditar aunque carezcan de una extensión completa. Si solo está presente una parte de la extensión, el informe señala la omisión. Cuando existe la revisión de gastos, el saldo se contrasta usando únicamente los pagos reconocidos y aprobados. El diagnóstico compara importes exactos y comprueba integridad sin reescribir el archivo.
+El campo `checked_optional_groups` indica qué extensiones estaban presentes y se revisaron. Los respaldos antiguos se pueden auditar aunque carezcan de una extensión completa. Si solo está presente una parte de la extensión, el informe señala la omisión. Cuando existe la revisión de gastos, el saldo se contrasta usando únicamente los pagos reconocidos y aprobados. El diagnóstico compara importes exactos y comprueba integridad sin reescribir el archivo. Para la bitácora, `project_log_entry_invalid` cuenta las entradas que la restauración rechazaría. Los respaldos anteriores a la migración 014 pueden conservar el nombre del responsable sin su cuenta.
 
 Evidencia: 114 pruebas backend aprobadas en 61,722 segundos con Python 3.13 y MariaDB 11.4.13 aislada, con tres métodos GUI fuera de la suite. La copia SQLite exportada desde MariaDB se auditó sin errores y se restauró con autenticación, total 55.000 y PDF idéntico. Un fixture separado ejercitó una falta de PDF permitida y un hash incorrecto. El SHA-256 del archivo de entrada coincidió antes y después del diagnóstico.
