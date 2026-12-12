@@ -924,4 +924,6 @@ A-002: una consulta HTTPS posterior validó la cadena y negoció TLS 1.3; el cer
 
 A-009/A-010: el 10-12-2026 los issues #127 y #64 seguían abiertos; el transporte `Idempotency-Key` y su retención no están acordados. Se corrigió el contrato de duplicación para reflejar el marcador local integrado en el PR #135 y sus límites entre cuentas y dispositivos, sin presentar esa conciliación como idempotencia del servidor.
 
+A-001: el 12-12-2026 se corrigió la actualización del resumen financiero alternativo del dashboard cuando el servidor responde 404 al resumen agregado. Se detiene el sondeo del método no disponible y se actualiza el resumen por proyecto mientras la vista está activa. Playwright con API simulada verificó la actualización y su suspensión al salir; aprobaron la regresión completa, 80 pruebas Vitest, TypeScript y ESLint. La carga crece con los proyectos y falta medirla con datos reales autorizados.
+
 A-008: el cliente descarta también el detalle de un error si la sesión cambia durante su lectura. Una prueba simuló un 403 diferido con detalle de la sesión anterior; TypeScript y ESLint aprobaron. Cambio local posterior al PR #141.

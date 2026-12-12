@@ -397,6 +397,10 @@ export function useActiveProjectFinancials() {
     queryKey: ['active_project_financials'],
     queryFn: () => api.getActiveProjectFinancials(),
     staleTime: 30000,
+    refetchInterval: (query) =>
+      query.state.error instanceof api.APIError && [401, 403, 404].includes(query.state.error.status)
+        ? false
+        : 5_000,
   });
 }
 
