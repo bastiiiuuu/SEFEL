@@ -501,6 +501,21 @@ export function useAddExpense() {
   });
 }
 
+export function useReviewExpense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { pid: number; eid: number; decision: 'aprobado' | 'rechazado'; reason: string }) =>
+      api.reviewExpense(params.pid, params.eid, params.decision, params.reason),
+    onSettled: (_, __, variables) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.expenses(variables.pid) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.costSummary(variables.pid) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.commitments(variables.pid) });
+      void queryClient.invalidateQueries({ queryKey: ['active_project_financials'] });
+      void queryClient.invalidateQueries({ queryKey: ['atelier', 'cost-summary'] });
+    },
+  });
+}
+
 export function useVoidExpense() {
   const queryClient = useQueryClient();
   return useMutation({

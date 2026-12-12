@@ -206,6 +206,41 @@ class MariaExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_http_review_uses_mariadb_and_preserves_authorization(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        from workers import password_material
+
+        with self.connect() as store:
+            with patch('core.ITERATIONS', 1000):
+                salt, digest, iterations = password_material('synthetic-password-2026')
+            with store.db:
+                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name IN ('manager','terrain','technical')",
+                                 (salt, digest, iterations))
+            pending = self.submit(store)
+        app = create_app(self.path, self.root / 'api-sessions.sqlite3',
+                         store_factory=lambda: self.open_store(), trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            def login(name):
+                response = client.post('/v1/login', json={'name':name, 'password':'synthetic-password-2026'})
+                self.assertEqual(response.status_code, 200, response.text)
+                return {'Authorization':'Bearer ' + response.json()['token']}
+            manager, terrain, technical = login('manager'), login('terrain'), login('technical')
+            def review(headers, revision):
+                return client.post('/v1/call', headers={**headers, 'If-Match':revision},
+                                   json={'method':'review_expense','args':[self.pid,pending,'aprobado']})
+            def revision(headers):
+                return client.post('/v1/call', headers=headers, json={'method':'role'}).headers['X-SEFEL-Revision']
+            self.assertEqual(review(terrain, revision(terrain)).status_code, 403)
+            self.assertEqual(review(technical, revision(technical)).status_code, 403)
+            self.assertEqual(review(manager, 'outdated').status_code, 409)
+            accepted = review(manager, revision(manager))
+            self.assertEqual(accepted.status_code, 200, accepted.text)
+            self.assertEqual(review(manager, revision(manager)).status_code, 422)
+        with self.connect() as store:
+            self.assertEqual(self.status(store, pending)['review_status'], 'aprobado')
+            self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('19.48'))
+
     def test_restore_rejects_invalid_review_transitions_without_creating_tables(self):
         backup = self.root / 'revisiones.sqlite3'
         with self.connect() as store:

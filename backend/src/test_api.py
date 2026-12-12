@@ -77,6 +77,44 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_expense_review_requires_authorized_reviewer_and_current_revision(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'terrain',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='manager'")
+            bid = store.save_budget('REV-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-synthetic')
+            store.mark_sent(bid)
+            pid = store.projects()[0]['id']
+            store.advance_project(pid, 'Proyecto Aprobado')
+            with store.db:
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
+            store.actor = 'terrain'
+            eid = store.add_expense(pid, 'Material', '2026-12-02', 'Compra', '15.23')
+        finally:
+            store.close()
+        manager = self.headers.copy()
+        terrain = self.login('terrain').copy()
+        admin = self.login('admin').copy()
+        self.assertEqual(self.call('review_expense', pid, eid, 'aprobado', headers=terrain).status_code, 403)
+        self.assertEqual(self.call('review_expense', pid, eid, 'aprobado', headers=admin).status_code, 403)
+        self.assertEqual(self.call('review_expense', pid + 99999, eid, 'aprobado', headers=manager).status_code, 422)
+        self.assertEqual(self.call('review_expense', pid, eid, 'rechazado', headers=manager).status_code, 422)
+        old = self.client.post('/v1/call', json={'method':'role'}, headers=manager).headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('save_resource', 'REV-A', 'Recurso', 'Material', 'un', '1', headers=manager).status_code, 200)
+        stale = self.client.post('/v1/call', headers={**manager, 'If-Match':old}, json={'method':'review_expense','args':[pid,eid,'aprobado']})
+        self.assertEqual(stale.status_code, 409)
+        before = self.call('cost_summary', pid, headers=manager).json()[0]['actual']
+        reviewed = self.call('review_expense', pid, eid, 'aprobado', headers=manager)
+        self.assertEqual(reviewed.status_code, 200, reviewed.text)
+        self.assertEqual(reviewed.json()['review_status'], 'aprobado')
+        after = self.call('cost_summary', pid, headers=manager).json()[0]['actual']
+        self.assertEqual(decode(after) - decode(before), Decimal('15.23'))
+        self.assertEqual(self.call('review_expense', pid, eid, 'aprobado', headers=manager).status_code, 422)
+
     def test_cannot_run_sql_or_provision_over_network(self):
         for method in ['rows','db','create_admin','migrate','__init__','close']:
             self.assertEqual(self.call(method).status_code,404)

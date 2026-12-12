@@ -828,6 +828,11 @@ export async function addExpense(
   return data;
 }
 
+export async function reviewExpense(pid: number, eid: number, decision: 'aprobado' | 'rechazado', reason: string) {
+  const { data } = await mutate<Pick<Expense, 'id' | 'review_status' | 'reviewed_by' | 'reviewed_at' | 'review_reason'>>('review_expense', [pid, eid, decision, reason]);
+  return data;
+}
+
 export async function voidExpense(pid: number, eid: number, reason: string) {
   const { data } = await mutate<void>('void_expense', [pid, eid, reason]);
   return data;

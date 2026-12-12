@@ -935,3 +935,7 @@ En WebView2 nativo, con API sintética aislada y el agregado respondiendo 404, s
 ## Organización y backlog único · 2026-12-12
 
 El propietario estableció un único responsable para frontend y backend. El tablero conserva 76 tareas y sus identificadores históricos (10 A y 66 B); había 15 completadas, 57 en validación y cuatro bloqueadas antes de este ajuste. B-018 deja de depender de otra persona y pasa a validación técnica: falta integrar y probar el contrato de aprobación de gastos. A-002 sigue sujeto a autorización para programar el respaldo comercial y definir retención y copia externa; B-003 y B-007 dependen de decisiones empresariales. Los registros anteriores mantienen su atribución original. Los estados históricos requieren cotejo contra main y pruebas actuales.
+
+## B-018 · Revisión de gastos · 2026-12-12
+
+El RPC de revisión no estaba expuesto y respondía 404. El candidato registra el método como escritura con If-Match y muestra estados y acciones de revisión en Proyectos; los permisos y las transiciones siguen validados por el servidor. Pasaron prueba HTTP en SQLite y prueba HTTP con MariaDB 11.4.14 aislada, además de seis ensayos de dominio y restauración en MariaDB. Playwright con API simulada verificó el rechazo desde la interfaz. La primera ejecución MariaDB comenzó antes de que el servicio local estuviera listo y falló con conexiones rechazadas; tras esperar, los seis casos aprobaron. Pendientes: pruebas nativas integradas, revisión de carga, compatibilidad de cliente-servidor y rollback de migración 009; sin despliegue comercial.
