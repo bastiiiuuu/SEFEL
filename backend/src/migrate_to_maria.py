@@ -136,10 +136,18 @@ def reserve_output(path):
         raise
 
 
-def backup_source(source, path):
+def validate_snapshot_domain(source):
+    validate_issued_records(source)
+    validate_supplier_price_changes(source)
+    validate_project_log(source)
+    validate_expense_reviews(source)
+    validate_financial_confirmations(source)
     validate_attachment_records(source)
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
     validate_commitment_records(source)
+
+
+def backup_source(source, path):
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
     fd, name = tempfile.mkstemp(prefix=f'{path.stem}-antes-mariadb-{stamp}-', suffix='.sqlite3', dir=path.parent)
     os.close(fd)
     backup = Path(name)
@@ -169,11 +177,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
         table_definitions = validate_source_schema(source)
-        validate_issued_records(source)
-        validate_supplier_price_changes(source)
-        validate_project_log(source)
-        validate_expense_reviews(source)
-        validate_financial_confirmations(source)
+        validate_snapshot_domain(source)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         # Topological insert order honours foreign keys. The supplier link is optional
         # but contacts must exist before resources, budgets and documents.

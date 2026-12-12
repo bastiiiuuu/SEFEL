@@ -6,6 +6,8 @@ Ejecutar desde la raíz con una copia cerrada de un respaldo lógico SQLite de e
 python backend/tools/audit_snapshot.py RUTA_PRIVADA_COPIA.sqlite3
 ```
 
+Antes de publicar la huella, el respaldo programado comprueba la integridad de SQLite y aplica las validaciones de dominio de la restauración lógica. Si falla una validación, conserva la copia anterior y no registra un respaldo exitoso.
+
 El diagnóstico usa SQLite en modo de solo lectura y una sola transacción. Muestra conteos JSON sin rutas, identificadores, datos personales, claves ni valores de negocio. El código de salida es 0 si no detecta errores, 1 si detecta inconsistencias y 2 si el archivo no se puede evaluar. Conservar la salida junto al informe de restauración en el entorno de ensayo.
 
 | Errores | Observaciones para revisión |
