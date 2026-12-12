@@ -26,6 +26,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: config.healthVersion || '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
       if (config.uncertainWrite === method) return route.fulfill({ status: config.uncertainStatus || 500, json: { detail: 'Fallo de ensayo después de enviar' } });
+      if (config.unavailableMethod === method) return route.fulfill({ status: 404, json: { detail: 'Operación no disponible' } });
       if (expired && method === 'resources') {
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
@@ -49,6 +50,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await context.close();
     }
   }
+  await run('Dashboard actualiza el resumen alternativo y detiene consultas al salir', async (page, calls) => {
+    await page.waitForFunction(() => document.body.textContent.includes('Control de obras'));
+    await page.waitForTimeout(1000);
+    const before = calls.filter(x => x === 'cost_summary').length;
+    assert(before >= 1, 'No se consultó el resumen alternativo');
+    await page.waitForTimeout(6000);
+    assert(calls.filter(x => x === 'cost_summary').length > before, 'No se actualizó el resumen alternativo');
+    await page.locator('nav a[href="/resources"]').click();
+    const afterClose = calls.filter(x => x === 'cost_summary').length;
+    await page.waitForTimeout(6000);
+    assert.equal(calls.filter(x => x === 'cost_summary').length, afterClose);
+  }, { unavailableMethod: 'active_project_financials', replies: {
+    projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: '', state: 'Proyecto en Ejecución' }],
+    cost_summary: [{ category: 'Material', planned: money('100'), actual: money('10'), committed: money('5'), balance: money('90'), available: money('85') }],
+  } });
   await run('Borrador sin cliente enviado a save_budget', async (page, calls) => {
     await page.locator('nav a[href="/budgets"]').click();
     await page.getByRole('button', { name: 'Nuevo Presupuesto' }).click();

@@ -45,6 +45,13 @@ export function DashboardPage() {
   const perProject = useQuery({
     queryKey: ['atelier', 'cost-summary', projectIds],
     enabled: legacySummary && projects.isSuccess,
+    refetchInterval: (query) =>
+      query.state.error instanceof APIError && [401, 403].includes(query.state.error.status)
+        ? false
+        : 5_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
     queryFn: async () => {
       const summaries: CostSummaryRow[] = [];
       for (const id of projectIds) summaries.push(...(await getCostSummary(id)));
