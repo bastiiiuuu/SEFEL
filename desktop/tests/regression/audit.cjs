@@ -33,6 +33,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
       if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [], headers: config.rpcHeaders });
+      if (endpoint === '/v1/password-reset') return route.fulfill({ json: { reset: true } });
       if (endpoint.startsWith('/v1/catalog/import/') && replies[method]) return route.fulfill({ json: replies[method], headers: { 'X-SEFEL-Revision': '1', 'Access-Control-Expose-Headers': 'X-SEFEL-Revision' } });
       return route.abort();
     });
@@ -40,10 +41,12 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     page.setDefaultTimeout(8000);
     try {
       await page.goto(origin + '/login');
-      await page.locator('#username').fill('auditoria');
-      await page.locator('#password').fill('solo-fixture');
-      await page.locator('#password').press('Enter');
-      await page.waitForURL(config.role === 'Administrador' ? '**/admin' : config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
+      if (!config.noLogin) {
+        await page.locator('#username').fill('auditoria');
+        await page.locator('#password').fill('solo-fixture');
+        await page.locator('#password').press('Enter');
+        await page.waitForURL(config.role === 'Administrador' ? '**/admin' : config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
+      }
       await test(page, calls, () => { expired = true; }, requests);
       console.log('OBSERVADO ' + name);
     } catch (error) {
@@ -149,6 +152,23 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Nuevo Recurso');
     assert(!calls.includes('save_resource'));
   });
+  await run('Administración emite un código y el trabajador puede canjearlo', async (page, calls) => {
+    await page.getByRole('button', { name: 'Restablecer contraseña' }).click();
+    await page.locator('#reset-code').fill('a'.repeat(43));
+    await page.locator('#reset-password').fill('contraseña-sintética-123');
+    await page.locator('#reset-confirm').fill('contraseña-sintética-123');
+    await page.getByRole('button', { name: 'Restablecer contraseña', exact: true }).click();
+    await page.getByText('Contraseña actualizada. Ya puede iniciar sesión.').waitFor();
+    assert(calls.includes('/v1/password-reset'));
+  }, { noLogin: true });
+  await run('Administración genera el código privado de un trabajador activo', async (page, calls) => {
+    await page.getByRole('button', { name: 'Restablecer contraseña' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Código de restablecimiento' });
+    await dialog.getByLabel('Código de restablecimiento').waitFor();
+    assert(calls.includes('issue_password_reset'));
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+  }, { role: 'Administrador', replies: { worker_records: [{id:1,rut:'12345678-5',state:'active',first_name:'Persona',last_name:'Sintética',email:'persona@example.test',account:'trabajador',role:'Cargo Mayor'}], issue_password_reset:{code:'a'.repeat(43),expires_at:9999999999} } });
   await run('Administración retiene el foco y cancela los formularios con Escape', async (page, calls) => {
     for (const [openerName, title, field] of [
       ['Registrar Trabajador', 'Registrar trabajador o cuenta', '#new-user-name'],

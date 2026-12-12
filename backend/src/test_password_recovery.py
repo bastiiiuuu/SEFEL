@@ -67,6 +67,48 @@ class PasswordRecoveryTests(unittest.TestCase):
     def open_store(self):
         return MariaStore(self.database, self.root / 'cache')
 
+    def test_http_reset_issues_authorized_code_and_revokes_existing_sessions(self):
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'api-sessions.sqlite3',
+                         store_factory=self.open_store, trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            def login(name, password):
+                return client.post('/v1/login', json={'name':name, 'password':password})
+            owner_token = login('fixture_owner', self.owner_password).json()['token']
+            worker_token = login(self.rut, self.old_password).json()['token']
+            owner = {'Authorization':'Bearer ' + owner_token}
+            worker = {'Authorization':'Bearer ' + worker_token}
+            revision = client.post('/v1/call', headers=owner, json={'method':'role'}).headers['X-SEFEL-Revision']
+            payload = {'method':'issue_password_reset', 'args':[self.worker]}
+            technical_token = login(self.admin_rut, self.old_password).json()['token']
+            technical = {'Authorization':'Bearer ' + technical_token}
+            technical_revision = client.post('/v1/call', headers=technical, json={'method':'role'}).headers['X-SEFEL-Revision']
+            self.assertEqual(client.post('/v1/call', headers={**technical,'If-Match':technical_revision}, json={'method':'issue_password_reset','args':[self.admin_worker]}).status_code, 403)
+            revision = client.post('/v1/call', headers=owner, json={'method':'role'}).headers['X-SEFEL-Revision']
+            self.assertEqual(client.post('/v1/call', headers={**worker,'If-Match':revision}, json=payload).status_code, 403)
+            revision = client.post('/v1/call', headers=owner, json={'method':'role'}).headers['X-SEFEL-Revision']
+            issued = client.post('/v1/call', headers={**owner,'If-Match':revision}, json=payload)
+            self.assertEqual(issued.status_code, 200, issued.text)
+            code = issued.json()['code']
+            reset = client.post('/v1/password-reset', json={'code':code,'new_password':self.new_password})
+            self.assertEqual(reset.status_code, 200, reset.text)
+            self.assertEqual(client.post('/v1/call', headers=worker, json={'method':'role'}).status_code, 401)
+            self.assertEqual(login(self.rut, self.old_password).status_code, 401)
+            self.assertEqual(login(self.rut, self.new_password).status_code, 200)
+            self.assertEqual(client.post('/v1/password-reset', json={'code':code,'new_password':self.new_password}).status_code, 422)
+
+    def test_http_reset_limits_attempts_and_preserves_owner_protection(self):
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'limited-sessions.sqlite3',
+                         store_factory=self.open_store, trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            owner_token = client.post('/v1/login', json={'name':'fixture_owner', 'password':self.owner_password}).json()['token']
+            headers = {'Authorization':'Bearer ' + owner_token}
+            revision = client.post('/v1/call', headers=headers, json={'method':'role'}).headers['X-SEFEL-Revision']
+            self.assertEqual(client.post('/v1/call', headers={**headers,'If-Match':revision}, json={'method':'issue_password_reset','args':[999999]}).status_code, 422)
+            for _ in range(29):
+                response = client.post('/v1/password-reset', json={'code':'x', 'new_password':self.new_password})
+                self.assertEqual(response.status_code, 422)
+            self.assertEqual(client.post('/v1/password-reset', json={'code':'x', 'new_password':self.new_password}).status_code, 429)
+
     def test_code_lifecycle_and_authority(self):
         with closing(self.open_store()) as store:
             store.login(self.rut, self.old_password)

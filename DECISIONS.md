@@ -610,3 +610,7 @@ La duplicación mantiene cantidades e interpreta las grafías con la misma norma
 ## B-066 · Revalidar los vínculos de importación y su contenido · 2026-12-05
 
 El resumen de la vista previa incorpora los precios y componentes de los registros que resuelve cada lote. Las consultas agrupan esas dependencias por identificador y la confirmación vuelve a generarlas dentro de su transacción. Una vista previa anterior al cambio debe generarse nuevamente.
+
+## Actualización organizativa · 2026-12-12
+
+La organización histórica A/B queda sustituida por un único responsable de todas las áreas. Se mantienen las atribuciones y evidencias anteriores, la protección de ramas, la revisión técnica verificable y las autorizaciones específicas para producción.

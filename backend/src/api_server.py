@@ -42,8 +42,8 @@ EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_d
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo set_session_policy revoke_session'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
 WRITES = WRITES | {'duplicate_budget', 'review_expense'}
-ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'project_assignments', 'project_assignment_ids', 'price_references', 'evaluate_price_impact', 'record_price_reference'}
-WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference'}
+ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'project_assignments', 'project_assignment_ids', 'price_references', 'evaluate_price_impact', 'record_price_reference', 'issue_password_reset'}
+WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference', 'issue_password_reset'}
 BODY_LIMIT=65_536
 DEFAULT_IDLE_SECONDS = 900
 MIN_IDLE_SECONDS = 300
@@ -71,6 +71,12 @@ class Call(BaseModel):
     method:str=Field(max_length=40)
     args:list=Field(default_factory=list,max_length=15)
     kwargs:dict=Field(default_factory=dict,max_length=15)
+
+
+class PasswordReset(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    code: str = Field(max_length=128)
+    new_password: str = Field(max_length=128)
 
 
 class WorkerRegistration(BaseModel):
@@ -241,6 +247,38 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                                            data.last_name, data.email, data.password)
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from None
+            finally:
+                store.close()
+
+    @app.post('/v1/password-reset')
+    def reset_password(data: PasswordReset, request: Request):
+        ip = peer(request)
+        with login_gate:
+            current = clock()
+            for address in list(login_attempts):
+                queue = login_attempts[address]
+                while queue and queue[0] <= current - 60: queue.popleft()
+                if not queue: del login_attempts[address]
+            while global_login_attempts and global_login_attempts[0] <= current - 60: global_login_attempts.popleft()
+            queue = login_attempts.setdefault(ip, deque())
+            if len(queue) >= 30 or len(global_login_attempts) >= 60:
+                raise HTTPException(429, 'Demasiados intentos. Espera un minuto y vuelve a intentar.', headers={'Retry-After':'60'})
+            queue.append(current); global_login_attempts.append(current)
+        with lock:
+            with state_connection(state_path) as state:
+                blocked = state.execute('SELECT failures,until FROM ip_attempts WHERE ip=?', (ip,)).fetchone()
+                if blocked and blocked[1] > clock():
+                    raise HTTPException(429, 'Acceso temporalmente bloqueado. Contacta al administrador.')
+            store = prepare_store(request)
+            try:
+                from password_recovery import redeem_password_reset
+                redeem_password_reset(store, data.code, data.new_password, clock=clock)
+                return {'reset':True}
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            except Exception:
+                logging.exception('SEFEL password reset failed')
+                raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
 
@@ -483,6 +521,11 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         else:state.execute('INSERT INTO ip_attempts VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET failures=excluded.failures,until=excluded.until',(address,3,clock()+LOCKOUT_SECONDS))
                     with store.db:store.event(data.method,detail=address)
                     return finish(True)
+                if data.method == 'issue_password_reset':
+                    if data.kwargs or len(data.args) != 1 or type(data.args[0]) is not int:
+                        raise HTTPException(422, 'Argumentos inválidos.')
+                    from password_recovery import issue_password_reset
+                    return finish(issue_password_reset(store, data.args[0], clock=clock))
                 if data.method == 'client_capabilities':
                     if data.args or data.kwargs:
                         raise HTTPException(422, 'Argumentos inválidos.')
