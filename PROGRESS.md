@@ -1,3 +1,7 @@
+## Adjuntos privados · candidato local · 2026-12-12
+
+Las rutas autenticadas y el cliente permiten listar, cargar y descargar documentos de obra y comprobantes de gasto, con revisión, alcance y verificación SHA-256. Se aprobaron 34 pruebas backend con MariaDB aislada, la regresión Playwright, ESLint y siete pruebas Rust de rutas. La compilación nativa staging pasó y WebView2 cargó bytes sintéticos contra una API simulada; la homologación comercial permanece pendiente; no se modificó producción. Ver contrato en `API-CONTRACT.md`.
+
 # PROGRESS.md — Estado de avance SEFEL 2.0
 
 ## Auditoría independiente de B · 2026-12-03
