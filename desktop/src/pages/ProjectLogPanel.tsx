@@ -62,6 +62,7 @@ export function ProjectLogPanel({ projectId, readOnly }: { projectId: number; re
       {hasMore && rows.length >= 50 && <button type="button" disabled={loadingOlder} onClick={() => { void loadOlder(); }} className="underline">Cargar anteriores</button>}
     </>}
     {!readOnly && <div className="space-y-2"><label htmlFor="project-log-text" className="block">Nueva observación</label><textarea id="project-log-text" value={text} onChange={event => setText(event.target.value)} maxLength={1000} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" rows={3} /><p className="text-xs text-gray-400">{text.length}/1000</p><button type="button" disabled={busy || uncertain || entries.isError || !text.trim()} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Registrar observación</button></div>}
+    {uncertain && <p role="alert">Hay un envío sin confirmar. Actualiza y revisa la bitácora antes de registrar otra observación.</p>}
     {uncertain && <div className="space-x-3"><button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar bitácora</button><button type="button" disabled={busy || !message.startsWith('Revisa si')} onClick={() => { localStorage.removeItem(marker); setUncertain(false); setMessage('Revisión confirmada.'); }} className="underline">Ya revisé la lista</button></div>}
     {message && <p role="status">{message}</p>}
   </section>;

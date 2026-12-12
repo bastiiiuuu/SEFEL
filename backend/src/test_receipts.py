@@ -296,9 +296,47 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         with connection, connection.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
         migrate(source.path, config, self.root / 'migration.json')
+        self.maria_config = config
         store = MariaStore(config, self.root / 'cache')
-        self.addCleanup(store.close)
+        self.addCleanup(lambda: self.store.close())
         return store
+
+    def test_http_attachment_checks_scope_and_bytes_with_mariadb(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        from workers import password_material
+        from unittest.mock import patch
+        from contextlib import closing
+        with patch('core.ITERATIONS', 1000):
+            salt, digest, iterations = password_material('synthetic-password-2026')
+        with self.store.db:
+            self.store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name IN ('manager','site','technical')", (salt,digest,iterations))
+        pid, expense = self.projects[0]
+        with self.store.db:
+            self.store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid,'site'))
+        config = self.maria_config
+        self.store.close()
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'http-sessions.sqlite3',
+                         store_factory=lambda: MariaStore(config, self.root / 'http-cache'), trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            def auth(name):
+                login = client.post('/v1/login', json={'name':name,'password':'synthetic-password-2026'})
+                self.assertEqual(login.status_code, 200, login.text)
+                return {'Authorization':'Bearer ' + login.json()['token']}
+            manager, site, technical = auth('manager'), auth('site'), auth('technical')
+            revision = client.post('/v1/call', headers=site, json={'method':'role'}).headers['X-SEFEL-Revision']
+            root = f'/v1/projects/{pid}/expenses/{expense}/receipts'
+            content = sample_image()
+            uploaded = client.post(root, headers={**site,'If-Match':revision,'X-SEFEL-Filename':'boleta.png'}, content=content)
+            self.assertEqual(uploaded.status_code, 200, uploaded.text)
+            identifier = uploaded.json()['id']
+            self.assertEqual(client.get(f'{root}/{identifier}', headers=manager).content, content)
+            self.assertEqual(client.get(root, headers=technical).status_code, 403)
+            with closing(MariaStore(config, self.root / 'http-cache')) as store, store.db:
+                store.actor='manager'
+                store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid,'site'))
+            self.assertEqual(client.get(root, headers=site).status_code, 403)
+        self.store = MariaStore(config, self.root / 'cache')
 
     def test_additive_migration_can_be_reapplied_and_backup_preserves_receipt_bytes(self):
         store = self.store

@@ -34,6 +34,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       }
       if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [], headers: config.rpcHeaders });
       if (endpoint === '/v1/password-reset') return route.fulfill({ json: { reset: true } });
+      if (/^\/v1\/projects\/\d+\/documents$/.test(endpoint)) return route.fulfill({ json: route.request().method() === 'POST' ? {id:1} : [], headers:{'X-SEFEL-Revision':'1','Access-Control-Expose-Headers':'X-SEFEL-Revision'} });
       if (endpoint.startsWith('/v1/catalog/import/') && replies[method]) return route.fulfill({ json: replies[method], headers: { 'X-SEFEL-Revision': '1', 'Access-Control-Expose-Headers': 'X-SEFEL-Revision' } });
       return route.abort();
     });
@@ -336,6 +337,16 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByRole('button', { name:'Ya revisé la lista' }).click();
     assert(await page.locator('#project-log-text').isEnabled());
   }, { uncertainWrite: 'add_project_log_entry', rpcHeaders: {'X-SEFEL-Revision':'1','Access-Control-Expose-Headers':'X-SEFEL-Revision'}, replies: { project_log:[{id:1,project_id:1,author:'Personal autorizado',created_at:'2026-12-12T12:00:00Z',body:'Avance registrado'}], projects:[{id:1,budget_id:2,project:'Obra ficticia',client:'Cliente ficticio',state:'Proyecto en Ejecución'}] } });
+  await run('Proyectos permite cargar documentos en la obra autorizada', async (page, calls) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: 'Documentos de obra' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Documentos de obra' });
+    await dialog.locator('#project-attachment-file').setInputFiles({ name:'archivo.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-sintetico') });
+    await dialog.getByRole('button', { name:'Subir archivo' }).click();
+    await dialog.getByText('Archivo guardado.').waitFor();
+    assert(calls.includes('/v1/projects/1/documents'));
+  }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });

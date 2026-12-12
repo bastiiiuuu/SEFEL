@@ -313,3 +313,7 @@ El RPC devolvía éxito cuando una partida había cambiado de unidad desde la em
 ## B-066 · Confirmación con un catálogo asociado distinto · 2026-12-05
 
 La regresión reproduce una confirmación XLSX después de cambiar el precio del recurso y una confirmación CSV después de cambiar el consumo de un APU. El resumen anterior deja de ser válido en ambos casos. El lote puede importarse después de generar una nueva vista previa.
+
+## Recuperación y bloqueo de cuenta
+
+Un cambio de contraseña mediante código no elimina un bloqueo vigente; el mismo campo representa bloqueos por intentos y administrativos. Si el bloqueo persiste, Administración debe revisarlo y desbloquearlo cuando corresponda. Diferenciar ambos tipos requiere una migración segura.

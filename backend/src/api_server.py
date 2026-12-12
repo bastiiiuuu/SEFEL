@@ -151,7 +151,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         # Bound streamed bodies too, even when Content-Length is absent or misleading.
         body=bytearray()
         import_path = re.fullmatch(r'/v1/catalog/import/(recursos|apu|partidas)/(csv|xlsx)/(preview|confirm)', request.url.path)
-        limit = 1_048_576 if import_path and request.method == 'POST' else BODY_LIMIT
+        attachment_path = re.fullmatch(r'/v1/projects/[1-9][0-9]*/(?:documents|expenses/[1-9][0-9]*/receipts)', request.url.path)
+        limit = 10_000_000 if attachment_path and request.method == 'POST' else 1_048_576 if import_path and request.method == 'POST' else BODY_LIMIT
         async for chunk in request.stream():
             body.extend(chunk)
             if len(body)>limit:
@@ -384,6 +385,60 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 raise
             except Exception:
                 logging.exception('SEFEL catalog import failed: %s', operation)
+                raise HTTPException(500, 'No se pudo completar la operación.') from None
+            finally:
+                store.close()
+
+    @app.api_route('/v1/projects/{pid}/documents', methods=['GET', 'POST'])
+    @app.api_route('/v1/projects/{pid}/documents/{attachment_id}', methods=['GET'])
+    @app.api_route('/v1/projects/{pid}/expenses/{expense_id}/receipts', methods=['GET', 'POST'])
+    @app.api_route('/v1/projects/{pid}/expenses/{expense_id}/receipts/{attachment_id}', methods=['GET'])
+    def project_attachment(pid: int, request: Request, response: Response, expense_id: int | None = None, attachment_id: int | None = None):
+        with lock:
+            digest, account, auth_epoch, second_factor = session(request)
+            store = prepare_store(request)
+            store.actor = account
+            try:
+                if auth_epoch != store.worker_epoch(account):
+                    raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
+                role = store.role()
+                if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
+                    raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
+                confirm_session(request, digest, (account, auth_epoch, second_factor))
+                revision = str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                response.headers['X-SEFEL-Revision'] = revision
+                if request.method == 'POST':
+                    if request.headers.get('if-match', '') != revision:
+                        raise HTTPException(409, 'Los datos cambiaron. Actualiza antes de guardar.')
+                    from urllib.parse import unquote
+                    encoded_name = request.headers.get('x-sefel-filename', '')
+                    try:
+                        filename = unquote(encoded_name, encoding='utf-8', errors='strict')
+                    except UnicodeDecodeError:
+                        raise ValueError('Nombre de archivo inválido.') from None
+                    content = request.state.raw_body
+                    identifier = store.add_project_document(pid, filename, content) if expense_id is None else store.add_expense_receipt(pid, expense_id, filename, content)
+                    response.headers['X-SEFEL-Revision'] = str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                    return {'id': identifier}
+                if attachment_id is None:
+                    return encode(store.project_documents(pid) if expense_id is None else store.expense_receipts(pid, expense_id))
+                result = store.project_document(pid, attachment_id) if expense_id is None else store.expense_receipt(pid, expense_id, attachment_id)
+                from urllib.parse import quote
+                return Response(content=result['content'], media_type=result['media_type'], headers={
+                    'Content-Disposition': "attachment; filename*=UTF-8''" + quote(result['file_name'], safe=''),
+                    'X-SEFEL-Revision': revision,
+                    'X-SEFEL-SHA256': result['sha256'],
+                })
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, 'Registro duplicado o documento protegido.') from None
+            except HTTPException:
+                raise
+            except Exception:
+                logging.exception('SEFEL attachment operation failed')
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
