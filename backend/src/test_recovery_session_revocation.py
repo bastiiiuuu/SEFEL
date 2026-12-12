@@ -1,3 +1,5 @@
+import json
+import os
 import secrets
 import sqlite3
 import sys
@@ -12,12 +14,21 @@ from fastapi.testclient import TestClient
 from admin_totp import enroll, totp
 from api_server import create_app, state_connection
 from core import Store
+from maria_store import Connection, MariaStore
+from migrate_to_maria import migrate
+from server_backup import backup
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from revoke_all_sessions import revoke_sessions
 
 
-class RecoverySessionRevocationTests(unittest.TestCase):
+class RecoverySessionRevocationCases:
+    def prepare(self, root, data):
+        return None
+
+    def recover(self, root):
+        pass
+
     def test_recovery_revokes_tokens_but_keeps_second_factor_and_security_state(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -27,12 +38,14 @@ class RecoverySessionRevocationTests(unittest.TestCase):
             credentials = {'name': 'fixture_owner', 'password': password}
             with closing(Store(data)) as store:
                 store.initialize_owner(credentials['name'], password)
+            store_factory = self.prepare(root, data)
             cipher = Fernet(Fernet.generate_key())
             secret = secrets.token_bytes(20)
             clock = 600_000
 
             def api():
-                return TestClient(create_app(data, state, clock=lambda: clock, totp_cipher=cipher),
+                return TestClient(create_app(data, state, clock=lambda: clock, totp_cipher=cipher,
+                                             store_factory=store_factory),
                                   base_url='http://localhost')
 
             def login(client, code):
@@ -53,6 +66,7 @@ class RecoverySessionRevocationTests(unittest.TestCase):
                     tokens.append(response.json()['token'])
                     self.assertEqual(role(previous, tokens[-1]).status_code, 200)
 
+            self.recover(root)
             self.assertEqual(revoke_sessions(state), 2)
             self.assertEqual(revoke_sessions(state), 0)
             with state_connection(state) as db:
@@ -69,6 +83,7 @@ class RecoverySessionRevocationTests(unittest.TestCase):
                 self.assertEqual(current.json()['idle_timeout'], 600)
                 self.assertEqual(role(restored, current.json()['token']).status_code, 200)
 
+class RecoverySessionRevocationTests(RecoverySessionRevocationCases, unittest.TestCase):
     def test_does_not_create_a_file_or_touch_an_unrelated_sqlite_database(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'ordinary.sqlite3'
@@ -82,3 +97,26 @@ class RecoverySessionRevocationTests(unittest.TestCase):
                 revoke_sessions(path)
             with closing(sqlite3.connect(path)) as db:
                 self.assertEqual(db.execute('SELECT COUNT(*) FROM sessions').fetchone(), (1,))
+
+
+@unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
+class MariaRecoverySessionRevocationTests(RecoverySessionRevocationCases, unittest.TestCase):
+    def empty_database(self):
+        config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(config['host'], '127.0.0.1')
+        self.assertTrue(config['database'].startswith('sefel_test_'))
+        config['database'] = 'sefel_test_session_restore_' + secrets.token_hex(6)
+        with closing(Connection(dict(config, database=None))) as admin:
+            admin.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
+
+    def prepare(self, root, data):
+        self.database = self.empty_database()
+        migrate(data, self.database, root / 'initial.json')
+        return lambda: MariaStore(self.database, root / 'cache')
+
+    def recover(self, root):
+        snapshot = backup(self.database, root / 'scheduled')
+        target = self.empty_database()
+        migrate(snapshot, target, root / 'restore.json')
+        self.database = target
