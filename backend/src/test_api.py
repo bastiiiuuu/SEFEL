@@ -140,6 +140,44 @@ class APITests(unittest.TestCase):
         self.assertEqual(len(confirmed.json()['created']), 1)
         self.assertEqual(self.client.post(root + '/preview', headers=owner, content=b'x' * (1_048_576 + 1)).status_code, 413)
 
+    def test_financial_idempotency_replays_without_stale_revision_but_rejects_new_writes(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            bid = store.save_budget('IDEM-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-synthetic')
+            store.mark_sent(bid)
+            pid = store.projects()[0]['id']
+            store.advance_project(pid, 'Proyecto Aprobado')
+        finally:
+            store.close()
+        revision = self.call('role').headers['X-SEFEL-Revision']
+        headers = {**self.headers, 'If-Match':revision, 'Idempotency-Key':'a' * 24}
+        payload = {'method':'add_expense','args':[pid,'Material','2026-12-02','Compra','15.23']}
+        first = self.client.post('/v1/call', headers=headers, json=payload)
+        self.assertEqual(first.status_code, 200, first.text)
+        replay = self.client.post('/v1/call', headers=headers, json=payload)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(first.json(), replay.json())
+        changed = self.client.post('/v1/call', headers=headers, json={**payload, 'args':[pid,'Material','2026-12-02','Compra','16']})
+        self.assertEqual(changed.status_code, 409)
+        new = self.client.post('/v1/call', headers={**headers, 'Idempotency-Key':'b' * 24}, json=payload)
+        self.assertEqual(new.status_code, 409)
+        self.assertEqual(len(self.call('expenses', pid).json()), 1)
+        self.assertEqual(self.client.post('/v1/call', headers={**self.headers,'Idempotency-Key':'short'}, json=payload).status_code, 422)
+        self.assertEqual(self.client.post('/v1/call', headers=headers, json={'method':'resources'}).status_code, 422)
+        current = self.call('role').headers['X-SEFEL-Revision']
+        key = 'synthetic_commitment_123'
+        commit = {'method':'add_commitment', 'args':[pid,'Material','Reserva','50']}
+        commit_headers = {**self.headers, 'If-Match':current, 'Idempotency-Key':key}
+        first_commit = self.client.post('/v1/call', headers=commit_headers, json=commit)
+        self.assertEqual(first_commit.status_code, 200, first_commit.text)
+        repeat_commit = self.client.post('/v1/call', headers=commit_headers, json=commit)
+        self.assertEqual(repeat_commit.json(), first_commit.json())
+        self.assertEqual(len(self.call('commitments', pid).json()), 1)
+
     def test_cannot_run_sql_or_provision_over_network(self):
         for method in ['rows','db','create_admin','migrate','__init__','close']:
             self.assertEqual(self.call(method).status_code,404)

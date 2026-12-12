@@ -29,6 +29,7 @@ from core import Store,LOCKOUT_SECONDS,VERSION,now
 from wire import encode,decode
 from admin_totp import ADMIN_ROLES, SCHEMA as TOTP_SCHEMA, allow_factor_attempt, consume_factor
 from backup_monitoring import backup_metric
+from financial_idempotency import financial_key, FinancialKeyConflict, FinancialConfirmationError
 
 ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitments'
 ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
@@ -375,7 +376,17 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
                 expected = request.headers.get('if-match', '')
                 scoped = data.method in BUDGET_WRITES and expected.startswith('budget-')
-                if data.method in WRITES and not scoped:
+                idempotency = request.headers.get('idempotency-key')
+                if idempotency is not None and data.method not in ('add_expense', 'add_commitment'):
+                    raise ValueError('La clave de idempotencia no corresponde a esta operación.')
+                if idempotency is not None:
+                    if len(data.args) > (7 if data.method == 'add_expense' else 4):
+                        raise ValueError('Argumentos inválidos.')
+                    key_hash = financial_key(idempotency)
+                    prior = store.db.execute('SELECT 1 FROM financial_idempotency WHERE account=? AND operation=? AND key_sha256=?', (account, data.method, key_hash)).fetchone()
+                else:
+                    prior = None
+                if data.method in WRITES and not scoped and not prior:
                     current=str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
                     if expected!=current:raise HTTPException(409,'Los datos cambiaron en otra sesión. Actualiza la vista y vuelve a revisar antes de guardar.')
                 if data.method in EXTRA:
@@ -502,12 +513,20 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         result=store.document_bytes(bid,build_pdf(store.customer_document(bid)))
                 else:
                     store.automatic_creation_codes = automatic_codes
-                    result=method(*args,**kwargs)
+                    if idempotency is not None:
+                        method = getattr(store, data.method + '_once')
+                        result = method(idempotency, *args, **kwargs)
+                    else:
+                        result=method(*args,**kwargs)
                 if data.method == 'review_worker' and result['account'] and arguments.get('action') in ('disable','role','revoke_sessions'):
                     with state_connection(state_path) as state:
                         state.execute('DELETE FROM sessions WHERE account=?', (result['account'],))
                 return finish(result)
             except PermissionError as exc:raise HTTPException(403,str(exc)) from None
+            except FinancialKeyConflict as exc:raise HTTPException(409,str(exc)) from None
+            except FinancialConfirmationError:
+                logging.error('SEFEL financial confirmation integrity check failed')
+                raise HTTPException(500, 'No se pudo verificar la operación financiera.') from None
             except ValueError as exc:raise HTTPException(422,str(exc)) from None
             except sqlite3.IntegrityError:raise HTTPException(409,'Registro duplicado o documento protegido.') from None
             except HTTPException:raise
