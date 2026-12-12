@@ -222,6 +222,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.waitForFunction(button => button === document.activeElement, await opener.elementHandle());
     assert(!calls.includes('add_expense'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Los gastos pendientes se revisan con motivo y no se presentan como activos', async (page, calls) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    await page.getByText('Pendiente', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Rechazar', exact: true }).click();
+    await page.getByLabel(/Motivo/).fill('Comprobante incompleto');
+    await page.getByRole('button', { name: 'Confirmar revisión' }).click();
+    await page.getByText('Gasto rechazado.', { exact: true }).waitFor();
+    assert(calls.includes('review_expense'));
+  }, { replies: {
+    projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }],
+    expenses: [{ id: 7, project_id: 1, category: 'Material', date: '2026-12-01', description: 'Compra', reference: '', amount: money('15.23'), account: 'terreno', void_reason: null, review_status: 'pendiente' }],
+    review_expense: { id: 7, review_status: 'rechazado' },
+  } });
   await run('Un gasto incierto bloquea reintentos tras reabrir hasta revisar movimientos', async (page, calls) => {
     await page.locator('nav a[href="/projects"]').click();
     await page.getByRole('button', { name: 'Control Financiero' }).click();

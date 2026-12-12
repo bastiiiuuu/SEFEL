@@ -25,6 +25,7 @@ import {
   useSetAllocations,
   useAddExpense,
   useVoidExpense,
+  useReviewExpense,
   useAddCommitment,
   useCloseCommitment,
 } from '../hooks/useQueries';
@@ -104,6 +105,9 @@ export function ProjectsPage() {
   const allocationsMutation = useSetAllocations();
   const addExpenseMutation = useAddExpense();
   const voidExpenseMutation = useVoidExpense();
+  const reviewExpenseMutation = useReviewExpense();
+  const [expenseReview, setExpenseReview] = useState<{ id: number; decision: 'aprobado' | 'rechazado' } | null>(null);
+  const [expenseReviewReason, setExpenseReviewReason] = useState('');
   const addCommitmentMutation = useAddCommitment();
   const closeCommitmentMutation = useCloseCommitment();
 
@@ -298,7 +302,7 @@ export function ProjectsPage() {
         reference: '',
         commitmentId: '',
       });
-      setActionSuccess('Gasto real imputado con éxito al proyecto.');
+      setActionSuccess(user?.role === 'Jefe de Terreno' ? 'Gasto enviado para revisión.' : 'Gasto real imputado con éxito al proyecto.');
     } catch (err) {
       if (uncertainFinancialResult(err)) {
         setUncertainKind('expense');
@@ -309,6 +313,25 @@ export function ProjectsPage() {
         setFinancialError(err instanceof Error ? err.message : 'Error al registrar gasto.');
       }
     } finally { financialLock.current = false; }
+  };
+
+  const handleExpenseReview = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedProject || !expenseReview || reviewExpenseMutation.isPending) return;
+    if (expenseReview.decision === 'rechazado' && !expenseReviewReason.trim()) {
+      setActionError('Indique el motivo del rechazo.');
+      return;
+    }
+    setActionError('');
+    try {
+      await reviewExpenseMutation.mutateAsync({ pid: selectedProject.id, eid: expenseReview.id, decision: expenseReview.decision, reason: expenseReviewReason.trim() });
+      setActionSuccess(expenseReview.decision === 'aprobado' ? 'Gasto aprobado.' : 'Gasto rechazado.');
+      setExpenseReview(null);
+      setExpenseReviewReason('');
+    } catch (error) {
+      setExpenseReview(null);
+      setActionError(`${error instanceof Error ? error.message : 'No se pudo confirmar la revisión.'} Actualice los gastos y verifique su estado antes de volver a intentarlo.`);
+    }
   };
 
   const handleVoidExpense = async (e: React.FormEvent) => {
@@ -852,6 +875,8 @@ export function ProjectsPage() {
                       ) : (
                         expenses.map((e: Expense) => {
                           const isVoided = Boolean(e.void_reason);
+                          const status = e.review_status ?? (isVoided ? 'anulado' : 'registrado');
+                          const canReview = status === 'pendiente' && (owner || user?.role === 'Cargo Mayor') && user?.name !== e.account;
                           return (
                             <tr
                               key={e.id}
@@ -876,13 +901,18 @@ export function ProjectsPage() {
                               <td className="px-3 py-2 text-gray-400">{e.account}</td>
                               <td className="px-3 py-2">
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] ${isVoided ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}
+                                  className={`rounded-full px-2 py-0.5 text-[10px] ${status === 'pendiente' ? 'bg-amber-500/20 text-amber-400' : status === 'rechazado' || isVoided ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}
                                 >
-                                  {isVoided ? 'Anulado' : 'Activo'}
+                                  {{ registrado: 'Registrado', pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', anulado: 'Anulado' }[status]}
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-center">
-                                {!isVoided && (
+                                {canReview && (['aprobado', 'rechazado'] as const).map((decision) => (
+                                  <button key={decision} type="button" className="mr-2 text-[var(--cx-ink)] underline" onClick={() => { setExpenseReviewReason(''); setExpenseReview({ id: e.id, decision }); }}>
+                                    {decision === 'aprobado' ? 'Aprobar' : 'Rechazar'}
+                                  </button>
+                                ))}
+                                {!isVoided && status !== 'rechazado' && (
                                   <button
                                     onClick={() => setVoidingExpenseId(e.id)}
                                     className="rounded p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400"
@@ -1178,6 +1208,14 @@ export function ProjectsPage() {
               {addExpenseMutation.isPending ? 'Guardando...' : 'Registrar Gasto'}
             </button>
           </div>
+        </form>
+      </Modal>
+
+      <Modal isOpen={expenseReview !== null} onClose={() => setExpenseReview(null)} title={expenseReview?.decision === 'aprobado' ? 'Aprobar gasto' : 'Rechazar gasto'}>
+        <form onSubmit={(event) => { void handleExpenseReview(event); }} className="space-y-4">
+          <label htmlFor="expense-review-reason" className="block text-sm">Motivo {expenseReview?.decision === 'rechazado' ? '(obligatorio)' : '(opcional)'}</label>
+          <textarea id="expense-review-reason" maxLength={250} required={expenseReview?.decision === 'rechazado'} value={expenseReviewReason} onChange={(event) => setExpenseReviewReason(event.target.value)} className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] p-2 text-[var(--cx-ink)]" />
+          <button type="submit" disabled={reviewExpenseMutation.isPending} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">Confirmar revisión</button>
         </form>
       </Modal>
 

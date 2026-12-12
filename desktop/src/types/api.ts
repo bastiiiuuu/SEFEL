@@ -181,6 +181,10 @@ export interface Expense {
   created_at: string;
   void_reason: string | null;
   voided_at: string | null;
+  review_status?: 'registrado' | 'pendiente' | 'aprobado' | 'rechazado' | 'anulado';
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  review_reason?: string | null;
 }
 
 export interface Commitment {
