@@ -183,6 +183,37 @@ class MariaFinancialIdempotencyTests(FinancialIdempotencyCases, unittest.TestCas
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_http_replay_after_lost_response_and_revoked_access(self):
+        from fastapi.testclient import TestClient
+        with self.connect() as store:
+            with patch('core.ITERATIONS', 1000):
+                salt, digest, iterations = password_material('synthetic-password-2026')
+            with store.db:
+                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='terrain'", (salt, digest, iterations))
+        app = create_app(self.path, self.root / 'http-sessions.sqlite3',
+                         store_factory=lambda: self.open_store(), trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            token = client.post('/v1/login', json={'name':'terrain','password':'synthetic-password-2026'}).json()['token']
+            auth = {'Authorization':'Bearer ' + token}
+            revision = client.post('/v1/call', headers=auth, json={'method':'role'}).headers['X-SEFEL-Revision']
+            headers = {**auth, 'If-Match':revision, 'Idempotency-Key':self.key}
+            payload = {'method':'add_expense','args':[self.pid,'Material','2026-12-02','Compra sintética','15.23']}
+            first = client.post('/v1/call', headers=headers, json=payload)
+            self.assertEqual(first.status_code, 200, first.text)
+            replay = client.post('/v1/call', headers=headers, json=payload)
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(first.json(), replay.json())
+            self.assertEqual(client.post('/v1/call', headers=headers, json={**payload,'args':[self.pid,'Material','2026-12-02','Compra sintética','16']}).status_code, 409)
+            with self.connect() as store, store.db:
+                store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (self.pid, 'terrain'))
+            self.assertEqual(client.post('/v1/call', headers=headers, json=payload).status_code, 403)
+        with TestClient(app) as client:
+            token = client.post('/v1/login', json={'name':'terrain','password':'synthetic-password-2026'}).json()['token']
+            auth = {'Authorization':'Bearer ' + token}
+            self.assertIn('financial-idempotency-v1', client.post('/v1/call', headers=auth, json={'method':'client_capabilities'}).json())
+        with self.connect() as store:
+            self.assertEqual(len(store.expenses(self.pid)), 1)
+
     def test_business_backup_omits_confirmation_keys_and_preserves_movements(self):
         password = 'Aa9!' + secrets.token_urlsafe(20)
         full = self.root / 'complete.sqlite3'

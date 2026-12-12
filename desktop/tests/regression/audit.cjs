@@ -11,6 +11,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
   async function run(name, test, config = {}) {
     const context = await browser.newContext({ acceptDownloads: true, viewport: config.viewport, deviceScaleFactor: config.scale });
     const calls = [];
+    const requests = [];
     let expired = false;
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url());
@@ -22,7 +23,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       let body = null; try { body = route.request().postDataJSON(); } catch { /* import files are raw bytes */ }
       const method = body?.method || endpoint;
       calls.push(method);
-      const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
+      if (method === 'add_expense') requests.push(route.request().headers()['idempotency-key']);
+      const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, client_capabilities: ['financial-idempotency-v1'], save_budget: 1, ...(config.replies || {}) };
       if (endpoint.endsWith('/health')) return route.fulfill({ json: { service: 'SEFEL', version: config.healthVersion || '1.8.0-rc5' } });
       if (endpoint === '/v1/login') return route.fulfill({ json: { token: 'token-ficticio-auditoria', account: 'auditoria', expires_in: 1800 } });
       if (config.uncertainWrite === method) return route.fulfill({ status: config.uncertainStatus || 500, json: { detail: 'Fallo de ensayo después de enviar' } });
@@ -42,7 +44,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await page.locator('#password').fill('solo-fixture');
       await page.locator('#password').press('Enter');
       await page.waitForURL(config.role === 'Administrador' ? '**/admin' : config.role === 'Jefe de Terreno' ? '**/projects' : '**/dashboard');
-      await test(page, calls, () => { expired = true; });
+      await test(page, calls, () => { expired = true; }, requests);
       console.log('OBSERVADO ' + name);
     } catch (error) {
       failed++;
@@ -283,6 +285,22 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByRole('button', { name: 'Ya revisé los movimientos' }).click();
     assert(await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).isEnabled());
     assert.equal(calls.filter(x => x === 'add_expense').length, 1);
+  }, { uncertainWrite: 'add_expense', uncertainStatus: 425, replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
+  await run('Un reintento financiero usa la misma clave sin habilitar edición', async (page, calls, _expire, requests) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: /Gastos Reales/i }).click();
+    await page.getByRole('button', { name: 'Registrar Gasto Real' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Registrar gasto real' });
+    await dialog.locator('#expense-desc').fill('Compra sintética');
+    await dialog.locator('#expense-val').fill('100');
+    await dialog.getByRole('button', { name: 'Registrar Gasto', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Verificar la misma operación' }).waitFor();
+    assert(await dialog.locator('#expense-desc').isDisabled());
+    await dialog.getByRole('button', { name: 'Verificar la misma operación' }).click();
+    await page.waitForTimeout(300);
+    assert.equal(calls.filter(x => x === 'add_expense').length, 2);
+    assert(requests[0] && requests[0] === requests[1]);
   }, { uncertainWrite: 'add_expense', uncertainStatus: 425, replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
