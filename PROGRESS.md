@@ -931,3 +931,7 @@ A-008: el cliente descarta también el detalle de un error si la sesión cambia 
 ## A · Resumen alternativo del dashboard · 2026-12-12
 
 En WebView2 nativo, con API sintética aislada y el agregado respondiendo 404, se observaron tres consultas de resumen por proyecto durante el intervalo de observación y ninguna después de cambiar de módulo. La primera comprobación con espera fija de 6,5 s falló por temporización; la observación ampliada confirmó la actualización. Evidencia privada: `C:\Users\basti\AppData\Local\SEFEL\A009-duplicacion-aislada\dashboard-fallback-native.png`. No acredita carga ni comportamiento de producción.
+
+## Organización y backlog único · 2026-12-12
+
+El propietario estableció un único responsable para frontend y backend. El tablero conserva 76 tareas y sus identificadores históricos (10 A y 66 B); había 15 completadas, 57 en validación y cuatro bloqueadas antes de este ajuste. B-018 deja de depender de otra persona y pasa a validación técnica: falta integrar y probar el contrato de aprobación de gastos. A-002 sigue sujeto a autorización para programar el respaldo comercial y definir retención y copia externa; B-003 y B-007 dependen de decisiones empresariales. Los registros anteriores mantienen su atribución original. Los estados históricos requieren cotejo contra main y pruebas actuales.

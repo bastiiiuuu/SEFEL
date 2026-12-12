@@ -2,37 +2,32 @@
 
 ## Inicio de sesión de trabajo
 
-1. Lee este archivo e identifica si actúas como A o B a partir del encargo o de la asignación confirmada. Si falta esa información, revisa el repositorio en modo lectura hasta aclararla.
+1. Lee este archivo. El proyecto tiene un único desarrollador responsable de todas las áreas; los identificadores A y B son históricos.
 2. Comprueba `git status -sb`, rama y cambios locales. Ejecuta `git fetch origin` y compara con `origin/main` sin sobrescribir trabajo existente.
 3. Lee [TASKS.md](TASKS.md), el último bloque de [PROGRESS.md](PROGRESS.md) y [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Consulta los requisitos y la evidencia de la tarea.
-4. Selecciona la tarea disponible de mayor prioridad dentro de tu responsabilidad. Registra quién trabaja, la rama y el siguiente paso antes de editar.
+4. Selecciona la tarea disponible de mayor prioridad del backlog unificado. Registra quién trabaja, la rama y el siguiente paso antes de editar.
 
-## Responsables vigentes
+## Responsable vigente
 
-| Rol | Propiedad principal | Herramientas |
-|---|---|---|
-| A · Bastián | `desktop/`, React, Tauri, Rust, WebView2, UX, integración final, infraestructura, despliegue, distribución y homologación comercial | Codex y Antigravity opcional |
-| B · Richard | `backend/`, `database/`, Python, API, MariaDB, lógica y seguridad del servidor, migraciones, reportes, PDF, precios y pruebas backend | Codex |
+Un único desarrollador responde por frontend, backend, base de datos, seguridad, infraestructura, integración y distribución. Los identificadores A y B y los registros históricos se conservan sin alterar autorías ni evidencias. Las dependencias técnicas entre cliente y servidor se resuelven en el mismo backlog y se documentan en [API-CONTRACT.md](API-CONTRACT.md).
 
-Solo A administra la VPS y publica versiones oficiales. B trabaja en FastAPI y MariaDB locales aisladas con datos sintéticos y entrega a A procedimientos reproducibles cuando se necesita producción. B no recibe credenciales, acceso remoto, secretos ni respaldos privados de producción. La VPS aloja servicios ajenos a SEFEL. Queda fuera de alcance inspeccionarlos, modificarlos o reiniciarlos. Cualquier operación de VPS por un agente requiere autorización específica de A.
-
-Las instrucciones de desarrollo individual anteriores quedan superadas. Un agente trabaja en su propia rama y copia de trabajo, sin editar simultáneamente los mismos archivos que otro. Antigravity sigue estas mismas reglas. Ante un cambio transversal acuerda primero [API-CONTRACT.md](API-CONTRACT.md), incluyendo motivo, endpoint, campos, permisos, errores y compatibilidad. A y B pueden avanzar en paralelo con ese contrato.
+La VPS aloja servicios ajenos a SEFEL: no inspeccionarlos, modificarlos ni reiniciarlos. Las operaciones en producción o cambios de VPS requieren autorización específica; los ensayos usan entornos locales aislados y datos sintéticos. No publicar secretos ni datos empresariales. No ejecutar agentes simultáneamente sobre los mismos archivos; Antigravity, cuando se utilice, sigue estas reglas.
 
 ## Ciclo y control de cambios
 
-- Inspecciona, identifica, reproduce, implementa, prueba, corrige, verifica, registra, crea commit y continúa con la siguiente tarea disponible del rol. Ante un bloqueo registra qué se intentó, comprobaciones, dependencia, responsable, riesgo, procedimiento y trabajo independiente.
+- Inspecciona, identifica, reproduce, implementa, prueba, corrige, verifica, registra, crea commit y continúa con la siguiente tarea disponible. Ante un bloqueo registra qué se intentó, comprobaciones, dependencia, responsable, riesgo, procedimiento y trabajo independiente.
 - Parte de main actualizado en una rama por tarea. Conserva autoría y contribuciones. Integra mediante PR con requisitos, cambios, pruebas y resultados, riesgos, dependencias, compatibilidad, migración y reversión. Respeta la protección vigente y las comprobaciones obligatorias. No escribas directamente en main, no hagas force push y no cambies permisos sin autorización.
-- Después de cada push, consulta los PR abiertos de tu rol y el estado de los controles obligatorios para el SHA vigente. Sigue las ejecuciones activas mientras avanzas con tareas independientes. Si un control falla, revisa el registro, reproduce la causa, corrige en la rama del PR y vuelve a verificar. Si una dependencia externa impide corregir, registra responsable, causa y siguiente acción. Una prueba omitida por un fallo anterior queda pendiente. Integra solo después de que los controles obligatorios del SHA vigente y la revisión aplicable estén aprobados.
-- Coordina cambios en los workflows entre A y B mediante GitHub y una sola rama de CI. Actualiza cada PR desde main cuando le corresponda integrar o necesite un cambio de base. Evita sincronizar todas las ramas tras cada merge. Las suites completas se ejecutan en PR hacia main, push a main y bajo ejecución manual. El escaneo de secretos conserva también la cobertura de pushes de ramas y etiquetas. Los nuevos commits de un PR sustituyen sus ejecuciones obsoletas. Las ejecuciones manuales y los commits de main conservan su validación independiente.
+- Después de cada push, consulta los PR abiertos bajo la responsabilidad del proyecto y el estado de los controles obligatorios para el SHA vigente. Sigue las ejecuciones activas mientras avanzas con tareas independientes. Si un control falla, revisa el registro, reproduce la causa, corrige en la rama del PR y vuelve a verificar. Si una dependencia externa impide corregir, registra responsable, causa y siguiente acción. Una prueba omitida por un fallo anterior queda pendiente. Integra solo después de que los controles obligatorios del SHA vigente y la revisión aplicable estén aprobados.
+- Coordina cambios en los workflows mediante GitHub y una sola rama de CI. Actualiza cada PR desde main cuando le corresponda integrar o necesite un cambio de base. Evita sincronizar todas las ramas tras cada merge. Las suites completas se ejecutan en PR hacia main, push a main y bajo ejecución manual. El escaneo de secretos conserva también la cobertura de pushes de ramas y etiquetas. Los nuevos commits de un PR sustituyen sus ejecuciones obsoletas. Las ejecuciones manuales y los commits de main conservan su validación independiente.
 - Antes de cerrar, comprueba criterios, reglas de negocio, controles, pruebas y regresiones. Registra fecha, rol, requisito, causa, corrección, archivos, commit, entorno, resultado esperado y obtenido, evidencia y límites. Actualiza TASKS y PROGRESS con rama, último commit, pendientes y próxima acción. Actualiza DECISIONS para cambios técnicos y KNOWN-ISSUES para incidencias reproducibles.
 - Continúa mientras haya trabajo autorizado ejecutable. Cierra la sesión por trabajo disponible completado, límite de ejecución o recursos, ausencia de autorización o recursos, riesgo fuera del alcance u orden expresa. La homologación comercial pendiente debe quedar visible.
 
-### Entrega de bloques funcionales de A
+### Entrega de bloques funcionales
 
-- A trabaja en su rama de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
+- El desarrollador trabaja en una rama de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
 - Antes de abrirlo, ejecuta las pruebas locales pertinentes, corrige los fallos y verifica contrato del backend, seguridad, integridad y regresiones. Sincroniza con main al preparar la integración y vuelve a comprobar los cambios que afecte esa sincronización.
-- Mantén un solo PR activo de A. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
-- Richard conserva la responsabilidad de supervisar, corregir e integrar sus PR. A coordina dependencias mediante el contrato API y el tablero de tareas.
+- Mantén un solo PR activo del trabajo en curso. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
+- Revisa los cambios existentes de ambas líneas antes de integrarlos y conserva sus atribuciones. Una revisión técnica propia no se presenta como revisión independiente.
 
 ### Eficiencia y comunicación
 

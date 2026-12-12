@@ -62,89 +62,11 @@ Quiero que los trabajadores puedan descargar directamente el instalador desde Gi
 
 El código puede ser público. La información empresarial, credenciales, configuraciones privadas, respaldos y datos personales no.
 
-3. Desarrolladores A y B
+3. Organización del desarrollo
 
-Actualmente los desarrolladores A y B se encuentran juntos y pueden coordinarse directamente.
+Un único desarrollador es responsable de todas las áreas de SEFEL, incluidas interfaz, backend, seguridad, infraestructura, integración y distribución. Los identificadores A y B se mantienen para preservar la trazabilidad histórica; no representan responsables distintos. Conservar las autorías originales, los aportes legítimos y las evidencias existentes.
 
-Por lo tanto, puedes trabajar sobre la totalidad del proyecto, incluyendo frontend y backend, sin tener que generar encargos independientes para cada desarrollador.
-
-Mantener la siguiente distribución de responsabilidades:
-
-Desarrollador A
-
-Frontend.
-
-React.
-
-TypeScript.
-
-Diseño visual.
-
-Experiencia de usuario.
-
-Tauri.
-
-Rust.
-
-Integración del cliente.
-
-Compilación Windows.
-
-VPS.
-
-Infraestructura.
-
-Despliegue.
-
-GitHub Releases.
-
-Pruebas nativas.
-
-Desarrollador B
-
-Python.
-
-FastAPI.
-
-MariaDB.
-
-Modelado de datos.
-
-Migraciones.
-
-Reglas de negocio.
-
-Seguridad backend.
-
-Precisión económica.
-
-Concurrencia.
-
-Respaldos.
-
-Restauración.
-
-Pruebas de integración.
-
-Los cambios compartidos se podrán ejecutar coordinadamente ahora que ambos están presentes.
-
-No obstante:
-
-No sobrescribir trabajo legítimo.
-
-No eliminar aportes del compañero.
-
-No inventar contribuciones.
-
-No falsificar autorías de commits.
-
-No atribuir automáticamente el trabajo de un desarrollador al otro.
-
-Conservar trazabilidad de las contribuciones reales.
-
-Mantener el acceso administrativo a la VPS bajo responsabilidad de A.
-
-No conceder acceso SSH o MariaDB a trabajadores por el solo hecho de utilizar SEFEL.
+Los cambios compartidos se coordinan mediante el contrato API y el backlog. La VPS y producción requieren autorización específica para modificaciones; los servicios ajenos quedan fuera de alcance. El uso de SEFEL no concede acceso SSH ni MariaDB.
 
 4. Tecnologías existentes
 
@@ -1716,7 +1638,7 @@ Incluir responsables, frecuencia, procedimiento, herramientas y criterios de éx
 
 Requisito 92. Responsabilidades
 
-Mantener división A/B y coordinación directa.
+Mantener un backlog unificado y trazabilidad de las responsabilidades históricas.
 
 Requisito 93. Seguimiento
 
@@ -1746,7 +1668,7 @@ Respuestas fundamentadas.
 
 Simulación de defensa.
 
-División de exposición entre A y B.
+Exposición coherente de las áreas y contribuciones históricas.
 
 Requisito 97. Prioridad académica
 
@@ -2522,7 +2444,7 @@ Sanear historial cuando exista autorización.
 
 No asumir que borrar archivos en el último commit elimina su exposición histórica.
 
-Coordinar con A y B cualquier reescritura remota.
+Solicitar autorización específica antes de cualquier reescritura remota.
 
 No eliminar el repositorio anterior sin autorización específica.
 
@@ -2874,7 +2796,7 @@ Justificar cualquier omisión.
 
 39. Prueba real desde dos computadores
 
-Aprovechar que A y B están juntos.
+Coordinar las áreas de frontend y backend dentro del backlog unificado.
 
 Preparar dos computadores Windows.
 
@@ -3118,7 +3040,7 @@ Pruebas.
 
 Incorporar referencias concretas al código.
 
-Debe permitir que A y B comprendan y defiendan el funcionamiento.
+Debe permitir comprender y defender el funcionamiento.
 
 45. Modelo de datos
 
@@ -3804,7 +3726,7 @@ Autorización previa de RUT.
 
 Proyectos visibles para todos los trabajadores.
 
-Separación operativa innecesaria entre A y B.
+Separación operativa innecesaria entre áreas.
 
 Nuevas reconstrucciones desde cero.
 
@@ -3812,7 +3734,7 @@ Identidades experimentales.
 
 Conserva los requisitos anteriores que no contradigan esta especificación.
 
-A y B se encuentran juntos, por lo que puedes coordinar el trabajo completo sobre frontend y backend.
+El desarrollador único coordina el trabajo completo sobre frontend y backend.
 
 Quiero un sistema empresarial real, centralizado, seguro, profesional, instalable y mantenible.
 
@@ -3856,7 +3778,7 @@ El objetivo final es entregar SEFEL Ingeniería y Construcción como una aplicac
 ## Decisiones vigentes del 3 de diciembre de 2026
 
 - SEFEL es un producto empresarial único. El alcance académico es un piso de aceptación, no un límite comercial. Las mejoras de monitoreo, comparación de precios y automatización pertenecen al mismo producto y usan la misma identidad comercial. Los entornos aislados son de prueba y no se distribuyen al cliente como productos alternativos.
-- Bastián (A) y Richard (B) trabajan en paralelo con propiedad técnica y acceso separados según [AGENTS.md](AGENTS.md). Los requisitos 92–94, 99 y 100 se ejecutan según ese procedimiento y [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión antes que ampliaciones. Los pendientes conservan su alcance posterior.
+- La organización de dos responsables del 3 de diciembre queda sustituida por el desarrollador único según [AGENTS.md](AGENTS.md). Se conservan identificadores y atribuciones históricas. Los requisitos 92–94, 99 y 100 se ejecutan según [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión antes que ampliaciones. Los pendientes conservan su alcance posterior.
 - Requisitos 07, 10 y 12. Evolucionar el comparador a partir de `backend/src/sodimac_reference.py` con muestras identificadas. Registrar SKU, vendedor, presentación, unidad, fuente, fecha, precio publicado, variaciones y estado. Calcular neto e IVA solo cuando el dato lo permita. Validar conversión y analizar impacto sin actualizar costos aprobados ni emitidos. Conservar importación Excel/CSV y edición manual como alternativas. La automatización externa permanece desactivada hasta confirmar condiciones y autorización, sin evasión de límites ni controles.
-- Requisitos 65, 75, 78 y 79. Integrar el monitoreo en Administración con permisos de servidor y mínimo privilegio. B prepara lógica y contrato local. A integra y homologa métricas reales de API, MariaDB, sistema, latencia, sesiones, fallos, TLS, respaldos y actualización de precios. Cada métrica no disponible debe indicarlo.
-- Requisitos 55–66. Solo A publica. La versión oficial exige identidad de instalación estable, manifestación de compatibilidad cliente-servidor, SHA-256, homologación en Windows y rollback. Firma y actualizaciones se acreditan con sus controles reales antes de habilitarlas.
+- Requisitos 65, 75, 78 y 79. Integrar el monitoreo en Administración con permisos de servidor y mínimo privilegio. El desarrollador prepara lógica y contrato local, integra y homologa métricas reales de API, MariaDB, sistema, latencia, sesiones, fallos, TLS, respaldos y actualización de precios. Cada métrica no disponible debe indicarlo.
+- Requisitos 55–66. Solo se publica una versión oficial tras autorización y homologación. La versión oficial exige identidad de instalación estable, manifestación de compatibilidad cliente-servidor, SHA-256, homologación en Windows y rollback. Firma y actualizaciones se acreditan con sus controles reales antes de habilitarlas.
