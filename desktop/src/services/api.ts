@@ -481,6 +481,7 @@ export async function healthCheck(): Promise<HealthInfo> {
 
 export interface CallOptions {
   ifMatch?: string | number | null;
+  idempotencyKey?: string;
 }
 
 async function call<T>(
@@ -495,7 +496,7 @@ async function call<T>(
     method: 'POST',
     body: JSON.stringify(wirePayload),
     ifMatch: options?.ifMatch,
-    headers: userActivity ? { 'X-SEFEL-User-Activity': '1' } : undefined,
+    headers: { ...(userActivity ? { 'X-SEFEL-User-Activity': '1' } : {}), ...(options?.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}) },
   });
 }
 
@@ -826,11 +827,12 @@ export async function addExpense(
   description: string,
   value: string | Decimal,
   reference = '',
-  commitmentId?: number
+  commitmentId?: number,
+  idempotencyKey?: string
 ) {
   const args: unknown[] = [pid, category, date, description, value.toString(), reference];
   if (commitmentId !== undefined) args.push(commitmentId);
-  const { data } = await mutate<number>('add_expense', args);
+  const { data } = await mutate<number>('add_expense', args, {}, { idempotencyKey });
   return data;
 }
 
@@ -848,14 +850,15 @@ export async function addCommitment(
   pid: number,
   category: string,
   description: string,
-  value: string | Decimal
+  value: string | Decimal,
+  idempotencyKey?: string
 ) {
   const { data } = await mutate<number>('add_commitment', [
     pid,
     category,
     description,
     value.toString(),
-  ]);
+  ], {}, { idempotencyKey });
   return data;
 }
 
@@ -1064,4 +1067,14 @@ export async function previewCatalogImport(catalog: ImportCatalog, format: Impor
 export async function confirmCatalogImport(catalog: ImportCatalog, format: ImportFormat, content: ArrayBuffer, digest: string, revision: string) {
   const result = await request<ImportResult>(`/catalog/import/${catalog}/${format}/confirm`, { method: 'POST', body: content, ifMatch: revision, headers: { 'Content-Type': 'application/octet-stream', 'X-SEFEL-Import-SHA256': digest, 'X-SEFEL-User-Activity': '1' } });
   return result.data;
+}
+
+export async function requireFinancialIdempotency(): Promise<void> {
+  try {
+    const { data } = await call<unknown>('client_capabilities');
+    if (Array.isArray(data) && data.includes('financial-idempotency-v1')) return;
+  } catch (error) {
+    if (!(error instanceof APIError) || error.status !== 404) throw error;
+  }
+  throw new APIError(0, 'El servidor no acredita protección contra duplicados. Actualice el servidor antes de registrar movimientos.', 'GET', 'INCOMPATIBLE');
 }
