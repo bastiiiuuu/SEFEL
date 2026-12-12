@@ -51,6 +51,8 @@ python backend/tools/revoke_all_sessions.py --state runtime/estado-api.sqlite3
 
 El JSON indica cuántas sesiones se revocaron. Volver a ejecutar el comando devuelve cero si el servicio sigue detenido y nadie ha iniciado sesión. Si falla, revisar el archivo antes de abrir el servicio. En el ensayo verificar un `401` con una sesión anterior y un ingreso nuevo con TOTP. Si se cambia nuevamente de base durante la reversión, repetir el procedimiento sobre el estado que usará la API para que las sesiones de la etapa intermedia también queden revocadas.
 
+La regresión `MariaRecoverySessionRevocationTests` exporta un respaldo programado, lo restaura en otra base MariaDB aislada y reabre la API con el archivo de seguridad conservado. Comprueba que los tokens anteriores reciben 401, que un código de recuperación ya usado sigue consumido y que una sesión nueva con TOTP conserva la política de inactividad.
+
 ## Homologación comercial del árbol integrado
 
 Antes de importar, `migrate` y `provision` cotejan el tamaño de la inserción codificada de cada PDF con `max_allowed_packet` del destino. Si un documento válido supera ese límite, preparar un destino autorizado con capacidad suficiente y repetir la restauración. El tamaño de archivo por sí solo no mide el paquete SQL.
