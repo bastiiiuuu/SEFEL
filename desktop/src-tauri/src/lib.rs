@@ -84,7 +84,7 @@ mod commands {
     }
 
     const MAX_EXPORT_BASE64_BYTES: usize = 67_108_864; // ~50 MB decoded limit
-    const ALLOWED_EXTENSIONS: &[&str] = &["pdf", "csv", "sqlite3", "txt", "json"];
+    const ALLOWED_EXTENSIONS: &[&str] = &["pdf", "csv", "xlsx", "sqlite3", "txt", "json"];
     const RESERVED_DEVICE_NAMES: &[&str] = &[
         "CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -610,6 +610,15 @@ mod commands {
             let res = validate_save_path(path, "exe");
             assert!(res.is_err());
             assert!(res.unwrap_err().contains("no permitida"));
+        }
+
+        #[test]
+        fn test_validate_path_accepts_xlsx() {
+            #[cfg(target_os = "windows")]
+            let path = Path::new("C:\\sefel_test_plantilla.xlsx");
+            #[cfg(not(target_os = "windows"))]
+            let path = Path::new("/tmp/sefel_test_plantilla.xlsx");
+            assert!(validate_save_path(path, "xlsx").is_ok());
         }
 
         #[test]

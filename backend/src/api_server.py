@@ -143,12 +143,15 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             return JSONResponse({'detail':'Codificación no admitida.'},status_code=415)
         # Bound streamed bodies too, even when Content-Length is absent or misleading.
         body=bytearray()
+        import_path = re.fullmatch(r'/v1/catalog/import/(recursos|apu|partidas)/(csv|xlsx)/(preview|confirm)', request.url.path)
+        limit = 1_048_576 if import_path and request.method == 'POST' else BODY_LIMIT
         async for chunk in request.stream():
             body.extend(chunk)
-            if len(body)>BODY_LIMIT:
+            if len(body)>limit:
                 from starlette.responses import JSONResponse
                 return JSONResponse({'detail':'Solicitud demasiado grande.'},status_code=413)
         request._body=bytes(body)
+        request.state.raw_body = request._body
         response=await call_next(request)
         response.headers['Cache-Control']='no-store'
         response.headers['X-Content-Type-Options']='nosniff'
@@ -293,6 +296,58 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             digest,account,_,_=session(request)
             with state_connection(state_path) as state:state.execute('DELETE FROM sessions WHERE digest=?',(digest,))
             return {'closed':True}
+
+    @app.api_route('/v1/catalog/import/{catalog}/{file_format}/{operation}', methods=['GET', 'POST'])
+    def catalog_import(catalog: str, file_format: str, operation: str, request: Request, response: Response):
+        if catalog not in ('recursos', 'apu', 'partidas') or file_format not in ('csv', 'xlsx'):
+            raise HTTPException(404, 'Operación no disponible.')
+        if (operation == 'template' and request.method != 'GET') or (operation in ('preview', 'confirm') and request.method != 'POST') or operation not in ('template', 'preview', 'confirm'):
+            raise HTTPException(404, 'Operación no disponible.')
+        content = request.state.raw_body
+        with lock:
+            digest, account, auth_epoch, second_factor = session(request)
+            store = prepare_store(request)
+            store.actor = account
+            try:
+                if auth_epoch != store.worker_epoch(account):
+                    raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
+                role = store.role()
+                if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
+                    raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
+                confirm_session(request, digest, (account, auth_epoch, second_factor))
+                store.guard('catalog')
+                revision = str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                response.headers['X-SEFEL-Revision'] = revision
+                if operation == 'template':
+                    from resource_import import resource_template
+                    from catalog_import import catalog_template
+                    data = resource_template(file_format) if catalog == 'recursos' else catalog_template(catalog, file_format)
+                    response.media_type = 'text/csv; charset=utf-8' if file_format == 'csv' else 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    return Response(content=data, media_type=response.media_type, headers={'X-SEFEL-Revision': revision})
+                if operation == 'confirm':
+                    if request.headers.get('if-match', '') != revision:
+                        raise HTTPException(409, 'Los datos cambiaron. Actualiza y revisa el archivo antes de guardar.')
+                    expected = request.headers.get('x-sefel-import-sha256', '')
+                    if not re.fullmatch(r'[a-f0-9]{64}', expected):
+                        raise ValueError('La huella de la vista previa no es válida.')
+                    result = store.confirm_resource_import(content, file_format, expected) if catalog == 'recursos' else store.confirm_catalog_import(catalog, content, file_format, expected)
+                else:
+                    result = store.preview_resource_import(content, file_format) if catalog == 'recursos' else store.preview_catalog_import(catalog, content, file_format)
+                response.headers['X-SEFEL-Revision'] = str(store.db.execute('SELECT COALESCE(MAX(id),0) AS revision FROM audit').fetchone()['revision'])
+                return encode(result)
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, 'Registro duplicado o documento protegido.') from None
+            except HTTPException:
+                raise
+            except Exception:
+                logging.exception('SEFEL catalog import failed: %s', operation)
+                raise HTTPException(500, 'No se pudo completar la operación.') from None
+            finally:
+                store.close()
 
     @app.post('/v1/call')
     def call(data:Call,request:Request,response:Response):

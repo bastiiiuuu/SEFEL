@@ -49,6 +49,7 @@ export async function exportFile(
     let desc = 'Archivo';
     if (ext === 'pdf') desc = 'Documento PDF Oficial';
     else if (ext === 'csv') desc = 'Archivo de Datos CSV (RFC 4180)';
+    else if (ext === 'xlsx') desc = 'Planilla Excel';
     else if (ext === 'sqlite3') desc = 'Copia de Seguridad SQLite';
     else if (ext === 'json') desc = 'Archivo de Configuración JSON';
     else if (ext === 'txt') desc = 'Documento de Texto';

@@ -1,3 +1,4 @@
+import { CatalogImport } from '../components/ui/CatalogImport';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
 import { formatResourcePrice } from '../utils/money';
@@ -159,6 +160,7 @@ export function ResourcesPage() {
             Materiales, mano de obra especializada, equipos y herramientas para análisis de costos
           </p>
         </div>
+        {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}
           disabled={!canEdit}

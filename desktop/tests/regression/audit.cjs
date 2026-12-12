@@ -19,7 +19,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
         return route.fulfill({ path: path.join(__dirname, '../../dist', asset) }).catch(() => route.abort());
       }
       const endpoint = url.pathname;
-      const body = route.request().postDataJSON();
+      let body = null; try { body = route.request().postDataJSON(); } catch { /* import files are raw bytes */ }
       const method = body?.method || endpoint;
       calls.push(method);
       const replies = { role: config.role || 'Cargo Mayor', resources: [fixture], company: {}, allowed: true, save_budget: 1, ...(config.replies || {}) };
@@ -31,6 +31,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
         return route.fulfill({ status: 401, json: { detail: 'Sesión vencida, simulada' } });
       }
       if (endpoint === '/v1/call') return route.fulfill({ json: replies[method] ?? [], headers: config.rpcHeaders });
+      if (endpoint.startsWith('/v1/catalog/import/') && replies[method]) return route.fulfill({ json: replies[method], headers: { 'X-SEFEL-Revision': '1', 'Access-Control-Expose-Headers': 'X-SEFEL-Revision' } });
       return route.abort();
     });
     const page = await context.newPage();
@@ -236,6 +237,19 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }],
     expenses: [{ id: 7, project_id: 1, category: 'Material', date: '2026-12-01', description: 'Compra', reference: '', amount: money('15.23'), account: 'terreno', void_reason: null, review_status: 'pendiente' }],
     review_expense: { id: 7, review_status: 'rechazado' },
+  } });
+  await run('Importar recursos exige vista previa y confirma el lote revisado', async (page, calls) => {
+    await page.locator('nav a[href="/resources"]').click();
+    await page.getByRole('button', { name: 'Importar catálogo' }).click();
+    await page.locator('#catalog-file').setInputFiles({ name: 'recursos.csv', mimeType: 'text/csv', buffer: Buffer.from('nombre;categoría;unidad;precio\nArena;Material;m3;123\n') });
+    await page.getByRole('button', { name: 'Revisar archivo' }).click();
+    await page.getByText('1 registros o grupos revisados; 0 errores.').waitFor();
+    await page.getByRole('button', { name: 'Confirmar importación' }).click();
+    await page.getByText('Importación terminada: 1 registros creados.').waitFor();
+    assert(calls.includes('/v1/catalog/import/recursos/csv/confirm'));
+  }, { replies: {
+    '/v1/catalog/import/recursos/csv/preview': { rows: [{ row: 2 }], errors: [], sha256: 'a'.repeat(64) },
+    '/v1/catalog/import/recursos/csv/confirm': { created: [{ id: 5 }], errors: [] },
   } });
   await run('Un gasto incierto bloquea reintentos tras reabrir hasta revisar movimientos', async (page, calls) => {
     await page.locator('nav a[href="/projects"]').click();

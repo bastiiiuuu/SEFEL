@@ -198,6 +198,7 @@ export async function httpFetch(
 
 interface RequestOptions extends RequestInit {
   ifMatch?: string | number | null;
+  binaryResponse?: boolean;
 }
 
 export interface ApiResponse<T> {
@@ -340,6 +341,11 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       budgetRevision,
       headers: response.headers,
     };
+  if (options.binaryResponse) {
+    const binary = await response.arrayBuffer();
+    if (requestToken && requestToken !== authToken) throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
+    return { data: binary as T, revision: currentRevision ?? 0, budgetRevision, headers: response.headers };
+  }
   const raw = (await response.json()) as WireValue;
   if (requestToken && requestToken !== authToken) {
     throw new APIError(0, 'La sesión cambió mientras se esperaba la respuesta.', options.method, 'UNAUTHORIZED');
@@ -1040,4 +1046,22 @@ export async function setSessionPolicy(idleSeconds: number, revision: string) {
 
 export async function revokeSession(sessionId: string, revision: string) {
   await mutate('revoke_session', [sessionId], {}, { ifMatch: revision });
+}
+
+export type ImportCatalog = 'recursos' | 'apu' | 'partidas';
+export type ImportFormat = 'csv' | 'xlsx';
+export interface ImportPreview { rows?: unknown[]; groups?: unknown[]; errors: { row: number; message: string }[]; sha256: string }
+export interface ImportResult { created: unknown[]; errors: { row: number; message: string }[] }
+
+export async function catalogTemplate(catalog: ImportCatalog, format: ImportFormat) {
+  const result = await request<ArrayBuffer>(`/catalog/import/${catalog}/${format}/template`, { method: 'GET', binaryResponse: true });
+  return new Uint8Array(result.data);
+}
+export async function previewCatalogImport(catalog: ImportCatalog, format: ImportFormat, content: ArrayBuffer) {
+  const result = await request<ImportPreview>(`/catalog/import/${catalog}/${format}/preview`, { method: 'POST', body: content, headers: { 'Content-Type': 'application/octet-stream' } });
+  return { preview: result.data, revision: result.headers.get('X-SEFEL-Revision') };
+}
+export async function confirmCatalogImport(catalog: ImportCatalog, format: ImportFormat, content: ArrayBuffer, digest: string, revision: string) {
+  const result = await request<ImportResult>(`/catalog/import/${catalog}/${format}/confirm`, { method: 'POST', body: content, ifMatch: revision, headers: { 'Content-Type': 'application/octet-stream', 'X-SEFEL-Import-SHA256': digest, 'X-SEFEL-User-Activity': '1' } });
+  return result.data;
 }
