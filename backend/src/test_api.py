@@ -77,6 +77,42 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_project_log_enforces_scope_and_current_revision(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'terrain',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='manager'")
+            bid = store.save_budget('LOG-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-synthetic')
+            store.mark_sent(bid)
+            pid = store.projects()[0]['id']
+            store.advance_project(pid, 'Proyecto Aprobado')
+            with store.db:
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
+        finally:
+            store.close()
+        manager = self.headers.copy()
+        terrain = self.login('terrain').copy()
+        admin = self.login('admin').copy()
+        self.assertEqual(self.call('project_log', pid, headers=admin).status_code, 403)
+        self.assertEqual(self.call('add_project_log_entry', pid, 'Avance registrado', headers=terrain).status_code, 200)
+        self.assertEqual(self.call('project_log', pid, headers=terrain).json()[0]['body'], 'Avance registrado')
+        revision = self.call('role', headers=manager).headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('add_project_log_entry', pid, 'Otra observación', headers=manager).status_code, 200)
+        stale = self.client.post('/v1/call', headers={**terrain, 'If-Match':revision}, json={'method':'add_project_log_entry','args':[pid,'Obsoleto']})
+        self.assertEqual(stale.status_code, 409)
+        store = Store(self.path)
+        try:
+            with store.db:
+                store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid, 'terrain'))
+        finally:
+            store.close()
+        self.assertEqual(self.call('project_log', pid, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('add_project_log_entry', pid, 'Sin acceso', headers=terrain).status_code, 403)
+
     def test_expense_review_requires_authorized_reviewer_and_current_revision(self):
         store = Store(self.path)
         try:
