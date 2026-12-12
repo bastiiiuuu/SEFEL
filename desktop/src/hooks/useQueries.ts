@@ -483,6 +483,7 @@ export function useAddExpense() {
       value: string | Decimal;
       reference?: string;
       commitmentId?: number;
+      idempotencyKey?: string;
     }) =>
       api.addExpense(
         params.pid,
@@ -491,7 +492,8 @@ export function useAddExpense() {
         params.description,
         params.value,
         params.reference ?? '',
-        params.commitmentId
+        params.commitmentId,
+        params.idempotencyKey
       ),
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.expenses(variables.pid) });
@@ -536,7 +538,8 @@ export function useAddCommitment() {
       category: string;
       description: string;
       value: string | Decimal;
-    }) => api.addCommitment(params.pid, params.category, params.description, params.value),
+      idempotencyKey?: string;
+    }) => api.addCommitment(params.pid, params.category, params.description, params.value, params.idempotencyKey),
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.commitments(variables.pid) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.costSummary(variables.pid) });
