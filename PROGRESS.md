@@ -1,3 +1,7 @@
+## B-016 · Ofertas de proveedores · 2026-12-12
+
+En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 28 pruebas de ofertas y API con MariaDB aislada. Interfaz, integración y homologación comercial pendientes. No se activó extracción externa ni se modificó producción.
+
 ## Adjuntos privados · candidato local · 2026-12-12
 
 Las rutas autenticadas y el cliente permiten listar, cargar y descargar documentos de obra y comprobantes de gasto, con revisión, alcance y verificación SHA-256. Se aprobaron 34 pruebas backend con MariaDB aislada, la regresión Playwright, ESLint y siete pruebas Rust de rutas. La compilación nativa staging pasó y WebView2 cargó bytes sintéticos contra una API simulada; la homologación comercial permanece pendiente; no se modificó producción. Ver contrato en `API-CONTRACT.md`.
