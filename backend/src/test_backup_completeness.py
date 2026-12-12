@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import sqlite3
+import sys
 import tempfile
 import unittest
 from contextlib import closing
@@ -14,6 +15,9 @@ from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from server_backup import backup
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from audit_snapshot import audit
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -134,6 +138,10 @@ class BackupCompletenessTests(unittest.TestCase):
                     "SELECT COUNT(*) AS total FROM audit WHERE event='respaldo programado'"
                 ).fetchone()
                 self.assertEqual(result['total'], 1)
+            diagnosis = audit(previous)
+            self.assertEqual(diagnosis['errors'], {})
+            self.assertIn('project_log', diagnosis['checked_optional_groups'])
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
             migrate(previous, self.isolated_database(), root / 'restore.json')
 
     def test_reserved_digest_path_is_never_overwritten(self):
