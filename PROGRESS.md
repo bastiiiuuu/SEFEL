@@ -957,3 +957,5 @@ Requisito 02: candidato local conecta emisión administrativa y canje de código
 B-008/B-021/B-026/B-036/B-040/B-041/B-044: en el candidato `e10987a` aprobaron 17 pruebas de integridad y restauración con MariaDB 11.4.14 aislada. Incluyen publicación y verificación de respaldo, dependencias y artefactos; no acreditan el respaldo periódico comercial ni recuperación fuera de la VPS.
 
 B-023: aprobaron dos pruebas de revocación de sesiones y conservación de TOTP, y una inspección de disparadores y definidor con MariaDB aislada. El primer ensayo combinado tuvo un timeout de conexión durante la concurrencia; al repetirlo aisladamente, los tres casos aprobaron. No acredita recuperación comercial.
+
+Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_until`. Ese campo también representa bloqueos administrativos, por lo que limpiarlo automáticamente podría evadir una decisión de seguridad. Se conserva el control; un administrador debe desbloquear la cuenta cuando corresponda. Diferenciar causas de bloqueo requiere una evolución de esquema y pruebas específicas.
