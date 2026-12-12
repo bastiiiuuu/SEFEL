@@ -551,3 +551,7 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 ## Recuperación de contraseña de trabajador · candidato
 
 `issue_password_reset(worker_id)` exige permiso de seguridad, `If-Match`, cuenta distinta del emisor y protección de propietario y administrador técnico. Devuelve una sola vez un código temporal de 15 minutos. `POST /v1/password-reset` recibe `code` y `new_password`, limita intentos por dirección y globalmente, y canjea el código una sola vez. El cambio aumenta la época de identidad e invalida sesiones anteriores. Requiere la migración 013; no registrar códigos ni contraseñas. La cuenta propietaria se recupera por su mecanismo privado separado.
+
+## Bitácora de obra · candidato local
+
+`project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con cursor por identificador y un máximo de 100 por página. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.

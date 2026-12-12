@@ -1086,6 +1086,15 @@ export async function redeemPasswordReset(code: string, newPassword: string) {
   return (await request<{ reset: boolean }>('/password-reset', { method: 'POST', body: JSON.stringify({ code, new_password: newPassword }) })).data;
 }
 
+export interface ProjectLogEntry { id: number; project_id: number; author: string; created_at: string; body: string }
+export async function getProjectLog(projectId: number, beforeId?: number) {
+  const { data, headers } = await call<ProjectLogEntry[]>('project_log', [projectId], { before_id: beforeId ?? null, limit: 50 });
+  return { rows: data, revision: headers.get('X-SEFEL-Revision') };
+}
+export async function addProjectLogEntry(projectId: number, body: string, revision: string) {
+  return (await mutate<number>('add_project_log_entry', [projectId, body], {}, { ifMatch: revision })).data;
+}
+
 export interface ProjectAttachment { id: number; file_name: string; media_type: string; size_bytes: number; sha256: string; uploader: string; created_at: string }
 function attachmentPath(pid: number, expenseId?: number) {
   return `/projects/${pid}/${expenseId === undefined ? 'documents' : `expenses/${expenseId}/receipts`}`;
