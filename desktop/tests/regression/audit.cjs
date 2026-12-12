@@ -322,6 +322,20 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     assert.equal(calls.filter(x => x === 'add_expense').length, 2);
     assert(requests[0] && requests[0] === requests[1]);
   }, { uncertainWrite: 'add_expense', uncertainStatus: 425, replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }], expenses: [] } });
+  await run('Bitácora solicita revisión ante resultado incierto', async (page) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: 'Bitácora' }).click();
+    await page.getByText('Avance registrado').waitFor();
+    await page.locator('#project-log-text').fill('Nueva observación');
+    await page.getByRole('button', { name:'Registrar observación' }).click();
+    await page.getByText(/No se pudo confirmar el registro/).waitFor();
+    assert(await page.locator('#project-log-text').isDisabled());
+    await page.getByRole('button', { name:'Actualizar bitácora' }).click();
+    await page.getByText(/Revisa si la observación/).waitFor();
+    await page.getByRole('button', { name:'Ya revisé la lista' }).click();
+    assert(await page.locator('#project-log-text').isEnabled());
+  }, { uncertainWrite: 'add_project_log_entry', rpcHeaders: {'X-SEFEL-Revision':'1','Access-Control-Expose-Headers':'X-SEFEL-Revision'}, replies: { project_log:[{id:1,project_id:1,author:'Personal autorizado',created_at:'2026-12-12T12:00:00Z',body:'Avance registrado'}], projects:[{id:1,budget_id:2,project:'Obra ficticia',client:'Cliente ficticio',state:'Proyecto en Ejecución'}] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });

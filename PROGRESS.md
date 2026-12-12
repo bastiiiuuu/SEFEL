@@ -1,6 +1,6 @@
 ## B-013 · Bitácora · 2026-12-12
 
-En la rama `develop/bitacora-integrada` se habilitan las operaciones RPC existentes y se verifica mediante API el alcance, revocación y rechazo de revisión obsoleta. Pasaron 24 pruebas SQLite; seis de MariaDB se omitieron. Pendientes interfaz, pruebas MariaDB, integración y homologación.
+En la rama `develop/bitacora-integrada` se habilitan las operaciones RPC existentes y se verifica mediante API el alcance, revocación y rechazo de revisión obsoleta. Pasaron 24 pruebas SQLite (seis omitidas sin configuración) y diez pruebas de dominio y restauración con MariaDB 11.4 aislada. La interfaz está en validación; quedan integración y homologación comercial.
 
 # PROGRESS.md — Estado de avance SEFEL 2.0
 

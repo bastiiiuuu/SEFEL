@@ -1085,3 +1085,12 @@ export async function issuePasswordReset(workerId: number) {
 export async function redeemPasswordReset(code: string, newPassword: string) {
   return (await request<{ reset: boolean }>('/password-reset', { method: 'POST', body: JSON.stringify({ code, new_password: newPassword }) })).data;
 }
+
+export interface ProjectLogEntry { id: number; project_id: number; author: string; created_at: string; body: string }
+export async function getProjectLog(projectId: number, beforeId?: number) {
+  const { data, headers } = await call<ProjectLogEntry[]>('project_log', [projectId], { before_id: beforeId ?? null, limit: 50 });
+  return { rows: data, revision: headers.get('X-SEFEL-Revision') };
+}
+export async function addProjectLogEntry(projectId: number, body: string, revision: string) {
+  return (await mutate<number>('add_project_log_entry', [projectId, body], {}, { ifMatch: revision })).data;
+}

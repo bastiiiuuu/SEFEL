@@ -1,3 +1,4 @@
+import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
@@ -90,7 +91,7 @@ export function ProjectsPage() {
     panel.addEventListener('keydown', closeOnEscape);
     return () => panel.removeEventListener('keydown', closeOnEscape);
   }, [projectPanelOpen]);
-  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments'>(
+  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log'>(
     'costs'
   );
 
@@ -775,6 +776,7 @@ export function ProjectsPage() {
                 <Wallet className="h-4 w-4" />
                 <span>Compromisos ({commitments?.length ?? 0})</span>
               </button>
+              <button type="button" aria-pressed={activeTab === 'log'} onClick={() => setActiveTab('log')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'log' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Bitácora</button>
               {owner && (
                 <button
                   type="button"
@@ -786,6 +788,8 @@ export function ProjectsPage() {
                 </button>
               )}
             </div>
+
+            {activeTab === 'log' && <ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
 
             {owner && activeTab === 'assignments' && (
               <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
