@@ -333,6 +333,18 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByText('Archivo guardado.').waitFor();
     assert(calls.includes('/v1/projects/1/documents'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Ofertas muestran impacto antes de aplicar el precio', async (page, calls) => {
+    await page.locator('nav a[href="/resources"]').click();
+    await page.getByRole('button', { name:'Ofertas', exact:true }).first().click();
+    const dialog = page.getByRole('dialog', { name:/Ofertas de/ });
+    await dialog.getByText('Proveedor sintético', { exact:false }).first().waitFor();
+    await dialog.getByRole('button', { name:'Revisar impacto' }).click();
+    await dialog.getByText('Confirmar selección').waitFor();
+    assert(!calls.includes('apply_supplier_offer'));
+    await dialog.getByRole('button', { name:'Aplicar precio al catálogo' }).click();
+    await dialog.getByText('Precio actualizado y registrado en el historial.').waitFor();
+    assert(calls.includes('apply_supplier_offer'));
+  }, { rpcHeaders: {'X-SEFEL-Revision':'1','Access-Control-Expose-Headers':'X-SEFEL-Revision'}, replies: { supplier_offers:[{id:1,supplier_name:'Proveedor sintético',sku:'SKU',source:'Fuente',observed_on:'2026-12-12',published_price:'120',currency:'CLP',package_quantity:'1',package_unit:'kg',price_basis:'neto',status:'disponible',normalized_price:'120',target_unit:'kg',catalog_price:'120'}], supplier_offer_impact:{current_master_price:money('100'),candidate_unit_price:money('120'),delta:money('20'),affected_apus:[],affected_draft_budgets:[],issued_budgets_modified:0}, resource_price_changes:[],apply_supplier_offer:1 } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });

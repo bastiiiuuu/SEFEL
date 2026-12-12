@@ -1,3 +1,4 @@
+import { SupplierOffers } from './SupplierOffers';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
@@ -281,6 +282,7 @@ export function ResourcesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {canEdit && <SupplierOffers resource={r} suppliers={suppliers ?? []} />}
                       <button
                         onClick={() => handleOpenEdit(r)}
                         disabled={!canEdit}
