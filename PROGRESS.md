@@ -939,3 +939,7 @@ El propietario estableció un único responsable para frontend y backend. El tab
 ## B-018 · Revisión de gastos · 2026-12-12
 
 El RPC de revisión no estaba expuesto y respondía 404. El candidato registra el método como escritura con If-Match y muestra estados y acciones de revisión en Proyectos; los permisos y las transiciones siguen validados por el servidor. Pasaron prueba HTTP en SQLite y prueba HTTP con MariaDB 11.4.14 aislada, además de seis ensayos de dominio y restauración en MariaDB. Playwright con API simulada verificó el rechazo desde la interfaz. La primera ejecución MariaDB comenzó antes de que el servicio local estuviera listo y falló con conexiones rechazadas; tras esperar, los seis casos aprobaron. Pendientes: pruebas nativas integradas, revisión de carga, compatibilidad de cliente-servidor y rollback de migración 009; sin despliegue comercial.
+
+B-018: PR #144 integrado mediante `114c826` con las comprobaciones obligatorias aprobadas. La prueba de interfaz usó datos simulados; sigue pendiente la homologación nativa y comercial.
+
+B-066: en `114c826` aprobaron 10 pruebas de importación del catálogo con MariaDB 11.4.14 local aislada, incluidas confirmaciones concurrentes y cambios de dependencias. La primera invocación no ejecutó casos por faltar openpyxl en el intérprete; se reutilizaron las dependencias locales fijadas del proyecto.
