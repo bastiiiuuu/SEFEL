@@ -88,6 +88,37 @@ class QuoteValidityCases:
             self.assertEqual(store.projects(), initial)
             self.assertEqual(store.budget(bid)['status'], 'Emitido')
 
+    def test_reissuing_a_revision_keeps_original_pdf_and_independent_expiry(self):
+        with self.connect() as store:
+            original_id = self.draft(store)
+            store.issue_quote_with_validity(original_id, '2028-02-01', 30)
+            original_pdf = self.pdf(store, original_id)
+            original_total = store.total(original_id)
+            store.mark_sent(original_id)
+            original_projects = store.projects()
+
+            revised_id = store.create_budget_revision(original_id, '2028-02-21')
+            line, = store.lines(revised_id)
+            store.update_revision_quantity(revised_id, line['id'], '3')
+            self.assertEqual(store.quote_validity(revised_id, '2028-02-21', 7),
+                             {'status': 'sin_vigencia_registrada'})
+            store.set_quote_validity_days(10)
+            store.issue_quote_with_validity(revised_id, '2028-02-21', 10)
+            revised_pdf = self.pdf(store, revised_id)
+
+            self.assertEqual(store.customer_document(original_id)['validity']['valid_until'], '2028-03-01')
+            self.assertEqual(store.customer_document(revised_id)['validity']['valid_until'], '2028-03-01')
+            self.assertEqual(store.customer_document(original_id)['validity']['days'], 30)
+            self.assertEqual(store.customer_document(revised_id)['validity']['days'], 10)
+            self.assertEqual(store.total(original_id), original_total)
+            self.assertNotEqual(store.total(revised_id), original_total)
+            self.assertEqual(store.document_bytes(original_id), original_pdf)
+            self.assertNotEqual(revised_pdf, original_pdf)
+            self.assertEqual([row['id'] for row in store.expiring_quotes('2028-03-01', 0)],
+                             [original_id, revised_id])
+            self.assertEqual(store.expiring_quotes('2028-03-02', 0), [])
+            self.assertEqual(store.projects(), original_projects)
+
     def test_permissions_stale_settings_and_calendar_errors(self):
         with self.connect() as store:
             bid = self.draft(store)
