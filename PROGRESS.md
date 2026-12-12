@@ -927,3 +927,7 @@ A-009/A-010: el 10-12-2026 los issues #127 y #64 seguían abiertos; el transport
 A-001: el 12-12-2026 se corrigió la actualización del resumen financiero alternativo del dashboard cuando el servidor responde 404 al resumen agregado. Se detiene el sondeo del método no disponible y se actualiza el resumen por proyecto mientras la vista está activa. Playwright con API simulada verificó la actualización y su suspensión al salir; aprobaron la regresión completa, 80 pruebas Vitest, TypeScript y ESLint. La carga crece con los proyectos y falta medirla con datos reales autorizados.
 
 A-008: el cliente descarta también el detalle de un error si la sesión cambia durante su lectura. Una prueba simuló un 403 diferido con detalle de la sesión anterior; TypeScript y ESLint aprobaron. Cambio local posterior al PR #141.
+
+## A · Resumen alternativo del dashboard · 2026-12-12
+
+En WebView2 nativo, con API sintética aislada y el agregado respondiendo 404, se observaron tres consultas de resumen por proyecto durante el intervalo de observación y ninguna después de cambiar de módulo. La primera comprobación con espera fija de 6,5 s falló por temporización; la observación ampliada confirmó la actualización. Evidencia privada: `C:\Users\basti\AppData\Local\SEFEL\A009-duplicacion-aislada\dashboard-fallback-native.png`. No acredita carga ni comportamiento de producción.
