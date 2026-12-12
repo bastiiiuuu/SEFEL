@@ -2,7 +2,7 @@
 
 ## Publicación
 
-El remoto oficial es https://github.com/bastiiiuuu/SEFEL. Solo A publica versiones oficiales. Usar el commit integrado aprobado, un único identificador comercial, manifiesto SHA-256 y evidencia de instalación nativa. Vincular la versión del cliente con el binario del backend, la API y las migraciones aplicadas. No usar la etiqueta de versión del endpoint como prueba de identidad del binario.
+El remoto oficial es https://github.com/bastiiiuuu/SEFEL. El responsable único publica versiones oficiales tras la homologación autorizada. Usar el commit integrado aprobado, un único identificador comercial, manifiesto SHA-256 y evidencia de instalación nativa. Vincular la versión del cliente con el binario del backend, la API y las migraciones aplicadas. No usar la etiqueta de versión del endpoint como prueba de identidad del binario.
 
 ## Sustitución de la base
 
@@ -27,7 +27,7 @@ Registrar tarea, commit, alcance SEFEL, prerrequisitos, comandos, rutas privadas
 
 ## Auditoría A-002 de solo lectura
 
-A ejecuta `tools/audit-sefel-vps.ps1` desde la consola autorizada de la VPS, con la política de ejecución vigente. Mantener el JSON en almacenamiento privado. El script sigue los upstreams locales declarados en el Caddyfile de SEFEL y solo describe binarios con rutas bajo su directorio. Resume ACL, presencia de credenciales, escucha, tareas, respaldos y errores sin imprimir secretos, contenido de registros ni datos empresariales.
+El responsable autorizado ejecuta `tools/audit-sefel-vps.ps1` desde la consola autorizada de la VPS, con la política de ejecución vigente. Mantener el JSON en almacenamiento privado. El script sigue los upstreams locales declarados en el Caddyfile de SEFEL y solo describe binarios con rutas bajo su directorio. Resume ACL, presencia de credenciales, escucha, tareas, respaldos y errores sin imprimir secretos, contenido de registros ni datos empresariales.
 
 - Confirmar terminación TLS y renovación por separado. Cotejar la fecha y el SAN observados desde el cliente, el mecanismo efectivo de renovación, su última ejecución y la fecha del certificado en uso. Si falla la renovación, identificar primero el método vigente y reproducirlo en un entorno autorizado. Para aplicar una corrección, guardar la configuración y los certificados actuales en almacenamiento restringido, validar el cambio, comprobar ambas rutas HTTPS y conservar cómo volver al par anterior mientras siga vigente. Nunca guardar una clave privada en Git.
 - Verificar que solo Caddy publica HTTPS y que las API y MariaDB escuchan en loopback. Una sonda externa desde una red no prueba cobertura de firewall o IPv6. Antes de corregir una exposición, capturar solo las reglas aplicables a SEFEL y conservar la consola autorizada. Validar por separado el acceso administrativo, la API HTTPS y los listeners internos. Si falla una verificación, revertir exclusivamente las reglas o la configuración modificadas.
@@ -70,3 +70,7 @@ Los resultados Playwright con API simulada, dos instancias en un único equipo y
 ### Importación de catálogos
 
 La versión candidata requiere cliente y backend compatibles con `/v1/catalog/import/`. Antes de habilitarla en producción, comprobar la configuración del proxy para solicitudes de hasta 1 MiB, autorización de catálogo, confirmación con huella e If-Match, respaldo y rollback; realizar el ensayo completo con datos sintéticos en un entorno aislado.
+
+### Recuperación administrativa de contraseña
+
+El candidato requiere aplicar previamente `database/013_worker_password_resets.sql` en MariaDB y verificar su instalación en una restauración aislada. El administrador entrega el código de un solo uso por un canal privado; caduca a los 15 minutos. La recuperación invalida las sesiones anteriores. Los respaldos lógicos excluyen códigos pendientes; tras restaurar, se debe generar uno nuevo. Antes de producción se requieren respaldo probado, control de acceso, validación del cliente y rollback autorizado.

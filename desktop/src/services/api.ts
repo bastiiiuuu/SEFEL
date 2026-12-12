@@ -1078,3 +1078,10 @@ export async function requireFinancialIdempotency(): Promise<void> {
   }
   throw new APIError(0, 'El servidor no acredita protección contra duplicados. Actualice el servidor antes de registrar movimientos.', 'GET', 'INCOMPATIBLE');
 }
+
+export async function issuePasswordReset(workerId: number) {
+  return (await mutate<{ code: string; expires_at: number }>('issue_password_reset', [workerId])).data;
+}
+export async function redeemPasswordReset(code: string, newPassword: string) {
+  return (await request<{ reset: boolean }>('/password-reset', { method: 'POST', body: JSON.stringify({ code, new_password: newPassword }) })).data;
+}

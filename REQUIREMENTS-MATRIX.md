@@ -283,7 +283,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | Requisito | Decisión | Estado | Línea | Código o evidencia inicial |
 |---|---|---|---:|---|
 | 01 | Solicitudes de registro | Verificado mediante pruebas | 389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
-| 02 | Recuperación de contraseña | Implementado parcialmente | 433 | Emisión y canje de un código de un solo uso, revocación de sesiones y exclusión de códigos pendientes del respaldo lógico, comprobados en `backend/src/test_password_recovery.py`. Pendientes las rutas de emisión y canje y su integración con el cliente. |
+| 02 | Recuperación de contraseña | Pendiente de homologación | 433 | `backend/src/test_password_recovery.py` verifica emisión, canje y revocación en MariaDB aislada; interfaz comprobada con API sintética. Requiere migración 013 y homologación comercial. |
 | 03 | Roles | Verificado mediante pruebas | 441 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 04 | Proyectos asignados | Verificado mediante pruebas | 461 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
 | 05 | Auditoría | Implementado | 493 | `backend/src/core.py` (auditoría) y `desktop/src/pages/AdminPage.tsx` |

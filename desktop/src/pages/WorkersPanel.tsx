@@ -1,4 +1,6 @@
 import { useAuth } from '../hooks/useAuth';
+import { Modal } from '../components/ui/Modal';
+import { getAuthToken, issuePasswordReset } from '../services/api';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GlassCardContent } from '../components/ui/GlassCard';
@@ -21,7 +23,8 @@ const labels: Record<WorkerRecord['state'], string> = {
 };
 
 export function WorkersPanel() {
-  const owner = useAuth().user?.role === 'Administrador principal';
+  const { user, token } = useAuth();
+  const owner = user?.role === 'Administrador principal';
   const records = useQuery({ queryKey: ['worker-records'], queryFn: getWorkerRecords });
   const cache = useQueryClient();
   const inFlight = useRef(false);
@@ -33,6 +36,7 @@ export function WorkersPanel() {
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resetCode, setResetCode] = useState<{ code: string; expires_at: number; session: string | null } | null>(null);
   const [roles, setRoles] = useState<Record<number, WorkerProfile>>({});
   const rows = (records.data ?? []).filter(
     ({ state }) => state !== 'authorized' && state !== 'revoked'
@@ -84,7 +88,12 @@ export function WorkersPanel() {
     });
   }
 
-  return (
+  return (<>
+    <Modal isOpen={resetCode !== null && resetCode.session === token} onClose={() => setResetCode(null)} title="Código de restablecimiento">
+      <p>Entregue este código al trabajador por un canal privado. Caduca en 15 minutos y solo puede usarse una vez. Al cerrar esta ventana no volverá a mostrarse.</p>
+      <output className="mt-3 block break-all rounded border border-[var(--cx-line)] p-3" aria-label="Código de restablecimiento">{resetCode?.code}</output>
+    </Modal>
+
     <GlassCardContent className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">Solicitudes y trabajadores</h3>
@@ -233,6 +242,7 @@ export function WorkersPanel() {
                     )}
                     {row.state === 'active' && (owner || row.role !== 'Administrador') && (
                       <>
+                        {row.account !== user?.name && <button type="button" disabled={busy} onClick={() => { void (async () => { if (inFlight.current) return; inFlight.current = true; setBusy(true); setError(''); try { const latest = await records.refetch(); if (latest.isError) throw latest.error; const session = token; const issued = await issuePasswordReset(row.id); if (getAuthToken() === session) setResetCode({ ...issued, session }); } catch (problem) { setError(problem instanceof Error ? problem.message : 'No se pudo generar el código.'); } finally { setBusy(false); inFlight.current = false; } })(); }}>Restablecer contraseña</button>}
                         <button type="button" disabled={busy} onClick={() => change(row, 'role')}>
                           Asignar perfil
                         </button>
@@ -282,5 +292,6 @@ export function WorkersPanel() {
         confirmText="Aplicar cambio"
       />
     </GlassCardContent>
+  </>
   );
 }

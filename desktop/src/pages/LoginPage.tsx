@@ -1,3 +1,4 @@
+import { PasswordResetForm } from './PasswordResetForm';
 import { RegistrationForm } from './RegistrationForm';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useThemeStore } from '../stores/themeStore';
@@ -27,6 +28,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [secondFactor, setSecondFactor] = useState('');
   const [registering, setRegistering] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<{ message: string; type?: string } | null>(null);
   const [capsLock, setCapsLock] = useState<boolean | null>(null);
@@ -289,7 +291,9 @@ export function LoginPage() {
           )}
 
           {/* Form */}
-          {registering ? (
+          {resetting ? (
+            <PasswordResetForm onBack={() => setResetting(false)} />
+          ) : registering ? (
             <RegistrationForm
               capsLock={capsLock}
               numLock={numLock}
@@ -410,7 +414,7 @@ export function LoginPage() {
               </div>
             </form>
           )}
-          {!registering && (
+          {!registering && !resetting && (
             <button
               type="button"
               className="mt-2 text-sm underline"
@@ -419,6 +423,8 @@ export function LoginPage() {
               Solicitar acceso
             </button>
           )}
+
+          {!registering && !resetting && <button type="button" className="mt-2 block text-sm underline" onClick={() => setResetting(true)}>Restablecer contraseña</button>}
 
           {/* Server Settings Accordion */}
           <div className="mt-6 border-t border-gray-200/60 pt-4 dark:border-slate-800/80">
