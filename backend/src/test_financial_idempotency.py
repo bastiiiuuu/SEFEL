@@ -207,6 +207,10 @@ class MariaFinancialIdempotencyTests(FinancialIdempotencyCases, unittest.TestCas
             with self.connect() as store, store.db:
                 store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (self.pid, 'terrain'))
             self.assertEqual(client.post('/v1/call', headers=headers, json=payload).status_code, 403)
+        with TestClient(app) as client:
+            token = client.post('/v1/login', json={'name':'terrain','password':'synthetic-password-2026'}).json()['token']
+            auth = {'Authorization':'Bearer ' + token}
+            self.assertIn('financial-idempotency-v1', client.post('/v1/call', headers=auth, json={'method':'client_capabilities'}).json())
         with self.connect() as store:
             self.assertEqual(len(store.expenses(self.pid)), 1)
 

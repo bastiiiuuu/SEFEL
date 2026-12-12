@@ -37,7 +37,7 @@ ALLOWED=frozenset('allowed role budget_summaries resources save_resource items s
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
 BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
 ALLOWED = ALLOWED | {'active_project_financials'}
-ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense'}
+ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense', 'client_capabilities'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo','session_policy','set_session_policy','active_sessions','revoke_session','system_metrics'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo set_session_policy revoke_session'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
@@ -380,8 +380,6 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 if idempotency is not None and data.method not in ('add_expense', 'add_commitment'):
                     raise ValueError('La clave de idempotencia no corresponde a esta operación.')
                 if idempotency is not None:
-                    if len(data.args) > (7 if data.method == 'add_expense' else 4):
-                        raise ValueError('Argumentos inválidos.')
                     key_hash = financial_key(idempotency)
                     prior = store.db.execute('SELECT 1 FROM financial_idempotency WHERE account=? AND operation=? AND key_sha256=?', (account, data.method, key_hash)).fetchone()
                 else:
@@ -485,6 +483,12 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         else:state.execute('INSERT INTO ip_attempts VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET failures=excluded.failures,until=excluded.until',(address,3,clock()+LOCKOUT_SECONDS))
                     with store.db:store.event(data.method,detail=address)
                     return finish(True)
+                if data.method == 'client_capabilities':
+                    if data.args or data.kwargs:
+                        raise HTTPException(422, 'Argumentos inválidos.')
+                    store.guard()
+                    store.db.execute('SELECT account,operation,key_sha256,request_sha256,project_id,result_id FROM financial_idempotency WHERE 1=0').fetchall()
+                    return finish(['financial-idempotency-v1'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
                 method=getattr(store,data.method)

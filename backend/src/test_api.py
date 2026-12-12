@@ -153,6 +153,10 @@ class APITests(unittest.TestCase):
             store.advance_project(pid, 'Proyecto Aprobado')
         finally:
             store.close()
+        capabilities = self.call('client_capabilities')
+        self.assertEqual(capabilities.status_code, 200)
+        self.assertIn('financial-idempotency-v1', capabilities.json())
+        self.assertEqual(self.call('client_capabilities', headers={}).status_code, 401)
         revision = self.call('role').headers['X-SEFEL-Revision']
         headers = {**self.headers, 'If-Match':revision, 'Idempotency-Key':'synthetic_1234567890'}
         payload = {'method':'add_expense','args':[pid,'Material','2026-12-02','Compra','15.23']}

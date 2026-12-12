@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Decimal } from 'decimal.js';
-import { toWire, APIError, getAuthToken, getCurrentRevision, getResources, logout, normalizeApiUrl, parseHealthResponse, setAuthToken, setRevision, testCompatibility } from './api';
+import { toWire, APIError, getAuthToken, getCurrentRevision, getResources, logout, requireFinancialIdempotency, addExpense, normalizeApiUrl, parseHealthResponse, setAuthToken, setRevision, testCompatibility } from './api';
 
 afterEach(() => { vi.restoreAllMocks(); setAuthToken(null); });
 
@@ -27,6 +27,18 @@ describe('API Service', () => {
 });
 
 describe('Central server validation', () => {
+  it('bloquea altas si el servidor no acredita idempotencia', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ detail: 'Operación no disponible.' }), { status: 404 }));
+    await expect(requireFinancialIdempotency()).rejects.toMatchObject({ code: 'INCOMPATIBLE' });
+  });
+  it('envía la clave de idempotencia y la revisión para gastos', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('7', { status: 200, headers: { 'X-SEFEL-Revision': '4' } }));
+    setAuthToken('sesion'); setRevision(3);
+    await addExpense(1, 'Material', '2026-12-01', 'Arena', '12', '', undefined, 'synthetic_key_123456');
+    const headers = fetchMock.mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers['Idempotency-Key']).toBe('synthetic_key_123456');
+    expect(headers['If-Match']).toBe('3');
+  });
   it('no reutiliza la revisión global de otra sesión', () => {
     setAuthToken('sesion-anterior');
     setRevision(42);

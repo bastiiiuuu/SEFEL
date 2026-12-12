@@ -481,13 +481,13 @@ El requisito 28 excluye los gastos pendientes del costo real. `expenses(pid)` co
 - El saldo del compromiso se consulta al ingresar y se valida de nuevo dentro de la transacción de aprobación. Mientras el gasto está pendiente no suma al gasto real ni se cuenta como pago. Las reglas de reserva para pendientes se coordinan en el issue #59. La obra conserva lectura del historial. Para finalizarla se resuelven sus gastos pendientes.
 - Respuestas `403` fuera de permiso o al intentar revisar un gasto propio, `409` para `If-Match` obsoleto y `422` si el gasto o compromiso ya no admite la decisión. El RPC y la interfaz se integraron en el PR #144. La puesta en servicio requiere comprobar compatibilidad y homologar la migración y la reversión.
 
-## Propuesta para revisión de A · Reintentos de altas financieras
+## Reintentos de altas financieras
 
-El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once` con una clave por alta lógica. El RPC mantiene su contrato durante la revisión.
+El issue #64 documenta la duplicación de gastos y compromisos si el cliente pierde la confirmación y reintenta con una nueva revisión. El dominio ofrece `add_expense_once` y `add_commitment_once`; el RPC acepta una clave por alta lógica cuando el servidor acredita `client_capabilities` con `financial-idempotency-v1`.
 
-- El cliente conservaría la clave entre reintentos del mismo registro. La propuesta de cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto se propone `409`.
+- El cliente conserva la clave entre reintentos del mismo registro. La cabecera es `Idempotency-Key`, con un valor aleatorio de 16 a 128 caracteres ASCII alfanuméricos, guiones o guiones bajos. El resultado se vincula a la cuenta, operación y datos normalizados. La misma clave con el mismo contenido devuelve el ID previo. Con contenido distinto devuelve `409`.
 - Tras validar sesión y permiso vigente de proyecto, el servidor puede recuperar una confirmación coincidente aunque haya cambiado la revisión global. Un alta nueva sigue requiriendo la precondición `If-Match`. Un fallo revierte juntos el movimiento y su confirmación. Se conserva la independencia de otras cuentas y operaciones.
-- Acordar el almacenamiento de la clave en el cliente, la semántica de respuesta HTTP y la política de retención antes de activar el transporte. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
+- El cliente guarda solamente la clave aleatoria por servidor, cuenta, proyecto y tipo en almacenamiento local; conserva los datos del formulario únicamente en memoria. Tras reiniciar, exige revisar movimientos antes de otra alta. La confirmación se conserva en respaldos completos; la recuperación de una copia empresarial sanitizada no conserva estas claves y exige conciliación manual. No se aplica eliminación automática. La implementación de dominio admite recuperar un ID existente con permiso de lectura en un proyecto finalizado; los nuevos movimientos siguen bloqueados en ese estado.
 
 ### Contrato de Centro de Monitoreo (`A-005` / `B-005`)
 

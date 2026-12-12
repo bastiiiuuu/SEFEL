@@ -38,7 +38,7 @@ import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 import * as api from '../services/api';
-import { clearFinancialAttempt, financialMarkerKey, startFinancialAttempt, uncertainFinancialResult } from '../services/financialUncertainty';
+import { clearFinancialAttempt, financialMarkerKey, newFinancialAttempt, uncertainFinancialResult } from '../services/financialUncertainty';
 
 const projectStateOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -116,6 +116,8 @@ export function ProjectsPage() {
   const [actionSuccess, setActionSuccess] = useState('');
   const [financialError, setFinancialError] = useState('');
   const [financialBusy, setFinancialBusy] = useState(false);
+  const [retryAvailable, setRetryAvailable] = useState(false);
+  const [pendingSnapshot, setPendingSnapshot] = useState<string | null>(null);
   const [uncertainKind, setUncertainKind] = useState<'expense' | 'commitment' | null>(null);
   const [reviewedRows, setReviewedRows] = useState<Array<{id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string}> | null>(null);
   const financialLock = useRef(false);
@@ -124,6 +126,8 @@ export function ProjectsPage() {
     user && selectedProject ? financialMarkerKey(api.getApiBaseUrl(), user.name, selectedProject.id, kind) : null;
 
   const openFinancialForm = (kind: 'expense' | 'commitment') => {
+    setRetryAvailable(false);
+    setPendingSnapshot(null);
     setFinancialError('');
     setReviewedRows(null);
     try {
@@ -150,12 +154,46 @@ export function ProjectsPage() {
     } finally { setFinancialBusy(false); }
   };
 
+  const retryFinancial = async (kind: 'expense' | 'commitment') => {
+    const key = keyFor(kind);
+    const attempt = key ? localStorage.getItem(key) : null;
+    const currentSnapshot = JSON.stringify({ server: api.getApiBaseUrl(), account: user?.name, projectId: selectedProject?.id, kind, form: kind === 'expense' ? expenseForm : commitForm });
+    if (!selectedProject || !key || !attempt || attempt === '1' || financialLock.current || !pendingSnapshot || currentSnapshot !== pendingSnapshot) {
+      setFinancialError('Los datos cambiaron; revise los movimientos antes de intentar otra alta.');
+      return;
+    }
+    financialLock.current = true;
+    setFinancialBusy(true);
+    setFinancialError('');
+    const sessionAtStart = api.getAuthToken();
+    try {
+      await api.requireFinancialIdempotency();
+      if (!sessionAtStart || api.getAuthToken() !== sessionAtStart) throw new Error('La sesión cambió. Revise los movimientos nuevamente.');
+      if (kind === 'expense') {
+        await addExpenseMutation.mutateAsync({ pid: selectedProject.id, category: expenseForm.category, date: expenseForm.date, description: expenseForm.description.trim(), value: new Decimal(expenseForm.value), reference: expenseForm.reference.trim(), commitmentId: expenseForm.commitmentId ? parseInt(expenseForm.commitmentId, 10) : undefined, idempotencyKey: attempt });
+      } else {
+        await addCommitmentMutation.mutateAsync({ pid: selectedProject.id, category: commitForm.category, description: commitForm.description.trim(), value: new Decimal(commitForm.value), idempotencyKey: attempt });
+      }
+      clearFinancialAttempt(localStorage, key);
+      setUncertainKind(null);
+      setRetryAvailable(false);
+      setPendingSnapshot(null);
+      setReviewedRows(null);
+      setActionSuccess('Operación confirmada sin duplicarla.');
+      if (kind === 'expense') setIsExpenseModalOpen(false); else setIsCommitModalOpen(false);
+    } catch (error) {
+      setFinancialError(`${error instanceof Error ? error.message : 'No fue posible verificar la operación.'} Consulte los movimientos antes de iniciar otra alta.`);
+    } finally { financialLock.current = false; setFinancialBusy(false); }
+  };
+
   const acknowledgeFinancial = (kind: 'expense' | 'commitment') => {
     try {
       const key = keyFor(kind);
-      if (!key || !reviewedRows) return;
+      if (!key || !reviewedRows || financialBusy) return;
       clearFinancialAttempt(localStorage, key);
       setUncertainKind(null);
+      setRetryAvailable(false);
+      setPendingSnapshot(null);
       setReviewedRows(null);
       setFinancialError('');
     } catch { setFinancialError('No se pudo registrar la revisión. No vuelva a intentar todavía.'); }
@@ -274,11 +312,15 @@ export function ProjectsPage() {
 
     const key = keyFor('expense');
     if (!key) return;
-    try {
-      if (localStorage.getItem(key) !== null) { setUncertainKind('expense'); return; }
-      startFinancialAttempt(localStorage, key);
-    } catch { setFinancialError('No se pudo proteger el registro. No se envió el gasto.'); return; }
     financialLock.current = true;
+    let attempt: string;
+    const sessionAtStart = api.getAuthToken();
+    try {
+      if (localStorage.getItem(key) !== null) { setUncertainKind('expense'); financialLock.current = false; return; }
+      await api.requireFinancialIdempotency();
+      if (!sessionAtStart || api.getAuthToken() !== sessionAtStart) throw new Error('La sesión cambió. Vuelva a abrir el formulario.');
+      attempt = newFinancialAttempt(localStorage, key);
+    } catch (error) { financialLock.current = false; setFinancialError(error instanceof Error ? error.message : 'No se pudo proteger el registro. No se envió el gasto.'); return; }
     try {
       const commitIdNum = expenseForm.commitmentId
         ? parseInt(expenseForm.commitmentId, 10)
@@ -291,6 +333,7 @@ export function ProjectsPage() {
         value: new Decimal(expenseForm.value),
         reference: expenseForm.reference.trim(),
         commitmentId: commitIdNum,
+        idempotencyKey: attempt,
       });
       clearFinancialAttempt(localStorage, key);
       setIsExpenseModalOpen(false);
@@ -306,6 +349,8 @@ export function ProjectsPage() {
     } catch (err) {
       if (uncertainFinancialResult(err)) {
         setUncertainKind('expense');
+        setRetryAvailable(true);
+        setPendingSnapshot(JSON.stringify({ server: api.getApiBaseUrl(), account: user?.name, projectId: selectedProject.id, kind: 'expense', form: expenseForm }));
         setFinancialError('No se pudo confirmar el gasto. Consulte los movimientos antes de repetirlo.');
       } else {
         try { clearFinancialAttempt(localStorage, key); }
@@ -370,17 +415,22 @@ export function ProjectsPage() {
 
     const key = keyFor('commitment');
     if (!key) return;
-    try {
-      if (localStorage.getItem(key) !== null) { setUncertainKind('commitment'); return; }
-      startFinancialAttempt(localStorage, key);
-    } catch { setFinancialError('No se pudo proteger el registro. No se envió el compromiso.'); return; }
     financialLock.current = true;
+    let attempt: string;
+    const sessionAtStart = api.getAuthToken();
+    try {
+      if (localStorage.getItem(key) !== null) { setUncertainKind('commitment'); financialLock.current = false; return; }
+      await api.requireFinancialIdempotency();
+      if (!sessionAtStart || api.getAuthToken() !== sessionAtStart) throw new Error('La sesión cambió. Vuelva a abrir el formulario.');
+      attempt = newFinancialAttempt(localStorage, key);
+    } catch (error) { financialLock.current = false; setFinancialError(error instanceof Error ? error.message : 'No se pudo proteger el registro. No se envió el compromiso.'); return; }
     try {
       await addCommitmentMutation.mutateAsync({
         pid: selectedProject.id,
         category: commitForm.category,
         description: commitForm.description.trim(),
         value: new Decimal(commitForm.value),
+        idempotencyKey: attempt,
       });
       clearFinancialAttempt(localStorage, key);
       setIsCommitModalOpen(false);
@@ -389,6 +439,8 @@ export function ProjectsPage() {
     } catch (err) {
       if (uncertainFinancialResult(err)) {
         setUncertainKind('commitment');
+        setRetryAvailable(true);
+        setPendingSnapshot(JSON.stringify({ server: api.getApiBaseUrl(), account: user?.name, projectId: selectedProject.id, kind: 'commitment', form: commitForm }));
         setFinancialError('No se pudo confirmar el compromiso. Consulte los movimientos antes de repetirlo.');
       } else {
         try { clearFinancialAttempt(localStorage, key); }
@@ -1112,7 +1164,8 @@ export function ProjectsPage() {
           className="space-y-4"
         >
           {financialError && <p role="alert" className="text-red-500">{financialError}</p>}
-          {uncertainKind === 'expense' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('expense')} onAcknowledge={() => acknowledgeFinancial('expense')} />}
+          {uncertainKind === 'expense' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('expense')} onAcknowledge={() => acknowledgeFinancial('expense')} onRetry={retryAvailable ? () => void retryFinancial('expense') : undefined} />}
+          <fieldset disabled={retryAvailable || financialBusy} className="space-y-4">
           <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
               Categoría:
@@ -1191,7 +1244,8 @@ export function ProjectsPage() {
               className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
             />
           </div>
-          <div className="flex justify-end gap-2 border-t border-[var(--cx-line)] pt-3">
+          </fieldset>
+<div className="flex justify-end gap-2 border-t border-[var(--cx-line)] pt-3">
             <button
               type="button"
               onClick={() => setIsExpenseModalOpen(false)}
@@ -1208,6 +1262,7 @@ export function ProjectsPage() {
               {addExpenseMutation.isPending ? 'Guardando...' : 'Registrar Gasto'}
             </button>
           </div>
+
         </form>
       </Modal>
 
@@ -1284,7 +1339,8 @@ export function ProjectsPage() {
               className="space-y-4"
             >
               {financialError && <p role="alert" className="text-red-300">{financialError}</p>}
-              {uncertainKind === 'commitment' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('commitment')} onAcknowledge={() => acknowledgeFinancial('commitment')} />}
+              {uncertainKind === 'commitment' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('commitment')} onAcknowledge={() => acknowledgeFinancial('commitment')} onRetry={retryAvailable ? () => void retryFinancial('commitment') : undefined} />}
+              <fieldset disabled={retryAvailable || financialBusy} className="space-y-4">
               <div>
                 <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
                   Categoría:
@@ -1331,7 +1387,8 @@ export function ProjectsPage() {
                   required
                 />
               </div>
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+              </fieldset>
+<div className="flex justify-end gap-2 border-t border-white/10 pt-3">
                 <button
                   type="button"
                   onClick={() => setIsCommitModalOpen(false)}
@@ -1348,6 +1405,7 @@ export function ProjectsPage() {
                   {addCommitmentMutation.isPending ? 'Guardando...' : 'Crear Compromiso'}
                 </button>
               </div>
+
             </form>
           </div>
         </div>
@@ -1410,14 +1468,16 @@ export function ProjectsPage() {
   );
 }
 
-function FinancialReview({ busy, rows, onReview, onAcknowledge }: {
+function FinancialReview({ busy, rows, onReview, onAcknowledge, onRetry }: {
   busy: boolean;
   rows: Array<{ id: number; description: string; amount: string; category: string; account: string; createdAt: string; reference?: string; date?: string }> | null;
   onReview: () => void;
   onAcknowledge: () => void;
+  onRetry?: () => void;
 }) {
   return <section aria-label="Revisión de operación pendiente" className="space-y-3 rounded-lg border border-amber-500/50 p-3 text-sm text-[var(--cx-ink)]">
     <p>Una operación anterior puede haberse registrado. Consulte los movimientos y confirme su revisión antes de intentar otra alta.</p>
+    {onRetry && <button type="button" disabled={busy} onClick={onRetry} className="mr-2 rounded border border-[var(--cx-line)] px-3 py-2">Verificar la misma operación</button>}
     <button type="button" disabled={busy} onClick={onReview} className="rounded border border-[var(--cx-line)] px-3 py-2">Consultar movimientos</button>
     {rows && <><ul className="max-h-48 space-y-2 overflow-auto">{rows.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] pb-2">#{row.id} · {row.description} · {formatMoney(row.amount)}<br /><span className="text-xs text-[var(--cx-muted)]">{row.category} · {row.account} · Registrado: {row.createdAt}{row.date ? ` · Fecha: ${row.date}` : ''}{row.reference ? ` · Referencia: ${row.reference}` : ''}</span></li>)}</ul>{rows.length === 0 && <p>No hay movimientos visibles.</p>}<button type="button" onClick={onAcknowledge} className="rounded border border-[var(--cx-line)] px-3 py-2">Ya revisé los movimientos</button></>}
   </section>;
