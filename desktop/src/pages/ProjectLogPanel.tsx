@@ -67,4 +67,3 @@ export function ProjectLogPanel({ projectId, readOnly }: { projectId: number; re
     {message && <p role="status">{message}</p>}
   </section>;
 }
-
