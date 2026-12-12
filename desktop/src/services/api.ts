@@ -1085,3 +1085,22 @@ export async function issuePasswordReset(workerId: number) {
 export async function redeemPasswordReset(code: string, newPassword: string) {
   return (await request<{ reset: boolean }>('/password-reset', { method: 'POST', body: JSON.stringify({ code, new_password: newPassword }) })).data;
 }
+
+export interface ProjectAttachment { id: number; file_name: string; media_type: string; size_bytes: number; sha256: string; uploader: string; created_at: string }
+function attachmentPath(pid: number, expenseId?: number) {
+  return `/projects/${pid}/${expenseId === undefined ? 'documents' : `expenses/${expenseId}/receipts`}`;
+}
+export async function listProjectAttachments(pid: number, expenseId?: number) {
+  return (await request<ProjectAttachment[]>(attachmentPath(pid, expenseId), { method: 'GET' })).data;
+}
+export async function uploadProjectAttachment(pid: number, file: File, expenseId?: number) {
+  if (file.size < 1 || file.size > 10_000_000) throw new Error('El archivo debe tener contenido y pesar como máximo 10 MB.');
+  return (await request<{ id: number }>(attachmentPath(pid, expenseId), { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/octet-stream', 'X-SEFEL-Filename': encodeURIComponent(file.name), 'X-SEFEL-User-Activity': '1' } })).data;
+}
+export async function downloadProjectAttachment(pid: number, attachment: ProjectAttachment, expenseId?: number) {
+  const result = await request<ArrayBuffer>(`${attachmentPath(pid, expenseId)}/${attachment.id}`, { method: 'GET', binaryResponse: true });
+  const bytes = new Uint8Array(result.data);
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(value => value.toString(16).padStart(2, '0')).join('');
+  if (bytes.byteLength !== attachment.size_bytes || hash !== attachment.sha256) throw new Error('No se pudo verificar la integridad del archivo.');
+  return bytes;
+}

@@ -84,7 +84,7 @@ mod commands {
     }
 
     const MAX_EXPORT_BASE64_BYTES: usize = 67_108_864; // ~50 MB decoded limit
-    const ALLOWED_EXTENSIONS: &[&str] = &["pdf", "csv", "xlsx", "sqlite3", "txt", "json"];
+    const ALLOWED_EXTENSIONS: &[&str] = &["pdf", "csv", "xlsx", "png", "jpg", "jpeg", "sqlite3", "txt", "json"];
     const RESERVED_DEVICE_NAMES: &[&str] = &[
         "CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",

@@ -182,6 +182,39 @@ class APITests(unittest.TestCase):
         self.assertEqual(repeat_commit.json(), first_commit.json())
         self.assertEqual(len(self.call('commitments', pid).json()), 1)
 
+    def test_project_attachment_transport_enforces_scope_revision_and_integrity(self):
+        import io
+        from PIL import Image
+        stream = io.BytesIO()
+        Image.new('RGB', (8, 8), (10, 120, 200)).save(stream, format='PNG')
+        content = stream.getvalue()
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            bid = store.save_budget('ATTACH', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue(bid); store.document_bytes(bid, b'%PDF-synthetic'); store.mark_sent(bid)
+            pid = store.projects()[0]['id']; store.advance_project(pid, 'Proyecto Aprobado')
+            expense = store.add_expense(pid, 'Material', '2026-12-02', 'Compra', '15.23')
+        finally:
+            store.close()
+        owner = self.headers.copy()
+        root = f'/v1/projects/{pid}/expenses/{expense}/receipts'
+        revision = self.call('role', headers=owner).headers['X-SEFEL-Revision']
+        headers = {**owner, 'If-Match':revision, 'X-SEFEL-Filename':'boleta.png'}
+        uploaded = self.client.post(root, headers=headers, content=content)
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        identifier = uploaded.json()['id']
+        self.assertEqual(self.client.post(root, headers=headers, content=content).status_code, 409)
+        listing = self.client.get(root, headers=owner)
+        self.assertEqual(len(listing.json()), 1)
+        downloaded = self.client.get(f'{root}/{identifier}', headers=owner)
+        self.assertEqual(downloaded.content, content)
+        self.assertEqual(downloaded.headers['content-type'], 'image/png')
+        admin = self.login('admin')
+        self.assertEqual(self.client.get(root, headers=admin).status_code, 403)
+        self.assertEqual(self.client.get(f'/v1/projects/{pid}/expenses/{expense + 999}/receipts/{identifier}', headers=owner).status_code, 422)
+
     def test_cannot_run_sql_or_provision_over_network(self):
         for method in ['rows','db','create_admin','migrate','__init__','close']:
             self.assertEqual(self.call(method).status_code,404)

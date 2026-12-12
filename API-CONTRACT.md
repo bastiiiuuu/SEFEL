@@ -448,13 +448,13 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
 
-## Propuesta para revisión de A · Comprobantes y documentos privados
+## Comprobantes y documentos privados · candidato local
 
-Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. La coordinación de rutas y cliente continúa en el issue #57.
+Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. El cliente y las rutas siguientes están implementados en el candidato; requieren integración y homologación comercial.
 
-- Colecciones propuestas de archivos en `/v1/projects/{pid}/documents` y `/v1/projects/{pid}/expenses/{eid}/receipts`, con listado, carga y descarga por ID de archivo. En los comprobantes se valida que el gasto pertenezca a la obra de la solicitud. La carga requiere `If-Match`. Cada lectura y escritura comprueba la sesión y el alcance vigente del proyecto.
+- Colecciones de archivos en `/v1/projects/{pid}/documents` y `/v1/projects/{pid}/expenses/{eid}/receipts`, con listado, carga y descarga por ID de archivo. En los comprobantes se valida que el gasto pertenezca a la obra de la solicitud. La carga requiere `If-Match`. Cada lectura y escritura comprueba la sesión y el alcance vigente del proyecto.
 - El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
-- Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. Las rutas quedan pendientes de acuerdo con A.
+- Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. La carga transmite bytes en el cuerpo y el nombre codificado en UTF-8 con percent encoding en `X-SEFEL-Filename`. Antes de desplegar, verificar que el proxy permita el límite indicado y que estén aplicadas las migraciones 005 y 010.
 
 ## Propuesta para revisión de A · Comparación manual de ofertas
 

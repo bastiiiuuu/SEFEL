@@ -1,3 +1,4 @@
+import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
@@ -702,6 +703,7 @@ export function ProjectsPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                <ProjectAttachments projectId={selectedProject.id} readOnly={selectedProject.state === 'Proyecto Finalizado'} />
                 {selectedProject.state !== 'Proyecto Finalizado' && (
                   <button
                     onClick={() => {
@@ -959,6 +961,7 @@ export function ProjectsPage() {
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-center">
+                                <ProjectAttachments projectId={selectedProject.id} expenseId={e.id} readOnly={isVoided || selectedProject.state === 'Proyecto Finalizado'} />{' '}
                                 {canReview && (['aprobado', 'rechazado'] as const).map((decision) => (
                                   <button key={decision} type="button" className="mr-2 text-[var(--cx-ink)] underline" onClick={() => { setExpenseReviewReason(''); setExpenseReview({ id: e.id, decision }); }}>
                                     {decision === 'aprobado' ? 'Aprobar' : 'Rechazar'}
