@@ -63,4 +63,3 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
     </div>
   </Modal></>;
 }
-
