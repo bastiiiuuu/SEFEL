@@ -1,3 +1,7 @@
+## B-070 · Contactos en búsqueda · 2026-12-13
+
+La regresión de reparto también verifica contactos comerciales junto con recursos, presupuestos y proyectos, y conserva el alcance de Terreno. Pasaron siete pruebas de búsqueda y API con SQLite y MariaDB 11.4 aisladas. Pendientes CI e integración.
+
 ## B-070 · Búsqueda entre categorías · 2026-12-13
 
 Se reprodujo que veinte recursos impedían encontrar proyectos autorizados. Los resultados alternan categorías dentro del límite existente y mantienen el filtro por asignación. Pasaron siete pruebas SQLite, MariaDB aislada y API; falta CI y homologación.
