@@ -1,3 +1,7 @@
+## Ensayo local de recuperación nativa · 2026-12-13
+
+En la instancia MariaDB aislada con 596 esquemas acumulados, la lectura de `information_schema.TRIGGERS` excedió el tiempo configurado en `test_native_restore_check.py`. Las otras 23 pruebas de respaldo y restauración aprobaron. No se ha establecido la causa; repetir en una instancia aislada limpia y registrar el resultado antes de acreditar la restauración con disparadores. La homologación comercial sigue pendiente en A-002.
+
 # KNOWN-ISSUES.md — Registro de Consideraciones y Estado Operativo
 
 ## B-022 · Definidor ausente en una restauración nativa
@@ -6,11 +10,11 @@ La presencia de las diez definiciones en un volcado importado solo acredita su i
 
 ## B-047 · Dos importaciones al mismo destino superaban la comprobación de vacío
 
-En `2bf07c2`, la segunda importación podía completar la carga mientras la primera ya había comprobado que el destino estaba vacío. La regresión lo reproduce con dos conexiones MariaDB 11.4.13 y fuentes distintas. La corrección `5e9570c` rechaza el segundo comando antes de copiar o escribir en el destino. Pendiente la integración de A.
+En `2bf07c2`, la segunda importación podía completar la carga mientras la primera ya había comprobado que el destino estaba vacío. La regresión lo reproduce con dos conexiones MariaDB 11.4.13 y fuentes distintas. La corrección `5e9570c` rechaza el segundo comando antes de copiar o escribir en el destino. El commit está integrado en main; falta homologación del procedimiento comercial.
 
 ## B-008 · Copia incompleta aceptada como respaldo
 
-En el backend base un esquema 6 con una tabla obligatoria ausente podía producir un SQLite aparentemente íntegro. La plantilla SQLite creaba la tabla vacía y la exportación omitía el origen faltante. Se reprodujo en MariaDB aislada al retirar temporalmente la tabla de asignaciones de un esquema sintético. La corrección `3f99ae8` rechaza el respaldo y retira el archivo de ese intento. Pendiente la revisión del PR. Véase `RESTORE-RUNBOOK.md`.
+En el backend base un esquema 6 con una tabla obligatoria ausente podía producir un SQLite aparentemente íntegro. La plantilla SQLite creaba la tabla vacía y la exportación omitía el origen faltante. Se reprodujo en MariaDB aislada al retirar temporalmente la tabla de asignaciones de un esquema sintético. La corrección `3f99ae8` rechaza el respaldo y retira el archivo de ese intento. El commit está integrado en main; falta homologación comercial. Véase `RESTORE-RUNBOOK.md`.
 
 ## B-023 · Sesiones durante la recuperación de datos
 
@@ -32,7 +36,7 @@ El archivo `--state` de la API contiene tanto sesiones como inscripciones TOTP, 
 
 ## B-046 · Pico de memoria en restauraciones con adjuntos
 
-En `2bf07c2`, la verificación cargaba los BLOB completos de cada tabla en ambas conexiones. Se reprodujo con cuatro comprobantes y un documento sintéticos en MariaDB aislada. La lectura incremental de `d2b041c` conserva el cotejo de huellas y recuentos y deja pendiente la validación del candidato que integre A.
+En `2bf07c2`, la verificación cargaba los BLOB completos de cada tabla en ambas conexiones. Se reprodujo con cuatro comprobantes y un documento sintéticos en MariaDB aislada. La lectura incremental de `d2b041c` conserva el cotejo de huellas y recuentos y está integrado en main; queda pendiente la homologación comercial.
 
 ## B-026 · Riesgo de reemplazar el origen con el informe de migración
 
@@ -138,7 +142,7 @@ El editor de cubicación utiliza `add_line`. Antes de la corrección, esa operac
 
 ## B-028 · Jerarquía de roles al desbloquear cuentas
 
-En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regla de administración para cuentas privilegiadas. `a54cb60` unifica la comprobación de permisos dentro de la transacción. Verificado en FastAPI con ambos motores locales. Pendiente la integración.
+En `af91220`, las operaciones de bloqueo y desbloqueo no aplicaban la misma regla de administración para cuentas privilegiadas. `a54cb60` unifica la comprobación de permisos dentro de la transacción. Verificado en FastAPI con ambos motores locales; el commit está integrado en main. Falta homologación comercial.
 
 ## B-041 · Adjuntos inconsistentes aceptados al restaurar
 
@@ -150,7 +154,7 @@ La auditoría autenticada detectó entradas duplicadas y texto con codificación
 
 ## B-049 · Reversión histórica con tablas posteriores al informe
 
-En `2bf07c2`, una tabla agregada después del informe de actualización quedaba fuera del cotejo. El ensayo aislado confirmó que la reversión devolvía éxito y marcaba esquema 5 aun con datos en la tabla posterior. `76b7aee` rechaza el inventario discrepante. Pendiente la revisión del PR.
+En `2bf07c2`, una tabla agregada después del informe de actualización quedaba fuera del cotejo. El ensayo aislado confirmó que la reversión devolvía éxito y marcaba esquema 5 aun con datos en la tabla posterior. `76b7aee` rechaza el inventario discrepante y está integrado en main; falta homologación comercial.
 
 ## B-029 · Restablecimiento de contraseña en el cliente pendiente
 

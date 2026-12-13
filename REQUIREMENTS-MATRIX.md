@@ -315,7 +315,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 31 | Distribución presupuestaria | Implementado parcialmente | 849 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 32 | Alertas financieras | Implementado parcialmente | 857 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 33 | Sobrecostos | Verificado mediante pruebas | 871 | `backend/src/test_project_costs.py`, `backend/src/test_budget_concurrency.py`, `backend/src/test_workflows.py` |
-| 34 | Avance físico | Implementado parcialmente | 881 | Candidato local con API, migración 015 y cliente; `backend/src/test_project_progress.py` verifica MariaDB aislada, permisos, respaldo y restauración, y el cliente usa API simulada en pruebas. Pendientes integración, comprobación nativa, validación de ponderación y homologación comercial. |
+| 34 | Avance físico | Pendiente de homologación | 881 | PR #158 integrado: API, migración 015 y cliente comprobados en MariaDB aislada y WebView2. Pendientes validación de ponderación, recuperación comercial y homologación antes del despliegue. |
 | 35 | Bitácora | Implementado parcialmente | 891 | El dominio valida alcance, autor, paginación, historial y restauración en `backend/src/test_project_log.py`. RPC y cliente disponibles en candidato local; WebView2 comprobado con API sintética; pendientes CI y homologación comercial, según [#53](https://github.com/bastiiiuuu/SEFEL/issues/53). |
 | 36 | Información de Jefe de Terreno | Implementado parcialmente | 903 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
 | 37 | Cierre de proyectos | Implementado parcialmente | 921 | `desktop/src/pages/ProjectsPage.tsx`, `backend/src/core.py`, `backend/src/academic_features.py` |
@@ -325,7 +325,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 41 | Menú lateral | Verificado mediante pruebas | 963 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
 | 42 | Dashboard por rol | Implementado parcialmente | 981 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 43 | Notificaciones | Implementado | 1041 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
-| 44 | Buscador global | Implementado parcialmente | 1063 | Candidato local con API autorizada, resultados limitados y Ctrl+K; `backend/src/test_global_search.py`, `desktop/src/components/ui/GlobalSearch.test.tsx` y recorrido WebView2 con MariaDB aislada. Pendiente CI, integración y homologación comercial. |
+| 44 | Buscador global | Pendiente de homologación | 1063 | PR #160 integrado: API autorizada, Ctrl+K, pruebas de frontend y backend y recorrido WebView2 con MariaDB aislada. Pendiente homologación comercial y corrección local del reparto de resultados. |
 | 45 | Actualización central | Implementado | 1083 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
 | 46 | Formularios | Implementado parcialmente | 1099 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 47 | Tablas | Implementado parcialmente | 1111 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
