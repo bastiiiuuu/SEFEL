@@ -1070,3 +1070,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-13 — B-068: el formulario conserva la revisión observada al comenzar la edición. Si cambia antes de guardar, impide el envío y solicita revisar nuevamente; la revisión global también detecta cambios ajenos a la partida, por diseño conservador. La prueba de interfaz confirmó que no se envía una edición obsoleta.
 
 2026-12-13 — B-068: las consultas activas de avance e historial se actualizan cada cinco segundos y al recuperar foco o conexión; una prueba de interfaz observó la actualización y conservó el formulario en edición. No se atribuye sincronización inmediata ni se sustituye el control de revisión.
+
+2026-12-13 — B-068: el verificador de restauración nativa reconoció en MariaDB 11.4 aislada los disparadores instalados desde la migración 015 con definidor y permisos comprobados. La prueba no sustituye una restauración comercial.
