@@ -31,7 +31,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const valid = /^\d{1,3}(?:[.,]\d{1,4})?$/.test(value) && new Decimal(value.replace(',', '.')).lte(100);
   const validObservation = observation.length <= 1000 && [...observation].every(char => {
     const code = char.codePointAt(0) ?? 0;
-    return code === 9 || code === 10 || code === 13 || (code >= 32 && (code < 127 || code > 159));
+    return code === 9 || code === 10 || code === 13 || (code >= 32 && (code < 127 || code > 159) && !/^[\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]$/u.test(char));
   });
 
   async function save() {
