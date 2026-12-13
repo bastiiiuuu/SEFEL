@@ -49,6 +49,9 @@ class SearchCases:
         rows = store.global_search('LOG')
         self.assertTrue(any(row['kind'] == 'budget' for row in rows))
         self.assertTrue(any(row['kind'] == 'project' for row in rows))
+        store.save_contact('Proveedor', 'PRO-LOG', 'Proveedor LOG')
+        rows = store.global_search('LOG')
+        self.assertTrue(any(row['kind'] == 'contact' and row['contact_kind'] == 'Proveedor' for row in rows))
 
     def test_literal_search_validation_and_limits(self):
         store = self.store
