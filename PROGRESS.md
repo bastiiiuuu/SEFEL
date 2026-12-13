@@ -1,3 +1,7 @@
+## D-01 y H09 · Ensayo integrado · 2026-12-13
+
+Pasaron 34 pruebas de estabilización, costo unitario exacto, concurrencia y formato documental con SQLite y MariaDB 11.4 aisladas sobre el candidato de consulta de vigencias. No sustituyen la homologación del ejecutable y los dos equipos comerciales.
+
 ## B-017 · Consulta nativa de vencimientos · 2026-12-13
 
 WebView2 consultó una cotización sintética emitida con fecha y margen explícitos contra FastAPI y MariaDB aisladas y mostró el vencimiento esperado. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
