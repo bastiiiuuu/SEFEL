@@ -2,6 +2,10 @@
 
 En `6a6c1b3`, sobre `main` en `411ac16`, pasaron 22 pruebas regulares con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional sobre TCP local confirmó un CSV de 1 048 576 bytes con 16 recursos. Se vinculó uno de ellos a un APU desde XLSX y luego a una partida CSV con costo exacto `1.0625085`. La vista previa y la confirmación devolvieron HTTP 413 al superar el límite en un byte. Una confirmación con el contenido cambiado devolvió 422 y conservó el catálogo y su revisión. Un reintento con revisión obsoleta devolvió 409. A coordina la verificación del proxy y del cliente nativo en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
 
+## Comprobantes y documentos por HTTP · 2026-12-13
+
+En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permisos y restauración con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional por TCP local con Uvicorn y MariaDB transmitió por fragmentos un PNG de 10 000 000 bytes a cada colección. Las dos descargas coincidieron byte por byte y por SHA-256. Añadir un byte devolvió HTTP 413 y conservó el listado y su revisión. La comprobación del límite en el proxy y la homologación del cliente corresponden a A en [#57](https://github.com/bastiiiuuu/SEFEL/issues/57).
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
