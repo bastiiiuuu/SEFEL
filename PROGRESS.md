@@ -2,6 +2,8 @@
 
 El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
 
+En `26d4f1a`, sobre `main` en `411ac16` con la migración 015, se compararon 120 compromisos y 360 pagos sintéticos con la implementación anterior. Los resultados completos coincidieron y las consultas de pagos bajaron de 120 a una. En 12 recorridos alternados sobre MariaDB 11.4.13 local, la mediana pasó de 64,7 a 10,8 ms.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
