@@ -13,6 +13,13 @@ class WeightedProgressTests(unittest.TestCase):
         ]
         self.assertEqual(weighted_progress(lines), Decimal('50'))
 
+    def test_unequal_partidas_are_weighted_by_contractual_cost(self):
+        lines = [
+            {'quantity': '2', 'unit_price': '50', 'progress': '20'},
+            {'quantity': '3', 'unit_price': '100', 'progress': '80'},
+        ]
+        self.assertEqual(weighted_progress(lines), Decimal('65'))
+
     def test_missing_information_and_zero_weight_do_not_invent_progress(self):
         self.assertIsNone(weighted_progress([]))
         self.assertIsNone(weighted_progress([{'quantity': '1', 'unit_price': '0', 'progress': '0'}]))
