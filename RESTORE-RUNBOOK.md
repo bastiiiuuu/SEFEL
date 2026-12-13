@@ -91,6 +91,8 @@ El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó m
 
 El 12-12-2026 se ensayó un volcado nativo sintético de MariaDB 11.4.13 en dos instancias descartables de loopback con el mismo nombre de esquema. En el destino, el diagnóstico falló hasta recrear el definidor bloqueado con sus concesiones directas. Se verificaron 22 disparadores, inicio de sesión, PDF idéntico, total y bitácora conservados. MariaDB rechazó una edición del emitido con error 1644. Este ensayo acredita el candidato en laboratorio. La restauración del esquema comercial vigente sigue pendiente de homologación por A.
 
+El candidato `40e2af1`, con 015 incorporada, restauró un segundo volcado sintético en MariaDB 11.4.13. El verificador comprobó 24 disparadores, incluidos los dos instalados desde el SQL de 015. El PDF emitido, el total, la bitácora y dos mediciones de avance coincidieron con el origen. MariaDB rechazó la actualización y el borrado de mediciones. La tabla de 013 se restauró vacía con su clave foránea y admitió una emisión nueva. La homologación del volcado comercial sigue en [#159](https://github.com/bastiiiuuu/SEFEL/issues/159).
+
 ### Cambio de tráfico y reversión
 
 1. Confirmar que el candidato usa el esquema comercial ya migrado, el definidor existe y el respaldo comercial más reciente se restauró correctamente. Comparar las rutas, hashes, puertos y dependencias del servicio activo y del candidato.
