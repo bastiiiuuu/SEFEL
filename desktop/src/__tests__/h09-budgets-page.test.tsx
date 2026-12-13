@@ -390,4 +390,3 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
   });
 });
-
