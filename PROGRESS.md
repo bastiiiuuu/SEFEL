@@ -6,6 +6,10 @@ En `6a6c1b3`, sobre `main` en `411ac16`, pasaron 22 pruebas regulares con SQLite
 
 En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permisos y restauración con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional por TCP local con Uvicorn y MariaDB transmitió por fragmentos un PNG de 10 000 000 bytes a cada colección. Las dos descargas coincidieron byte por byte y por SHA-256. Añadir un byte devolvió HTTP 413 y conservó el listado y su revisión. La comprobación del límite en el proxy y la homologación del cliente corresponden a A en [#57](https://github.com/bastiiiuuu/SEFEL/issues/57).
 
+## Historial de bitácora y avance físico · 2026-12-13
+
+La API aplica a ambos historiales el rango de un identificador positivo de 64 bits y devuelve 422 ante un cursor inválido. Se comprobó el límite superior admitido, el rechazo del siguiente valor, la paginación y el alcance por proyecto. Pasaron 28 pruebas de dominio, API y restauración en `2315f92` con SQLite y MariaDB 11.4.13 aislada, sobre `main` en `411ac16` con la migración 015.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.

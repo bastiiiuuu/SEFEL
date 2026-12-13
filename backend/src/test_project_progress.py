@@ -151,7 +151,8 @@ class ProjectProgressCases:
         for value in ('-1', '100.01', 'NaN', True, '1.12345'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 store.add_project_progress(project, line, value, '')
-        for options in ({'before_id': 0}, {'limit': True}, {'limit': 101}):
+        self.assertEqual(store.project_progress_history(project, before_id=2**63 - 1), [])
+        for options in ({'before_id': 0}, {'before_id': 2**63}, {'limit': True}, {'limit': 101}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 store.project_progress_history(project, **options)
         with patch.object(store, 'event', side_effect=RuntimeError('Fallo de auditoría')):
@@ -228,6 +229,7 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
             history = call('project_progress_history', [project])
             self.assertEqual(history.status_code, 200)
             self.assertEqual([item['progress'] for item in decode(history.json())], [Decimal('40'), Decimal('33.25')])
+            self.assertEqual(call('project_progress_history', [project, 2**63]).status_code, 422)
             self.assertEqual(call('project_progress_history', [other]).status_code, 403)
 
     def test_migration_creates_table_for_existing_schema(self):

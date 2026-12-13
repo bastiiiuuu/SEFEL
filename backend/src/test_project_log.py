@@ -78,6 +78,16 @@ class ProjectLogCases:
         store.actor = 'manager'
         self.assertEqual(store.project_log(pid)[0]['author'], 'Ana Pérez')
 
+    def test_page_cursor_uses_positive_signed_64_bit_ids(self):
+        store = self.store
+        pid = self.projects[0]
+        entry = store.add_project_log_entry(pid, 'Observación de ensayo')
+        self.assertEqual([row['id'] for row in store.project_log(pid, before_id=2**63 - 1)], [entry])
+        self.assertEqual(store.project_log(pid, before_id=entry), [])
+        for cursor in (0, -1, True, '2', 2**63):
+            with self.subTest(cursor=cursor), self.assertRaisesRegex(ValueError, 'cursor'):
+                store.project_log(pid, before_id=cursor)
+
     def test_authorship_distinguishes_workers_with_the_same_display_name(self):
         store = self.store
         pid = self.projects[0]
