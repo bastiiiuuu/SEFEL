@@ -33,7 +33,7 @@ class WeightedProgressTests(unittest.TestCase):
             ])
 
     def test_rejects_invalid_progress_and_non_exact_numbers(self):
-        for value in ('-0.01', '100.01', 'NaN', 'Infinity', True, 12.5, 'no'):
+        for value in ('-0.01', '100.01', 'NaN', 'Infinity', True, 12.5, 'no', '1' * 10000):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 weighted_progress([{'quantity': '1', 'unit_price': '1', 'progress': value}])
         for quantity, price in [('-1', '1'), ('1', '-1'), (1.0, '1')]:

@@ -30,6 +30,8 @@ it('no inventa un porcentaje y guarda solo una medición válida con revisión',
   fireEvent.change(value, { target: { value: '101' } });
   expect(screen.getByRole('button', { name: 'Guardar avance' })).toBeDisabled();
   fireEvent.change(value, { target: { value: '25,5' } });
+  fireEvent.change(screen.getByLabelText('Observación opcional'), { target: { value: 'texto\u0000inválido' } });
+  expect(screen.getByRole('button', { name: 'Guardar avance' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Observación opcional'), { target: { value: 'Medición revisada' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
   await waitFor(() => expect(addProjectProgress).toHaveBeenCalledExactlyOnceWith(3, 7, '25.5', 'Medición revisada', '42'));

@@ -29,9 +29,10 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const history = useQuery({ queryKey: ['project-progress-history', account, projectId], queryFn: () => getProjectProgressHistory(projectId), enabled: showHistory || uncertain, retry: false });
   const historyRows = [...(history.data ?? []), ...older.filter(row => !history.data?.some(item => item.id === row.id))];
   const valid = /^\d{1,3}(?:[.,]\d{1,4})?$/.test(value) && new Decimal(value.replace(',', '.')).lte(100);
+  const validObservation = !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(observation) && observation.length <= 1000;
 
   async function save() {
-    if (lock.current || uncertain || readOnly || selected === null || !valid || observation.length > 1000) return;
+    if (lock.current || uncertain || readOnly || selected === null || !valid || !validObservation) return;
     lock.current = true; setBusy(true); setMessage('');
     try {
       const latest = await query.refetch();
@@ -93,7 +94,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       <input id="project-progress-value" inputMode="decimal" value={value} onChange={event => setValue(event.target.value)} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" />
       <label htmlFor="project-progress-observation" className="block">Observación opcional</label>
       <textarea id="project-progress-observation" value={observation} onChange={event => setObservation(event.target.value)} maxLength={1000} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" />
-      <button type="button" disabled={busy || uncertain || !valid || query.isError} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar avance</button>
+      <button type="button" disabled={busy || uncertain || !valid || !validObservation || query.isError} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar avance</button>
     </div>}
     {!uncertain && <button type="button" onClick={() => setShowHistory(value => !value)} aria-expanded={showHistory} className="underline">{showHistory ? 'Ocultar historial' : 'Ver historial de avances'}</button>}
     {(showHistory || uncertain) && <div aria-label="Historial de avances" className="space-y-2">

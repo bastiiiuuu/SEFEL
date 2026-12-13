@@ -7,6 +7,8 @@ from business_rules import CALCULATION_PRECISION
 def _decimal(value, label):
     if isinstance(value, (bool, float)) or not isinstance(value, (str, int, Decimal)):
         raise ValueError(f'{label}: indica un número decimal válido.')
+    if len(str(value)) > 40:
+        raise ValueError(f'{label}: número demasiado extenso.')
     try:
         number = Decimal(value)
     except InvalidOperation as error:

@@ -1060,3 +1060,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-13 — B-068: historial y fecha local verificados en WebView2 nativo con FastAPI y MariaDB aislada; captura privada actualizada. Se verificó que una falla de consulta impide confirmar la revisión de un envío incierto. La primera suite completa tuvo 371 casos aprobados y una migración rechazada por reutilizar un destino sintético ocupado; se inició nuevamente contra un destino vacío.
 
 2026-12-13 — Organización: el PR #157 propone reintroducir responsables técnicos separados y revisión cruzada; contradice la instrucción posterior del propietario que establece un responsable único. No se ha integrado ni modificado el PR; se preserva su contribución para aclaración.
+
+2026-12-13 — B-068: validación adicional de entradas y prueba que bloquea la confirmación cuando falla el historial. El método de ponderación sigue sujeto a aceptación empresarial.
