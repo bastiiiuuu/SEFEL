@@ -29,7 +29,10 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const history = useQuery({ queryKey: ['project-progress-history', account, projectId], queryFn: () => getProjectProgressHistory(projectId), enabled: showHistory || uncertain, retry: false });
   const historyRows = [...(history.data ?? []), ...older.filter(row => !history.data?.some(item => item.id === row.id))];
   const valid = /^\d{1,3}(?:[.,]\d{1,4})?$/.test(value) && new Decimal(value.replace(',', '.')).lte(100);
-  const validObservation = !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(observation) && observation.length <= 1000;
+  const validObservation = observation.length <= 1000 && [...observation].every(char => {
+    const code = char.codePointAt(0) ?? 0;
+    return code === 9 || code === 10 || code === 13 || (code >= 32 && (code < 127 || code > 159));
+  });
 
   async function save() {
     if (lock.current || uncertain || readOnly || selected === null || !valid || !validObservation) return;
