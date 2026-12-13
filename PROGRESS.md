@@ -1035,4 +1035,10 @@ B-023: aprobaron dos pruebas de revocación de sesiones y conservación de TOTP,
 
 Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_until`. Ese campo también representa bloqueos administrativos, por lo que limpiarlo automáticamente podría evadir una decisión de seguridad. Se conserva el control; un administrador debe desbloquear la cuenta cuando corresponda. Diferenciar causas de bloqueo requiere una evolución de esquema y pruebas específicas.
 
+2026-12-12 — Organización: se corrigió la contradicción introducida tras la unificación del equipo; AGENTS, la especificación y el tablero identifican un único responsable y conservan los IDs y atribuciones históricas. El verificador de gobernanza comprueba la instrucción vigente. No se alteraron protecciones ni revisiones existentes.
+
 2026-12-12 — H09: MariaDB aislada: 20 pruebas de revisiones aprobadas; escrituras externas intercaladas verificaron que cabecera, partidas y total conservan la misma instantánea que su revisión. Commit de prueba `3e13d5c`; PR #154 en CI. Pendiente homologación comercial en dos equipos.
+
+2026-12-12 — PR #154 integrado en `7fe95a0` tras aprobar sus comprobaciones. La homologación comercial en dos equipos y el despliegue compatible siguen pendientes.
+
+2026-12-12 — Trazabilidad: los requisitos 09, 17 y 18 ahora reflejan el cliente y API integrados; se distinguen las pruebas aisladas, la homologación pendiente y la decisión empresarial de traspaso a obra.
