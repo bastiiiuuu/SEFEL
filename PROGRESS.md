@@ -1,3 +1,7 @@
+## H09 · Emisión simultánea con dos cuentas · 2026-12-12
+
+Dos clientes nativos con cuentas sintéticas independientes intentaron emitir el mismo presupuesto en FastAPI y MariaDB aislados. Una ventana confirmó la emisión y la otra mostró el conflicto; el middleware temporal registró HTTP 409 y el PDF se recuperó correctamente. La ejecución utilizó un solo computador y no sustituye la homologación física en equipos separados.
+
 ## H09 · Dos cuentas y respuesta HTTP · 2026-12-12
 
 Con dos cuentas sintéticas autorizadas, dos procesos WebView2 y MariaDB aislada se repitió la edición concurrente. Un middleware temporal de laboratorio registró la respuesta HTTP 409 sin contenido privado; el segundo cliente conservó la cantidad local y la base mantuvo el primer cambio. Ambos clientes corrieron en un solo computador; falta la prueba física desde equipos distintos.
