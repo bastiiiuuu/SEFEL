@@ -64,9 +64,9 @@ El código puede ser público. La información empresarial, credenciales, config
 
 3. Organización del desarrollo
 
-A (Bastián) desarrolla el frontend, React, TypeScript, diseño, Tauri, Rust y WebView2. Se encarga de integración, VPS, infraestructura, despliegue, instaladores, actualizaciones, distribución y homologación comercial. B (Richard) desarrolla el backend en Python y FastAPI y responde por MariaDB, migraciones, seguridad del servidor, reglas de negocio, precisión económica, concurrencia, integridad financiera, respaldos, restauración y pruebas de backend.
+El propietario es el único responsable de SEFEL. El equipo atiende frontend, backend, datos, seguridad, integración, infraestructura, distribución y homologación. Los identificadores y atribuciones históricas de A y B se conservan sin implicar responsables actuales distintos.
 
-A y B trabajan en copias y ramas propias, coordinan archivos y dependencias en GitHub y acuerdan el contrato API antes de modificarlo. Cada uno revisa los cambios del otro antes de integrar. Solo A interviene en VPS y producción con autorización específica. B ensaya con datos sintéticos en entornos aislados. Los servicios ajenos quedan fuera de alcance. El uso de SEFEL no concede acceso SSH ni MariaDB.
+El equipo mantiene ramas aisladas, coordina dependencias en GitHub y documenta cambios en el contrato API. La autorrevisión se acredita mediante pruebas y controles, sin atribuirla a un revisor independiente. La VPS y producción requieren autorización específica; los ensayos usan datos sintéticos y entornos aislados. Los servicios ajenos quedan fuera de alcance. El uso de SEFEL no concede acceso SSH ni MariaDB.
 
 4. Tecnologías existentes
 
@@ -3734,7 +3734,7 @@ Identidades experimentales.
 
 Conserva los requisitos anteriores que no contradigan esta especificación.
 
-A y B coordinan la integración de frontend y backend mediante GitHub y API-CONTRACT.md. Ante una dependencia pendiente, cada uno continúa con trabajo independiente.
+El equipo coordina la integración de frontend y backend mediante GitHub y API-CONTRACT.md. Ante una dependencia pendiente, continúa con trabajo independiente.
 
 Quiero un sistema empresarial real, centralizado, seguro, profesional, instalable y mantenible.
 
@@ -3778,7 +3778,7 @@ El objetivo final es entregar SEFEL Ingeniería y Construcción como una aplicac
 ## Decisiones vigentes del 3 de diciembre de 2026
 
 - SEFEL es un producto empresarial único. El alcance académico es un piso de aceptación, no un límite comercial. Las mejoras de monitoreo, comparación de precios y automatización pertenecen al mismo producto y usan la misma identidad comercial. Los entornos aislados son de prueba y no se distribuyen al cliente como productos alternativos.
-- El 12 de diciembre se restableció la organización de dos responsables según [AGENTS.md](AGENTS.md). Se conservan íntegros los avances y atribuciones del período de desarrollador único. Los requisitos 92–94, 99 y 100 se siguen en [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión. Los pendientes conservan su alcance posterior.
+- El 12 de diciembre se restableció temporalmente la organización de dos responsables; la instrucción posterior la sustituyó por un único responsable según [AGENTS.md](AGENTS.md). Se conservan íntegros los avances y atribuciones del período de desarrollador único. Los requisitos 92–94, 99 y 100 se siguen en [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión. Los pendientes conservan su alcance posterior.
 - Requisitos 07, 10 y 12. Evolucionar el comparador a partir de `backend/src/sodimac_reference.py` con muestras identificadas. Registrar SKU, vendedor, presentación, unidad, fuente, fecha, precio publicado, variaciones y estado. Calcular neto e IVA solo cuando el dato lo permita. Validar conversión y analizar impacto sin actualizar costos aprobados ni emitidos. Conservar importación Excel/CSV y edición manual como alternativas. La automatización externa permanece desactivada hasta confirmar condiciones y autorización, sin evasión de límites ni controles.
 - Requisitos 65, 75, 78 y 79. Integrar el monitoreo en Administración con permisos de servidor y mínimo privilegio. El desarrollador prepara lógica y contrato local, integra y homologa métricas reales de API, MariaDB, sistema, latencia, sesiones, fallos, TLS, respaldos y actualización de precios. Cada métrica no disponible debe indicarlo.
 - Requisitos 55–66. Solo se publica una versión oficial tras autorización y homologación. La versión oficial exige identidad de instalación estable, manifestación de compatibilidad cliente-servidor, SHA-256, homologación en Windows y rollback. Firma y actualizaciones se acreditan con sus controles reales antes de habilitarlas.
