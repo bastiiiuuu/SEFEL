@@ -1,0 +1,73 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Decimal } from 'decimal.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import type * as api from '../services/api';
+import { addProjectProgress, getProjectProgress } from '../services/api';
+import { ProjectProgressPanel } from './ProjectProgressPanel';
+
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'terrain' } }) }));
+vi.mock('../services/api', async (original) => ({
+  ...(await original<typeof api>()),
+  getApiBaseUrl: () => 'https://sefel.invalid/v1',
+  getProjectProgress: vi.fn(), addProjectProgress: vi.fn(),
+}));
+const result = { revision: '42', progress: { overall: null, lines: [{ line_id: 7, entry_id: null, code: 'P-1', name: 'Excavación', unit: 'm³', progress: null, observation: null, created_at: null }] } };
+function openPanel(readOnly = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ProjectProgressPanel projectId={3} readOnly={readOnly} /></QueryClientProvider>);
+}
+afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
+
+it('no inventa un porcentaje y guarda solo una medición válida con revisión', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(addProjectProgress).mockResolvedValue(9);
+  openPanel();
+  expect(await screen.findByText(/Sin información suficiente/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar avance de Excavación' }));
+  const value = screen.getByLabelText('Avance de la partida (%)');
+  fireEvent.change(value, { target: { value: '101' } });
+  expect(screen.getByRole('button', { name: 'Guardar avance' })).toBeDisabled();
+  fireEvent.change(value, { target: { value: '25,5' } });
+  fireEvent.change(screen.getByLabelText('Observación opcional'), { target: { value: 'Medición revisada' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  await waitFor(() => expect(addProjectProgress).toHaveBeenCalledExactlyOnceWith(3, 7, '25.5', 'Medición revisada', '42'));
+  expect(await screen.findByText('Avance registrado.')).toBeInTheDocument();
+});
+
+it('impide registrar hasta revisar una respuesta incierta', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(addProjectProgress).mockRejectedValue(new Error('conexión interrumpida'));
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('envío sin confirmar');
+  expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar avance' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Ya revisé la partida' }));
+  expect(addProjectProgress).toHaveBeenCalledTimes(1);
+});
+
+it('conserva la edición y exige revisar un avance cambiado por otra sesión', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValueOnce(result).mockResolvedValue({
+    revision: '43', progress: { ...result.progress, lines: [{ ...result.progress.lines[0], entry_id: 14, progress: new Decimal('30') }] },
+  });
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByText(/La partida cambió/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
+  expect(addProjectProgress).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar avance de Excavación' }));
+  expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
+});
+
+it('muestra datos reales y bloquea la edición en proyectos finalizados', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue({ ...result, progress: { ...result.progress, overall: new Decimal('37.125') } });
+  openPanel(true);
+  expect(await screen.findByText('37.13 %')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Registrar avance/ })).not.toBeInTheDocument();
+});

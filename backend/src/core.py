@@ -159,6 +159,20 @@ class Store(AcademicFeatures, Workers):
                 PRIMARY KEY (project_id, account)
             )""")
             self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS project_progress_entries (
+                    id INTEGER PRIMARY KEY,
+                    project_id INTEGER NOT NULL REFERENCES projects(id),
+                    budget_line_id INTEGER NOT NULL REFERENCES budget_lines(id),
+                    account TEXT,
+                    created_at TEXT NOT NULL,
+                    progress TEXT NOT NULL,
+                    observation TEXT NOT NULL DEFAULT ''
+                );
+                CREATE INDEX IF NOT EXISTS project_progress_history ON project_progress_entries(project_id, budget_line_id, id);
+                CREATE TRIGGER IF NOT EXISTS keep_project_progress_update BEFORE UPDATE ON project_progress_entries
+                    BEGIN SELECT RAISE(ABORT,'Avance físico inmutable'); END;
+                CREATE TRIGGER IF NOT EXISTS keep_project_progress_delete BEFORE DELETE ON project_progress_entries
+                    BEGIN SELECT RAISE(ABORT,'Avance físico inmutable'); END;
                 CREATE TABLE IF NOT EXISTS project_log_entries (
                     id INTEGER PRIMARY KEY,
                     project_id INTEGER NOT NULL REFERENCES projects(id),
@@ -1334,6 +1348,43 @@ class Store(AcademicFeatures, Workers):
         if not row:raise ValueError('Proyecto no encontrado.')
         if write and row['state']==PROJECT_STATES[-1]:raise ValueError('El proyecto finalizado es de solo lectura.')
         return row
+
+    def project_progress(self, pid):
+        from project_progress import weighted_progress
+        project = self.cost_project(pid)
+        rows = self.rows(
+            'SELECT l.id AS line_id,l.code,l.name,l.unit,l.quantity,l.unit_price,'
+            'e.id AS entry_id,e.progress,e.observation,e.created_at FROM budget_lines l '
+            'LEFT JOIN project_progress_entries e ON e.id=('
+            'SELECT MAX(h.id) FROM project_progress_entries h WHERE h.project_id=? AND h.budget_line_id=l.id) '
+            'WHERE l.budget_id=? ORDER BY l.id', (pid, project['budget_id']))
+        overall = weighted_progress(rows)
+        public = [{key: (Decimal(row[key]) if key == 'progress' and row[key] is not None else row[key])
+                   for key in ('line_id', 'entry_id', 'code', 'name', 'unit', 'progress', 'observation', 'created_at')}
+                  for row in rows]
+        return {'overall': overall, 'lines': public}
+
+    def add_project_progress(self, pid, line_id, value, observation=''):
+        if type(line_id) is not int or line_id <= 0:
+            raise ValueError('Partida inválida.')
+        progress = amount(value, scale=4)
+        if progress > 100:
+            raise ValueError('El avance debe estar entre 0 y 100.')
+        if not isinstance(observation, str):
+            raise ValueError('Observación inválida.')
+        observation = normalize_observation(observation) if observation.strip() else ''
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            project = self.cost_project(pid, write=True)
+            if not self.db.execute('SELECT 1 FROM budget_lines WHERE id=? AND budget_id=?',
+                                   (line_id, project['budget_id'])).fetchone():
+                raise ValueError('La partida no pertenece al proyecto.')
+            entry = self.db.execute(
+                'INSERT INTO project_progress_entries(project_id,budget_line_id,account,created_at,progress,observation) '
+                'VALUES(?,?,?,?,?,?)', (pid, line_id, self.actor, now(), decimal_text(progress), observation),
+            ).lastrowid
+            self.event('registrar avance físico', detail=f'{pid}: {entry}')
+        return entry
 
     def project_log(self, pid, before_id=None, limit=50):
         self.cost_project(pid)

@@ -238,6 +238,8 @@ def schema_from_sqlite(source):
                                 'KEY budget_quote_expiry (valid_until, budget_id)'))
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
         if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table == 'project_progress_entries':
+            definitions.append('KEY project_progress_history (project_id, budget_line_id, id)')
         if table == 'project_log_entries':
             definitions.extend(('CHECK (CHAR_LENGTH(body) BETWEEN 1 AND 1000)',
                                 'KEY project_log_history (project_id, id)'))
@@ -301,6 +303,9 @@ def protection_triggers():
             f'CREATE TRIGGER keep_project_log_{event.lower()} BEFORE {event} ON project_log_entries FOR EACH ROW '
             "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Entrada de bitácora inmutable'",
         )
+    for event in ('UPDATE', 'DELETE'):
+        statements.append(f'CREATE TRIGGER keep_project_progress_{event.lower()} BEFORE {event} ON project_progress_entries FOR EACH ROW '
+                          "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Avance físico inmutable'")
     for table in ('supplier_price_offers', 'resource_price_changes'):
         for event in ('UPDATE', 'DELETE'):
             statements.append(f'CREATE TRIGGER keep_{table}_{event.lower()} BEFORE {event} ON {table} FOR EACH ROW '
