@@ -1,3 +1,4 @@
+import { ProjectProgressPanel } from './ProjectProgressPanel';
 import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
@@ -92,7 +93,7 @@ export function ProjectsPage() {
     panel.addEventListener('keydown', closeOnEscape);
     return () => panel.removeEventListener('keydown', closeOnEscape);
   }, [projectPanelOpen]);
-  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log'>(
+  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log' | 'progress'>(
     'costs'
   );
 
@@ -778,6 +779,7 @@ export function ProjectsPage() {
                 <Wallet className="h-4 w-4" />
                 <span>Compromisos ({commitments?.length ?? 0})</span>
               </button>
+              <button type="button" aria-pressed={activeTab === 'progress'} onClick={() => setActiveTab('progress')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'progress' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Avance físico</button>
               <button type="button" aria-pressed={activeTab === 'log'} onClick={() => setActiveTab('log')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'log' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Bitácora</button>
               {owner && (
                 <button
@@ -790,6 +792,8 @@ export function ProjectsPage() {
                 </button>
               )}
             </div>
+
+            {activeTab === 'progress' && <ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
 
             {activeTab === 'log' && <ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
 
