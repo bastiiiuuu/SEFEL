@@ -103,6 +103,12 @@ class APITests(unittest.TestCase):
         history = self.call('resource_price_changes', resource, headers=manager)
         self.assertEqual(history.status_code, 200)
         self.assertEqual(history.json()[0]['offer_id'], offer)
+    def test_global_search_enforces_role_and_session(self):
+        self.assertEqual(self.call('global_search', 'seed').status_code, 200)
+        self.assertEqual(self.call('global_search', 'x').status_code, 422)
+        self.assertEqual(self.call('global_search', 'seed', headers={}).status_code, 401)
+        admin = self.login('admin').copy()
+        self.assertEqual(self.call('global_search', 'seed', headers=admin).status_code, 403)
 
     def test_project_log_enforces_scope_and_current_revision(self):
         store = Store(self.path)

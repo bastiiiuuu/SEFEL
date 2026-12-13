@@ -1084,3 +1084,9 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-13 — B-068: las consultas activas de avance e historial se actualizan cada cinco segundos y al recuperar foco o conexión; una prueba de interfaz observó la actualización y conservó el formulario en edición. No se atribuye sincronización inmediata ni se sustituye el control de revisión.
 
 2026-12-13 — B-068: el verificador de restauración nativa reconoció en MariaDB 11.4 aislada los disparadores instalados desde la migración 015 con definidor y permisos comprobados. La prueba no sustituye una restauración comercial.
+
+2026-12-13 — Requisito 44: candidato local consulta mediante API autorizada, restringe proyectos a asignaciones vigentes, excluye presupuestos y contactos para Terreno y limita resultados. Ensayos SQLite y MariaDB aislada, permisos e inyección literal aprobados; pruebas de interfaz simulada cubren Ctrl+K, resultados, contactos y errores. Pendiente homologación nativa e integración.
+
+2026-12-13 — B-069: Tauri/WebView2 nativo con FastAPI y MariaDB 11.4 aisladas verificó Ctrl+K, búsqueda y navegación al catálogo filtrado. Captura sintética privada en `C:\Users\basti\AppData\Local\SEFEL\Busqueda-fisico-76c02cdfcc\busqueda-nativa.png`. Playwright, 112 pruebas Vitest, TypeScript y ESLint aprobaron; la API y alcance aprobaron 33 pruebas en conjunto aislado. Pendiente CI y homologación comercial.
+
+2026-12-13 — B-069: al navegar desde búsqueda se restablecen filtros de categoría y estado del módulo destino para no ocultar el resultado; TypeScript y 24 pruebas dirigidas de H09 y búsqueda aprobaron.

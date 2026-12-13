@@ -325,7 +325,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 41 | Menú lateral | Verificado mediante pruebas | 963 | `desktop/tests/regression/audit.cjs`, `desktop/src/layouts/Layout.tsx`, `desktop/src/theme/motion.ts` |
 | 42 | Dashboard por rol | Implementado parcialmente | 981 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 43 | Notificaciones | Implementado | 1041 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
-| 44 | Buscador global | No implementado | 1063 | Sin flujo integral en `backend/src/api_server.py` y las páginas de `desktop/src/pages/` del ámbito |
+| 44 | Buscador global | Implementado parcialmente | 1063 | Candidato local con API autorizada, resultados limitados y Ctrl+K; `backend/src/test_global_search.py`, `desktop/src/components/ui/GlobalSearch.test.tsx` y recorrido WebView2 con MariaDB aislada. Pendiente CI, integración y homologación comercial. |
 | 45 | Actualización central | Implementado | 1083 | `desktop/src/main.tsx`, `desktop/src/stores/themeStore.ts`, `desktop/src/components/ui/GlassToast.tsx` |
 | 46 | Formularios | Implementado parcialmente | 1099 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
 | 47 | Tablas | Implementado parcialmente | 1111 | `desktop/src/pages/DashboardPage.tsx`, `desktop/src/pages/SettingsPage.tsx`, `desktop/src/index.css` |
