@@ -14,6 +14,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const marker = `sefel-progress-uncertain:${getApiBaseUrl()}:${account}:${projectId}`;
   const [selected, setSelected] = useState<number | null>(null);
   const [baseline, setBaseline] = useState<number | null>(null);
+  const [baselineRevision, setBaselineRevision] = useState<string | null>(null);
   const [value, setValue] = useState('');
   const [observation, setObservation] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,8 +42,8 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       const latest = await query.refetch();
       if (latest.isError || !latest.data?.revision) throw new Error('Sin revisión vigente');
       const current = latest.data.progress.lines.find(line => line.line_id === selected);
-      if (!current || current.entry_id !== baseline) {
-        setMessage('La partida cambió. Revisa su avance y vuelve a seleccionarla antes de guardar.');
+      if (!current || current.entry_id !== baseline || latest.data.revision !== baselineRevision) {
+        setMessage('Los datos cambiaron. Revisa la partida y vuelve a seleccionarla antes de guardar.');
         return;
       }
       localStorage.setItem(marker, '1'); setReviewed(false); setUncertain(true);
@@ -91,7 +92,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
         <div className="font-medium">{line.code} · {line.name}</div>
         <div className="text-sm">{line.progress === null ? 'Sin avance informado' : `${line.progress.toString().replace('.', ',')} %`}</div>
         {line.observation && <p className="whitespace-pre-wrap break-words text-sm">{line.observation}</p>}
-        {!readOnly && <button type="button" disabled={busy || uncertain} onClick={() => { if (selected !== line.line_id) { setValue(''); setObservation(''); } setSelected(line.line_id); setBaseline(line.entry_id); }} className="underline">Registrar avance de {line.name}</button>}
+        {!readOnly && <button type="button" disabled={busy || uncertain} onClick={() => { if (selected !== line.line_id) { setValue(''); setObservation(''); } setSelected(line.line_id); setBaseline(line.entry_id); setBaselineRevision(query.data?.revision ?? null); }} className="underline">Registrar avance de {line.name}</button>}
       </li>)}</ul>
     </>}
     {!readOnly && selected !== null && <div className="space-y-2">

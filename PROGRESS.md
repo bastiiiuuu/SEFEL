@@ -1066,3 +1066,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-13 — B-068: suite completa de backend aprobó 372 pruebas con MariaDB 11.4.14 aislada y destino nuevo; se excluyen los tres métodos GUI conforme a `backend/tools/run_tests.py`. TypeScript, ESLint y pruebas dirigidas de interfaz aprobaron en el candidato; pendiente CI, decisión empresarial sobre ponderación y homologación comercial.
 
 2026-12-13 — B-068: auditoría de copias en modo lectura identifica también avances corruptos sin modificar el archivo. Aprobaron nueve pruebas del auditor y la restauración negativa en MariaDB aislada.
+
+2026-12-13 — B-068: el formulario conserva la revisión observada al comenzar la edición. Si cambia antes de guardar, impide el envío y solicita revisar nuevamente; la revisión global también detecta cambios ajenos a la partida, por diseño conservador. La prueba de interfaz confirmó que no se envía una edición obsoleta.

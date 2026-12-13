@@ -78,7 +78,7 @@ it('conserva la edición y exige revisar un avance cambiado por otra sesión', a
   fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
   fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
-  expect(await screen.findByText(/La partida cambió/)).toBeInTheDocument();
+  expect(await screen.findByText(/Los datos cambiaron/)).toBeInTheDocument();
   expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
   expect(addProjectProgress).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Registrar avance de Excavación' }));
@@ -109,6 +109,16 @@ it('mantiene bloqueado el reenvío si no se puede consultar el historial', async
   await screen.findByText('No se pudo actualizar el avance.');
   expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeDisabled();
   expect(addProjectProgress).toHaveBeenCalledTimes(1);
+});
+
+it('exige revisar cuando otra sesión cambia la revisión durante la edición', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValueOnce(result).mockResolvedValue({ ...result, revision: '43' });
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByText(/Los datos cambiaron/)).toBeInTheDocument();
+  expect(addProjectProgress).not.toHaveBeenCalled();
 });
 
 it('muestra datos reales y bloquea la edición en proyectos finalizados', async () => {
