@@ -603,7 +603,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     bid = arguments.get('bid')
                     if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
-                if data.method in ('budget', 'lines'):
+                if data.method in ('budget', 'lines', 'total'):
                     response.headers['X-SEFEL-Budget-Revision'] = budget_revision(arguments['bid'])
                 # Generate the canonical customer PDF at the trusted server.
                 if data.method=='document_bytes':

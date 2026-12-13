@@ -555,3 +555,7 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 ## Bitácora de obra · candidato local
 
 `project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con cursor por identificador y un máximo de 100 por página. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.
+
+## Coherencia de totales de presupuesto · candidato local
+
+Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para la misma fotografía de cabecera y líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.

@@ -113,6 +113,22 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call('project_log', pid, headers=terrain).status_code, 403)
         self.assertEqual(self.call('add_project_log_entry', pid, 'Sin acceso', headers=terrain).status_code, 403)
 
+    def test_budget_total_revision_matches_the_budget_and_lines(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            bid = store.save_budget('TOTAL-REV', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+        finally:
+            store.close()
+        budget = self.call('budget', bid)
+        lines = self.call('lines', bid)
+        total = self.call('total', bid)
+        self.assertEqual(total.status_code, 200)
+        self.assertEqual(total.headers['X-SEFEL-Budget-Revision'], budget.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(total.headers['X-SEFEL-Budget-Revision'], lines.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(self.call('total', 999999).status_code, 422)
+
     def test_revision_rpc_preserves_original_and_rejects_stale_writes(self):
         store = Store(self.path)
         try:

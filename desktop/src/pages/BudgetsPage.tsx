@@ -80,7 +80,8 @@ export function BudgetsPage() {
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
   const { data: linesData, isLoading: loadingLines, refetch: refetchLines } =
     useBudgetLines(selectedBudgetId ?? 0);
-  const { data: totalAmount, refetch: refetchTotal } = useBudgetTotal(selectedBudgetId ?? 0);
+  const { data: totalSnapshot, refetch: refetchTotal } = useBudgetTotal(selectedBudgetId ?? 0);
+  const totalAmount = totalSnapshot?.total;
 
   const budgetDetail = budgetData?.budget ?? null;
   const lines = linesData?.lines ?? [];
@@ -138,10 +139,12 @@ export function BudgetsPage() {
 
   const isRevisionDesynced = snapshot?.status === 'desynced';
   const isMissingRevision = snapshot?.status === 'missing_revision';
+  const isTotalDesynced = !!snapshot?.originalRevision && totalSnapshot?.revision !== snapshot.originalRevision;
   const isWriteBlocked =
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
     !snapshot.originalRevision ||
+    isTotalDesynced ||
     snapshot.conflictState.hasConflict ||
     !!snapshot.pendingWrite ||
     concurrencyConflict.isOpen;
@@ -166,7 +169,8 @@ export function BudgetsPage() {
         !!resBudget.data.revision &&
         !!resLines.data.revision &&
         resBudget.data.revision.trim() !== '' &&
-        resBudget.data.revision === resLines.data.revision;
+        resBudget.data.revision === resLines.data.revision &&
+        resTotal.data.revision === resBudget.data.revision;
 
       if (!isCoherent) {
         concurrencyManager.handlePostWriteReloadFailure(
@@ -208,7 +212,8 @@ export function BudgetsPage() {
           !!resBudget.data.revision &&
           !!resLines.data.revision &&
           resBudget.data.revision.trim() !== '' &&
-          resBudget.data.revision === resLines.data.revision;
+          resBudget.data.revision === resLines.data.revision &&
+          resTotal.data.revision === resBudget.data.revision;
 
         if (isCoherent && resBudget.data && resLines.data) {
           setEditingLineId(null);
@@ -1206,6 +1211,7 @@ export function BudgetsPage() {
                 </button>
               </div>
             )}
+            {isTotalDesynced && <div role="alert" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">El total no corresponde a la revisión del presupuesto. Recargue los datos antes de guardar.</div>}
             {isMissingRevision && (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
                 <div className="flex items-center gap-2">

@@ -228,6 +228,9 @@ class BudgetRevisionCases:
             created = invoke(manager, 'create_budget_revision', [self.original, '2026-12-12'], current)
             self.assertEqual(created.status_code, 200, created.text)
             revision = created.json()
+            snapshot = [invoke(manager, method, [revision]) for method in ('budget', 'lines', 'total')]
+            self.assertTrue(all(response.status_code == 200 for response in snapshot))
+            self.assertEqual(len({response.headers['X-SEFEL-Budget-Revision'] for response in snapshot}), 1)
             stale = invoke(manager, 'create_budget_revision', [self.original, '2026-12-12'], current)
             self.assertEqual(stale.status_code, 409)
             history = invoke(manager, 'budget_revision_history', [revision])

@@ -613,6 +613,11 @@ export async function getTotal(bid: number) {
   return data;
 }
 
+export async function getTotalSnapshot(bid: number) {
+  const { data, budgetRevision } = await call<Decimal>('total', [bid]);
+  return { total: data, revision: budgetRevision ? String(budgetRevision) : null };
+}
+
 export async function getProjects() {
   const { data } = await call<Project[]>('projects', []);
   return data;

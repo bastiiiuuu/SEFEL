@@ -1,3 +1,7 @@
+## H09 · Revisión del total · 2026-12-12
+
+El RPC `total` incorpora la misma huella de revisión que cabecera y líneas. El cliente bloquea escrituras y conserva cambios cuando las tres respuestas no coinciden. Pasaron 92 pruebas Vitest, 60 de API y concurrencia con MariaDB aislada y un caso adicional de API MariaDB con las tres cabeceras. La regresión de interfaz aprobó y dos clientes WebView2 con cuentas independientes verificaron el conflicto 409 contra FastAPI y MariaDB aislados. Se requiere desplegar conjuntamente cliente y servidor compatibles y homologar.
+
 ## H09 · Fallo de consulta del total · 2026-12-12
 
 Se detectó que una recarga del total fallida no impedía completar la reconciliación. Ahora conserva la cubicación local y mantiene bloqueadas las escrituras; también bloquea escrituras consecutivas si falla tras guardar. Pasaron TypeScript, ESLint y 90 pruebas Vitest. El total todavía se consulta por separado y esta comprobación no acredita por sí sola una revisión común del total. Pendientes integración y homologación.
