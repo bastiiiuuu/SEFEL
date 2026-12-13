@@ -1,3 +1,4 @@
+import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
   Plus,
@@ -1244,6 +1245,7 @@ export function BudgetsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <DuplicateBudgetDialog sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />
+                <BudgetRevisionHistory key={`history-${selectedBudgetId}`} budgetId={selectedBudgetId} onSelect={handleSelectBudget} />
                 {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>

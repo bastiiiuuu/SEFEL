@@ -1,6 +1,6 @@
 ## Revisiones de presupuesto · candidato local · 2026-12-12
 
-En `develop/revisiones-presupuesto` se habilitan los RPC de creación e historial sobre la lógica existente. La interfaz permite crear un borrador desde un emitido conservando sus precios y el control de respuestas inciertas. Pasaron 31 pruebas de dominio y API con MariaDB aislada y 11 pruebas del diálogo. Faltan historial en interfaz, integración, decisión sobre traspaso a obra y homologación. No se modificó producción.
+En `develop/revisiones-presupuesto` se habilitan los RPC de creación e historial sobre la lógica existente. La interfaz permite crear un borrador desde un emitido conservando sus precios y el control de respuestas inciertas. Pasaron 31 pruebas de dominio y API con MariaDB aislada y 11 pruebas del diálogo. La regresión Playwright comprobó que el historial muestra el documento de origen. Faltan integración, decisión sobre traspaso a obra y homologación. No se modificó producción.
 
 ## B-013 · Bitácora · 2026-12-12
 
