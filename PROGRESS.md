@@ -1034,3 +1034,5 @@ B-008/B-021/B-026/B-036/B-040/B-041/B-044: en el candidato `e10987a` aprobaron 1
 B-023: aprobaron dos pruebas de revocación de sesiones y conservación de TOTP, y una inspección de disparadores y definidor con MariaDB aislada. El primer ensayo combinado tuvo un timeout de conexión durante la concurrencia; al repetirlo aisladamente, los tres casos aprobaron. No acredita recuperación comercial.
 
 Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_until`. Ese campo también representa bloqueos administrativos, por lo que limpiarlo automáticamente podría evadir una decisión de seguridad. Se conserva el control; un administrador debe desbloquear la cuenta cuando corresponda. Diferenciar causas de bloqueo requiere una evolución de esquema y pruebas específicas.
+
+2026-12-12 — H09: MariaDB aislada: 20 pruebas de revisiones aprobadas; escrituras externas intercaladas verificaron que cabecera, partidas y total conservan la misma instantánea que su revisión. Commit de prueba `3e13d5c`; PR #154 en CI. Pendiente homologación comercial en dos equipos.
