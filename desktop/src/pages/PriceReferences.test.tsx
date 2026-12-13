@@ -10,7 +10,7 @@ vi.mock('../services/api', () => ({ getPriceReferences: vi.fn() }));
 const resource = { id: 8, name: 'Cemento' } as Resource;
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><PriceReferences resource={resource} onClose={() => {}} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><PriceReferences resource={resource} canEdit={false} onClose={() => {}} /></QueryClientProvider>);
 }
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 

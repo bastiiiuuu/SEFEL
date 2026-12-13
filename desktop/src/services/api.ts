@@ -524,6 +524,9 @@ export interface PriceReference {
 export async function getPriceReferences(resourceId: number) {
   return (await call<PriceReference[]>('price_references', [resourceId])).data;
 }
+export async function recordPriceReference(args: [number, string, string, string, string, string, string, number], revision: number) {
+  return (await mutate<{ id: number }>('record_price_reference', args, {}, { ifMatch: revision })).data;
+}
 
 export async function getAllowed(permission = 'business') {
   const { data } = await call<boolean>('allowed', [permission]);

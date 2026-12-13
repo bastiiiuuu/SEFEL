@@ -1,3 +1,7 @@
+## B-072 · Registro de referencias · 2026-12-13
+
+El cliente permite a perfiles con permiso de catálogo registrar referencias mediante el contrato existente, con revisión explícita y bloqueo de reintento incierto hasta revisar el historial. Las URL y unidades siguen sujetas a validación del backend. Pasaron 119 pruebas Vitest, TypeScript y ESLint; pendiente validación WebView2 y homologación. No se modificó producción.
+
 ## B-072 · Consulta de referencias · 2026-12-13
 
 Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.

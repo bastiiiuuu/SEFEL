@@ -311,7 +311,7 @@ export function ResourcesPage() {
         </div>
       </GlassCard>
 
-      {referenceResource && <PriceReferences resource={referenceResource} onClose={() => setReferenceResource(null)} />}
+      {referenceResource && <PriceReferences resource={referenceResource} canEdit={canEdit} onClose={() => setReferenceResource(null)} />}
       <Modal
         isOpen={isModalOpen}
         onClose={() => {

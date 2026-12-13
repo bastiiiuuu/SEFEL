@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ReferenceRegistration } from './ReferenceRegistration';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../hooks/useAuth';
 import { getPriceReferences } from '../services/api';
@@ -6,7 +7,7 @@ import type { Resource } from '../types/api';
 import { formatMoney, formatResourcePrice } from '../utils/money';
 
 /** Presenta observaciones registradas sin cambiar el precio maestro ni presupuestos. */
-export function PriceReferences({ resource, onClose }: { resource: Resource; onClose: () => void }) {
+export function PriceReferences({ resource, canEdit, onClose }: { resource: Resource; canEdit: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const references = useQuery({
     queryKey: ['price-references', user?.name, resource.id],
@@ -27,6 +28,7 @@ export function PriceReferences({ resource, onClose }: { resource: Resource; onC
         <p>Referencia por {reference.target_unit}: {formatResourcePrice(reference.normalized_unit_price)} CLP</p>
         <p className="break-all">Fuente: {reference.url}</p>
       </li>)}</ul>}
+      {canEdit && user && <ReferenceRegistration account={user.name} resourceId={resource.id} refresh={async () => !(await references.refetch()).isError} />}
     </div>
   </Modal>;
 }
