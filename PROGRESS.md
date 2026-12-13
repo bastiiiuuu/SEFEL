@@ -1,3 +1,7 @@
+## Avance físico y recuperación · 2026-12-13
+
+El candidato de validación combina [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) en `537967c` con el bloque de respaldo y recuperación. La preparación de copias anteriores a 015, el respaldo programado y la importación comparten la validación de dominio y conservan la auditoría de avance y bitácora. Pasaron 67 pruebas de avance, auditoría, respaldo, migración y recuperación en `5c1edce` con MariaDB 11.4.13 aislada. Una prueba adicional verificó que una medición inválida conserva la copia programada anterior y su SHA-256. La consulta de pagos pasó a B-069 para conservar B-068 como identificador del avance físico.
+
 ## Integración backend · 2026-12-13
 
 La rama de validación combina `main` (`fe1b14f`) con recuperación, importación, adjuntos, bitácora y consulta de pagos. Se conservaron la revisión H09 y el contrato de paginación. En `51daefe` pasaron las 365 pruebas de `backend/tools/run_tests.py` con MariaDB 11.4.13 aislada. El ejecutor excluyó tres casos de interfaz gráfica. Los commits posteriores de esta rama solo ajustan documentación. Quedan la revisión de los bloques al publicar sus PR y la homologación comercial autorizada por A.
