@@ -347,6 +347,14 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByText('Archivo guardado.').waitFor();
     assert(calls.includes('/v1/projects/1/documents'));
   }, { replies: { projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }] } });
+  await run('Historial de revisiones muestra el origen de cada documento', async (page) => {
+    await page.locator('nav a[href="/budgets"]').click();
+    await page.getByRole('button', { name:'Abrir' }).first().click();
+    await page.getByRole('button', { name:'Historial de revisiones' }).click();
+    const dialog = page.getByRole('dialog', { name:'Historial de revisiones' });
+    await dialog.getByText('Origen: PRE-1').waitFor();
+    assert(await dialog.getByRole('button', { name:'PRE-2' }).isVisible());
+  }, { replies: { budget_summaries:[{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido',total:money('100')}], budget:{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido'}, lines:[], total:money('100'), budget_revision_history:[{id:1,code:'PRE-1',date:'2026-12-01',status:'Emitido',parent_id:null},{id:2,code:'PRE-2',date:'2026-12-02',status:'En elaboración',parent_id:1}] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });
