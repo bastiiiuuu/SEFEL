@@ -1,3 +1,7 @@
+## B-071 · Ensayos financieros · 2026-12-13
+
+Se amplió la limpieza local a concurrencia, revisiones, idempotencia, catálogo, gastos y comprobantes. Pasaron 113 pruebas SQLite y MariaDB 11.4 aislada; las seis familias no dejaron esquemas nuevos. Las demás familias siguen pendientes y no se borraron esquemas previos.
+
 ## B-071 · Limpieza de esquemas de ensayo · 2026-12-13
 
 Las pruebas de bitácora, ofertas y respaldos registran la eliminación del esquema exacto que crean, solo en 127.0.0.1 y con identificador aleatorio validado. Pasaron 37 pruebas con MariaDB aislada y no quedaron esquemas de esas tres familias. Otras familias todavía necesitan limpieza; no se eliminaron esquemas preexistentes.

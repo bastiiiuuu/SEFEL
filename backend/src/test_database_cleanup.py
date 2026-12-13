@@ -8,7 +8,8 @@ import pymysql
 def drop_created_database(config, prefix, token):
     """Elimina solo el nombre exacto asignado por la prueba que lo creó."""
     if (config.get('host') != '127.0.0.1'
-            or prefix not in {'log', 'suppliers', 'backup'}
+            or prefix not in {'log', 'suppliers', 'backup', 'concurrency', 'revisions',
+                              'financial_key', 'catalog', 'expense_review', 'receipt'}
             or not re.fullmatch(r'[0-9a-f]{16}', token)
             or config.get('database') != f'sefel_test_{prefix}_{token}'):
         raise ValueError('Se requiere un esquema de prueba local creado por esta ejecución.')
