@@ -29,6 +29,13 @@ El test nativo de disparadores, definidor bloqueado y permisos directos aprobó 
 ## Recuperación · revisión integrada · 2026-12-13
 
 Se cotejaron los commits históricos con main `77fa926b91f4` y se corrigieron estados de integración sin declarar homologación. En MariaDB 11.4 aislada pasaron 23 de 24 pruebas de respaldo y restauración; la consulta de disparadores del ensayo nativo excedió el tiempo de lectura. La instancia de ensayo acumulaba 596 esquemas; se requiere un ensayo limpio para determinar la causa y acreditar los disparadores. Un fallo inicial por dependencia PDF incompatible se resolvió usando las dependencias locales del proyecto. No se intervino producción.
+## B-070 · Contactos en búsqueda · 2026-12-13
+
+La regresión de reparto también verifica contactos comerciales junto con recursos, presupuestos y proyectos, y conserva el alcance de Terreno. Pasaron siete pruebas de búsqueda y API con SQLite y MariaDB 11.4 aisladas. Pendientes CI e integración.
+
+## B-070 · Búsqueda entre categorías · 2026-12-13
+
+Se reprodujo que veinte recursos impedían encontrar proyectos autorizados. Los resultados alternan categorías dentro del límite existente y mantienen el filtro por asignación. Pasaron siete pruebas SQLite, MariaDB aislada y API; falta CI y homologación.
 ## B-072 · Impacto en WebView2 · 2026-12-13
 
 La compilación nativa de staging consultó el impacto de una referencia existente mediante FastAPI y MariaDB aisladas. WebView2 mostró el precio actual y el resultado; la base conservó una referencia y el precio maestro. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Pendientes CI, integración y homologación comercial.
