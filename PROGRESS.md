@@ -1,3 +1,7 @@
+## B-068 · Consulta de pagos por compromiso · 2026-12-13
+
+El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
