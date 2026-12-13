@@ -91,10 +91,16 @@ class ProjectProgressCases:
         self.assertEqual(result['overall'], Decimal('40'))
         self.assertEqual(result['lines'][0]['progress'], Decimal('40'))
         self.assertEqual(result['lines'][0]['observation'], 'Revisión de terreno')
+        history = store.project_progress_history(project, limit=1)
+        self.assertEqual(history[0]['progress'], Decimal('40'))
+        self.assertEqual(store.project_progress_history(project, before_id=history[0]['id'])[0]['progress'], Decimal('25.5'))
+        self.assertNotIn('account', history[0])
         self.assertNotIn('unit_price', result['lines'][0])
         self.assertNotIn('weight', result['lines'][0])
         with self.assertRaises(PermissionError):
             store.project_progress(other)
+        with self.assertRaises(PermissionError):
+            store.project_progress_history(other)
         with self.assertRaises(ValueError):
             store.add_project_progress(project, foreign_line, '20', '')
         with store.db:
@@ -142,6 +148,9 @@ class ProjectProgressCases:
         for value in ('-1', '100.01', 'NaN', True, '1.12345'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 store.add_project_progress(project, line, value, '')
+        for options in ({'before_id': 0}, {'limit': True}, {'limit': 101}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                store.project_progress_history(project, **options)
         with patch.object(store, 'event', side_effect=RuntimeError('Fallo de auditoría')):
             with self.assertRaises(RuntimeError):
                 store.add_project_progress(project, line, '25', '')
@@ -177,15 +186,16 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
         budget = self.store.cost_project(project)['budget_id']
         line = self.store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (budget,)).fetchone()['id']
         with self.store.db:
-            self.store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
-                                  (*password_material(password), 'site'))
+            for account in ('site', 'manager'):
+                self.store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                      (*password_material(password + account), account))
             self.store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (project, 'site'))
         self.store.close()
         app = create_app(self.root / 'source.sqlite3', self.root / 'sessions.sqlite3',
                          store_factory=lambda: MariaStore(self.config, self.root / 'api-cache'),
                          trusted_hosts=('testserver',))
         with TestClient(app) as client:
-            login = client.post('/v1/login', json={'name': 'site', 'password': password})
+            login = client.post('/v1/login', json={'name': 'site', 'password': password + 'site'})
             self.assertEqual(login.status_code, 200, login.text)
             headers = {'Authorization': 'Bearer ' + login.json()['token']}
             def call(method, args, extra=None):
@@ -198,6 +208,20 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
             self.assertEqual(saved.status_code, 200, saved.text)
             self.assertEqual(call('add_project_progress', [project, line, '40', ''], {'If-Match':revision}).status_code, 409)
             self.assertEqual(decode(call('project_progress', [project]).json())['overall'], Decimal('33.25'))
+            manager_login = client.post('/v1/login', json={'name':'manager', 'password':password + 'manager'})
+            self.assertEqual(manager_login.status_code, 200, manager_login.text)
+            manager_headers = {'Authorization':'Bearer ' + manager_login.json()['token']}
+            current = call('project_progress', [project])
+            revision = current.headers['X-SEFEL-Revision']
+            manager_write = client.post('/v1/call', headers={**manager_headers, 'If-Match':revision},
+                                        json={'method':'add_project_progress','args':[project,line,'40','Otra sesión']})
+            self.assertEqual(manager_write.status_code, 200, manager_write.text)
+            self.assertEqual(call('add_project_progress', [project, line, '70', ''], {'If-Match':revision}).status_code, 409)
+            self.assertEqual(decode(call('project_progress', [project]).json())['overall'], Decimal('40'))
+            history = call('project_progress_history', [project])
+            self.assertEqual(history.status_code, 200)
+            self.assertEqual([item['progress'] for item in decode(history.json())], [Decimal('40'), Decimal('33.25')])
+            self.assertEqual(call('project_progress_history', [other]).status_code, 403)
 
     def test_migration_creates_table_for_existing_schema(self):
         from pathlib import Path

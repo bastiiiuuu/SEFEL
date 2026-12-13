@@ -1097,6 +1097,10 @@ export async function getProjectProgress(projectId: number) {
   const { data, headers } = await call<ProjectProgress>('project_progress', [projectId]);
   return { progress: data, revision: headers.get('X-SEFEL-Revision') };
 }
+export interface ProjectProgressEntry { id: number; budget_line_id: number; code: string; name: string; progress: Decimal; observation: string; created_at: string }
+export async function getProjectProgressHistory(projectId: number, beforeId?: number) {
+  return (await call<ProjectProgressEntry[]>('project_progress_history', [projectId], { before_id: beforeId ?? null, limit: 50 })).data;
+}
 export async function addProjectProgress(projectId: number, lineId: number, progress: string, observation: string, revision: string) {
   return (await mutate<number>('add_project_progress', [projectId, lineId, progress, observation], {}, { ifMatch: revision })).data;
 }

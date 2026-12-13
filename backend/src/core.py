@@ -1364,6 +1364,24 @@ class Store(AcademicFeatures, Workers):
                   for row in rows]
         return {'overall': overall, 'lines': public}
 
+    def project_progress_history(self, pid, before_id=None, limit=50):
+        project = self.cost_project(pid)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('El tamaño de página debe estar entre 1 y 100.')
+        if before_id is not None and (type(before_id) is not int or before_id <= 0):
+            raise ValueError('El cursor de avance es inválido.')
+        query = ('SELECT e.id,e.budget_line_id,l.code,l.name,e.progress,e.observation,e.created_at '
+                 'FROM project_progress_entries e JOIN budget_lines l ON l.id=e.budget_line_id '
+                 'WHERE e.project_id=? AND l.budget_id=?')
+        args = [pid, project['budget_id']]
+        if before_id is not None:
+            query += ' AND e.id<?'
+            args.append(before_id)
+        rows = self.rows(query + ' ORDER BY e.id DESC LIMIT ?', (*args, limit))
+        for row in rows:
+            row['progress'] = Decimal(row['progress'])
+        return rows
+
     def add_project_progress(self, pid, line_id, value, observation=''):
         if type(line_id) is not int or line_id <= 0:
             raise ValueError('Partida inválida.')

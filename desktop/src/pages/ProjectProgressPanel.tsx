@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Decimal } from 'decimal.js';
-import { addProjectProgress, getApiBaseUrl, getProjectProgress } from '../services/api';
+import { addProjectProgress, getApiBaseUrl, getProjectProgress, getProjectProgressHistory, type ProjectProgressEntry } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 
 export function ProjectProgressPanel({ projectId, readOnly }: { projectId: number; readOnly: boolean }) {
@@ -15,8 +15,14 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
   const [reviewed, setReviewed] = useState(false);
   const [message, setMessage] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [older, setOlder] = useState<ProjectProgressEntry[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const lock = useRef(false);
   const query = useQuery({ queryKey: ['project-progress', account, projectId], queryFn: () => getProjectProgress(projectId), retry: false });
+  const history = useQuery({ queryKey: ['project-progress-history', account, projectId], queryFn: () => getProjectProgressHistory(projectId), enabled: showHistory || uncertain, retry: false });
+  const historyRows = [...(history.data ?? []), ...older.filter(row => !history.data?.some(item => item.id === row.id))];
   const valid = /^\d{1,3}(?:[.,]\d{1,4})?$/.test(value) && new Decimal(value.replace(',', '.')).lte(100);
 
   async function save() {
@@ -34,6 +40,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       await addProjectProgress(projectId, selected, value.replace(',', '.'), observation, latest.data.revision);
       localStorage.removeItem(marker); setUncertain(false); setSelected(null); setValue(''); setObservation('');
       const updated = await query.refetch();
+      if (showHistory) { setOlder([]); setHasMore(true); await history.refetch(); }
       setMessage(updated.isError ? 'Avance registrado. Actualiza la lista para consultarlo.' : 'Avance registrado.');
     } catch {
       setMessage('No se pudo confirmar el registro. Actualiza y revisa la partida antes de volver a enviar.');
@@ -43,11 +50,22 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   async function review() {
     setBusy(true); setReviewed(false); setMessage('');
     try {
-      const result = await query.refetch();
-      if (result.isError) throw result.error;
-      setReviewed(true); setMessage('Revisa el avance y la observación antes de confirmar la revisión.');
+      const [result, entries] = await Promise.all([query.refetch(), history.refetch()]);
+      if (result.isError || entries.isError) throw new Error('No se pudo actualizar el historial.');
+      setOlder([]); setHasMore(true); setShowHistory(true);
+      setReviewed(true); setMessage('Revisa el historial y la observación antes de confirmar la revisión.');
     } catch { setMessage('No se pudo actualizar el avance.'); }
     finally { setBusy(false); }
+  }
+
+  async function loadOlder() {
+    if (!historyRows.length || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const rows = await getProjectProgressHistory(projectId, historyRows[historyRows.length - 1].id);
+      setOlder(previous => [...previous, ...rows]); setHasMore(rows.length === 50);
+    } catch { setMessage('No se pudo cargar el historial anterior.'); }
+    finally { setLoadingOlder(false); }
   }
 
   return <section className="space-y-4 py-4" aria-label="Avance físico">
@@ -71,6 +89,14 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       <label htmlFor="project-progress-observation" className="block">Observación opcional</label>
       <textarea id="project-progress-observation" value={observation} onChange={event => setObservation(event.target.value)} maxLength={1000} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" />
       <button type="button" disabled={busy || uncertain || !valid || query.isError} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar avance</button>
+    </div>}
+    {!uncertain && <button type="button" onClick={() => setShowHistory(value => !value)} aria-expanded={showHistory} className="underline">{showHistory ? 'Ocultar historial' : 'Ver historial de avances'}</button>}
+    {(showHistory || uncertain) && <div aria-label="Historial de avances" className="space-y-2">
+      {history.isLoading && <p>Cargando historial…</p>}
+      {history.isError && <p role="alert">No se pudo consultar el historial de avances.</p>}
+      {!history.isLoading && !history.isError && historyRows.length === 0 && <p>No hay avances registrados.</p>}
+      <ol className="space-y-2">{historyRows.map(row => <li key={row.id} className="rounded-lg border border-[var(--cx-line)] p-2 text-sm"><span>{row.code} · {row.name}: {row.progress.toString().replace('.', ',')} % · {row.created_at}</span>{row.observation && <p className="whitespace-pre-wrap break-words">{row.observation}</p>}</li>)}</ol>
+      {hasMore && historyRows.length >= 50 && <button type="button" disabled={loadingOlder} onClick={() => { void loadOlder(); }} className="underline">Cargar avances anteriores</button>}
     </div>}
     {uncertain && <><p role="alert">Hay un envío sin confirmar. Actualiza y revisa la partida antes de registrar otro avance.</p><div className="space-x-3"><button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar avance</button><button type="button" disabled={busy || !reviewed} onClick={() => { localStorage.removeItem(marker); setUncertain(false); setMessage('Revisión confirmada.'); }} className="underline">Ya revisé la partida</button></div></>}
     {message && <p role="status">{message}</p>}

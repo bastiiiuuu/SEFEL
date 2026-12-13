@@ -1,22 +1,23 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Decimal } from 'decimal.js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
-import { addProjectProgress, getProjectProgress } from '../services/api';
+import { addProjectProgress, getProjectProgress, getProjectProgressHistory } from '../services/api';
 import { ProjectProgressPanel } from './ProjectProgressPanel';
 
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'terrain' } }) }));
 vi.mock('../services/api', async (original) => ({
   ...(await original<typeof api>()),
   getApiBaseUrl: () => 'https://sefel.invalid/v1',
-  getProjectProgress: vi.fn(), addProjectProgress: vi.fn(),
+  getProjectProgress: vi.fn(), getProjectProgressHistory: vi.fn(), addProjectProgress: vi.fn(),
 }));
 const result = { revision: '42', progress: { overall: null, lines: [{ line_id: 7, entry_id: null, code: 'P-1', name: 'Excavación', unit: 'm³', progress: null, observation: null, created_at: null }] } };
 function openPanel(readOnly = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ProjectProgressPanel projectId={3} readOnly={readOnly} /></QueryClientProvider>);
 }
+beforeEach(() => { vi.mocked(getProjectProgressHistory).mockResolvedValue([]); });
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
 
 it('no inventa un porcentaje y guarda solo una medición válida con revisión', async () => {
@@ -48,6 +49,20 @@ it('impide registrar hasta revisar una respuesta incierta', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Ya revisé la partida' }));
   expect(addProjectProgress).toHaveBeenCalledTimes(1);
+});
+
+it('muestra el historial al revisar un envío incierto', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(getProjectProgressHistory).mockResolvedValue([{ id: 4, budget_line_id: 7, code: 'P-1', name: 'Excavación', progress: new Decimal('45'), observation: 'Medición anterior', created_at: '2026-12-13T00:00:00+00:00' }]);
+  vi.mocked(addProjectProgress).mockRejectedValue(new Error('conexión interrumpida'));
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar avance' }));
+  expect(await screen.findByText('Medición anterior')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeEnabled());
 });
 
 it('conserva la edición y exige revisar un avance cambiado por otra sesión', async () => {
