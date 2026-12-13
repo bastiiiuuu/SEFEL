@@ -2,6 +2,10 @@
 
 Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.
 
+## Restauración de revisiones y vigencias · 2026-12-13
+
+En `f29b502`, sobre `main` en `411ac16` con la migración 015, pasaron 36 pruebas de vigencia, revisiones e integridad de emitidos con SQLite y MariaDB 11.4.13 aislada. Al importar la copia lógica en otro esquema MariaDB, se conservaron los tres PDF, los importes, el historial y la obra. El 29 de febrero de 2028, el original seguía próximo a vencer y su revisión ya estaba vencida. La cotización histórica conservó el estado `sin_vigencia_registrada`. Quedan el traspaso a obra en [#51](https://github.com/bastiiiuuu/SEFEL/issues/51) y el acuerdo de vigencia en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
