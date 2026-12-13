@@ -16,7 +16,7 @@ vi.mock('../services/api', async () => {
     getBudgetSummaries: vi.fn(),
     getBudget: vi.fn(),
     getLines: vi.fn(),
-    getTotal: vi.fn(),
+    getTotalSnapshot: vi.fn(),
     getContacts: vi.fn(),
     getItems: vi.fn(),
     saveBudget: vi.fn(),
@@ -84,7 +84,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
       lines: [mockLine],
       revision: 'rev-budget-10-alpha',
     });
-    vi.mocked(api.getTotal).mockResolvedValue(new Decimal('500000.00'));
+    vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-budget-10-alpha' });
     vi.mocked(api.getContacts).mockResolvedValue([]);
     vi.mocked(api.getItems).mockResolvedValue([
       { id: 50, code: 'PAR-001', name: 'Hormigón H25', description: 'Hormigón H25', unit: 'm3', active: 1, apu_id: null, apu_count: 0 },
@@ -229,6 +229,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
       lines: [mockLine],
       revision: 'rev-budget-10-beta',
     });
+    vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-budget-10-beta' });
 
     const reloadBtn = screen.getByRole('button', { name: /recargar datos del servidor/i });
     fireEvent.click(reloadBtn);
@@ -237,6 +238,148 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     await waitFor(() => {
       expect(screen.queryByText(/conflicto de concurrencia \(http 409\)/i)).not.toBeInTheDocument();
     });
+  });
+
+  it('conserva la cubicación local si la recarga tras un conflicto falla', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    const input = screen.getAllByRole('spinbutton').at(-1);
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getBudget).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getBudget).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('spinbutton').at(-1)).toHaveValue(12);
+    expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
+  });
+
+  it('conserva la cubicación y bloquea escrituras si falla la recarga del total', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1), { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getTotalSnapshot).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getTotalSnapshot).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('spinbutton').at(-1)).toHaveValue(12);
+    expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
+  });
+
+  it('bloquea la edición inicial si el total tiene otra revisión', async () => {
+    vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-otra' });
+    renderComponent();
+    await openBudget10();
+    expect(await screen.findByText(/el total no corresponde a la revisión/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled();
+  });
+
+  it('deshabilita guardar cabecera si el total cambia durante la edición', async () => {
+    vi.mocked(api.saveBudget).mockResolvedValue(10);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByRole('button', { name: /editar borrador/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Cambio local' } });
+    queryClient.setQueryData(['budget_total', 10], { total: new Decimal('500000.00'), revision: 'rev-otra' });
+    await waitFor(() => expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeDisabled());
+    expect(screen.getByLabelText(/nombre del proyecto/i)).toHaveValue('Cambio local');
+    expect(api.saveBudget).not.toHaveBeenCalled();
+  });
+
+  it('no emite si el total cambia mientras está abierta la confirmación', async () => {
+    vi.mocked(api.issueBudget).mockResolvedValue(10);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByRole('button', { name: /emitir presupuesto/i }));
+    expect(await screen.findByText('Confirmar Emisión Oficial')).toBeInTheDocument();
+    queryClient.setQueryData(['budget_total', 10], { total: new Decimal('500000.00'), revision: 'rev-otra' });
+    await waitFor(() => expect(screen.getByText(/el total no corresponde a la revisión/i)).toBeInTheDocument());
+    const buttons = screen.getAllByRole('button', { name: /emitir presupuesto/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(screen.queryByText('Confirmar Emisión Oficial')).not.toBeInTheDocument());
+    expect(api.issueBudget).not.toHaveBeenCalled();
+  });
+
+  it('mantiene la cubicación si el total pertenece a otra revisión', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1), { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-otra' });
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getTotalSnapshot).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('spinbutton').at(-1)).toHaveValue(12);
+    expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
+  });
+
+  it('ignora el fallo de una recarga si el presupuesto ya fue cerrado', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    let rejectRequest: (error: Error) => void = () => {};
+    vi.mocked(api.getBudget).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getBudget).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: /cerrar detalle de presupuesto/i }));
+    rejectRequest(new Error('sin conexión'));
+    await waitFor(() => expect(screen.queryByText(/fallo de red al recargar/i)).not.toBeInTheDocument());
+    expect(screen.getByText('PRE-2026-001')).toBeInTheDocument();
+  });
+
+  it('ignora una recarga tardía al cerrar y volver a abrir el mismo presupuesto', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    let rejectRequest: (error: Error) => void = () => {};
+    vi.mocked(api.getBudget).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getBudget).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: /cerrar detalle de presupuesto/i }));
+    fireEvent.click(screen.getByRole('button', { name: /abrir/i }));
+    rejectRequest(new Error('sin conexión'));
+    await waitFor(() => expect(screen.queryByText(/fallo de red al recargar/i)).not.toBeInTheDocument());
+  });
+
+  it('descarta la cubicación local solo después de una recarga coherente', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1), { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getBudget).mockResolvedValue({ budget: mockBudget, revision: 'rev-budget-10-beta' });
+    vi.mocked(api.getLines).mockResolvedValue({ budgetId: 10, lines: [{ ...mockLine, quantity: new Decimal('11') }], revision: 'rev-budget-10-beta' });
+    vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('550000.00'), revision: 'rev-budget-10-beta' });
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(screen.queryByTitle('Guardar cubicación')).not.toBeInTheDocument());
+    expect(screen.getByTitle('Modificar cubicación')).toBeEnabled();
   });
 
   it('6. Emisión oficial valida revisión, activa bloqueo de escritura y envía la revisión correcta', async () => {
@@ -259,6 +402,17 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
 
     expect(api.issueBudget).toHaveBeenCalledWith(10, { ifMatch: 'rev-budget-10-alpha' });
+  });
+
+  it('bloquea nuevas escrituras si el total falla después de guardar', async () => {
+    vi.mocked(api.addLine).mockResolvedValue(101);
+    renderComponent();
+    await openBudget10();
+    vi.mocked(api.getTotalSnapshot).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    await waitFor(() => expect(api.addLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled());
   });
 
   it('7. Bloquea escrituras consecutivas si falla la recarga de verificación posterior', async () => {

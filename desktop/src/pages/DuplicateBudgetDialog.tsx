@@ -6,12 +6,13 @@ import * as api from '../services/api';
 import { uncertainFinancialResult } from '../services/financialUncertainty';
 import type { BudgetSummary } from '../types/api';
 
-type Props = { sourceId: number; sourceCode: string; onCreated: (id: number) => void };
+type Props = { sourceId: number; sourceCode: string; onCreated: (id: number) => void; mode?: 'duplicate' | 'revision' };
 
-export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props) {
+export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated, mode = 'duplicate' }: Props) {
+  const isRevision = mode === 'revision';
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const markerKey = user ? `sefel_duplicate_pending_${encodeURIComponent(api.getApiBaseUrl())}_${encodeURIComponent(user.name.toLowerCase())}_${sourceId}` : null;
+  const markerKey = user ? `sefel_${isRevision ? 'revision' : 'duplicate'}_pending_${encodeURIComponent(api.getApiBaseUrl())}_${encodeURIComponent(user.name.toLowerCase())}_${sourceId}` : null;
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState('');
   const [revision, setRevision] = useState<number | null>(null);
@@ -53,7 +54,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
       setBaseline(rows.map((row) => row.id));
       setRevision(current);
     } catch {
-      setError('No se pudo preparar la duplicación. Cierre y vuelva a abrir el diálogo.');
+      setError('No se pudo preparar la operación. Cierre y vuelva a abrir el diálogo.');
     } finally {
       setPending(false);
     }
@@ -71,13 +72,13 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
       localStorage.setItem(markerKey, saved);
       if (localStorage.getItem(markerKey) !== saved) throw new Error();
     } catch {
-      setError('No se pudo proteger la operación. No se envió la duplicación.');
+      setError(isRevision ? 'No se pudo proteger la operación. No se envió la revisión.' : 'No se pudo proteger la operación. No se envió la duplicación.');
       setPending(false);
       inFlight.current = false;
       return;
     }
     try {
-      const id = await api.duplicateBudget(sourceId, date, revision);
+      const id = await (isRevision ? api.createBudgetRevision(sourceId, date, revision) : api.duplicateBudget(sourceId, date, revision));
       await queryClient.invalidateQueries({ queryKey: ['budgets'] });
       localStorage.removeItem(markerKey);
       if (localStorage.getItem(markerKey) !== null) throw new Error();
@@ -98,7 +99,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
         }
         setError(
           err.status === 404
-            ? 'El servidor no ofrece la duplicación de presupuestos. Contacte al administrador para actualizarlo.'
+            ? `${isRevision ? 'El servidor no ofrece la revisión' : 'El servidor no ofrece la duplicación'} de presupuestos. Contacte al administrador para actualizarlo.`
             : err.status === 409
             ? 'El catálogo o los presupuestos cambiaron. Cierre y vuelva a abrir el diálogo para revisar los datos.'
             : err.message
@@ -108,7 +109,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
         setUncertain(true);
         setCandidates(null);
         setError(
-          'No se pudo confirmar el resultado. La copia podría haberse creado: revise la lista antes de volver a intentar.'
+          'No se pudo confirmar el resultado. El borrador podría haberse creado: revise la lista antes de volver a intentar.'
         );
       }
     } finally {
@@ -124,7 +125,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
       setCandidates(rows.filter((row) => !baseline.includes(row.id)));
       await queryClient.invalidateQueries({ queryKey: ['budgets'] });
     } catch {
-      setError('No se pudo consultar la lista. No vuelva a duplicar hasta comprobarla.');
+      setError('No se pudo consultar la lista. No vuelva a enviar hasta comprobarla.');
     } finally {
       setPending(false);
     }
@@ -137,22 +138,21 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
         onClick={() => void prepare()}
         className="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
       >
-        Duplicar presupuesto
+        {isRevision ? 'Crear revisión' : 'Duplicar presupuesto'}
       </button>
       <Modal
         isOpen={open}
         onClose={() => {
           if (!pending && !uncertain) setOpen(false);
         }}
-        title="Duplicar presupuesto"
+        title={isRevision ? 'Crear revisión' : 'Duplicar presupuesto'}
         closeOnEscape={!pending && !uncertain}
         closeOnOverlayClick={!pending && !uncertain}
         showCloseButton={!pending && !uncertain}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4 text-sm">
           <p>
-            Se creará un borrador de {sourceCode} con precios vigentes. El documento original no
-            cambia.
+            Se creará un borrador de {sourceCode} {isRevision ? 'con los precios y composiciones del documento emitido' : 'con precios vigentes'}. El documento original no cambia.
           </p>
           <label className="block" htmlFor="duplicate-date">
             Fecha del nuevo presupuesto
@@ -219,7 +219,7 @@ export function DuplicateBudgetDialog({ sourceId, sourceCode, onCreated }: Props
             disabled={pending || uncertain || revision === null || !date}
             className="rounded bg-red-700 px-3 py-2 font-semibold text-white disabled:opacity-50"
           >
-            {pending ? 'Consultando…' : 'Crear copia'}
+            {pending ? 'Consultando…' : isRevision ? 'Crear revisión' : 'Crear copia'}
           </button>
         </form>
       </Modal>
