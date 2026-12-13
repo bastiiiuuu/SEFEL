@@ -78,6 +78,7 @@ export function BudgetsPage() {
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
   const selectedBudgetRef = useRef<number | null>(null);
+  const selectionEpochRef = useRef(0);
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
   const { data: linesData, isLoading: loadingLines, refetch: refetchLines } =
     useBudgetLines(selectedBudgetId ?? 0);
@@ -107,6 +108,7 @@ export function BudgetsPage() {
   });
 
   const handleSelectBudget = (id: number | null) => {
+    if (id !== selectedBudgetRef.current) selectionEpochRef.current += 1;
     selectedBudgetRef.current = id;
     if (id === null) {
       concurrencyManager.closeSession();
@@ -154,13 +156,14 @@ export function BudgetsPage() {
     concurrencyConflict.isOpen;
 
   const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
+    const selectionEpoch = selectionEpochRef.current;
     try {
       const [resBudget, resLines, resTotal] = await Promise.all([
         refetchBudget(),
         refetchLines(),
         refetchTotal(),
       ]);
-      if (selectedBudgetRef.current !== budgetId) return false;
+      if (selectedBudgetRef.current !== budgetId || selectionEpochRef.current !== selectionEpoch) return false;
       const isCoherent =
         !resBudget.isError &&
         !resLines.isError &&
@@ -187,7 +190,7 @@ export function BudgetsPage() {
       }
       return true;
     } catch {
-      if (selectedBudgetRef.current !== budgetId) return false;
+      if (selectedBudgetRef.current !== budgetId || selectionEpochRef.current !== selectionEpoch) return false;
       concurrencyManager.handlePostWriteReloadFailure(
         'Fallo de comunicación durante la recarga posterior de verificación. Escrituras bloqueadas por seguridad.'
       );
@@ -199,6 +202,7 @@ export function BudgetsPage() {
   const handleReloadServerData = async () => {
     setConcurrencyConflict({ isOpen: false, message: '' });
     if (selectedBudgetId) {
+      const selectionEpoch = selectionEpochRef.current;
       querySequenceRef.current += 1;
       try {
         const [resBudget, resLines, resTotal] = await Promise.all([
@@ -206,7 +210,7 @@ export function BudgetsPage() {
           refetchLines(),
           refetchTotal(),
         ]);
-        if (selectedBudgetRef.current !== selectedBudgetId) return;
+        if (selectedBudgetRef.current !== selectedBudgetId || selectionEpochRef.current !== selectionEpoch) return;
         const isCoherent =
           !resBudget.isError &&
           !resLines.isError &&
@@ -260,7 +264,7 @@ export function BudgetsPage() {
           );
         }
       } catch {
-        if (selectedBudgetRef.current !== selectedBudgetId) return;
+        if (selectedBudgetRef.current !== selectedBudgetId || selectionEpochRef.current !== selectionEpoch) return;
         concurrencyManager.handlePostWriteReloadFailure(
           'Fallo de comunicación al contactar al servidor durante la recarga.'
         );

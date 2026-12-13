@@ -1,3 +1,7 @@
+## H09 · Reapertura del mismo presupuesto · 2026-12-12
+
+Las recargas pendientes se identifican también por la generación de selección, para que una respuesta tardía de una apertura anterior no afecte al volver a abrir el mismo presupuesto. La regresión reproduce el fallo tardío. Pasaron TypeScript, ESLint y 97 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Respuesta tardía al cerrar presupuesto · 2026-12-12
 
 Una recarga pendiente se ignora si el presupuesto se cerró o cambió antes de que terminara. La regresión reproduce un fallo tardío tras cerrar el detalle. Pasaron TypeScript, ESLint y 96 pruebas Vitest. Pendientes integración y homologación comercial.

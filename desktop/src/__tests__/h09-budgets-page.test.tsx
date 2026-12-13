@@ -345,6 +345,25 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByText('PRE-2026-001')).toBeInTheDocument();
   });
 
+  it('ignora una recarga tardía al cerrar y volver a abrir el mismo presupuesto', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    let rejectRequest: (error: Error) => void = () => {};
+    vi.mocked(api.getBudget).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getBudget).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: /cerrar detalle de presupuesto/i }));
+    fireEvent.click(screen.getByRole('button', { name: /abrir/i }));
+    rejectRequest(new Error('sin conexión'));
+    await waitFor(() => expect(screen.queryByText(/fallo de red al recargar/i)).not.toBeInTheDocument());
+  });
+
   it('descarta la cubicación local solo después de una recarga coherente', async () => {
     const error = new Error('HTTP 409: conflicto');
     (error as { status?: number }).status = 409;
