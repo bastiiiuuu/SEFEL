@@ -469,6 +469,10 @@ export function BudgetsPage() {
     e.preventDefault();
     if (!selectedBudgetId || !selectedItemId) return;
     setLineError('');
+    if (isTotalDesynced) {
+      setLineError('El total no corresponde a la revisión del presupuesto. Recargue los datos.');
+      return;
+    }
 
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
@@ -523,6 +527,10 @@ export function BudgetsPage() {
 
   const handleRemoveLine = async (lid: number) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -567,6 +575,10 @@ export function BudgetsPage() {
 
   const handleStartEditLine = (line: BudgetLine) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -595,6 +607,10 @@ export function BudgetsPage() {
 
   const handleSaveEditLine = async (line: BudgetLine) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -650,6 +666,10 @@ export function BudgetsPage() {
 
   const handleIssueBudget = () => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(

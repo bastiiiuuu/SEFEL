@@ -1,3 +1,7 @@
+## H09 · Validación de acciones con total desincronizado · 2026-12-12
+
+Las acciones de partidas, cubicación y emisión comprueban el total antes de enviar además de deshabilitar los controles visuales. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Cabecera en edición · 2026-12-12
 
 Si el total cambia de revisión mientras se edita una cabecera, el botón de guardar queda deshabilitado y los cambios locales se conservan. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.
