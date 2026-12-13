@@ -1,3 +1,7 @@
+## B-016 · Condiciones de oferta · 2026-12-12
+
+La revisión solicitó mostrar las condiciones declaradas al comparar. La tarjeta las presenta y la regresión Playwright las comprueba antes de aplicar un precio. La revisión conserva su estado hasta que quien la emitió la resuelva; no se modificó producción.
+
 ## B-016 · Ofertas de proveedores · 2026-12-12
 
 En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 59 pruebas combinadas de backend con MariaDB aislada y la regresión Playwright verificó la selección explícita tras consultar el impacto. WebView2 mostró el impacto antes de aplicar una oferta y exigió revisión ante una respuesta incierta, con API sintética. Quedan CI y homologación comercial. No se activó extracción externa ni se modificó producción.
