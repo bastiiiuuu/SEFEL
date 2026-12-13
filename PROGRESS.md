@@ -1,3 +1,7 @@
+## B-071 · Suite integrada · 2026-12-13
+
+Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
+
 ## B-071 · Migración de historial de precios · 2026-12-13
 
 El ensayo registra la limpieza de cada esquema solo después de crearlo. Dos pruebas con MariaDB aislada aprobaron y la comparación de inventario confirmó que no se alteraron esquemas anteriores ni quedaron nuevos de estas dos familias.
