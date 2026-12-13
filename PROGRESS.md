@@ -1,3 +1,7 @@
+## H09 · Dos cuentas y respuesta HTTP · 2026-12-12
+
+Con dos cuentas sintéticas autorizadas, dos procesos WebView2 y MariaDB aislada se repitió la edición concurrente. Un middleware temporal de laboratorio registró la respuesta HTTP 409 sin contenido privado; el segundo cliente conservó la cantidad local y la base mantuvo el primer cambio. Ambos clientes corrieron en un solo computador; falta la prueba física desde equipos distintos.
+
 ## H09 · Dos clientes nativos aislados · 2026-12-12
 
 Dos procesos Tauri/WebView2 con perfiles y sesiones independientes de una misma cuenta editaron un borrador en FastAPI y MariaDB 11.4 aislados. A guardó cantidad 101; B intentó guardar 102, vio el diálogo de conflicto y conservó 102 en el formulario; la base conservó 101. El transporte HTTP nativo no fue observado directamente por Playwright, por lo que este ensayo no acredita por sí solo el código de respuesta. Un segundo ensayo inició la emisión desde ambas ventanas: una mostró éxito, la otra el diálogo de conflicto, y el documento emitido y su PDF se recuperaron desde MariaDB. Son sesiones de la misma cuenta en un computador; Playwright no observó directamente el transporte HTTP nativo. No sustituye la prueba física en dos computadores ni demuestra por sí solo el código HTTP.
