@@ -1,3 +1,7 @@
+## B-017 · Consulta de vencimientos · 2026-12-13
+
+Presupuestos incorpora consulta explícita por fecha y margen; cambiar el filtro oculta resultados anteriores y las fallas no muestran datos obsoletos. Pasaron dos pruebas de interfaz, TypeScript y ESLint. La emisión con vigencia y las reglas de vencimiento no fueron modificadas; faltan validación nativa, CI y homologación.
+
 ## B-017 · Lecturas de vigencia por API · 2026-12-13
 
 Se habilitaron consultas existentes de vigencia y próximos vencimientos mediante RPC, sin habilitar cambios ni definir efectos empresariales del vencimiento. Once pruebas SQLite y MariaDB aislada verificaron fechas, roles, PDF histórico y acceso HTTP; faltan interfaz, CI y homologación.
