@@ -1,3 +1,4 @@
+import { QuoteValidityDialog } from './QuoteValidityDialog';
 import { ExpiringQuotes } from './ExpiringQuotes';
 import { useLocation } from 'react-router-dom';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
@@ -1302,6 +1303,7 @@ export function BudgetsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <DuplicateBudgetDialog sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />
                 <BudgetRevisionHistory key={`history-${selectedBudgetId}`} budgetId={selectedBudgetId} onSelect={handleSelectBudget} />
+                {isIssued && <QuoteValidityDialog key={`validity-${selectedBudgetId}`} budgetId={selectedBudgetId} />}
                 {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>
