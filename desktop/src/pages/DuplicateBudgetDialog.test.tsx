@@ -172,3 +172,28 @@ it('crea una revisión con los precios del documento emitido', async () => {
   expect(createBudgetRevision).toHaveBeenCalledExactlyOnceWith(3, '2026-12-07', 12);
   expect(duplicateBudget).not.toHaveBeenCalled();
 });
+
+it('bloquea la revision incierta al reabrir y separa el marcador', async () => {
+  vi.mocked(getBudgetSummaries).mockResolvedValue([]);
+  vi.mocked(getRevision).mockResolvedValue(12);
+  vi.mocked(createBudgetRevision).mockRejectedValue(new APIError(425, 'Pendiente'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const dialog = () => <QueryClientProvider client={client}><DuplicateBudgetDialog mode="revision" sourceId={3} sourceCode="PRE-3" onCreated={vi.fn()} /></QueryClientProvider>;
+  render(dialog());
+  fireEvent.click(screen.getByRole('button', { name: 'Crear revisión' }));
+  const date = await screen.findByLabelText('Fecha del nuevo presupuesto');
+  fireEvent.change(date, { target: { value: '2026-12-07' } });
+  const submit = screen.getByRole('button', { name:'Crear revisión' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  expect(await screen.findByRole('alert')).toHaveTextContent('podría haberse creado');
+  expect(createBudgetRevision).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem(`sefel_revision_pending_${encodeURIComponent(getApiBaseUrl())}_auditoria_3`)).not.toBeNull();
+  expect(localStorage.getItem(`sefel_duplicate_pending_${encodeURIComponent(getApiBaseUrl())}_auditoria_3`)).toBeNull();
+  cleanup();
+  render(dialog());
+  fireEvent.click(screen.getByRole('button', { name:'Crear revisión' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('resultado anterior');
+  expect(screen.getByRole('button', { name:'Crear revisión' })).toBeDisabled();
+  expect(createBudgetRevision).toHaveBeenCalledTimes(1);
+});
