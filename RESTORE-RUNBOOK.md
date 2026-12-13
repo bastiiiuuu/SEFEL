@@ -55,6 +55,8 @@ La regresión `MariaRecoverySessionRevocationTests` exporta un respaldo programa
 
 Los códigos temporales de restablecimiento de contraseña de trabajadores se guardan en MariaDB. La restauración lógica parte sin esos códigos y requiere reaplicar 013. Si un volcado nativo incluye `worker_password_resets`, A debe coordinar con B la invalidación de sus códigos en el destino recuperado antes de reabrir la API. Los administradores autorizados emiten códigos nuevos cuando corresponda.
 
+Para preparar un volcado nativo de un esquema con 013 instalada, MariaDB 11.4.13 admite `--ignore-table-data=<esquema>.worker_password_resets`. En el ensayo sintético con `c8a29e5`, la tabla se restauró vacía con su clave foránea, se reaplicó 013 y se emitió un código nuevo. Se verificaron también 22 disparadores, el PDF emitido, su total y la bitácora. A debe validar esta opción con el ejecutable y el esquema del respaldo comercial antes de incorporarla a su tarea programada.
+
 ## Homologación comercial del árbol integrado
 
 Antes de importar, `migrate` y `provision` cotejan el tamaño de la inserción codificada de cada PDF con `max_allowed_packet` del destino. Si un documento válido supera ese límite, preparar un destino autorizado con capacidad suficiente y repetir la restauración. El tamaño de archivo por sí solo no mide el paquete SQL.
