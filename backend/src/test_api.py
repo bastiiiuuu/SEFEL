@@ -113,6 +113,42 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call('project_log', pid, headers=terrain).status_code, 403)
         self.assertEqual(self.call('add_project_log_entry', pid, 'Sin acceso', headers=terrain).status_code, 403)
 
+    def test_project_progress_rpc_enforces_scope_and_revision(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'terrain',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='manager'")
+            bid = store.save_budget('PROGRESS-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            line = store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (bid,)).fetchone()['id']
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-synthetic')
+            store.mark_sent(bid)
+            pid = store.projects()[0]['id']
+            with store.db:
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
+        finally:
+            store.close()
+        manager = self.headers.copy()
+        terrain = self.login('terrain').copy()
+        admin = self.login('admin').copy()
+        self.assertEqual(self.call('project_progress', pid, headers=admin).status_code, 403)
+        self.assertEqual(self.call('add_project_progress', pid, line, '25', 'Informe', headers=terrain).status_code, 200)
+        result = decode(self.call('project_progress', pid, headers=terrain).json())
+        self.assertEqual(result['overall'], Decimal('25'))
+        self.assertNotIn('unit_price', result['lines'][0])
+        revision = self.call('role', headers=manager).headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('add_project_progress', pid, line, '30', '', headers=manager).status_code, 200)
+        stale = self.client.post('/v1/call', headers={**terrain, 'If-Match':revision},
+                                 json={'method':'add_project_progress','args':[pid,line,'80','']})
+        self.assertEqual(stale.status_code, 409)
+        from contextlib import closing
+        with closing(Store(self.path)) as store, store.db:
+            store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid, 'terrain'))
+        self.assertEqual(self.call('project_progress', pid, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('add_project_progress', pid, line, '80', '', headers=terrain).status_code, 403)
+
     def test_budget_total_revision_matches_the_budget_and_lines(self):
         store = Store(self.path)
         try:
