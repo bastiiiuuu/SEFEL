@@ -1,3 +1,7 @@
+## B-071 · Inventario de ensayo · 2026-12-13
+
+Se comparó el inventario antes y después de nueve pruebas de referencias, vigencia, importación y precisión económica con MariaDB aislada: se conservaron los esquemas existentes y no quedaron esquemas nuevos de esas familias. Las nueve pruebas aprobaron.
+
 ## B-071 · Ensayos de precios y cotizaciones · 2026-12-13
 
 Se añadió limpieza a las pruebas de referencias, vigencia, importación de recursos y precisión unitaria. Pasaron 44 pruebas con SQLite y MariaDB aislada. Se observó un esquema de referencias preexistente; no se eliminó ni se atribuye a esta ejecución. Falta comprobar el inventario antes y después de una repetición controlada.
