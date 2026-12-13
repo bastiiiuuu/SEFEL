@@ -1,8 +1,8 @@
 # Tareas SEFEL
 
-Ventana objetivo del 7 al 13 de diciembre de 2026. Base histórica auditada `1a11d49`. A (Bastián) responde por cliente, integración, infraestructura y homologación comercial. B (Richard) responde por backend, base de datos, seguridad, reglas de negocio y recuperación técnica. La columna Rol indica el responsable actual. Los IDs, commits, fechas y evidencias registran la historia. Cada responsable toma la primera tarea disponible de su prioridad. Las referencias a un commit base no acreditan aceptación.
+Ventana objetivo histórica del 7 al 13 de diciembre de 2026. Base histórica auditada `1a11d49`. El propietario es el único responsable y atiende el backlog completo por prioridad. Los prefijos y la columna A/B conservan la asignación histórica, no exigen otro desarrollador. Se preservan IDs, commits, fechas y evidencias. Las referencias a un commit base no acreditan aceptación.
 
-En tareas compartidas, el responsable coordina en GitHub la entrega. B valida dominio, API, migraciones y restauración aislada. A valida cliente, despliegue y homologación comercial. El contrato acordado se registra en API-CONTRACT.md. Una dependencia pendiente permite continuar con tareas independientes.
+El equipo valida dominio, API, migraciones, restauración aislada, cliente y compatibilidad de forma conjunta. El contrato se registra en API-CONTRACT.md; una dependencia pendiente permite continuar con trabajo independiente. Las acciones históricas atribuidas a A o B se ejecutan por el equipo actual.
 
 Estados permitidos: Pendiente, En ejecución, En validación, Bloqueada, Completada, Descartada con justificación. P0 cubre seguridad, integridad y bloqueos críticos, P1 operación esencial, P2 mejoras e innovación y P3 mejoras posteriores. La rama se asigna al iniciar. Actualiza el campo commit con el último SHA comprobado. Para cerrar enlaza PR, pruebas y evidencia. Registra bloqueos según AGENTS.md y avanza con la siguiente tarea.
 
