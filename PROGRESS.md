@@ -1,3 +1,7 @@
+## B-070 · Búsqueda entre categorías · 2026-12-13
+
+Se reprodujo que veinte recursos impedían encontrar proyectos autorizados. Los resultados alternan categorías dentro del límite existente y mantienen el filtro por asignación. Pasaron siete pruebas SQLite, MariaDB aislada y API; falta CI y homologación.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
