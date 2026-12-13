@@ -84,6 +84,41 @@ class BackupCompletenessTests(unittest.TestCase):
             expected = snapshot.with_suffix('.sha256').read_text(encoding='ascii')
             self.assertEqual(hashlib.sha256(snapshot.read_bytes()).hexdigest(), expected)
 
+    def test_backup_rejects_missing_column_even_when_sqlite_has_default(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            previous = backup(config, destination)
+            marker = previous.with_suffix('.sha256')
+            expected = marker.read_text(encoding='ascii')
+            with closing(Connection(config)) as connection:
+                connection.execute('ALTER TABLE company DROP COLUMN phone')
+            with self.assertRaisesRegex(ValueError, 'company.*phone'):
+                backup(config, destination)
+            self.assertEqual(set(destination.iterdir()), {previous, marker})
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
+            self.assertEqual(marker.read_text(encoding='ascii'), expected)
+
+    def test_backup_rejects_unknown_column_without_publishing_snapshot(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migrate.json')
+            destination = root / 'scheduled'
+            with closing(Connection(config)) as connection:
+                connection.execute('ALTER TABLE company ADD COLUMN future_field VARCHAR(30)')
+            with self.assertRaisesRegex(ValueError, 'company.*future_field'):
+                backup(config, destination)
+            self.assertEqual(list(destination.iterdir()), [])
+
     def test_failed_digest_keeps_previous_backup_and_does_not_audit_success(self):
         config = self.isolated_database()
         with tempfile.TemporaryDirectory() as directory:

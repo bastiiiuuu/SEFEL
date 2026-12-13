@@ -300,7 +300,7 @@ export function useBudgetLines(bid: number, live = false) {
 export function useBudgetTotal(bid: number) {
   return useQuery({
     queryKey: queryKeys.budgetTotal(bid),
-    queryFn: () => api.getTotal(bid),
+    queryFn: () => api.getTotalSnapshot(bid),
     enabled: bid > 0,
   });
 }
