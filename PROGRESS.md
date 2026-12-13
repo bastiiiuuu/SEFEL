@@ -1,3 +1,7 @@
+## H09 · Cabecera en edición · 2026-12-12
+
+Si el total cambia de revisión mientras se edita una cabecera, el botón de guardar queda deshabilitado y los cambios locales se conservan. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Confirmación con total vigente · 2026-12-12
 
 La edición de cabecera y la confirmación de emisión comprueban la revisión actual del total, incluso si cambia mientras el diálogo está abierto. Una prueba verifica que no se envía la emisión ante ese cambio. Pasaron TypeScript, ESLint y 93 pruebas Vitest. Pendientes integración y homologación comercial.

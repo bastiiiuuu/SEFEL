@@ -283,6 +283,18 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled();
   });
 
+  it('deshabilita guardar cabecera si el total cambia durante la edición', async () => {
+    vi.mocked(api.saveBudget).mockResolvedValue(10);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByRole('button', { name: /editar borrador/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Cambio local' } });
+    queryClient.setQueryData(['budget_total', 10], { total: new Decimal('500000.00'), revision: 'rev-otra' });
+    await waitFor(() => expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeDisabled());
+    expect(screen.getByLabelText(/nombre del proyecto/i)).toHaveValue('Cambio local');
+    expect(api.saveBudget).not.toHaveBeenCalled();
+  });
+
   it('no emite si el total cambia mientras está abierta la confirmación', async () => {
     vi.mocked(api.issueBudget).mockResolvedValue(10);
     renderComponent();
