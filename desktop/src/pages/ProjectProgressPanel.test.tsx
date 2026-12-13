@@ -68,6 +68,6 @@ it('conserva la edición y exige revisar un avance cambiado por otra sesión', a
 it('muestra datos reales y bloquea la edición en proyectos finalizados', async () => {
   vi.mocked(getProjectProgress).mockResolvedValue({ ...result, progress: { ...result.progress, overall: new Decimal('37.125') } });
   openPanel(true);
-  expect(await screen.findByText('37.13 %')).toBeInTheDocument();
+  expect(await screen.findByText('37,13 %')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Registrar avance/ })).not.toBeInTheDocument();
 });

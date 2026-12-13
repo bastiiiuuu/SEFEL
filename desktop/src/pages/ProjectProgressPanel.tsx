@@ -56,11 +56,11 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
     {query.isLoading && <p>Cargando avance…</p>}
     {query.isError && <p role="alert">No se pudo consultar el avance físico.</p>}
     {query.data && <>
-      <p>Avance general: <strong>{query.data.progress.overall === null ? 'Sin información suficiente' : `${query.data.progress.overall.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)} %`}</strong></p>
+      <p>Avance general: <strong>{query.data.progress.overall === null ? 'Sin información suficiente' : `${query.data.progress.overall.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2).replace('.', ',')} %`}</strong></p>
       {query.data.progress.lines.length === 0 && <p>El proyecto no tiene partidas.</p>}
       <ul className="space-y-2">{query.data.progress.lines.map(line => <li key={line.line_id} className="rounded-lg border border-[var(--cx-line)] p-3">
         <div className="font-medium">{line.code} · {line.name}</div>
-        <div className="text-sm">{line.progress === null ? 'Sin avance informado' : `${line.progress.toString()} %`}</div>
+        <div className="text-sm">{line.progress === null ? 'Sin avance informado' : `${line.progress.toString().replace('.', ',')} %`}</div>
         {line.observation && <p className="whitespace-pre-wrap break-words text-sm">{line.observation}</p>}
         {!readOnly && <button type="button" disabled={busy || uncertain} onClick={() => { if (selected !== line.line_id) { setValue(''); setObservation(''); } setSelected(line.line_id); setBaseline(line.entry_id); }} className="underline">Registrar avance de {line.name}</button>}
       </li>)}</ul>
