@@ -257,6 +257,23 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
   });
 
+  it('conserva la cubicación y bloquea escrituras si falla la recarga del total', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1), { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getTotal).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getTotal).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('spinbutton').at(-1)).toHaveValue(12);
+    expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
+  });
+
   it('descarta la cubicación local solo después de una recarga coherente', async () => {
     const error = new Error('HTTP 409: conflicto');
     (error as { status?: number }).status = 409;
@@ -294,6 +311,17 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
 
     expect(api.issueBudget).toHaveBeenCalledWith(10, { ifMatch: 'rev-budget-10-alpha' });
+  });
+
+  it('bloquea nuevas escrituras si el total falla después de guardar', async () => {
+    vi.mocked(api.addLine).mockResolvedValue(101);
+    renderComponent();
+    await openBudget10();
+    vi.mocked(api.getTotal).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    await waitFor(() => expect(api.addLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled());
   });
 
   it('7. Bloquea escrituras consecutivas si falla la recarga de verificación posterior', async () => {

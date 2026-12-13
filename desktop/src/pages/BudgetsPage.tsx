@@ -148,7 +148,7 @@ export function BudgetsPage() {
 
   const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
     try {
-      const [resBudget, resLines] = await Promise.all([
+      const [resBudget, resLines, resTotal] = await Promise.all([
         refetchBudget(),
         refetchLines(),
         refetchTotal(),
@@ -156,6 +156,8 @@ export function BudgetsPage() {
       const isCoherent =
         !resBudget.isError &&
         !resLines.isError &&
+        !resTotal.isError &&
+        resTotal.data != null &&
         !!resBudget.data &&
         !!resLines.data &&
         !!resBudget.data.budget &&
@@ -188,7 +190,7 @@ export function BudgetsPage() {
     if (selectedBudgetId) {
       querySequenceRef.current += 1;
       try {
-        const [resBudget, resLines] = await Promise.all([
+        const [resBudget, resLines, resTotal] = await Promise.all([
           refetchBudget(),
           refetchLines(),
           refetchTotal(),
@@ -196,6 +198,8 @@ export function BudgetsPage() {
         const isCoherent =
           !resBudget.isError &&
           !resLines.isError &&
+          !resTotal.isError &&
+          resTotal.data != null &&
           !!resBudget.data &&
           !!resLines.data &&
           !!resBudget.data.budget &&
