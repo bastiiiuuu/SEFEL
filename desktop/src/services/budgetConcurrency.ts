@@ -70,6 +70,7 @@ export class BudgetConcurrencyManager {
   } = { hasConflict: false };
   private status: BudgetEditingSnapshot['status'] = 'idle';
   private pendingWrite: boolean = false;
+  private requiresExplicitReload = false;
   private currentSequence: number = 0;
 
   // Secuencia de peticiones de origen por presupuesto para evitar carreras out-of-order
@@ -158,6 +159,13 @@ export class BudgetConcurrencyManager {
       return this.getSnapshot();
     }
 
+    // Un fallo previo requiere una recarga explícita, incluso tras respuestas intermedias incoherentes.
+    if (this.requiresExplicitReload) {
+      this.status = 'reload_failed';
+      this.conflictState = { hasConflict: true, message: 'La recarga anterior falló. Recargue los datos explícitamente.' };
+      return this.getSnapshot();
+    }
+
     // Datos del servidor coherentes y sincronizados
     this.serverSnapshot = {
       header: headerResult.budget,
@@ -185,8 +193,8 @@ export class BudgetConcurrencyManager {
           this.status = 'editing';
         }
       }
-    } else {
-      // Sin sesión de edición activa
+    } else if (!this.requiresExplicitReload) {
+      // Una recarga fallida exige reconciliación explícita, incluso sin formulario abierto.
       this.conflictState = { hasConflict: false };
       this.status = this.pendingWrite ? 'write_pending' : 'ready';
     }
@@ -366,6 +374,7 @@ export class BudgetConcurrencyManager {
    * posterior de verificación, bloqueando nuevas escrituras hasta sincronizar.
    */
   public handlePostWriteReloadFailure(message?: string): void {
+    this.requiresExplicitReload = true;
     this.status = 'reload_failed';
     this.conflictState = {
       hasConflict: true,
@@ -465,6 +474,8 @@ export class BudgetConcurrencyManager {
     this.editingSession = null;
     this.localChanges = null;
     this.conflictState = { hasConflict: false };
+    this.status = 'idle';
+    this.requiresExplicitReload = false;
     const nextSeq = Math.max(this.currentSequence + 1, sequence);
     this.currentSequence = nextSeq;
     return this.updateServerSnapshot(newHeaderResult.budget.id, newHeaderResult, newLinesResult, nextSeq);
@@ -493,6 +504,7 @@ export class BudgetConcurrencyManager {
    * Cierra completamente la sesión activa al deseleccionar o cambiar de presupuesto.
    */
   public closeSession(): void {
+    this.requiresExplicitReload = false;
     this.serverSnapshot = null;
     this.editingSession = null;
     this.localChanges = null;

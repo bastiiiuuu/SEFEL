@@ -8,13 +8,13 @@
 
 Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. Si se pierde la respuesta, el cliente conserva en el equipo un marcador por servidor, cuenta y presupuesto de origen; bloquea el reintento y solicita revisar los registros nuevos, incluso después de volver a abrir la aplicación. Esta conciliación manual no garantiza idempotencia entre cuentas o dispositivos ni cuando se pierde el almacenamiento local. La versión comunicada por `/health` no identifica el commit: no distribuir este cliente hasta verificar que el backend desplegado admite el método.
 
-## Propuesta para revisión de A · Historial de revisiones
+## Historial de revisiones · candidato local
 
 El requisito 18 dispone de servicio de dominio. El contrato sigue en revisión en el issue #51 antes de habilitar el RPC.
 
 - `create_budget_revision(source_bid, date)` devuelve el ID del borrador asociado a un emitido. Usa `YYYY-MM-DD`, el permiso comercial y un código institucional único. Copia cantidades, unidades, precios y composiciones del emitido.
 - `budget_revision_history(bid)` devuelve la familia ordenada por ID. Cada registro incluye el ID, código, fecha, estado, fecha de emisión, padre inmediato, fecha de creación de la revisión y autor. La entrada original tiene padre nulo.
-- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. El RPC existente `add_line` también conserva precio y composición al cambiar una partida ya incluida en una revisión. Al agregar una partida nueva toma los datos vigentes del catálogo. Las escrituras propuestas requieren `If-Match`. Respuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
+- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. El RPC existente `add_line` también conserva precio y composición al cambiar una partida ya incluida en una revisión. Al agregar una partida nueva toma los datos vigentes del catálogo. La creación requiere `If-Match` con la revisión global y el cliente exige reconciliación manual ante una respuesta incierta. Respuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
 - La emisión de una corrección sigue el flujo habitual y genera un PDF propio. Mientras se define el traspaso a una obra ya creada, el registro de un envío adicional falla cuando otro documento de la familia tiene proyecto. La estructura admite ramas concurrentes y conserva el padre de cada revisión. Quedan por acordar los borradores paralelos, el código comercial visible y la aplicación de la revisión a una obra vinculada.
 
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
@@ -555,3 +555,15 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 ## Bitácora de obra · candidato local
 
 `project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con un máximo de 100 por página. El cursor `before_id` es nulo o un entero positivo de 64 bits con signo. El servidor devuelve `422` si el cursor es inválido. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.
+
+## Coherencia de totales de presupuesto · candidato local
+
+Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una fotografía transaccional de cabecera y líneas; el total se calcula desde esas líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.
+
+## Avance físico por partida · candidato local
+
+`project_progress(pid)` consulta las partidas del presupuesto asociado al proyecto autorizado y devuelve último avance explícito, observación, identificador de entrada y porcentaje general. El cálculo usa como peso la cantidad por el precio unitario histórico sin redondeo intermedio; no devuelve importes ni pesos. Sin partidas, sin información en alguna partida o con costo directo total cero, el resultado general es nulo. `add_project_progress(pid, line_id, progress, observation)` registra una medición histórica con `If-Match` global, comprueba la asignación vigente y rechaza partidas ajenas, valores fuera de 0–100 y proyectos finalizados. Las correcciones crean entradas nuevas. `project_progress_history(pid, before_id, limit)` ofrece historial paginado y autorizado sin cuentas ni importes. La interfaz conserva la edición ante un cambio y exige consultar el historial y confirmar su revisión tras una respuesta incierta.
+
+El historial acepta `before_id` nulo o un entero positivo de 64 bits con signo. La API responde `422` cuando el cursor queda fuera de ese rango.
+
+Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.

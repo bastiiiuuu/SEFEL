@@ -36,12 +36,12 @@ ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_compo
 ALLOWED=frozenset('allowed role budget_summaries resources save_resource items save_item breakdown apu_cost set_component remove_component budgets budget lines total save_budget add_line remove_line issue customer_document document_bytes projects mark_sent advance_project cost_summary set_allocations expenses add_expense void_expense contacts save_contact set_supplier company save_company accounts create_account block_account unblock_account security_events'.split())
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
 BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
-ALLOWED = ALLOWED | {'active_project_financials', 'project_log', 'add_project_log_entry'}
-ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense', 'client_capabilities'}
+ALLOWED = ALLOWED | {'active_project_financials', 'project_log', 'add_project_log_entry', 'project_progress', 'project_progress_history', 'add_project_progress'}
+ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense', 'client_capabilities', 'create_budget_revision', 'budget_revision_history'}
 EXTRA=frozenset(('backup','revision','ip_blocks','block_ip','unblock_ip','load_demo','session_policy','set_session_policy','active_sessions','revoke_session','system_metrics'))
 WRITES=frozenset('save_resource save_item set_component remove_component save_budget add_line remove_line issue mark_sent advance_project set_allocations add_expense void_expense save_contact set_supplier save_company create_account block_account unblock_account block_ip unblock_ip load_demo set_session_policy revoke_session'.split())
 WRITES=WRITES | frozenset(ACADEMIC_WRITES.split())
-WRITES = WRITES | {'duplicate_budget', 'review_expense', 'add_project_log_entry'}
+WRITES = WRITES | {'duplicate_budget', 'review_expense', 'add_project_log_entry', 'create_budget_revision', 'add_project_progress'}
 ALLOWED = ALLOWED | {'worker_records', 'authorize_worker', 'review_worker', 'has_installation_owner', 'set_project_assignment', 'project_assignments', 'project_assignment_ids', 'price_references', 'evaluate_price_impact', 'record_price_reference', 'issue_password_reset'}
 WRITES = WRITES | {'authorize_worker', 'review_worker', 'set_project_assignment', 'record_price_reference', 'issue_password_reset'}
 BODY_LIMIT=65_536
@@ -603,8 +603,28 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     bid = arguments.get('bid')
                     if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
-                if data.method in ('budget', 'lines'):
-                    response.headers['X-SEFEL-Budget-Revision'] = budget_revision(arguments['bid'])
+                if data.method in ('budget', 'lines', 'total'):
+                    # Bind data and revision to one database snapshot, including across processes.
+                    from business_rules import decimal_sum
+                    @contextmanager
+                    def consistent_budget_read():
+                        if hasattr(store.db, 'read_snapshot'):
+                            with store.db.read_snapshot():
+                                yield
+                        else:
+                            store.db.execute('BEGIN')
+                            try:
+                                yield
+                            finally:
+                                store.db.rollback()
+                    with consistent_budget_read():
+                        header = store.budget(arguments['bid'])
+                        lines = store.lines(arguments['bid'])
+                        snapshot = [header, lines]
+                        payload = json.dumps(encode(snapshot), sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+                        response.headers['X-SEFEL-Budget-Revision'] = 'budget-' + hashlib.sha256(payload.encode('utf-8')).hexdigest()
+                        result = header if data.method == 'budget' else lines if data.method == 'lines' else decimal_sum(row['subtotal'] for row in lines)
+                    return finish(result)
                 # Generate the canonical customer PDF at the trusted server.
                 if data.method=='document_bytes':
                     bound=inspect.signature(method).bind(*args,**kwargs)
