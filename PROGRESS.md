@@ -1,3 +1,7 @@
+## B-071 · Migración de historial de precios · 2026-12-13
+
+El ensayo registra la limpieza de cada esquema solo después de crearlo. Dos pruebas con MariaDB aislada aprobaron y la comparación de inventario confirmó que no se alteraron esquemas anteriores ni quedaron nuevos de estas dos familias.
+
 ## B-071 · Inventario de ensayo · 2026-12-13
 
 Se comparó el inventario antes y después de nueve pruebas de referencias, vigencia, importación y precisión económica con MariaDB aislada: se conservaron los esquemas existentes y no quedaron esquemas nuevos de esas familias. Las nueve pruebas aprobaron.

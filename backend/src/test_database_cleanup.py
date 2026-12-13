@@ -12,7 +12,8 @@ def drop_created_database(config, prefix, token):
                'expense_review': 16, 'receipt': 16, 'definer': 16,
                'workers': 12, 'mon': 12, 'perf': 12,
                'password_reset': 12, 'issued_restore': 12, 'ref': 12,
-               'validity': 16, 'import': 16, 'unit_price': 16}
+               'validity': 16, 'import': 16, 'unit_price': 16,
+               'price_old': 14, 'price_restore': 14}
     if (config.get('host') != '127.0.0.1'
             or prefix not in lengths
             or not re.fullmatch(r'[0-9a-f]{%d}' % lengths[prefix], token)
