@@ -1042,3 +1042,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-12 — PR #154 integrado en `7fe95a0` tras aprobar sus comprobaciones. La homologación comercial en dos equipos y el despliegue compatible siguen pendientes.
 
 2026-12-12 — Trazabilidad: los requisitos 09, 17 y 18 ahora reflejan el cliente y API integrados; se distinguen las pruebas aisladas, la homologación pendiente y la decisión empresarial de traspaso a obra.
+
+2026-12-13 — B-067: se reprodujo en MariaDB aislada que una columna `company.phone` ausente podía quedar reemplazada silenciosamente por el valor SQLite predeterminado. La copia lógica ahora rechaza columnas faltantes o desconocidas para esquema 6 y conserva el respaldo anterior. Aprobaron 10 pruebas de respaldo/rendimiento y los dos casos dirigidos de columnas. No acredita restauración comercial ni reemplaza un volcado nativo con disparadores.
