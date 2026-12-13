@@ -140,6 +140,8 @@ export function BudgetsPage() {
   const isRevisionDesynced = snapshot?.status === 'desynced';
   const isMissingRevision = snapshot?.status === 'missing_revision';
   const isTotalDesynced = !!snapshot?.originalRevision && totalSnapshot?.revision !== snapshot.originalRevision;
+  const totalRevisionRef = useRef(totalSnapshot?.revision);
+  useEffect(() => { totalRevisionRef.current = totalSnapshot?.revision; }, [totalSnapshot?.revision]);
   const isWriteBlocked =
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
@@ -402,7 +404,7 @@ export function BudgetsPage() {
 
     if (editingBudgetId) {
       const writeCheck = concurrencyManager.validateWrite(editingBudgetId);
-      if (!writeCheck.canWrite || !snapshot?.originalRevision) {
+      if (!writeCheck.canWrite || !snapshot?.originalRevision || isTotalDesynced) {
         const reason =
           writeCheck.reason ||
           'No se dispone de una revisión válida del servidor para este presupuesto. Recargue los datos.';
@@ -674,7 +676,7 @@ export function BudgetsPage() {
 
         // H09: Verificar contra snapshotRef.current para evitar stale closures
         const currentValidation = concurrencyManager.validateEmission(snapRev, selectedBudgetId);
-        if (!currentValidation.canWrite) {
+        if (!currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
           const reason =
             currentValidation.reason ||
             'El presupuesto fue modificado concurrentemente mientras confirmaba. Operación cancelada por seguridad.';

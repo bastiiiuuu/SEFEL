@@ -1,3 +1,7 @@
+## H09 · Confirmación con total vigente · 2026-12-12
+
+La edición de cabecera y la confirmación de emisión comprueban la revisión actual del total, incluso si cambia mientras el diálogo está abierto. Una prueba verifica que no se envía la emisión ante ese cambio. Pasaron TypeScript, ESLint y 93 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Comprobación defensiva del total · 2026-12-12
 
 La edición de cabecera verifica también el bloqueo por total desincronizado, y la reconciliación rechaza respuestas de total sin valor. Pasaron TypeScript, ESLint y 92 pruebas Vitest. Pendientes integración y homologación comercial.

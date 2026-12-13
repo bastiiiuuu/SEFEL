@@ -283,6 +283,20 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled();
   });
 
+  it('no emite si el total cambia mientras está abierta la confirmación', async () => {
+    vi.mocked(api.issueBudget).mockResolvedValue(10);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByRole('button', { name: /emitir presupuesto/i }));
+    expect(await screen.findByText('Confirmar Emisión Oficial')).toBeInTheDocument();
+    queryClient.setQueryData(['budget_total', 10], { total: new Decimal('500000.00'), revision: 'rev-otra' });
+    await waitFor(() => expect(screen.getByText(/el total no corresponde a la revisión/i)).toBeInTheDocument());
+    const buttons = screen.getAllByRole('button', { name: /emitir presupuesto/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(screen.queryByText('Confirmar Emisión Oficial')).not.toBeInTheDocument());
+    expect(api.issueBudget).not.toHaveBeenCalled();
+  });
+
   it('mantiene la cubicación si el total pertenece a otra revisión', async () => {
     const error = new Error('HTTP 409: conflicto');
     (error as { status?: number }).status = 409;
@@ -376,3 +390,4 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
   });
 });
+
