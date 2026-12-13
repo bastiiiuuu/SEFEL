@@ -1,3 +1,7 @@
+## B-072 · Registro nativo de referencia · 2026-12-13
+
+Una compilación Tauri de staging registró y consultó una referencia desde WebView2 contra FastAPI y MariaDB 11.4 aisladas. La base contenía una sola referencia y conservó el precio maestro. La regresión visual también pasó. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. La prueba usa datos sintéticos; falta integración y homologación comercial.
+
 ## B-072 · Registro de referencias · 2026-12-13
 
 El cliente permite a perfiles con permiso de catálogo registrar referencias mediante el contrato existente, con revisión explícita y bloqueo de reintento incierto hasta revisar el historial. Las URL y unidades siguen sujetas a validación del backend. Pasaron 119 pruebas Vitest, TypeScript y ESLint; pendiente validación WebView2 y homologación. No se modificó producción.
