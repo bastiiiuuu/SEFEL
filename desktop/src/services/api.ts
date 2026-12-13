@@ -1113,3 +1113,12 @@ export async function downloadProjectAttachment(pid: number, attachment: Project
   if (bytes.byteLength !== attachment.size_bytes || hash !== attachment.sha256) throw new Error('No se pudo verificar la integridad del archivo.');
   return bytes;
 }
+
+export async function createBudgetRevision(sourceId: number, date: string, revision: number) {
+  if (!Number.isSafeInteger(sourceId) || sourceId <= 0 || !Number.isSafeInteger(revision) || revision < 0) throw new Error('Se requiere un presupuesto y una revisión global válidos.');
+  const { data } = await mutate<number>('create_budget_revision', [sourceId, date], {}, { ifMatch: revision });
+  if (!Number.isSafeInteger(data) || data <= 0) throw new Error('No se pudo identificar el borrador creado. Revise la lista antes de reintentar.');
+  return data;
+}
+export interface BudgetRevisionEntry { id: number; code: string; date: string; status: string; parent_id: number | null; created_at: string | null; created_by: string | null; issued_at: string | null }
+export async function getBudgetRevisionHistory(sourceId: number) { return (await call<BudgetRevisionEntry[]>('budget_revision_history', [sourceId])).data; }

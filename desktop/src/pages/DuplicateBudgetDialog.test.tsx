@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as api from '../services/api';
-import { APIError, duplicateBudget, getApiBaseUrl, getBudgetSummaries, getRevision } from '../services/api';
+import { APIError, createBudgetRevision, duplicateBudget, getApiBaseUrl, getBudgetSummaries, getRevision } from '../services/api';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
 
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   duplicateBudget: vi.fn(),
+  createBudgetRevision: vi.fn(),
   getBudgetSummaries: vi.fn(),
   getRevision: vi.fn(),
 }));
@@ -152,4 +153,22 @@ it('explica la incompatibilidad y bloquea el reintento cuando el servidor no ofr
   expect(await screen.findByRole('alert')).toHaveTextContent('El servidor no ofrece la duplicación');
   expect(screen.getByRole('button', { name: 'Crear copia' })).toBeDisabled();
   expect(created).not.toHaveBeenCalled();
+});
+
+it('crea una revisión con los precios del documento emitido', async () => {
+  vi.mocked(getBudgetSummaries).mockResolvedValue([]);
+  vi.mocked(getRevision).mockResolvedValue(12);
+  vi.mocked(createBudgetRevision).mockResolvedValue(9);
+  const created = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DuplicateBudgetDialog mode="revision" sourceId={3} sourceCode="PRE-3" onCreated={created} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Crear revisión' }));
+  expect(await screen.findByText(/precios y composiciones del documento emitido/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Fecha del nuevo presupuesto'), { target: { value:'2026-12-07' } });
+  const submit = screen.getByRole('button', { name:'Crear revisión' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() => expect(created).toHaveBeenCalledWith(9));
+  expect(createBudgetRevision).toHaveBeenCalledExactlyOnceWith(3, '2026-12-07', 12);
+  expect(duplicateBudget).not.toHaveBeenCalled();
 });
