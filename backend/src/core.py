@@ -393,6 +393,39 @@ class Store(AcademicFeatures, Workers):
                 self.db.execute('CREATE INDEX expense_project ON project_expenses(project_id)')
                 self.db.execute('PRAGMA user_version=5')
 
+    def global_search(self, term):
+        """Buscar identificadores visibles sin devolver importes ni sugerencias ajenas."""
+        self.guard()
+        if not isinstance(term, str):
+            raise ValueError('Ingresa un texto de búsqueda válido.')
+        term = term.strip()
+        if not 2 <= len(term) <= 100 or any(not char.isprintable() for char in term):
+            raise ValueError('Busca entre 2 y 100 caracteres imprimibles.')
+        kinds = [('resource', 'resources'), ('item', 'items'), ('apu', 'apu_catalog')]
+        if self.role() != 'Jefe de Terreno':
+            kinds.append(('budget', 'budgets'))
+        kinds.append(('contact', 'contacts'))
+        result = []
+        for kind, table in kinds:
+            name = 'project' if kind == 'budget' else 'name'
+            scope = " WHERE kind='Proveedor' AND (" if kind == 'contact' and self.role() == 'Jefe de Terreno' else ' WHERE ('
+            rows = self.rows(f'SELECT id,code,{name} AS name FROM {table} '
+                             f'{scope}instr(lower(code),lower(?))>0 OR instr(lower({name}),lower(?))>0) '
+                             'ORDER BY id DESC LIMIT 20', (term, term))
+            result.extend({'kind': kind, **row} for row in rows[:20-len(result)])
+            if len(result) == 20:
+                return result
+        query = ('SELECT p.id,b.code,b.project AS name FROM projects p '
+                 'JOIN budgets b ON b.id=p.budget_id ')
+        args = []
+        if self.role() == 'Jefe de Terreno':
+            query += 'JOIN project_assignments a ON a.project_id=p.id AND a.account=? '
+            args.append(self.actor)
+        query += 'WHERE instr(lower(b.code),lower(?))>0 OR instr(lower(b.project),lower(?))>0 ORDER BY p.id DESC LIMIT 20'
+        args.extend((term, term))
+        result.extend({'kind': 'project', **row} for row in self.rows(query, args)[:20-len(result)])
+        return result
+
     def contacts(self,kind,search=''):
         self.guard()
         return self.rows('''SELECT * FROM contacts WHERE kind=? AND
