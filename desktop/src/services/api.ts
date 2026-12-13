@@ -1105,6 +1105,11 @@ export async function addProjectProgress(projectId: number, lineId: number, prog
   return (await mutate<number>('add_project_progress', [projectId, lineId, progress, observation], {}, { ifMatch: revision })).data;
 }
 
+export interface GlobalSearchResult { kind: 'resource' | 'item' | 'apu' | 'budget' | 'contact' | 'project'; id: number; code: string; name: string; contact_kind?: 'Cliente' | 'Proveedor' }
+export async function globalSearch(term: string) {
+  return (await call<GlobalSearchResult[]>('global_search', [term])).data;
+}
+
 export interface ProjectLogEntry { id: number; project_id: number; author: string; created_at: string; body: string }
 export async function getProjectLog(projectId: number, beforeId?: number) {
   const { data, headers } = await call<ProjectLogEntry[]>('project_log', [projectId], { before_id: beforeId ?? null, limit: 50 });
