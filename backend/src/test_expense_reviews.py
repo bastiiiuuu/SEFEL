@@ -9,7 +9,7 @@ from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 from threading import Barrier
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from core import PROJECT_STATES, Store
 from maria_store import Connection, MariaStore
@@ -64,6 +64,36 @@ class ExpenseReviewCases:
 
     def status(self, store, expense_id):
         return next(row for row in store.expenses(self.pid) if row['id'] == expense_id)
+
+    def test_commitment_payment_totals_use_one_project_query(self):
+        with self.connect() as store:
+            first = store.add_commitment(self.pid, 'Material', 'Reserva A', '100')
+            second = store.add_commitment(self.pid, 'Material', 'Reserva B', '80')
+            other = store.add_commitment(self.other_pid, 'Material', 'Otra obra', '60')
+
+            for amount in ('15.23', '0.01'):
+                store.add_expense(self.pid, 'Material', '2026-12-03', 'Pago', amount, commitment_id=first)
+            pending = self.submit(store, '10', first)
+            rejected = self.submit(store, '20', first)
+            store.review_expense(self.pid, rejected, 'rechazado', 'Sin comprobante')
+            self.assertEqual(self.status(store, pending)['review_status'], 'pendiente')
+            canceled = store.add_expense(self.pid, 'Material', '2026-12-03', 'Pago anulado', '5',
+                                         commitment_id=first)
+            store.void_expense(self.pid, canceled, 'Anulación de ensayo')
+            approved = self.submit(store, '0.03', second)
+            store.review_expense(self.pid, approved, 'aprobado')
+            store.close_commitment(self.pid, second, 'Contrato cerrado')
+            store.add_expense(self.other_pid, 'Material', '2026-12-03', 'Pago ajeno', '50', commitment_id=other)
+
+            monitored = Mock(wraps=store.db)
+            with patch.object(store, 'db', monitored):
+                summaries = store.commitments(self.pid)
+            queries = [call.args[0] for call in monitored.execute.call_args_list
+                       if 'JOIN expense_commitments' in call.args[0]]
+            self.assertEqual(len(queries), 1)
+            self.assertEqual([(row['id'], row['paid'], row['outstanding']) for row in summaries],
+                             [(first, Decimal('15.24'), Decimal('84.76')),
+                              (second, Decimal('0.03'), Decimal('0'))])
 
     def test_pending_rejected_and_approved_values_in_project_and_dashboard(self):
         with self.connect() as store:
