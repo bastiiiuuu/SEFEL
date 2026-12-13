@@ -1,6 +1,6 @@
 ## H09 · Dos clientes nativos aislados · 2026-12-12
 
-Dos procesos Tauri/WebView2 con perfiles y sesiones independientes de una misma cuenta editaron un borrador en FastAPI y MariaDB 11.4 aislados. A guardó cantidad 101; B intentó guardar 102, vio el diálogo de conflicto y conservó 102 en el formulario; la base conservó 101. El transporte HTTP nativo no fue observado directamente por Playwright, por lo que este ensayo no acredita por sí solo el código de respuesta. No sustituye la prueba física en dos computadores ni acredita emisión simultánea.
+Dos procesos Tauri/WebView2 con perfiles y sesiones independientes de una misma cuenta editaron un borrador en FastAPI y MariaDB 11.4 aislados. A guardó cantidad 101; B intentó guardar 102, vio el diálogo de conflicto y conservó 102 en el formulario; la base conservó 101. El transporte HTTP nativo no fue observado directamente por Playwright, por lo que este ensayo no acredita por sí solo el código de respuesta. Un segundo ensayo inició la emisión desde ambas ventanas: una mostró éxito, la otra el diálogo de conflicto, y el documento emitido y su PDF se recuperaron desde MariaDB. Son sesiones de la misma cuenta en un computador; Playwright no observó directamente el transporte HTTP nativo. No sustituye la prueba física en dos computadores ni demuestra por sí solo el código HTTP.
 
 ## Revisiones de presupuesto · candidato local · 2026-12-12
 
