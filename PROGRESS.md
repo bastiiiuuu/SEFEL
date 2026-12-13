@@ -1,3 +1,7 @@
+## B-071 · Limpieza de esquemas de ensayo · 2026-12-13
+
+Las pruebas de bitácora, ofertas y respaldos registran la eliminación del esquema exacto que crean, solo en 127.0.0.1 y con identificador aleatorio validado. Pasaron 37 pruebas con MariaDB aislada y no quedaron esquemas de esas tres familias. Otras familias todavía necesitan limpieza; no se eliminaron esquemas preexistentes.
+
 ## Recuperación · repetición con disparadores · 2026-12-13
 
 El test nativo de disparadores, definidor bloqueado y permisos directos aprobó en una instancia MariaDB 11.4 aislada nueva. No se ha demostrado la causa del timeout en la instancia anterior. La prueba usa datos sintéticos y no acredita la restauración comercial ni los PDF históricos.
