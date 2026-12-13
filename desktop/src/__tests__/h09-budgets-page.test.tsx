@@ -239,6 +239,41 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
   });
 
+  it('conserva la cubicación local si la recarga tras un conflicto falla', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    const input = screen.getAllByRole('spinbutton').at(-1);
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getBudget).mockRejectedValue(new Error('sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(api.getBudget).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('spinbutton').at(-1)).toHaveValue(12);
+    expect(screen.getByTitle('Guardar cubicación')).toBeDisabled();
+  });
+
+  it('descarta la cubicación local solo después de una recarga coherente', async () => {
+    const error = new Error('HTTP 409: conflicto');
+    (error as { status?: number }).status = 409;
+    vi.mocked(api.addLine).mockRejectedValue(error);
+    renderComponent();
+    await openBudget10();
+    fireEvent.click(screen.getByTitle('Modificar cubicación'));
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1), { target: { value: '12' } });
+    fireEvent.click(screen.getByTitle('Guardar cubicación'));
+    expect(await screen.findByText(/conflicto de concurrencia \(http 409\)/i)).toBeInTheDocument();
+    vi.mocked(api.getBudget).mockResolvedValue({ budget: mockBudget, revision: 'rev-budget-10-beta' });
+    vi.mocked(api.getLines).mockResolvedValue({ budgetId: 10, lines: [{ ...mockLine, quantity: new Decimal('11') }], revision: 'rev-budget-10-beta' });
+    fireEvent.click(screen.getByRole('button', { name: /recargar datos del servidor/i }));
+    await waitFor(() => expect(screen.queryByTitle('Guardar cubicación')).not.toBeInTheDocument());
+    expect(screen.getByTitle('Modificar cubicación')).toBeEnabled();
+  });
+
   it('6. Emisión oficial valida revisión, activa bloqueo de escritura y envía la revisión correcta', async () => {
     vi.mocked(api.issueBudget).mockResolvedValue(10);
     renderComponent();

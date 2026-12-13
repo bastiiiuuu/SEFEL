@@ -185,10 +185,6 @@ export function BudgetsPage() {
 
   const handleReloadServerData = async () => {
     setConcurrencyConflict({ isOpen: false, message: '' });
-    setEditingLineId(null);
-    setEditingQuantity('');
-    setSelectedItemId('');
-    setLineError('');
     if (selectedBudgetId) {
       querySequenceRef.current += 1;
       try {
@@ -211,6 +207,10 @@ export function BudgetsPage() {
           resBudget.data.revision === resLines.data.revision;
 
         if (isCoherent && resBudget.data && resLines.data) {
+          setEditingLineId(null);
+          setEditingQuantity('');
+          setSelectedItemId('');
+          setLineError('');
           const reconciled = concurrencyManager.reconcileWithServer(
             resBudget.data,
             resLines.data,

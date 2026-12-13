@@ -1,3 +1,7 @@
+## H09 · Conservación ante recarga fallida · 2026-12-12
+
+Se corrigió la pérdida de la cubicación local cuando falla la recarga posterior a un conflicto. El cliente conserva el formulario y mantiene bloqueadas las escrituras hasta recibir una fotografía coherente; una recarga exitosa permite descartar expresamente el cambio anterior. Pasaron ESLint, TypeScript y 88 pruebas Vitest, incluidos ambos casos de recarga. Pendientes CI e integración.
+
 ## H09 · Emisión simultánea con dos cuentas · 2026-12-12
 
 Dos clientes nativos con cuentas sintéticas independientes intentaron emitir el mismo presupuesto en FastAPI y MariaDB aislados. Una ventana confirmó la emisión y la otra mostró el conflicto; el middleware temporal registró HTTP 409 y el PDF se recuperó correctamente. La ejecución utilizó un solo computador y no sustituye la homologación física en equipos separados.
