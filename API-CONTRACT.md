@@ -559,3 +559,9 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 ## Coherencia de totales de presupuesto · candidato local
 
 Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una fotografía transaccional de cabecera y líneas; el total se calcula desde esas líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.
+
+## Avance físico por partida · candidato local
+
+`project_progress(pid)` consulta las partidas del presupuesto asociado al proyecto autorizado y devuelve último avance explícito, observación, identificador de entrada y porcentaje general. El cálculo usa como peso la cantidad por el precio unitario histórico sin redondeo intermedio; no devuelve importes ni pesos. Sin partidas, sin información en alguna partida o con costo directo total cero, el resultado general es nulo. `add_project_progress(pid, line_id, progress, observation)` registra una medición histórica con `If-Match` global, comprueba la asignación vigente y rechaza partidas ajenas, valores fuera de 0–100 y proyectos finalizados. Las correcciones crean entradas nuevas. `project_progress_history(pid, before_id, limit)` ofrece historial paginado y autorizado sin cuentas ni importes. La interfaz conserva la edición ante un cambio y exige consultar el historial y confirmar su revisión tras una respuesta incierta.
+
+Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.
