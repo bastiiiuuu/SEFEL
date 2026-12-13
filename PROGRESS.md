@@ -1,3 +1,7 @@
+## B-071 · Identidad y recuperación · 2026-12-13
+
+Se añadió limpieza local a seis familias de pruebas de trabajadores, monitoreo, rendimiento, recuperación de acceso, documentos emitidos y disparadores. Siete pruebas seleccionadas aprobaron en MariaDB 11.4 aislada y no dejaron esquemas nuevos de esas familias. Continúan pendientes las demás familias y CI.
+
 ## B-071 · Ensayos financieros · 2026-12-13
 
 Se amplió la limpieza local a concurrencia, revisiones, idempotencia, catálogo, gastos y comprobantes. Pasaron 113 pruebas SQLite y MariaDB 11.4 aislada; las seis familias no dejaron esquemas nuevos. Las demás familias siguen pendientes y no se borraron esquemas previos.

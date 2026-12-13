@@ -24,10 +24,14 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_issued_restore_' + secrets.token_hex(6)
+        token = secrets.token_hex(6)
+        config['database'] = 'sefel_test_issued_restore_' + token
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}`")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'issued_restore', token)
+
         return config
 
     def test_restore_checks_budget_families_before_creating_target_tables(self):
