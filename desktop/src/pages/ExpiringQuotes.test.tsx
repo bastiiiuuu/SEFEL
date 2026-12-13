@@ -20,3 +20,10 @@ it('expone el error y no presenta datos anteriores', async () => {
   fireEvent.change(screen.getByLabelText('Fecha de consulta'), { target: { value: '2028-02-20' } }); fireEvent.change(screen.getByLabelText('Margen en días'), { target: { value: '10' } }); fireEvent.click(screen.getByRole('button', { name: 'Consultar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo consultar');
 });
+
+it('acepta un margen con ceros iniciales sin ocultar el resultado', async () => {
+  vi.mocked(getExpiringQuotes).mockResolvedValue([{ id: 1, code: 'PRE-1', project: 'Obra', client: 'Cliente', days: 30, valid_from: '2028-02-01', valid_until: '2028-03-01', days_remaining: 10, status: 'vence_pronto', project_state: null }]);
+  open(); fireEvent.change(screen.getByLabelText('Fecha de consulta'), { target: { value: '2028-02-20' } });
+  fireEvent.change(screen.getByLabelText('Margen en días'), { target: { value: '010' } }); fireEvent.click(screen.getByRole('button', { name: 'Consultar' }));
+  expect(await screen.findByText(/PRE-1 · Obra/)).toBeInTheDocument(); expect(getExpiringQuotes).toHaveBeenCalledWith('2028-02-20', 10);
+});

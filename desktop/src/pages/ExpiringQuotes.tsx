@@ -20,7 +20,7 @@ export function ExpiringQuotes() {
     if (filter?.date === date && filter.days === number) void quotes.refetch();
     else setFilter({ date, days: number });
   };
-  const changed = filter === null || filter.date !== date || String(filter.days) !== days;
+  const changed = filter === null || filter.date !== date || !/^\d+$/.test(days) || filter.days !== Number(days);
   return <><button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-[var(--cx-line)] px-4 py-2 text-xs font-semibold">Consultar vencimientos</button>
     <Modal isOpen={open} onClose={() => setOpen(false)} title="Consultar vencimientos">
       <p className="mb-3 text-sm">Seleccione una fecha y margen de consulta. Esta vista no cambia estados ni documentos.</p>
