@@ -52,7 +52,9 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       if (showHistory) { setOlder([]); setHasMore(true); await history.refetch(); }
       setMessage(updated.isError ? 'Avance registrado. Actualiza la lista para consultarlo.' : 'Avance registrado.');
     } catch {
-      setMessage('No se pudo confirmar el registro. Actualiza y revisa la partida antes de volver a enviar.');
+      setMessage(localStorage.getItem(marker) === '1'
+        ? 'No se pudo confirmar el registro. Actualiza y revisa la partida antes de volver a enviar.'
+        : 'No se pudo obtener la revisión vigente. Actualiza antes de volver a enviar.');
     } finally { lock.current = false; setBusy(false); }
   }
 

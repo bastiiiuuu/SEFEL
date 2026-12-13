@@ -85,6 +85,17 @@ it('conserva la edición y exige revisar un avance cambiado por otra sesión', a
   expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
 });
 
+it('informa si no se obtuvo revisión antes de enviar', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValueOnce(result).mockResolvedValue({ ...result, revision: null });
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByText(/No se pudo obtener la revisión vigente/)).toBeInTheDocument();
+  expect(addProjectProgress).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Hay un envío sin confirmar/)).not.toBeInTheDocument();
+});
+
 it('mantiene bloqueado el reenvío si no se puede consultar el historial', async () => {
   vi.mocked(getProjectProgress).mockResolvedValue(result);
   vi.mocked(getProjectProgressHistory).mockRejectedValue(new Error('sin conexión'));
