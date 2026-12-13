@@ -197,3 +197,20 @@ it('bloquea la revision incierta al reabrir y separa el marcador', async () => {
   expect(screen.getByRole('button', { name:'Crear revisión' })).toBeDisabled();
   expect(createBudgetRevision).toHaveBeenCalledTimes(1);
 });
+
+it('ante revision obsoleta no crea un segundo borrador', async () => {
+  vi.mocked(getBudgetSummaries).mockResolvedValue([]);
+  vi.mocked(getRevision).mockResolvedValue(12);
+  vi.mocked(createBudgetRevision).mockRejectedValue(new APIError(409, 'Conflicto'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DuplicateBudgetDialog mode="revision" sourceId={3} sourceCode="PRE-3" onCreated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name:'Crear revisión' }));
+  const date = await screen.findByLabelText('Fecha del nuevo presupuesto');
+  fireEvent.change(date, { target: { value:'2026-12-07' } });
+  const submit = screen.getByRole('button', { name:'Crear revisión' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  expect(await screen.findByRole('alert')).toHaveTextContent('vuelva a abrir');
+  expect(submit).toBeDisabled();
+  expect(createBudgetRevision).toHaveBeenCalledTimes(1);
+});
