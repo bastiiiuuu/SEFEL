@@ -1,3 +1,7 @@
+## Revisiones de presupuesto · candidato local · 2026-12-12
+
+En `develop/revisiones-presupuesto` se habilitan los RPC de creación e historial sobre la lógica existente. Una prueba API SQLite comprobó acceso, rechazo por revisión obsoleta y conservación del estado emitido. Faltan interfaz, MariaDB, integración, decisión sobre traspaso a obra y homologación. No se modificó producción.
+
 ## B-013 · Bitácora · 2026-12-12
 
 En la rama `develop/bitacora-integrada` se habilitan las operaciones RPC existentes y se verifica mediante API el alcance, revocación y rechazo de revisión obsoleta. Pasaron 24 pruebas SQLite (seis omitidas sin configuración) y diez pruebas de dominio y restauración con MariaDB 11.4 aislada. La regresión Playwright comprobó la revisión manual de respuestas inciertas y WebView2 registró una observación con API sintética. En el candidato combinado pasaron 45 pruebas de backend con MariaDB aislada. Quedan CI y homologación comercial.
