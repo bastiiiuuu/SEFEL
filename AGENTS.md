@@ -2,37 +2,32 @@
 
 ## Inicio de sesión de trabajo
 
-1. Lee este archivo e identifica si trabajas como A o B según el encargo. Si el rol no está claro, revisa el repositorio en modo lectura hasta confirmarlo.
+1. Lee este archivo y el encargo vigente. El proyecto tiene un único responsable; atiende las tareas de frontend, backend e infraestructura según sus prioridades y autorizaciones.
 2. Comprueba `git status -sb`, rama y cambios locales. Ejecuta `git fetch origin` y compara con `origin/main` sin sobrescribir trabajo existente.
 3. Lee [TASKS.md](TASKS.md), el último bloque de [PROGRESS.md](PROGRESS.md) y [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Consulta los requisitos y la evidencia de la tarea.
-4. Selecciona la tarea disponible de mayor prioridad de tu rol en el backlog unificado. Registra quién trabaja, la rama y el siguiente paso antes de editar.
+4. Selecciona la tarea ejecutable de mayor prioridad del backlog unificado, con independencia de su prefijo histórico A o B. Registra la rama y el siguiente paso antes de editar.
 
-## Responsables vigentes
+## Responsable y alcance vigentes
 
-| Rol | Responsabilidad |
-|---|---|
-| A · Bastián | Frontend y diseño, React, TypeScript, Tauri, Rust y WebView2. Integración de funcionalidades, VPS, infraestructura, despliegue, instaladores, actualizaciones, distribución y homologación comercial. |
-| B · Richard | Backend, Python, FastAPI, MariaDB y migraciones. Seguridad del servidor, reglas de negocio, precisión económica, concurrencia, integridad financiera, respaldos, restauración y pruebas de backend. |
+El propietario es el único responsable del proyecto. El equipo de desarrollo atiende conjuntamente cliente, backend, datos, seguridad, integración, infraestructura y homologación. Los identificadores A y B, responsables originales, contribuciones y evidencias anteriores se conservan como historia; no representan una dependencia de personas distintas.
 
-A y B conservan los avances, identificadores, evidencias y autorías del período de desarrollador único. Cada uno trabaja en su copia y rama. Antes de editar, registra en [TASKS.md](TASKS.md) los archivos o áreas que ocupará. Si coinciden, acuerdan en GitHub el orden y quién edita cada archivo. Los cambios compartidos se acuerdan en un issue y en [API-CONTRACT.md](API-CONTRACT.md) antes de cambiar el contrato. Antigravity sigue las mismas reglas.
-
-A administra la VPS y la infraestructura comercial con autorización específica para intervenir. B prepara y ensaya respaldos y restauraciones en local o CI aislados con datos sintéticos. Los servicios ajenos quedan fuera de alcance. Las credenciales, configuraciones privadas y datos empresariales se mantienen fuera del repositorio y de las evidencias públicas.
+Los ensayos de backend y restauración usan entornos aislados y datos sintéticos. La VPS y producción solo se intervienen con autorización específica; no se inspeccionan ni modifican servicios ajenos. Las credenciales, configuraciones privadas y datos empresariales quedan fuera del repositorio y de las evidencias públicas. Los cambios compartidos se documentan en el contrato API.
 
 ## Ciclo y control de cambios
 
 - Inspecciona, identifica, reproduce, implementa, prueba, corrige, verifica, registra, crea commit y continúa con la siguiente tarea disponible. Ante un bloqueo registra qué se intentó, comprobaciones, dependencia, responsable, riesgo, procedimiento y trabajo independiente.
 - Parte de main actualizado en una rama por tarea. Conserva autoría y contribuciones. Integra mediante PR con requisitos, cambios, pruebas y resultados, riesgos, dependencias, compatibilidad, migración y reversión. Respeta la protección vigente y las comprobaciones obligatorias. No escribas directamente en main, no hagas force push y no cambies permisos sin autorización.
-- Después de cada push, consulta los PR abiertos de tu rol y el estado de los controles obligatorios para el SHA vigente. Sigue las ejecuciones activas mientras avanzas con tareas independientes. Si un control falla, revisa el registro, reproduce la causa, corrige en la rama del PR y vuelve a verificar. Si una dependencia externa impide corregir, registra responsable, causa y siguiente acción. Una prueba omitida por un fallo anterior queda pendiente. Integra solo después de que los controles obligatorios del SHA vigente y la revisión aplicable estén aprobados.
+- Después de cada push, consulta los PR abiertos a cargo del proyecto y el estado de los controles obligatorios para el SHA vigente. Sigue las ejecuciones activas mientras avanzas con tareas independientes. Si un control falla, revisa el registro, reproduce la causa, corrige en la rama del PR y vuelve a verificar. Si una dependencia externa impide corregir, registra responsable, causa y siguiente acción. Una prueba omitida por un fallo anterior queda pendiente. Integra solo después de que los controles obligatorios del SHA vigente y la revisión aplicable estén aprobados.
 - Coordina cambios en los workflows mediante GitHub y una sola rama de CI. Actualiza cada PR desde main cuando le corresponda integrar o necesite un cambio de base. Evita sincronizar todas las ramas tras cada merge. Las suites completas se ejecutan en PR hacia main, push a main y bajo ejecución manual. El escaneo de secretos conserva también la cobertura de pushes de ramas y etiquetas. Los nuevos commits de un PR sustituyen sus ejecuciones obsoletas. Las ejecuciones manuales y los commits de main conservan su validación independiente.
 - Antes de cerrar, comprueba criterios, reglas de negocio, controles, pruebas y regresiones. Registra fecha, rol, requisito, causa, corrección, archivos, commit, entorno, resultado esperado y obtenido, evidencia y límites. Actualiza TASKS y PROGRESS con rama, último commit, pendientes y próxima acción. Actualiza DECISIONS para cambios técnicos y KNOWN-ISSUES para incidencias reproducibles.
 - Continúa mientras haya trabajo autorizado ejecutable. Cierra la sesión por trabajo disponible completado, límite de ejecución o recursos, ausencia de autorización o recursos, riesgo fuera del alcance u orden expresa. La homologación comercial pendiente debe quedar visible.
 
 ### Entrega de bloques funcionales
 
-- Cada desarrollador trabaja en una rama de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
+- El equipo trabaja en ramas de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
 - Antes de abrirlo, ejecuta las pruebas locales pertinentes, corrige los fallos y verifica contrato del backend, seguridad, integridad y regresiones. Sincroniza con main al preparar la integración y vuelve a comprobar los cambios que afecte esa sincronización.
-- Mantén un solo PR activo por desarrollador. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
-- El otro desarrollador revisa el SHA vigente antes de integrar. A revisa los cambios de B y B revisa los de A. Mantén la revisión y su resultado en el PR. Si está pendiente, continúa tareas independientes.
+- Mantén un solo PR activo para los cambios propios. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
+- Realiza una autorrevisión verificable del SHA vigente, con controles y pruebas proporcionales al riesgo. No presentes la autorrevisión como revisión humana independiente. Respeta cualquier revisión existente y las protecciones de GitHub; no suplantes ni descartes aprobaciones o solicitudes de cambio.
 
 ### Eficiencia y comunicación
 

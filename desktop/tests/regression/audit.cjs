@@ -261,6 +261,27 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     expenses: [{ id: 7, project_id: 1, category: 'Material', date: '2026-12-01', description: 'Compra', reference: '', amount: money('15.23'), account: 'terreno', void_reason: null, review_status: 'pendiente' }],
     review_expense: { id: 7, review_status: 'rechazado' },
   } });
+  await run('Avance físico registra una partida y conserva su revisión', async (page, calls) => {
+    await page.locator('nav a[href="/projects"]').click();
+    await page.getByRole('button', { name: 'Control Financiero' }).click();
+    await page.getByRole('button', { name: 'Avance físico', exact: true }).click();
+    await page.getByText('Sin información suficiente').waitFor();
+    await page.getByRole('button', { name: 'Registrar avance de Excavación' }).click();
+    await page.getByLabel('Avance de la partida (%)').fill('35,5');
+    await page.getByLabel('Observación opcional').fill('Avance revisado');
+    const [response] = await Promise.all([
+      page.waitForResponse(response => response.request().postDataJSON()?.method === 'add_project_progress'),
+      page.getByRole('button', { name: 'Guardar avance' }).click(),
+    ]);
+    assert.equal(response.status(), 200);
+    assert.deepEqual(response.request().postDataJSON().args, [1, 7, '35.5', 'Avance revisado']);
+    assert.equal(response.request().headers()['if-match'], '42');
+    assert(calls.includes('project_progress'));
+  }, { rpcHeaders: { 'X-SEFEL-Revision': '42', 'Access-Control-Expose-Headers': 'X-SEFEL-Revision' }, replies: {
+    projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: 'Cliente ficticio', state: 'Proyecto en Ejecución' }],
+    project_progress: { overall: null, lines: [{ line_id: 7, entry_id: null, code: 'P-1', name: 'Excavación', unit: 'm³', progress: null, observation: null, created_at: null }] },
+    add_project_progress: 9,
+  } });
   await run('Importar recursos exige vista previa y confirma el lote revisado', async (page, calls) => {
     await page.locator('nav a[href="/resources"]').click();
     await page.getByRole('button', { name: 'Importar catálogo' }).click();
@@ -360,6 +381,14 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByText('Precio actualizado y registrado en el historial.').waitFor();
     assert(calls.includes('apply_supplier_offer'));
   }, { rpcHeaders: {'X-SEFEL-Revision':'1','Access-Control-Expose-Headers':'X-SEFEL-Revision'}, replies: { supplier_offers:[{id:1,supplier_name:'Proveedor sintético',sku:'SKU',source:'Fuente',observed_on:'2026-12-12',published_price:'120',currency:'CLP',package_quantity:'1',package_unit:'kg',price_basis:'neto',status:'disponible',normalized_price:'120',target_unit:'kg',catalog_price:'120',terms:'Entrega en cinco días'}], supplier_offer_impact:{current_master_price:money('100'),candidate_unit_price:money('120'),delta:money('20'),affected_apus:[],affected_draft_budgets:[],issued_budgets_modified:0}, resource_price_changes:[],apply_supplier_offer:1 } });
+  await run('Historial de revisiones muestra el origen de cada documento', async (page) => {
+    await page.locator('nav a[href="/budgets"]').click();
+    await page.getByRole('button', { name:'Abrir' }).first().click();
+    await page.getByRole('button', { name:'Historial de revisiones' }).click();
+    const dialog = page.getByRole('dialog', { name:'Historial de revisiones' });
+    await dialog.getByText('Origen: PRE-1').waitFor();
+    assert(await dialog.getByRole('button', { name:'PRE-2' }).isVisible());
+  }, { replies: { budget_summaries:[{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido',total:money('100')}], budget:{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido'}, lines:[], total:money('100'), budget_revision_history:[{id:1,code:'PRE-1',date:'2026-12-01',status:'Emitido',parent_id:null},{id:2,code:'PRE-2',date:'2026-12-02',status:'En elaboración',parent_id:1}] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });
