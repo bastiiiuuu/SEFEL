@@ -165,6 +165,14 @@ class MariaStore(Store):
                         raise ValueError('Tabla no admitida.')
                     with self.db.stream_rows('SELECT * FROM ' + table) as rows:
                         names = [column[0] for column in rows.description]
+                        if schema_version == 6:
+                            expected = {column[1] for column in db.execute('PRAGMA table_info(' + table + ')')}
+                            missing_columns = expected - set(names)
+                            extra_columns = set(names) - expected
+                            if missing_columns or extra_columns:
+                                details = sorted(missing_columns | extra_columns)
+                                raise ValueError('El respaldo lógico no admite el esquema de ' + table +
+                                                 ': columnas incompatibles: ' + ', '.join(details))
                         columns = ','.join('"' + name.replace('"', '""') + '"' for name in names)
                         placeholders = ','.join('?' for _ in names)
                         db.executemany(f'INSERT INTO {table} ({columns}) VALUES ({placeholders})', rows)
