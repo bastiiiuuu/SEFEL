@@ -17,6 +17,7 @@ from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
 from issued_snapshot_validation import quote_validity_problems
 from supplier_price_integrity import supplier_price_change_mismatches
+from project_progress import progress_snapshot_problems
 
 
 ERROR_COUNTS = {
@@ -57,6 +58,7 @@ DDL_GROUPS = {
     'quote_validity': {'quote_validity_settings', 'budget_quote_validity'},
     'expense_reviews': {'expense_reviews'},
     'financial_idempotency': {'financial_idempotency'},
+    'project_progress': {'project_progress_entries'},
 }
 
 
@@ -133,6 +135,8 @@ def _check_optional_domains(db, groups, errors, observations):
         errors.update(quote_validity_problems(db))
     if 'financial_idempotency' in groups:
         errors['financial_confirmation_mismatch'] = sum(not valid for valid in financial_confirmation_checks(db))
+    if 'project_progress' in groups:
+        errors['project_progress_invalid'] = progress_snapshot_problems(db)
 
 
 def audit(path):

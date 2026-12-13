@@ -276,7 +276,7 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
             db.execute('DROP TRIGGER keep_project_progress_update')
             db.execute("UPDATE project_progress_entries SET progress='110'")
         invalid_target = self.new_database()
-        with self.assertRaisesRegex(ValueError, 'porcentaje inválido'):
+        with self.assertRaisesRegex(ValueError, 'avance físico inválidos'):
             migrate(corrupted, invalid_target, self.root / 'invalid.json')
 
         crossed = self.root / 'crossed.sqlite3'
@@ -287,7 +287,7 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
             db.execute('DROP TRIGGER keep_project_progress_update')
             db.execute('UPDATE project_progress_entries SET budget_line_id=?', (foreign_line,))
         crossed_target = self.new_database()
-        with self.assertRaisesRegex(ValueError, 'no pertenece al presupuesto'):
+        with self.assertRaisesRegex(ValueError, 'avance físico inválidos'):
             migrate(crossed, crossed_target, self.root / 'crossed.json')
 
         legacy = self.root / 'legacy.sqlite3'
