@@ -1,6 +1,6 @@
 # Tareas SEFEL
 
-Ventana objetivo histórica del 7 al 13 de diciembre de 2026. Base histórica auditada `1a11d49`. El propietario es el único responsable y atiende el backlog completo por prioridad. Los prefijos y la columna A/B conservan la asignación histórica, no exigen otro desarrollador. Se preservan IDs, commits, fechas y evidencias. Las referencias a un commit base no acreditan aceptación.
+Ventana objetivo histórica del 7 al 13 de diciembre de 2026. Base histórica auditada `1a11d49`. El propietario es el único responsable y atiende el backlog completo por prioridad. Los prefijos y la columna A/B identifican el ámbito funcional y conservan asignaciones históricas; no exigen otro desarrollador. Se preservan IDs, commits, fechas y evidencias. Las referencias a un commit base no acreditan aceptación.
 
 El equipo valida dominio, API, migraciones, restauración aislada, cliente y compatibilidad de forma conjunta. El contrato se registra en API-CONTRACT.md; una dependencia pendiente permite continuar con trabajo independiente. Las acciones históricas atribuidas a A o B se ejecutan por el equipo actual.
 
