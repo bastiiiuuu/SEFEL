@@ -1,3 +1,7 @@
+## H09 · Dos clientes nativos aislados · 2026-12-12
+
+Dos procesos Tauri/WebView2 con perfiles y sesiones independientes de una misma cuenta editaron un borrador en FastAPI y MariaDB 11.4 aislados. A guardó cantidad 101; B intentó guardar 102, vio el diálogo de conflicto y conservó 102 en el formulario; la base conservó 101. El transporte HTTP nativo no fue observado directamente por Playwright, por lo que este ensayo no acredita por sí solo el código de respuesta. No sustituye la prueba física en dos computadores ni acredita emisión simultánea.
+
 ## Revisiones de presupuesto · candidato local · 2026-12-12
 
 En `develop/revisiones-presupuesto` se habilitan los RPC de creación e historial sobre la lógica existente. La interfaz permite crear un borrador desde un emitido conservando sus precios y el control de respuestas inciertas. Pasaron 31 pruebas de dominio y API con MariaDB aislada y 13 pruebas del diálogo, incluidos el bloqueo persistente tras una respuesta incierta y el rechazo de una revisión obsoleta. La regresión Playwright comprobó el historial. WebView2 verificó la creación vinculada contra FastAPI y MariaDB 11.4 aislada, conservando el precio y los bytes del PDF original; el historial también se comprobó con API sintética. Las pruebas de API con SQLite y MariaDB aislada verificaron acceso, conflicto 409 y conservación del PDF emitido. Faltan integración, decisión sobre traspaso a obra y homologación. No se modificó producción.
