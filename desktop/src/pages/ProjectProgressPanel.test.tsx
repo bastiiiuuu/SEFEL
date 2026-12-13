@@ -62,6 +62,7 @@ it('muestra el historial al revisar un envío incierto', async () => {
   await screen.findByRole('alert');
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar avance' }));
   expect(await screen.findByText('Medición anterior')).toBeInTheDocument();
+  expect(screen.queryByText(/2026-12-13T00:00/)).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeEnabled());
 });
 
@@ -78,6 +79,21 @@ it('conserva la edición y exige revisar un avance cambiado por otra sesión', a
   expect(addProjectProgress).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Registrar avance de Excavación' }));
   expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
+});
+
+it('mantiene bloqueado el reenvío si no se puede consultar el historial', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(getProjectProgressHistory).mockRejectedValue(new Error('sin conexión'));
+  vi.mocked(addProjectProgress).mockRejectedValue(new Error('resultado incierto'));
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  await screen.findByText(/Hay un envío sin confirmar/);
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar avance' }));
+  await screen.findByText('No se pudo actualizar el avance.');
+  expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeDisabled();
+  expect(addProjectProgress).toHaveBeenCalledTimes(1);
 });
 
 it('muestra datos reales y bloquea la edición en proyectos finalizados', async () => {

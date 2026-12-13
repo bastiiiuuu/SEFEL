@@ -4,6 +4,11 @@ import { Decimal } from 'decimal.js';
 import { addProjectProgress, getApiBaseUrl, getProjectProgress, getProjectProgressHistory, type ProjectProgressEntry } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 
+function formatTimestamp(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Fecha no disponible' : new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short' }).format(date);
+}
+
 export function ProjectProgressPanel({ projectId, readOnly }: { projectId: number; readOnly: boolean }) {
   const account = useAuth().user?.name ?? '';
   const marker = `sefel-progress-uncertain:${getApiBaseUrl()}:${account}:${projectId}`;
@@ -95,7 +100,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       {history.isLoading && <p>Cargando historial…</p>}
       {history.isError && <p role="alert">No se pudo consultar el historial de avances.</p>}
       {!history.isLoading && !history.isError && historyRows.length === 0 && <p>No hay avances registrados.</p>}
-      <ol className="space-y-2">{historyRows.map(row => <li key={row.id} className="rounded-lg border border-[var(--cx-line)] p-2 text-sm"><span>{row.code} · {row.name}: {row.progress.toString().replace('.', ',')} % · {row.created_at}</span>{row.observation && <p className="whitespace-pre-wrap break-words">{row.observation}</p>}</li>)}</ol>
+      <ol className="space-y-2">{historyRows.map(row => <li key={row.id} className="rounded-lg border border-[var(--cx-line)] p-2 text-sm"><span>{row.code} · {row.name}: {row.progress.toString().replace('.', ',')} % · {formatTimestamp(row.created_at)}</span>{row.observation && <p className="whitespace-pre-wrap break-words">{row.observation}</p>}</li>)}</ol>
       {hasMore && historyRows.length >= 50 && <button type="button" disabled={loadingOlder} onClick={() => { void loadOlder(); }} className="underline">Cargar avances anteriores</button>}
     </div>}
     {uncertain && <><p role="alert">Hay un envío sin confirmar. Actualiza y revisa la partida antes de registrar otro avance.</p><div className="space-x-3"><button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar avance</button><button type="button" disabled={busy || !reviewed} onClick={() => { localStorage.removeItem(marker); setUncertain(false); setMessage('Revisión confirmada.'); }} className="underline">Ya revisé la partida</button></div></>}

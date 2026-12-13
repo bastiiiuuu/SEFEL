@@ -155,6 +155,10 @@ class ProjectProgressCases:
             with self.assertRaises(RuntimeError):
                 store.add_project_progress(project, line, '25', '')
         self.assertIsNone(store.project_progress(project)['overall'])
+        with store.db:
+            store.db.execute("UPDATE projects SET state='Proyecto Finalizado' WHERE id=?", (project,))
+        with self.assertRaisesRegex(ValueError, 'solo lectura'):
+            store.add_project_progress(project, line, '25', '')
 
 
 class SQLiteProjectProgressTests(ProjectProgressCases, unittest.TestCase):
