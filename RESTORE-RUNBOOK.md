@@ -43,7 +43,7 @@ La importación lee las filas de origen y destino de forma incremental, resume c
 
 ### Revocación de sesiones durante la recuperación
 
-Con todas las instancias de la API detenidas, ejecutar el comando sobre cada archivo activo `--state` que vaya a utilizarse al arrancar. Mantener este archivo y la misma clave `--admin-totp-key` para conservar las inscripciones del segundo factor, el estado de los códigos de recuperación, los bloqueos de IP y la política de inactividad.
+Con todas las instancias de la API detenidas, ejecutar el comando sobre cada archivo activo `--state` que vaya a utilizarse al arrancar. Mantener este archivo y la misma clave `--admin-totp-key` para conservar las inscripciones del segundo factor, los códigos de recuperación del segundo factor, los bloqueos de IP y la política de inactividad.
 
 ```powershell
 python backend/tools/revoke_all_sessions.py --state runtime/estado-api.sqlite3
@@ -52,6 +52,8 @@ python backend/tools/revoke_all_sessions.py --state runtime/estado-api.sqlite3
 El JSON indica cuántas sesiones se revocaron. Volver a ejecutar el comando devuelve cero si el servicio sigue detenido y nadie ha iniciado sesión. Si falla, revisar el archivo antes de abrir el servicio. En el ensayo verificar un `401` con una sesión anterior y un ingreso nuevo con TOTP. Si se cambia nuevamente de base durante la reversión, repetir el procedimiento sobre el estado que usará la API para que las sesiones de la etapa intermedia también queden revocadas.
 
 La regresión `MariaRecoverySessionRevocationTests` exporta un respaldo programado, lo restaura en otra base MariaDB aislada y reabre la API con el archivo de seguridad conservado. Comprueba que los tokens anteriores reciben 401, que un código de recuperación ya usado sigue consumido y que una sesión nueva con TOTP conserva la política de inactividad.
+
+Los códigos temporales de restablecimiento de contraseña de trabajadores se guardan en MariaDB. La restauración lógica parte sin esos códigos y requiere reaplicar 013. Si un volcado nativo incluye `worker_password_resets`, A debe coordinar con B la invalidación de sus códigos en el destino recuperado antes de reabrir la API. Los administradores autorizados emiten códigos nuevos cuando corresponda.
 
 ## Homologación comercial del árbol integrado
 
