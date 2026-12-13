@@ -24,6 +24,8 @@ def prepare(source, destination, expected_sha256):
     if not isinstance(expected_sha256, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', expected_sha256):
         raise ValueError('Indica la huella SHA-256 verificada independientemente.')
     source, destination = Path(source), Path(destination)
+    if source.is_symlink() or not source.is_file():
+        raise ValueError('El origen debe ser un archivo regular, no un enlace.')
     if destination.suffix.casefold() != '.sqlite3':
         raise ValueError('El destino debe ser un archivo SQLite nuevo.')
     marker = destination.with_suffix('.sha256')

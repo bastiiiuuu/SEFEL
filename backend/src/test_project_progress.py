@@ -53,6 +53,9 @@ class LegacyProgressPreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, destination = root / 'source.sqlite3', root / 'output.sqlite3'
+            with self.assertRaisesRegex(ValueError, 'archivo regular'):
+                prepare(root, destination, '0' * 64)
+            self.assertFalse(destination.exists())
             source.write_bytes(b'synthetic snapshot bytes')
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
             marker = destination.with_suffix('.sha256')
