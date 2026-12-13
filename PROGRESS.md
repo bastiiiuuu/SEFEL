@@ -1,3 +1,7 @@
+## B-072 · Consulta de referencias · 2026-12-13
+
+Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.

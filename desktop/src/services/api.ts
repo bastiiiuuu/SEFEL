@@ -514,6 +514,17 @@ function mutate<T>(
 // READ Methods
 // ============================================
 
+export interface PriceReference {
+  id: number; resource_id: number; source: string; product_id: string; sku_id: string;
+  url: string; package_quantity: string; package_unit: string; target_unit: string;
+  price_clp: number; normalized_unit_price: string; observed_at: string;
+}
+
+/** Referencias externas observadas; no representan el precio aprobado del catálogo. */
+export async function getPriceReferences(resourceId: number) {
+  return (await call<PriceReference[]>('price_references', [resourceId])).data;
+}
+
 export async function getAllowed(permission = 'business') {
   const { data } = await call<boolean>('allowed', [permission]);
   return data;
