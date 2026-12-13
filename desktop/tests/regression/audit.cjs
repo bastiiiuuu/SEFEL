@@ -398,6 +398,18 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByText('Origen: PRE-1').waitFor();
     assert(await dialog.getByRole('button', { name:'PRE-2' }).isVisible());
   }, { replies: { budget_summaries:[{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido',total:money('100')}], budget:{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido'}, lines:[], total:money('100'), budget_revision_history:[{id:1,code:'PRE-1',date:'2026-12-01',status:'Emitido',parent_id:null},{id:2,code:'PRE-2',date:'2026-12-02',status:'En elaboración',parent_id:1}] } });
+  await run('Recursos consulta y registra referencias sin alterar el precio maestro', async (page, calls) => {
+    await page.locator('nav a[href="/resources"]').click();
+    await page.getByRole('button', { name: /Referencias de Acero/ }).click();
+    const dialog = page.getByRole('dialog', { name: /Referencias de Acero/ });
+    await dialog.getByText(/SKU 456/).waitFor();
+    await dialog.getByRole('button', { name: 'Registrar referencia' }).click();
+    for (const [name, value] of [['Fuente','Proveedor'], ['Identificador del producto','123'], ['SKU','456'], ['URL de Sodimac','https://www.sodimac.cl/producto'], ['Cantidad de presentación','25'], ['Unidad de presentación','kg'], ['Precio CLP','2590']]) await dialog.getByLabel(name, { exact: true }).fill(value);
+    await dialog.getByRole('button', { name: 'Guardar referencia' }).click();
+    await dialog.getByText('Referencia registrada.').waitFor();
+    assert(calls.includes('record_price_reference'));
+    assert(!calls.includes('save_resource'));
+  }, { replies: { revision: 42, record_price_reference: { id: 5 }, price_references: [{ id: 5, resource_id: 1, source: 'Proveedor', product_id: '123', sku_id: '456', url: 'https://www.sodimac.cl/producto', package_quantity: '25', package_unit: 'kg', target_unit: 'kg', price_clp: 2590, normalized_unit_price: '103.6000', observed_at: '2026-12-13' }] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });
