@@ -1,6 +1,6 @@
 ## H09 · Conservación ante recarga fallida · 2026-12-12
 
-Se corrigió la pérdida de la cubicación local cuando falla la recarga posterior a un conflicto. El cliente conserva el formulario y mantiene bloqueadas las escrituras hasta recibir una fotografía coherente; una recarga exitosa permite descartar expresamente el cambio anterior. Pasaron ESLint, TypeScript y 88 pruebas Vitest, incluidos ambos casos de recarga. Pendientes CI e integración.
+Se corrigió la pérdida de la cubicación local cuando falla la recarga posterior a un conflicto. El cliente conserva el formulario y mantiene bloqueadas las escrituras hasta recibir una fotografía coherente; una recarga exitosa permite descartar expresamente el cambio anterior. Pasaron ESLint, TypeScript y 88 pruebas Vitest, incluidos ambos casos de recarga. Dos cuentas y clientes WebView2 contra MariaDB aislada confirmaron que una caída del servidor tras el conflicto conserva la cubicación y bloquea la escritura. Pendientes CI e integración.
 
 ## H09 · Emisión simultánea con dos cuentas · 2026-12-12
 
