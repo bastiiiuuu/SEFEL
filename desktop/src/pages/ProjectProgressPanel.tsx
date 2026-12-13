@@ -97,6 +97,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
       <input id="project-progress-value" inputMode="decimal" value={value} onChange={event => setValue(event.target.value)} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" />
       <label htmlFor="project-progress-observation" className="block">Observación opcional</label>
       <textarea id="project-progress-observation" value={observation} onChange={event => setObservation(event.target.value)} maxLength={1000} disabled={busy || uncertain} className="w-full rounded-lg border border-[var(--cx-line)] bg-transparent p-2" />
+      {!validObservation && <p role="alert">La observación contiene caracteres no admitidos.</p>}
       <button type="button" disabled={busy || uncertain || !valid || !validObservation || query.isError} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar avance</button>
     </div>}
     {!uncertain && <button type="button" onClick={() => setShowHistory(value => !value)} aria-expanded={showHistory} className="underline">{showHistory ? 'Ocultar historial' : 'Ver historial de avances'}</button>}
