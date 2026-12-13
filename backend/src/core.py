@@ -430,22 +430,17 @@ class Store(AcademicFeatures, Workers):
             kinds.append(('budget', 'budgets'))
         if self.role() != 'Jefe de Terreno':
             kinds.append(('contact', 'contacts'))
-        result = []
+        groups = []
         for kind, table in kinds:
             name = 'project' if kind == 'budget' else 'name'
-            scope = ' WHERE ('
             if kind == 'contact':
                 rows = self.rows("SELECT id,code,name,kind FROM contacts WHERE instr(lower(code),lower(?))>0 OR instr(lower(name),lower(?))>0 ORDER BY id DESC LIMIT 20", (term, term))
-                result.extend({'kind': 'contact', 'id': row['id'], 'code': row['code'], 'name': row['name'], 'contact_kind': row['kind']} for row in rows[:20-len(result)])
-                if len(result) == 20:
-                    return result
+                groups.append([{'kind': 'contact', 'id': row['id'], 'code': row['code'], 'name': row['name'], 'contact_kind': row['kind']} for row in rows])
                 continue
             rows = self.rows(f'SELECT id,code,{name} AS name FROM {table} '
-                             f'{scope}instr(lower(code),lower(?))>0 OR instr(lower({name}),lower(?))>0) '
+                             f'WHERE (instr(lower(code),lower(?))>0 OR instr(lower({name}),lower(?))>0) '
                              'ORDER BY id DESC LIMIT 20', (term, term))
-            result.extend({'kind': kind, **row} for row in rows[:20-len(result)])
-            if len(result) == 20:
-                return result
+            groups.append([{'kind': kind, **row} for row in rows])
         query = ('SELECT p.id,b.code,b.project AS name FROM projects p '
                  'JOIN budgets b ON b.id=p.budget_id ')
         args = []
@@ -454,7 +449,15 @@ class Store(AcademicFeatures, Workers):
             args.append(self.actor)
         query += 'WHERE instr(lower(b.code),lower(?))>0 OR instr(lower(b.project),lower(?))>0 ORDER BY p.id DESC LIMIT 20'
         args.extend((term, term))
-        result.extend({'kind': 'project', **{**row, 'code': f"OBR-{row['id']:06d}"}} for row in self.rows(query, args)[:20-len(result)])
+        groups.append([{'kind': 'project', **{**row, 'code': f"OBR-{row['id']:06d}"}} for row in self.rows(query, args)])
+        # Distribuir el límite entre categorías evita ocultar proyectos cuando abundan recursos.
+        result = []
+        for index in range(20):
+            for group in groups:
+                if index < len(group):
+                    result.append(group[index])
+                    if len(result) == 20:
+                        return result
         return result
 
     def contacts(self,kind,search=''):
