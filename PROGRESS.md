@@ -1,3 +1,7 @@
+## Integración backend · 2026-12-13
+
+La rama de validación combina `main` (`fe1b14f`) con recuperación, importación, adjuntos, bitácora y consulta de pagos. Se conservaron la revisión H09 y el contrato de paginación. En `51daefe` pasaron las 365 pruebas de `backend/tools/run_tests.py` con MariaDB 11.4.13 aislada. El ejecutor excluyó tres casos de interfaz gráfica. Los commits posteriores de esta rama solo ajustan documentación. Quedan la revisión de los bloques al publicar sus PR y la homologación comercial autorizada por A.
+
 ## B-068 · Consulta de pagos por compromiso · 2026-12-13
 
 El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
