@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Decimal } from 'decimal.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -120,6 +120,17 @@ it('exige revisar cuando otra sesión cambia la revisión durante la edición', 
   expect(await screen.findByText(/Los datos cambiaron/)).toBeInTheDocument();
   expect(addProjectProgress).not.toHaveBeenCalled();
 });
+
+it('actualiza los datos sin borrar el formulario abierto', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  const calls = vi.mocked(getProjectProgress).mock.calls.length;
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 5200)); });
+  expect(vi.mocked(getProjectProgress).mock.calls.length).toBeGreaterThan(calls);
+  expect(screen.getByLabelText('Avance de la partida (%)')).toHaveValue('50');
+}, 10000);
 
 it('muestra datos reales y bloquea la edición en proyectos finalizados', async () => {
   vi.mocked(getProjectProgress).mockResolvedValue({ ...result, progress: { ...result.progress, overall: new Decimal('37.125') } });

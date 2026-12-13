@@ -26,8 +26,8 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const [hasMore, setHasMore] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const lock = useRef(false);
-  const query = useQuery({ queryKey: ['project-progress', account, projectId], queryFn: () => getProjectProgress(projectId), retry: false });
-  const history = useQuery({ queryKey: ['project-progress-history', account, projectId], queryFn: () => getProjectProgressHistory(projectId), enabled: showHistory || uncertain, retry: false });
+  const query = useQuery({ queryKey: ['project-progress', account, projectId], queryFn: () => getProjectProgress(projectId), retry: false, refetchInterval: 5000, refetchIntervalInBackground: false, refetchOnWindowFocus: 'always', refetchOnReconnect: true });
+  const history = useQuery({ queryKey: ['project-progress-history', account, projectId], queryFn: () => getProjectProgressHistory(projectId), enabled: showHistory || uncertain, retry: false, refetchInterval: 5000, refetchIntervalInBackground: false, refetchOnWindowFocus: 'always', refetchOnReconnect: true });
   const historyRows = [...(history.data ?? []), ...older.filter(row => !history.data?.some(item => item.id === row.id))];
   const valid = /^\d{1,3}(?:[.,]\d{1,4})?$/.test(value) && new Decimal(value.replace(',', '.')).lte(100);
   const validObservation = observation.length <= 1000 && [...observation].every(char => {
