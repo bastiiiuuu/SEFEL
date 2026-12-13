@@ -1040,3 +1040,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-12 — H09: MariaDB aislada: 20 pruebas de revisiones aprobadas; escrituras externas intercaladas verificaron que cabecera, partidas y total conservan la misma instantánea que su revisión. Commit de prueba `3e13d5c`; PR #154 en CI. Pendiente homologación comercial en dos equipos.
 
 2026-12-12 — PR #154 integrado en `7fe95a0` tras aprobar sus comprobaciones. La homologación comercial en dos equipos y el despliegue compatible siguen pendientes.
+
+2026-12-12 — Trazabilidad: los requisitos 09, 17 y 18 ahora reflejan el cliente y API integrados; se distinguen las pruebas aisladas, la homologación pendiente y la decisión empresarial de traspaso a obra.
