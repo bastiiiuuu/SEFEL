@@ -72,6 +72,17 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: '', state: 'Proyecto en Ejecución' }],
     cost_summary: [{ category: 'Material', planned: money('100'), actual: money('10'), committed: money('5'), balance: money('90'), available: money('85') }],
   } });
+  await run('Búsqueda global abre el recurso y filtra el catálogo', async (page, calls) => {
+    await page.getByRole('button', { name: 'Buscar en SEFEL' }).waitFor();
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Buscar en SEFEL' });
+    await dialog.getByLabel('Buscar por nombre o código').fill('Acero');
+    await dialog.getByRole('button', { name: /Recurso.*Acero/ }).click();
+    await page.waitForURL('**/resources');
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Buscar por código o nombre de recurso..."]')?.value === 'REC-000001');
+    assert.equal(await page.getByPlaceholder('Buscar por código o nombre de recurso...').inputValue(), 'REC-000001');
+    assert(calls.includes('global_search'));
+  }, { replies: { global_search: [{ kind: 'resource', id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba' }] } });
   await run('Borrador sin cliente enviado a save_budget', async (page, calls) => {
     await page.locator('nav a[href="/budgets"]').click();
     await page.getByRole('button', { name: 'Nuevo Presupuesto' }).click();

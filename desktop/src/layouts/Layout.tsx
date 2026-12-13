@@ -1,3 +1,4 @@
+import { GlobalSearch } from '../components/ui/GlobalSearch';
 import { useOutlet, NavLink, useLocation } from 'react-router-dom';
 import {
   Building2,
@@ -229,6 +230,7 @@ export function Layout() {
             </strong>
           </div>
           <div className="codex-utilities">
+            {permissions.business && <GlobalSearch key={user?.name} />}
             <span className="codex-top-user">{user?.name}</span>
             <span role="status" className={`codex-connection ${isConnected ? 'connected' : ''}`}>
               <i />

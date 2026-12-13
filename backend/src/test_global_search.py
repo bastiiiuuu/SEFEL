@@ -15,11 +15,13 @@ class SearchCases:
             store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (assigned, 'site'))
         store.actor = 'site'
         rows = store.global_search('LOG')
-        self.assertTrue(any(row['kind'] == 'project' and row['id'] == assigned for row in rows))
+        self.assertTrue(any(row['kind'] == 'project' and row['id'] == assigned and row['code'] == f'OBR-{assigned:06d}' for row in rows))
         self.assertFalse(any(row['kind'] == 'project' and row['id'] == other for row in rows))
+        self.assertEqual(store.global_search(f'OBR-{assigned:06d}')[0]['id'], assigned)
+        self.assertEqual(store.global_search(f'OBR-{other:06d}'), [])
         self.assertFalse(any(row['kind'] == 'budget' for row in rows))
         contacts = store.global_search('Contacto')
-        self.assertEqual([row['name'] for row in contacts if row['kind'] == 'contact'], ['Contacto proveedor'])
+        self.assertFalse(any(row['kind'] == 'contact' for row in contacts))
         with store.db:
             store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (assigned, 'site'))
         self.assertFalse(any(row['kind'] == 'project' for row in store.global_search('LOG')))
@@ -27,10 +29,13 @@ class SearchCases:
         with self.assertRaises(PermissionError): store.global_search('LOG')
         store.actor = 'manager'
         self.assertTrue(any(row['kind'] == 'budget' for row in store.global_search('LOG')))
+        store.save_resource('SRC-XSS', '<script>alert(1)</script>', 'Material', 'kg', '1')
+        self.assertEqual(store.global_search('<script>')[0]['name'], '<script>alert(1)</script>')
 
     def test_literal_search_validation_and_limits(self):
         store = self.store
-        self.assertEqual(store.global_search('%_'), [])
+        for term in ("' OR 1=1 --", '%_', 'xx; DROP TABLE users'):
+            self.assertEqual(store.global_search(term), [])
         for value in ('a', '', 'x' * 101, 'ab\x00', None):
             with self.subTest(value=value), self.assertRaises(ValueError): store.global_search(value)
         for index in range(30):
@@ -38,6 +43,7 @@ class SearchCases:
         rows = store.global_search('coincidente')
         self.assertLessEqual(len(rows), 20)
         self.assertTrue(all(set(row) == {'kind', 'id', 'code', 'name'} for row in rows))
+        self.assertTrue(all(isinstance(row['id'], int) for row in rows))
 
 class SQLiteSearchTests(SearchCases, unittest.TestCase):
     open_store = fixtures.SQLiteProjectLogTests.open_store

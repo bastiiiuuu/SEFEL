@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { ProjectProgressPanel } from './ProjectProgressPanel';
 import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
@@ -63,7 +64,11 @@ const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 export function ProjectsPage() {
   const user = useAuth().user;
   const owner = user?.role === 'Administrador principal';
-  const [search, setSearch] = useState('');
+  const searchLocation = useLocation();
+  const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
+  const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
+  const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
+  const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
   const [stateFilter, setStateFilter] = useState('Todos');
 
   const { data: projects, isLoading: loadingProjects, error: projectError } = useProjects();

@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
@@ -30,7 +31,11 @@ const formCategoryOptions = [
 export function ResourcesPage() {
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
-  const [search, setSearch] = useState('');
+  const searchLocation = useLocation();
+  const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
+  const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
+  const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
+  const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
   const [category, setCategory] = useState('Todas');
 
   // Query

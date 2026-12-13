@@ -415,14 +415,31 @@ class Store(AcademicFeatures, Workers):
         term = term.strip()
         if not 2 <= len(term) <= 100 or any(not char.isprintable() for char in term):
             raise ValueError('Busca entre 2 y 100 caracteres imprimibles.')
+        if re.fullmatch(r'OBR-[0-9]{1,12}', term, re.IGNORECASE):
+            project_id = int(term[4:])
+            query = ('SELECT p.id,b.project AS name FROM projects p JOIN budgets b ON b.id=p.budget_id ')
+            args = []
+            if self.role() == 'Jefe de Terreno':
+                query += 'JOIN project_assignments a ON a.project_id=p.id AND a.account=? '
+                args.append(self.actor)
+            args.append(project_id)
+            return [{'kind': 'project', 'id': row['id'], 'code': f"OBR-{row['id']:06d}", 'name': row['name']}
+                    for row in self.rows(query + 'WHERE p.id=? LIMIT 1', args)]
         kinds = [('resource', 'resources'), ('item', 'items'), ('apu', 'apu_catalog')]
         if self.role() != 'Jefe de Terreno':
             kinds.append(('budget', 'budgets'))
-        kinds.append(('contact', 'contacts'))
+        if self.role() != 'Jefe de Terreno':
+            kinds.append(('contact', 'contacts'))
         result = []
         for kind, table in kinds:
             name = 'project' if kind == 'budget' else 'name'
-            scope = " WHERE kind='Proveedor' AND (" if kind == 'contact' and self.role() == 'Jefe de Terreno' else ' WHERE ('
+            scope = ' WHERE ('
+            if kind == 'contact':
+                rows = self.rows("SELECT id,code,name,kind FROM contacts WHERE instr(lower(code),lower(?))>0 OR instr(lower(name),lower(?))>0 ORDER BY id DESC LIMIT 20", (term, term))
+                result.extend({'kind': 'contact', 'id': row['id'], 'code': row['code'], 'name': row['name'], 'contact_kind': row['kind']} for row in rows[:20-len(result)])
+                if len(result) == 20:
+                    return result
+                continue
             rows = self.rows(f'SELECT id,code,{name} AS name FROM {table} '
                              f'{scope}instr(lower(code),lower(?))>0 OR instr(lower({name}),lower(?))>0) '
                              'ORDER BY id DESC LIMIT 20', (term, term))
@@ -437,7 +454,7 @@ class Store(AcademicFeatures, Workers):
             args.append(self.actor)
         query += 'WHERE instr(lower(b.code),lower(?))>0 OR instr(lower(b.project),lower(?))>0 ORDER BY p.id DESC LIMIT 20'
         args.extend((term, term))
-        result.extend({'kind': 'project', **row} for row in self.rows(query, args)[:20-len(result)])
+        result.extend({'kind': 'project', **{**row, 'code': f"OBR-{row['id']:06d}"}} for row in self.rows(query, args)[:20-len(result)])
         return result
 
     def contacts(self,kind,search=''):

@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
@@ -56,7 +57,11 @@ const statusOptions = [
 ];
 
 export function BudgetsPage() {
-  const [search, setSearch] = useState('');
+  const searchLocation = useLocation();
+  const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
+  const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
+  const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
+  const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
   const [statusFilter, setStatusFilter] = useState('Todos');
 
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
