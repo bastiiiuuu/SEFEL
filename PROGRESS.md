@@ -1,3 +1,7 @@
+## H09 · Respuesta tardía al cerrar presupuesto · 2026-12-12
+
+Una recarga pendiente se ignora si el presupuesto se cerró o cambió antes de que terminara. La regresión reproduce un fallo tardío tras cerrar el detalle. Pasaron TypeScript, ESLint y 96 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Bloqueo ante respuestas intermedias incoherentes · 2026-12-12
 
 El bloqueo de una recarga fallida persiste aunque lleguen primero respuestas de distinta revisión y luego datos coherentes de fondo; solo una reconciliación explícita lo libera. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.

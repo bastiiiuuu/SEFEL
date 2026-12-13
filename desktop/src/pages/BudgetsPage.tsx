@@ -77,6 +77,7 @@ export function BudgetsPage() {
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const selectedBudgetRef = useRef<number | null>(null);
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
   const { data: linesData, isLoading: loadingLines, refetch: refetchLines } =
     useBudgetLines(selectedBudgetId ?? 0);
@@ -106,6 +107,7 @@ export function BudgetsPage() {
   });
 
   const handleSelectBudget = (id: number | null) => {
+    selectedBudgetRef.current = id;
     if (id === null) {
       concurrencyManager.closeSession();
       setSnapshot(null);
@@ -158,6 +160,7 @@ export function BudgetsPage() {
         refetchLines(),
         refetchTotal(),
       ]);
+      if (selectedBudgetRef.current !== budgetId) return false;
       const isCoherent =
         !resBudget.isError &&
         !resLines.isError &&
@@ -184,6 +187,7 @@ export function BudgetsPage() {
       }
       return true;
     } catch {
+      if (selectedBudgetRef.current !== budgetId) return false;
       concurrencyManager.handlePostWriteReloadFailure(
         'Fallo de comunicación durante la recarga posterior de verificación. Escrituras bloqueadas por seguridad.'
       );
@@ -202,6 +206,7 @@ export function BudgetsPage() {
           refetchLines(),
           refetchTotal(),
         ]);
+        if (selectedBudgetRef.current !== selectedBudgetId) return;
         const isCoherent =
           !resBudget.isError &&
           !resLines.isError &&
@@ -255,6 +260,7 @@ export function BudgetsPage() {
           );
         }
       } catch {
+        if (selectedBudgetRef.current !== selectedBudgetId) return;
         concurrencyManager.handlePostWriteReloadFailure(
           'Fallo de comunicación al contactar al servidor durante la recarga.'
         );
@@ -1210,6 +1216,8 @@ export function BudgetsPage() {
               </div>
 
               <button
+                type="button"
+                aria-label="Cerrar detalle de presupuesto"
                 onClick={() => handleSelectBudget(null)}
                 className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
               >
