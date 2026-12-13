@@ -524,6 +524,17 @@ export interface PriceReference {
 export async function getPriceReferences(resourceId: number) {
   return (await call<PriceReference[]>('price_references', [resourceId])).data;
 }
+export interface PriceReferenceImpact {
+  resource_id: number; resource_code: string;
+  current_master_price: Decimal | string; candidate_unit_price: Decimal | string; delta: Decimal | string;
+  affected_apus: { id: number; code: string; name: string; consumption: Decimal | string }[];
+  affected_draft_budgets: { id: number; code: string; project: string }[];
+  issued_budgets_modified: number;
+}
+/** Lectura de impacto sin modificar precios ni documentos. */
+export async function getPriceReferenceImpact(resourceId: number, candidate: string) {
+  return (await call<PriceReferenceImpact>('evaluate_price_impact', [resourceId, candidate])).data;
+}
 export async function recordPriceReference(args: [number, string, string, string, string, string, string, number], revision: number) {
   return (await mutate<{ id: number }>('record_price_reference', args, {}, { ifMatch: revision })).data;
 }

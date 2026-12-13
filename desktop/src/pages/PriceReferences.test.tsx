@@ -1,12 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Resource } from '../types/api';
-import { getPriceReferences } from '../services/api';
+import { getPriceReferenceImpact, getPriceReferences } from '../services/api';
 import { PriceReferences } from './PriceReferences';
 
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { name: 'manager' } }) }));
-vi.mock('../services/api', () => ({ getPriceReferences: vi.fn() }));
+vi.mock('../services/api', () => ({ getPriceReferences: vi.fn(), getPriceReferenceImpact: vi.fn() }));
 const resource = { id: 8, name: 'Cemento' } as Resource;
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -28,4 +28,13 @@ it('muestra un error sin presentar datos anteriores como actuales', async () => 
   open();
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron consultar');
   expect(screen.queryByText(/SKU-5/)).not.toBeInTheDocument();
+});
+
+it('muestra el impacto calculado por el servidor sin mutar datos', async () => {
+  vi.mocked(getPriceReferences).mockResolvedValue([{ id: 1, resource_id: 8, source: 'Proveedor', product_id: '1', sku_id: 'SKU-5', url: 'https://example.invalid/1', package_quantity: '25', package_unit: 'kg', target_unit: 'kg', price_clp: 2590, normalized_unit_price: '103.6000', observed_at: '2026-12-13' }]);
+  vi.mocked(getPriceReferenceImpact).mockResolvedValue({ resource_id: 8, resource_code: 'REC-8', current_master_price: '100', candidate_unit_price: '103.6000', delta: '3.6000', affected_apus: [{ id: 2, code: 'APU-2', name: 'Hormigón', consumption: '1' }], affected_draft_budgets: [{ id: 3, code: 'PRE-3', project: 'Obra' }], issued_budgets_modified: 0 });
+  open(); fireEvent.click(await screen.findByRole('button', { name: 'Consultar impacto' }));
+  expect(await screen.findByText(/APU-2 · Hormigón/)).toBeInTheDocument();
+  expect(screen.getByText(/PRE-3 · Obra/)).toBeInTheDocument();
+  expect(getPriceReferenceImpact).toHaveBeenCalledWith(8, '103.6000');
 });

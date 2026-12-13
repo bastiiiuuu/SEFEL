@@ -1,3 +1,7 @@
+## B-072 · Impacto de referencias · 2026-12-13
+
+La interfaz consulta el cálculo existente de la API y muestra precios, APU y borradores autorizados sin modificarlos. Pasaron siete pruebas específicas de interfaz, TypeScript y ESLint. Falta validación nativa del nuevo panel e integración; no se modificó producción.
+
 ## B-072 · Registro nativo de referencia · 2026-12-13
 
 Una compilación Tauri de staging registró y consultó una referencia desde WebView2 contra FastAPI y MariaDB 11.4 aisladas. La base contenía una sola referencia y conservó el precio maestro. La regresión visual también pasó. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. La prueba usa datos sintéticos; falta integración y homologación comercial.
