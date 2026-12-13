@@ -1,3 +1,7 @@
+## Respaldo y avance físico · 2026-12-13
+
+Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
