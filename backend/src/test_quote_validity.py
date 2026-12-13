@@ -178,20 +178,63 @@ class SQLiteQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'Requiere MariaDB aislada')
 class MariaQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
     def prepare_storage(self):
-        import pymysql
-
         self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(self.config['host'], '127.0.0.1')
         self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_validity_' + secrets.token_hex(8)
-        connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
-                                     password=self.config['password'], autocommit=True)
-        with connection, connection.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        self.config = self.new_database()
         migrate(self.path, self.config, self.root / 'migration.json')
+
+    def new_database(self):
+        import pymysql
+
+        config = dict(self.config, database='sefel_test_validity_' + secrets.token_hex(8))
+        connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
+                                     password=config['password'], autocommit=True)
+        with connection, connection.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        return config
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
+
+    def test_restore_to_mariadb_preserves_revision_pdfs_totals_and_independent_validity(self):
+        with self.connect() as store:
+            original = self.draft(store)
+            store.issue_quote_with_validity(original, '2028-02-01', 30)
+            original_pdf = self.pdf(store, original)
+            store.mark_sent(original)
+
+            revision = store.create_budget_revision(original, '2028-02-21')
+            line, = store.lines(revision)
+            store.update_revision_quantity(revision, line['id'], '3')
+            store.set_quote_validity_days(8)
+            store.issue_quote_with_validity(revision, '2028-02-21', 8)
+            revision_pdf = self.pdf(store, revision)
+            issued = (original, revision)
+            totals = {bid: store.total(bid) for bid in issued}
+            family = store.budget_revision_history(revision)
+            projects = store.projects()
+            self.assertNotEqual(totals[original], totals[revision])
+            self.assertNotEqual(original_pdf, revision_pdf)
+            backup = self.root / 'family.sqlite3'
+            store.backup(backup)
+
+        target = self.new_database()
+        migrate(backup, target, self.root / 'restore.json')
+        with closing(MariaStore(target, self.root / 'restored-cache')) as restored:
+            restored.actor = 'manager'
+            self.assertEqual(restored.budget_revision_history(revision), family)
+            self.assertEqual(restored.projects(), projects)
+            self.assertEqual({bid: restored.total(bid) for bid in issued}, totals)
+            self.assertEqual(restored.document_bytes(original), original_pdf)
+            self.assertEqual(restored.document_bytes(revision), revision_pdf)
+            self.assertEqual(restored.document_bytes(self.original), self.original_pdf)
+            self.assertEqual(restored.quote_validity(self.original, '2028-02-29', 1),
+                             {'status': 'sin_vigencia_registrada'})
+            original_period = restored.quote_validity(original, '2028-02-29', 1)
+            revision_period = restored.quote_validity(revision, '2028-02-29', 1)
+            self.assertEqual((original_period['valid_until'], original_period['status']), ('2028-03-01', 'vence_pronto'))
+            self.assertEqual((revision_period['valid_until'], revision_period['status']), ('2028-02-28', 'vencida'))
 
     def test_reapply_migration_and_restore_period_and_two_pdf_documents(self):
         with self.connect() as store:

@@ -64,9 +64,9 @@ El código puede ser público. La información empresarial, credenciales, config
 
 3. Organización del desarrollo
 
-Un único desarrollador es responsable de todas las áreas de SEFEL, incluidas interfaz, backend, seguridad, infraestructura, integración y distribución. Los identificadores A y B se mantienen para preservar la trazabilidad histórica; no representan responsables distintos. Conservar las autorías originales, los aportes legítimos y las evidencias existentes.
+El propietario es el único responsable de SEFEL. El equipo atiende frontend, backend, datos, seguridad, integración, infraestructura, distribución y homologación. Los identificadores y atribuciones históricas de A y B se conservan sin implicar responsables actuales distintos.
 
-Los cambios compartidos se coordinan mediante el contrato API y el backlog. La VPS y producción requieren autorización específica para modificaciones; los servicios ajenos quedan fuera de alcance. El uso de SEFEL no concede acceso SSH ni MariaDB.
+El equipo mantiene ramas aisladas, coordina dependencias en GitHub y documenta cambios en el contrato API. La autorrevisión se acredita mediante pruebas y controles, sin atribuirla a un revisor independiente. La VPS y producción requieren autorización específica; los ensayos usan datos sintéticos y entornos aislados. Los servicios ajenos quedan fuera de alcance. El uso de SEFEL no concede acceso SSH ni MariaDB.
 
 4. Tecnologías existentes
 
@@ -1638,7 +1638,7 @@ Incluir responsables, frecuencia, procedimiento, herramientas y criterios de éx
 
 Requisito 92. Responsabilidades
 
-Mantener un backlog unificado y trazabilidad de las responsabilidades históricas.
+Mantener un backlog con el responsable A o B por tarea y conservar los identificadores, evidencias, autorías y avances de las fases anteriores.
 
 Requisito 93. Seguimiento
 
@@ -3734,7 +3734,7 @@ Identidades experimentales.
 
 Conserva los requisitos anteriores que no contradigan esta especificación.
 
-El desarrollador único coordina el trabajo completo sobre frontend y backend.
+El equipo coordina la integración de frontend y backend mediante GitHub y API-CONTRACT.md. Ante una dependencia pendiente, continúa con trabajo independiente.
 
 Quiero un sistema empresarial real, centralizado, seguro, profesional, instalable y mantenible.
 
@@ -3778,7 +3778,7 @@ El objetivo final es entregar SEFEL Ingeniería y Construcción como una aplicac
 ## Decisiones vigentes del 3 de diciembre de 2026
 
 - SEFEL es un producto empresarial único. El alcance académico es un piso de aceptación, no un límite comercial. Las mejoras de monitoreo, comparación de precios y automatización pertenecen al mismo producto y usan la misma identidad comercial. Los entornos aislados son de prueba y no se distribuyen al cliente como productos alternativos.
-- La organización de dos responsables del 3 de diciembre queda sustituida por el desarrollador único según [AGENTS.md](AGENTS.md). Se conservan identificadores y atribuciones históricas. Los requisitos 92–94, 99 y 100 se ejecutan según [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión antes que ampliaciones. Los pendientes conservan su alcance posterior.
+- El 12 de diciembre se restableció temporalmente la organización de dos responsables; la instrucción posterior la sustituyó por un único responsable según [AGENTS.md](AGENTS.md). Se conservan íntegros los avances y atribuciones del período de desarrollador único. Los requisitos 92–94, 99 y 100 se siguen en [TASKS.md](TASKS.md). La ventana objetivo del 7 al 13 de diciembre prioriza seguridad, integridad y conexión. Los pendientes conservan su alcance posterior.
 - Requisitos 07, 10 y 12. Evolucionar el comparador a partir de `backend/src/sodimac_reference.py` con muestras identificadas. Registrar SKU, vendedor, presentación, unidad, fuente, fecha, precio publicado, variaciones y estado. Calcular neto e IVA solo cuando el dato lo permita. Validar conversión y analizar impacto sin actualizar costos aprobados ni emitidos. Conservar importación Excel/CSV y edición manual como alternativas. La automatización externa permanece desactivada hasta confirmar condiciones y autorización, sin evasión de límites ni controles.
 - Requisitos 65, 75, 78 y 79. Integrar el monitoreo en Administración con permisos de servidor y mínimo privilegio. El desarrollador prepara lógica y contrato local, integra y homologa métricas reales de API, MariaDB, sistema, latencia, sesiones, fallos, TLS, respaldos y actualización de precios. Cada métrica no disponible debe indicarlo.
 - Requisitos 55–66. Solo se publica una versión oficial tras autorización y homologación. La versión oficial exige identidad de instalación estable, manifestación de compatibilidad cliente-servidor, SHA-256, homologación en Windows y rollback. Firma y actualizaciones se acreditan con sus controles reales antes de habilitarlas.
