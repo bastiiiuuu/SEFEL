@@ -18,6 +18,7 @@ from snapshot_checksum import SnapshotChecksumError, verified_snapshot
 from snapshot_commitment_validation import CommitmentSnapshotError, validate_commitment_records
 from issued_snapshot_validation import IssuedSnapshotError, validate_issued_records
 from project_log_integrity import ProjectLogSnapshotError, validate_project_log
+from project_progress import validate_progress_snapshot
 from supplier_price_integrity import SupplierPriceSnapshotError, validate_supplier_price_changes
 from snapshot_attachment_validation import AttachmentSnapshotError, validate_attachment_records
 
@@ -140,6 +141,7 @@ def validate_snapshot_domain(source):
     validate_issued_records(source)
     validate_supplier_price_changes(source)
     validate_project_log(source)
+    validate_progress_snapshot(source)
     validate_expense_reviews(source)
     validate_financial_confirmations(source)
     validate_attachment_records(source)
@@ -187,6 +189,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         order.extend(('quote_validity_settings', 'budget_quote_validity'))
         order.append('expense_reviews')
         order.append('financial_idempotency')
+        order.append('project_progress_entries')
         if set(order)!=set(tables):raise ValueError('Esquema de origen inesperado; se interrumpe la importación.')
         if target is None:
             target = resources.enter_context(locked_restore_destination(config))
