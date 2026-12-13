@@ -1,3 +1,7 @@
+## H09 · Bloqueo ante respuestas intermedias incoherentes · 2026-12-12
+
+El bloqueo de una recarga fallida persiste aunque lleguen primero respuestas de distinta revisión y luego datos coherentes de fondo; solo una reconciliación explícita lo libera. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Bloqueo persistente de recarga fallida · 2026-12-12
 
 Una actualización en segundo plano podía retirar el bloqueo de una recarga fallida sin una reconciliación explícita. El gestor mantiene el bloqueo hasta reconciliar y una regresión comprueba ambos estados. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.
