@@ -1,3 +1,7 @@
+## B-017 · Lecturas de vigencia por API · 2026-12-13
+
+Se habilitaron consultas existentes de vigencia y próximos vencimientos mediante RPC, sin habilitar cambios ni definir efectos empresariales del vencimiento. Once pruebas SQLite y MariaDB aislada verificaron fechas, roles, PDF histórico y acceso HTTP; faltan interfaz, CI y homologación.
+
 ## B-071 · Suite integrada · 2026-12-13
 
 Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
