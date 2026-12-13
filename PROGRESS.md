@@ -1,3 +1,23 @@
+## B-072 · Impacto en WebView2 · 2026-12-13
+
+La compilación nativa de staging consultó el impacto de una referencia existente mediante FastAPI y MariaDB aisladas. WebView2 mostró el precio actual y el resultado; la base conservó una referencia y el precio maestro. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Pendientes CI, integración y homologación comercial.
+
+## B-072 · Impacto de referencias · 2026-12-13
+
+La interfaz consulta el cálculo existente de la API y muestra precios, APU y borradores autorizados sin modificarlos. Pasaron siete pruebas específicas de interfaz, TypeScript y ESLint. Falta validación nativa del nuevo panel e integración; no se modificó producción.
+
+## B-072 · Registro nativo de referencia · 2026-12-13
+
+Una compilación Tauri de staging registró y consultó una referencia desde WebView2 contra FastAPI y MariaDB 11.4 aisladas. La base contenía una sola referencia y conservó el precio maestro. La regresión visual también pasó. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. La prueba usa datos sintéticos; falta integración y homologación comercial.
+
+## B-072 · Registro de referencias · 2026-12-13
+
+El cliente permite a perfiles con permiso de catálogo registrar referencias mediante el contrato existente, con revisión explícita y bloqueo de reintento incierto hasta revisar el historial. Las URL y unidades siguen sujetas a validación del backend. Pasaron 119 pruebas Vitest, TypeScript y ESLint; pendiente validación WebView2 y homologación. No se modificó producción.
+
+## B-072 · Consulta de referencias · 2026-12-13
+
+Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
