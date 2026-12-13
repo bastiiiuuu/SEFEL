@@ -1,3 +1,7 @@
+## H09 · Comprobación defensiva del total · 2026-12-12
+
+La edición de cabecera verifica también el bloqueo por total desincronizado, y la reconciliación rechaza respuestas de total sin valor. Pasaron TypeScript, ESLint y 92 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Revisión del total · 2026-12-12
 
 El RPC `total` incorpora la misma huella de revisión que cabecera y líneas. El cliente bloquea escrituras y conserva cambios cuando las tres respuestas no coinciden. Pasaron 92 pruebas Vitest, 60 de API y concurrencia con MariaDB aislada y un caso adicional de API MariaDB con las tres cabeceras. La regresión de interfaz aprobó y dos clientes WebView2 con cuentas independientes verificaron el conflicto 409 contra FastAPI y MariaDB aislados. Se requiere desplegar conjuntamente cliente y servidor compatibles y homologar.

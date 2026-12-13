@@ -170,7 +170,8 @@ export function BudgetsPage() {
         !!resLines.data.revision &&
         resBudget.data.revision.trim() !== '' &&
         resBudget.data.revision === resLines.data.revision &&
-        resTotal.data.revision === resBudget.data.revision;
+        resTotal.data.revision === resBudget.data.revision &&
+        resTotal.data.total != null;
 
       if (!isCoherent) {
         concurrencyManager.handlePostWriteReloadFailure(
@@ -213,7 +214,8 @@ export function BudgetsPage() {
           !!resLines.data.revision &&
           resBudget.data.revision.trim() !== '' &&
           resBudget.data.revision === resLines.data.revision &&
-          resTotal.data.revision === resBudget.data.revision;
+          resTotal.data.revision === resBudget.data.revision &&
+          resTotal.data.total != null;
 
         if (isCoherent && resBudget.data && resLines.data) {
           setEditingLineId(null);
@@ -317,7 +319,7 @@ export function BudgetsPage() {
   };
 
   const handleOpenEditBudget = () => {
-    if (!budgetDetail || !snapshot || (snapshot.status !== 'ready' && snapshot.status !== 'editing')) {
+    if (!budgetDetail || !snapshot || isWriteBlocked || (snapshot.status !== 'ready' && snapshot.status !== 'editing')) {
       toast.error(
         'No se puede editar: el presupuesto no dispone de una revisión válida o se encuentra desincronizado.',
         'Concurrencia'
