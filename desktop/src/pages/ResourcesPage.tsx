@@ -36,7 +36,9 @@ export function ResourcesPage() {
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
   const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
   const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
-  const [category, setCategory] = useState('Todas');
+  const [categoryState, setCategoryState] = useState({ location: searchLocation.key, value: 'Todas' });
+  const category = categoryState.location === searchLocation.key ? categoryState.value : 'Todas';
+  const setCategory = (value: string) => setCategoryState({ location: searchLocation.key, value });
 
   // Query
   const selectedCategory = category === 'Todas' ? undefined : category;

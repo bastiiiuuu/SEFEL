@@ -62,7 +62,9 @@ export function BudgetsPage() {
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
   const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
   const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
-  const [statusFilter, setStatusFilter] = useState('Todos');
+  const [statusFilterState, setStatusFilterState] = useState({ location: searchLocation.key, value: 'Todos' });
+  const statusFilter = statusFilterState.location === searchLocation.key ? statusFilterState.value : 'Todos';
+  const setStatusFilter = (value: string) => setStatusFilterState({ location: searchLocation.key, value });
 
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
   const { data: clients } = useContacts('Cliente');

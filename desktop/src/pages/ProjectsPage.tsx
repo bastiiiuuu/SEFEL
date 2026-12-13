@@ -69,7 +69,9 @@ export function ProjectsPage() {
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
   const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
   const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
-  const [stateFilter, setStateFilter] = useState('Todos');
+  const [stateFilterState, setStateFilterState] = useState({ location: searchLocation.key, value: 'Todos' });
+  const stateFilter = stateFilterState.location === searchLocation.key ? stateFilterState.value : 'Todos';
+  const setStateFilter = (value: string) => setStateFilterState({ location: searchLocation.key, value });
 
   const { data: projects, isLoading: loadingProjects, error: projectError } = useProjects();
 
