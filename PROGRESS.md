@@ -1,3 +1,7 @@
+## H09 · Cabecera y huella concurrentes · 2026-12-12
+
+Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
+
 ## H09 · Lectura consistente entre procesos · 2026-12-12
 
 El servidor obtiene cabecera, líneas y huella en una lectura transaccional consistente y calcula el total desde esas mismas líneas. Una prueba MariaDB intercaló una escritura externa entre lecturas y comprobó que valor y huella permanecen vinculados; la consulta siguiente refleja el cambio. Pasaron 61 pruebas de API y concurrencia con MariaDB aislada. Falta CI y homologación comercial.

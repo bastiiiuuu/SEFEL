@@ -329,6 +329,46 @@ class MariaBudgetRevisionTests(BudgetRevisionCases, unittest.TestCase):
             self.assertNotEqual(after.json(), before.json())
             self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
 
+    def test_api_budget_revision_tracks_header_snapshot_during_external_write(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        import pymysql
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            draft = store.create_budget_revision(self.original, '2026-12-12')
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+        app = create_app(self.path, self.root / 'atomic-header-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name':'manager','password':password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization':'Bearer ' + login.json()['token']}
+            request = lambda: client.post('/v1/call', headers=headers, json={'method':'budget','args':[draft]})
+            before = request()
+            self.assertEqual(before.status_code, 200)
+            original_budget = MariaStore.budget
+            changed = []
+            def interleaved(store, bid):
+                result = original_budget(store, bid)
+                if not changed:
+                    changed.append(True)
+                    with closing(pymysql.connect(host=self.config['host'], port=self.config['port'],
+                            user=self.config['user'], password=self.config['password'], database=self.config['database'],
+                            autocommit=True)) as writer, writer.cursor() as cursor:
+                        cursor.execute('UPDATE budgets SET project=%s WHERE id=%s', ('Cambio externo', draft))
+                return result
+            with patch.object(MariaStore, 'budget', interleaved):
+                during = request()
+            self.assertEqual(during.status_code, 200, during.text)
+            self.assertEqual(during.json(), before.json())
+            self.assertEqual(during.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+            after = request()
+            self.assertEqual(after.json()['project'], 'Cambio externo')
+            self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+
     def test_installation_migration_and_restore_preserve_original_and_revision(self):
         with self.connect() as store:
             store.db.execute('DROP TABLE budget_revisions')
