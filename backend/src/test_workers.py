@@ -465,7 +465,8 @@ class MariaWorkerTests(WorkerTests):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config.get('host'), '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_workers_' + secrets.token_hex(6)
+        token = secrets.token_hex(6)
+        config['database'] = 'sefel_test_workers_' + token
         admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                password=config['password'], autocommit=True)
         try:
@@ -473,6 +474,9 @@ class MariaWorkerTests(WorkerTests):
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
         finally:
             admin.close()
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'workers', token)
+
         root = Path(self.tmp.name)
         migrate(self.path, config, root / 'migration.json')
         self.factory = lambda: MariaStore(config, root / 'cache')

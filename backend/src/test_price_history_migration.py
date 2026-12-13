@@ -20,13 +20,17 @@ class PriceHistoryMigrationTests(unittest.TestCase):
         base = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(base['host'], '127.0.0.1')
         self.assertTrue(base['database'].startswith('sefel_test_'))
-        source = {**base, 'database': 'sefel_test_price_old_' + secrets.token_hex(7)}
-        restore = {**base, 'database': 'sefel_test_price_restore_' + secrets.token_hex(7)}
+        source_token = secrets.token_hex(7)
+        restore_token = secrets.token_hex(7)
+        source = {**base, 'database': 'sefel_test_price_old_' + source_token}
+        restore = {**base, 'database': 'sefel_test_price_restore_' + restore_token}
         with closing(pymysql.connect(host=base['host'], port=base['port'], user=base['user'],
                                      password=base['password'], autocommit=True)) as admin:
             with admin.cursor() as cursor:
-                for config in (source, restore):
+                from test_database_cleanup import drop_created_database
+                for config, prefix, token in ((source, 'price_old', source_token), (restore, 'price_restore', restore_token)):
                     cursor.execute('CREATE DATABASE `' + config['database'] + '` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
+                    self.addCleanup(drop_created_database, config.copy(), prefix, token)
         sql_path = Path(__file__).resolve().parents[2] / 'database' / '003_price_reference_history.sql'
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

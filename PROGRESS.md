@@ -1,3 +1,38 @@
+## B-071 · Suite integrada · 2026-12-13
+
+Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
+
+## B-071 · Migración de historial de precios · 2026-12-13
+
+El ensayo registra la limpieza de cada esquema solo después de crearlo. Dos pruebas con MariaDB aislada aprobaron y la comparación de inventario confirmó que no se alteraron esquemas anteriores ni quedaron nuevos de estas dos familias.
+
+## B-071 · Inventario de ensayo · 2026-12-13
+
+Se comparó el inventario antes y después de nueve pruebas de referencias, vigencia, importación y precisión económica con MariaDB aislada: se conservaron los esquemas existentes y no quedaron esquemas nuevos de esas familias. Las nueve pruebas aprobaron.
+
+## B-071 · Ensayos de precios y cotizaciones · 2026-12-13
+
+Se añadió limpieza a las pruebas de referencias, vigencia, importación de recursos y precisión unitaria. Pasaron 44 pruebas con SQLite y MariaDB aislada. Se observó un esquema de referencias preexistente; no se eliminó ni se atribuye a esta ejecución. Falta comprobar el inventario antes y después de una repetición controlada.
+
+## B-071 · Identidad y recuperación · 2026-12-13
+
+Se añadió limpieza local a seis familias de pruebas de trabajadores, monitoreo, rendimiento, recuperación de acceso, documentos emitidos y disparadores. Siete pruebas seleccionadas aprobaron en MariaDB 11.4 aislada y no dejaron esquemas nuevos de esas familias. Continúan pendientes las demás familias y CI.
+
+## B-071 · Ensayos financieros · 2026-12-13
+
+Se amplió la limpieza local a concurrencia, revisiones, idempotencia, catálogo, gastos y comprobantes. Pasaron 113 pruebas SQLite y MariaDB 11.4 aislada; las seis familias no dejaron esquemas nuevos. Las demás familias siguen pendientes y no se borraron esquemas previos.
+
+## B-071 · Limpieza de esquemas de ensayo · 2026-12-13
+
+Las pruebas de bitácora, ofertas y respaldos registran la eliminación del esquema exacto que crean, solo en 127.0.0.1 y con identificador aleatorio validado. Pasaron 37 pruebas con MariaDB aislada y no quedaron esquemas de esas tres familias. Otras familias todavía necesitan limpieza; no se eliminaron esquemas preexistentes.
+
+## Recuperación · repetición con disparadores · 2026-12-13
+
+El test nativo de disparadores, definidor bloqueado y permisos directos aprobó en una instancia MariaDB 11.4 aislada nueva. No se ha demostrado la causa del timeout en la instancia anterior. La prueba usa datos sintéticos y no acredita la restauración comercial ni los PDF históricos.
+
+## Recuperación · revisión integrada · 2026-12-13
+
+Se cotejaron los commits históricos con main `77fa926b91f4` y se corrigieron estados de integración sin declarar homologación. En MariaDB 11.4 aislada pasaron 23 de 24 pruebas de respaldo y restauración; la consulta de disparadores del ensayo nativo excedió el tiempo de lectura. La instancia de ensayo acumulaba 596 esquemas; se requiere un ensayo limpio para determinar la causa y acreditar los disparadores. Un fallo inicial por dependencia PDF incompatible se resolvió usando las dependencias locales del proyecto. No se intervino producción.
 ## B-070 · Contactos en búsqueda · 2026-12-13
 
 La regresión de reparto también verifica contactos comerciales junto con recursos, presupuestos y proyectos, y conserva el alcance de Terreno. Pasaron siete pruebas de búsqueda y API con SQLite y MariaDB 11.4 aisladas. Pendientes CI e integración.
