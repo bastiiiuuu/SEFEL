@@ -1,3 +1,7 @@
+## B-072 · Impacto en WebView2 · 2026-12-13
+
+La compilación nativa de staging consultó el impacto de una referencia existente mediante FastAPI y MariaDB aisladas. WebView2 mostró el precio actual y el resultado; la base conservó una referencia y el precio maestro. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Pendientes CI, integración y homologación comercial.
+
 ## B-072 · Impacto de referencias · 2026-12-13
 
 La interfaz consulta el cálculo existente de la API y muestra precios, APU y borradores autorizados sin modificarlos. Pasaron siete pruebas específicas de interfaz, TypeScript y ESLint. Falta validación nativa del nuevo panel e integración; no se modificó producción.
