@@ -1,3 +1,7 @@
+## B-016 · Ofertas y búsqueda integradas localmente · 2026-12-13
+
+Se integró la búsqueda autorizada con la comparación de ofertas. Pasaron TypeScript, 113 pruebas Vitest, 17 pruebas de búsqueda y ofertas con MariaDB aislada y las dos pruebas API de autorización. La revisión humana anterior sigue abierta; falta CI y homologación.
+
 ## B-016 · Integración de ofertas · 2026-12-13
 
 Se conservaron las condiciones de oferta y los cambios de main para revisiones y avance físico al resolver conflictos. TypeScript, ESLint y 106 pruebas Vitest aprobaron; 48 pruebas de backend se ejecutaron con MariaDB aislada, con un fallo inicial por arranque del servidor que pasó al repetirlo. Continúan la regresión visual, CI y la revisión solicitada; no se modificó producción.
