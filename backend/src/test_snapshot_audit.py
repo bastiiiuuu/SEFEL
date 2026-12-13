@@ -46,6 +46,22 @@ class SnapshotAuditTests(unittest.TestCase):
             self.assertEqual(result['observations']['issued_pdf_absent'], 1)
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
 
+    def test_reports_invalid_project_progress_before_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'progress.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                budget = store.cost_project(pid)['budget_id']
+                line = store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (budget,)).fetchone()['id']
+                store.add_project_progress(pid, line, '20', 'Observación')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.execute('DROP TRIGGER keep_project_progress_update')
+                    store.db.execute("UPDATE project_progress_entries SET progress='101'")
+            before = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(audit(path)['errors'], {'project_progress_invalid': 1})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
     def test_quote_validity_settings_are_checked_before_audit_reports_success(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'quote-settings.sqlite3'
@@ -217,6 +233,7 @@ class SnapshotAuditTests(unittest.TestCase):
                 self.assertEqual(set(baseline['checked_optional_groups']), {
                     'project_log', 'expense_receipts', 'project_documents', 'expense_reviews',
                     'budget_revisions', 'supplier_pricing', 'quote_validity', 'financial_idempotency',
+                    'project_progress',
                 })
 
                 with store.db:

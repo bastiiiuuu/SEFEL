@@ -2,7 +2,7 @@
 
 La rama de validación combina `main` (`fe1b14f`) con recuperación, importación, adjuntos, bitácora y consulta de pagos. Se conservaron la revisión H09 y el contrato de paginación. En `51daefe` pasaron las 365 pruebas de `backend/tools/run_tests.py` con MariaDB 11.4.13 aislada. El ejecutor excluyó tres casos de interfaz gráfica. Los commits posteriores de esta rama solo ajustan documentación. Quedan la revisión de los bloques al publicar sus PR y la homologación comercial autorizada por A.
 
-## B-068 · Consulta de pagos por compromiso · 2026-12-13
+## B-069 · Consulta de pagos por compromiso · 2026-12-13
 
 El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
 
@@ -1052,3 +1052,31 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-12 — Trazabilidad: los requisitos 09, 17 y 18 ahora reflejan el cliente y API integrados; se distinguen las pruebas aisladas, la homologación pendiente y la decisión empresarial de traspaso a obra.
 
 2026-12-13 — B-067: se reprodujo en MariaDB aislada que una columna `company.phone` ausente podía quedar reemplazada silenciosamente por el valor SQLite predeterminado. La copia lógica ahora rechaza columnas faltantes o desconocidas para esquema 6 y conserva el respaldo anterior. Aprobaron 10 pruebas de respaldo/rendimiento y los dos casos dirigidos de columnas. No acredita restauración comercial ni reemplaza un volcado nativo con disparadores.
+
+2026-12-13 — Requisito 34: se inició un cálculo local de avance ponderado por costo directo contractual histórico, sin interpolar partidas sin avance ni generar porcentaje con costo total cero. Cuatro pruebas unitarias aprobadas. La persistencia, API, seguridad por proyecto, restauración, interfaz y homologación no están implementadas.
+
+2026-12-13 — B-068: candidato local agrega mediciones históricas por partida, aislamiento por proyecto, control `If-Match`, ponderación explícita y formulario que preserva la edición ante cambios y exige revisar envíos inciertos. MariaDB aislada verificó migración 015, API, rechazo de revisiones obsoletas, respaldo, restauración, sanitización y rechazo de registros corruptos; las pruebas de interfaz usan API simulada. Falta homologación nativa y comercial, verificar recuperación de copias anteriores y validar la ponderación empresarial. No desplegado.
+
+2026-12-13 — B-068: una copia sintética anterior a 015 se preparó con SHA-256 verificado, se restauró en MariaDB aislada y conservó el origen. Se rechazaron huella incorrecta, archivo de destino existente, WAL activo y otra tabla faltante. El procedimiento aún requiere prueba con un respaldo comercial real y autorización para actuar en producción.
+
+2026-12-13 — B-068: TypeScript, ESLint y 101 pruebas Vitest aprobados; 48 pruebas combinadas de API, bitácora y respaldos, 27 de migración y avance y casos dirigidos adicionales aprobaron en MariaDB aislada. Playwright verificó el flujo de avance con API simulada. Sigue pendiente validación nativa y comercial.
+
+2026-12-13 — B-068: compilación Tauri de staging y WebView2 nativo verificaron inicio, consulta y registro de avance con FastAPI y MariaDB aisladas, junto con su observación. Se corrigió y verificó el formato decimal con coma. Captura sintética privada: `C:\Users\basti\AppData\Local\SEFEL\Avance-fisico-080a5501cf\avance-nativo.png`. El servicio temporal quedó detenido. Esta prueba no acredita dos equipos ni operación comercial.
+
+2026-12-13 — B-068: la reconciliación de envíos inciertos consulta ahora historial paginado autorizado, sin exponer cuentas ni importes. Las pruebas cubren permisos, dos sesiones API sobre MariaDB y la revisión de historial con interfaz simulada. El ensayo anterior de disparadores falló por lentitud en una instancia local con 1.193 esquemas sintéticos; en otra instancia MariaDB aislada limpia aprobaron cinco casos.
+
+2026-12-13 — B-068: historial y fecha local verificados en WebView2 nativo con FastAPI y MariaDB aislada; captura privada actualizada. Se verificó que una falla de consulta impide confirmar la revisión de un envío incierto. La primera suite completa tuvo 371 casos aprobados y una migración rechazada por reutilizar un destino sintético ocupado; se inició nuevamente contra un destino vacío.
+
+2026-12-13 — Organización: el PR #157 propone reintroducir responsables técnicos separados y revisión cruzada; contradice la instrucción posterior del propietario que establece un responsable único. No se ha integrado ni modificado el PR; se preserva su contribución para aclaración.
+
+2026-12-13 — B-068: validación adicional de entradas y prueba que bloquea la confirmación cuando falla el historial. El método de ponderación sigue sujeto a aceptación empresarial.
+
+2026-12-13 — B-068: suite completa de backend aprobó 372 pruebas con MariaDB 11.4.14 aislada y destino nuevo; se excluyen los tres métodos GUI conforme a `backend/tools/run_tests.py`. TypeScript, ESLint y pruebas dirigidas de interfaz aprobaron en el candidato; pendiente CI, decisión empresarial sobre ponderación y homologación comercial.
+
+2026-12-13 — B-068: auditoría de copias en modo lectura identifica también avances corruptos sin modificar el archivo. Aprobaron nueve pruebas del auditor y la restauración negativa en MariaDB aislada.
+
+2026-12-13 — B-068: el formulario conserva la revisión observada al comenzar la edición. Si cambia antes de guardar, impide el envío y solicita revisar nuevamente; la revisión global también detecta cambios ajenos a la partida, por diseño conservador. La prueba de interfaz confirmó que no se envía una edición obsoleta.
+
+2026-12-13 — B-068: las consultas activas de avance e historial se actualizan cada cinco segundos y al recuperar foco o conexión; una prueba de interfaz observó la actualización y conservó el formulario en edición. No se atribuye sincronización inmediata ni se sustituye el control de revisión.
+
+2026-12-13 — B-068: el verificador de restauración nativa reconoció en MariaDB 11.4 aislada los disparadores instalados desde la migración 015 con definidor y permisos comprobados. La prueba no sustituye una restauración comercial.
