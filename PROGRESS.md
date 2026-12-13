@@ -1,3 +1,7 @@
+## H09 · Bloqueo persistente de recarga fallida · 2026-12-12
+
+Una actualización en segundo plano podía retirar el bloqueo de una recarga fallida sin una reconciliación explícita. El gestor mantiene el bloqueo hasta reconciliar y una regresión comprueba ambos estados. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.
+
 ## H09 · Validación de acciones con total desincronizado · 2026-12-12
 
 Las acciones de partidas, cubicación y emisión comprueban el total antes de enviar además de deshabilitar los controles visuales. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.

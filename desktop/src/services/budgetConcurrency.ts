@@ -185,8 +185,8 @@ export class BudgetConcurrencyManager {
           this.status = 'editing';
         }
       }
-    } else {
-      // Sin sesión de edición activa
+    } else if (this.status !== 'reload_failed') {
+      // Una recarga fallida exige reconciliación explícita, incluso sin formulario abierto.
       this.conflictState = { hasConflict: false };
       this.status = this.pendingWrite ? 'write_pending' : 'ready';
     }
@@ -465,6 +465,7 @@ export class BudgetConcurrencyManager {
     this.editingSession = null;
     this.localChanges = null;
     this.conflictState = { hasConflict: false };
+    this.status = 'idle';
     const nextSeq = Math.max(this.currentSequence + 1, sequence);
     this.currentSequence = nextSeq;
     return this.updateServerSnapshot(newHeaderResult.budget.id, newHeaderResult, newLinesResult, nextSeq);

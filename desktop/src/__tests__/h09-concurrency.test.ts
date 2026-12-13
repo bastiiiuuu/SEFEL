@@ -363,6 +363,19 @@ describe('H09 Concurrencia de Presupuestos — Gestión Real de Instantáneas (B
     expect(manager.validateWrite().canWrite).toBe(true);
   });
 
+  it('mantiene el bloqueo de recarga fallida ante una actualización de fondo', () => {
+    const header = { budget: mockBudget, revision: 'rev-1' };
+    const lines = { budgetId: 10, lines: mockLines, revision: 'rev-1' };
+    manager.openSession(10, header, lines);
+    manager.handlePostWriteReloadFailure('Recarga fallida');
+    manager.updateServerSnapshot(10, header, lines, 2);
+    expect(manager.getSnapshot()?.status).toBe('reload_failed');
+    expect(manager.validateWrite().canWrite).toBe(false);
+    manager.reconcileWithServer(header, lines, 3);
+    expect(manager.getSnapshot()?.status).toBe('ready');
+    expect(manager.validateWrite().canWrite).toBe(true);
+  });
+
   it('13. startEditSession no inicia sobre estado corrupto o desincronizado', () => {
     manager.openSession(
       10,
