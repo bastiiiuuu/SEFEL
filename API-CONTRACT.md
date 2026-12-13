@@ -558,4 +558,4 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 
 ## Coherencia de totales de presupuesto · candidato local
 
-Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para la misma fotografía de cabecera y líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.
+Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una fotografía transaccional de cabecera y líneas; el total se calcula desde esas líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.

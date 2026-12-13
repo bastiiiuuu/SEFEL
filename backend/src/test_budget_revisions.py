@@ -287,6 +287,48 @@ class MariaBudgetRevisionTests(BudgetRevisionCases, unittest.TestCase):
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_api_total_revision_and_value_share_mariadb_snapshot(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            draft = store.create_budget_revision(self.original, '2026-12-12')
+            item = store.lines(draft)[0]['item_id']
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+        app = create_app(self.path, self.root / 'atomic-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name':'manager','password':password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization':'Bearer ' + login.json()['token']}
+            request = lambda method: client.post('/v1/call', headers=headers, json={'method':method,'args':[draft]})
+            before = request('total')
+            self.assertEqual(before.status_code, 200)
+            original_lines = MariaStore.lines
+            changed = []
+            def interleaved(store, bid):
+                rows = original_lines(store, bid)
+                if not changed:
+                    changed.append(True)
+                    import pymysql
+                    with closing(pymysql.connect(host=self.config['host'], port=self.config['port'],
+                            user=self.config['user'], password=self.config['password'], database=self.config['database'],
+                            autocommit=True)) as writer, writer.cursor() as cursor:
+                        cursor.execute('UPDATE budget_lines SET quantity=%s WHERE budget_id=%s AND item_id=%s',
+                                       ('4', draft, item))
+                return rows
+            with patch.object(MariaStore, 'lines', interleaved):
+                during = request('total')
+            self.assertEqual(during.status_code, 200, during.text)
+            self.assertEqual(during.json(), before.json())
+            self.assertEqual(during.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+            after = request('total')
+            self.assertNotEqual(after.json(), before.json())
+            self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+
     def test_installation_migration_and_restore_preserve_original_and_revision(self):
         with self.connect() as store:
             store.db.execute('DROP TABLE budget_revisions')

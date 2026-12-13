@@ -604,7 +604,27 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
                 if data.method in ('budget', 'lines', 'total'):
-                    response.headers['X-SEFEL-Budget-Revision'] = budget_revision(arguments['bid'])
+                    # Bind data and revision to one database snapshot, including across processes.
+                    from business_rules import decimal_sum
+                    @contextmanager
+                    def consistent_budget_read():
+                        if hasattr(store.db, 'read_snapshot'):
+                            with store.db.read_snapshot():
+                                yield
+                        else:
+                            store.db.execute('BEGIN')
+                            try:
+                                yield
+                            finally:
+                                store.db.rollback()
+                    with consistent_budget_read():
+                        header = store.budget(arguments['bid'])
+                        lines = store.lines(arguments['bid'])
+                        snapshot = [header, lines]
+                        payload = json.dumps(encode(snapshot), sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+                        response.headers['X-SEFEL-Budget-Revision'] = 'budget-' + hashlib.sha256(payload.encode('utf-8')).hexdigest()
+                        result = header if data.method == 'budget' else lines if data.method == 'lines' else decimal_sum(row['subtotal'] for row in lines)
+                    return finish(result)
                 # Generate the canonical customer PDF at the trusted server.
                 if data.method=='document_bytes':
                     bound=inspect.signature(method).bind(*args,**kwargs)

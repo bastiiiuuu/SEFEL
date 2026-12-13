@@ -1,3 +1,7 @@
+## H09 · Lectura consistente entre procesos · 2026-12-12
+
+El servidor obtiene cabecera, líneas y huella en una lectura transaccional consistente y calcula el total desde esas mismas líneas. Una prueba MariaDB intercaló una escritura externa entre lecturas y comprobó que valor y huella permanecen vinculados; la consulta siguiente refleja el cambio. Pasaron 61 pruebas de API y concurrencia con MariaDB aislada. Falta CI y homologación comercial.
+
 ## H09 · Reapertura del mismo presupuesto · 2026-12-12
 
 Las recargas pendientes se identifican también por la generación de selección, para que una respuesta tardía de una apertura anterior no afecte al volver a abrir el mismo presupuesto. La regresión reproduce el fallo tardío. Pasaron TypeScript, ESLint y 97 pruebas Vitest. Pendientes integración y homologación comercial.
