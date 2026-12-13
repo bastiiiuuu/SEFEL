@@ -1,3 +1,7 @@
+## B-071 · Ensayos de precios y cotizaciones · 2026-12-13
+
+Se añadió limpieza a las pruebas de referencias, vigencia, importación de recursos y precisión unitaria. Pasaron 44 pruebas con SQLite y MariaDB aislada. Se observó un esquema de referencias preexistente; no se eliminó ni se atribuye a esta ejecución. Falta comprobar el inventario antes y después de una repetición controlada.
+
 ## B-071 · Identidad y recuperación · 2026-12-13
 
 Se añadió limpieza local a seis familias de pruebas de trabajadores, monitoreo, rendimiento, recuperación de acceso, documentos emitidos y disparadores. Siete pruebas seleccionadas aprobaron en MariaDB 11.4 aislada y no dejaron esquemas nuevos de esas familias. Continúan pendientes las demás familias y CI.
