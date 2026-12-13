@@ -1,6 +1,6 @@
 ## Ensayo local de recuperación nativa · 2026-12-13
 
-En la instancia MariaDB aislada con 596 esquemas acumulados, la lectura de `information_schema.TRIGGERS` excedió el tiempo configurado en `test_native_restore_check.py`. Las otras 23 pruebas de respaldo y restauración aprobaron. No se ha establecido la causa; repetir en una instancia aislada limpia y registrar el resultado antes de acreditar la restauración con disparadores. La homologación comercial sigue pendiente en A-002.
+En la instancia MariaDB aislada con 596 esquemas acumulados, la lectura de `information_schema.TRIGGERS` excedió el tiempo configurado en `test_native_restore_check.py`. Las otras 23 pruebas de respaldo y restauración aprobaron. La misma prueba aprobó en una instancia MariaDB aislada nueva. La relación causal con el número de esquemas no está demostrada; falta controlar la acumulación de bases de ensayo y homologar la recuperación comercial en A-002.
 
 # KNOWN-ISSUES.md — Registro de Consideraciones y Estado Operativo
 

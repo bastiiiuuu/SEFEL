@@ -1,3 +1,7 @@
+## Recuperación · repetición con disparadores · 2026-12-13
+
+El test nativo de disparadores, definidor bloqueado y permisos directos aprobó en una instancia MariaDB 11.4 aislada nueva. No se ha demostrado la causa del timeout en la instancia anterior. La prueba usa datos sintéticos y no acredita la restauración comercial ni los PDF históricos.
+
 ## Recuperación · revisión integrada · 2026-12-13
 
 Se cotejaron los commits históricos con main `77fa926b91f4` y se corrigieron estados de integración sin declarar homologación. En MariaDB 11.4 aislada pasaron 23 de 24 pruebas de respaldo y restauración; la consulta de disparadores del ensayo nativo excedió el tiempo de lectura. La instancia de ensayo acumulaba 596 esquemas; se requiere un ensayo limpio para determinar la causa y acreditar los disparadores. Un fallo inicial por dependencia PDF incompatible se resolvió usando las dependencias locales del proyecto. No se intervino producción.
