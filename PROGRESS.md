@@ -1,3 +1,71 @@
+## H09 · Cabecera y huella concurrentes · 2026-12-12
+
+Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
+
+## H09 · Lectura consistente entre procesos · 2026-12-12
+
+El servidor obtiene cabecera, líneas y huella en una lectura transaccional consistente y calcula el total desde esas mismas líneas. Una prueba MariaDB intercaló una escritura externa entre lecturas y comprobó que valor y huella permanecen vinculados; la consulta siguiente refleja el cambio. Pasaron 61 pruebas de API y concurrencia con MariaDB aislada. Falta CI y homologación comercial.
+
+## H09 · Reapertura del mismo presupuesto · 2026-12-12
+
+Las recargas pendientes se identifican también por la generación de selección, para que una respuesta tardía de una apertura anterior no afecte al volver a abrir el mismo presupuesto. La regresión reproduce el fallo tardío. Pasaron TypeScript, ESLint y 97 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Respuesta tardía al cerrar presupuesto · 2026-12-12
+
+Una recarga pendiente se ignora si el presupuesto se cerró o cambió antes de que terminara. La regresión reproduce un fallo tardío tras cerrar el detalle. Pasaron TypeScript, ESLint y 96 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Bloqueo ante respuestas intermedias incoherentes · 2026-12-12
+
+El bloqueo de una recarga fallida persiste aunque lleguen primero respuestas de distinta revisión y luego datos coherentes de fondo; solo una reconciliación explícita lo libera. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Bloqueo persistente de recarga fallida · 2026-12-12
+
+Una actualización en segundo plano podía retirar el bloqueo de una recarga fallida sin una reconciliación explícita. El gestor mantiene el bloqueo hasta reconciliar y una regresión comprueba ambos estados. Pasaron TypeScript, ESLint y 95 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Validación de acciones con total desincronizado · 2026-12-12
+
+Las acciones de partidas, cubicación y emisión comprueban el total antes de enviar además de deshabilitar los controles visuales. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Cabecera en edición · 2026-12-12
+
+Si el total cambia de revisión mientras se edita una cabecera, el botón de guardar queda deshabilitado y los cambios locales se conservan. Pasaron TypeScript, ESLint y 94 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Confirmación con total vigente · 2026-12-12
+
+La edición de cabecera y la confirmación de emisión comprueban la revisión actual del total, incluso si cambia mientras el diálogo está abierto. Una prueba verifica que no se envía la emisión ante ese cambio. Pasaron TypeScript, ESLint y 93 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Comprobación defensiva del total · 2026-12-12
+
+La edición de cabecera verifica también el bloqueo por total desincronizado, y la reconciliación rechaza respuestas de total sin valor. Pasaron TypeScript, ESLint y 92 pruebas Vitest. Pendientes integración y homologación comercial.
+
+## H09 · Revisión del total · 2026-12-12
+
+El RPC `total` incorpora la misma huella de revisión que cabecera y líneas. El cliente bloquea escrituras y conserva cambios cuando las tres respuestas no coinciden. Pasaron 92 pruebas Vitest, 60 de API y concurrencia con MariaDB aislada y un caso adicional de API MariaDB con las tres cabeceras. La regresión de interfaz aprobó y dos clientes WebView2 con cuentas independientes verificaron el conflicto 409 contra FastAPI y MariaDB aislados. Se requiere desplegar conjuntamente cliente y servidor compatibles y homologar.
+
+## H09 · Fallo de consulta del total · 2026-12-12
+
+Se detectó que una recarga del total fallida no impedía completar la reconciliación. Ahora conserva la cubicación local y mantiene bloqueadas las escrituras; también bloquea escrituras consecutivas si falla tras guardar. Pasaron TypeScript, ESLint y 90 pruebas Vitest. El total todavía se consulta por separado y esta comprobación no acredita por sí sola una revisión común del total. Pendientes integración y homologación.
+
+## H09 · Conservación ante recarga fallida · 2026-12-12
+
+Se corrigió la pérdida de la cubicación local cuando falla la recarga posterior a un conflicto. El cliente conserva el formulario y mantiene bloqueadas las escrituras hasta recibir una fotografía coherente; una recarga exitosa permite descartar expresamente el cambio anterior. Pasaron ESLint, TypeScript y 88 pruebas Vitest, incluidos ambos casos de recarga. Dos cuentas y clientes WebView2 contra MariaDB aislada confirmaron que una caída del servidor tras el conflicto conserva la cubicación y bloquea la escritura. Pendientes CI e integración.
+
+## H09 · Emisión simultánea con dos cuentas · 2026-12-12
+
+Dos clientes nativos con cuentas sintéticas independientes intentaron emitir el mismo presupuesto en FastAPI y MariaDB aislados. Una ventana confirmó la emisión y la otra mostró el conflicto; el middleware temporal registró HTTP 409 y el PDF se recuperó correctamente. La ejecución utilizó un solo computador y no sustituye la homologación física en equipos separados.
+
+## H09 · Dos cuentas y respuesta HTTP · 2026-12-12
+
+Con dos cuentas sintéticas autorizadas, dos procesos WebView2 y MariaDB aislada se repitió la edición concurrente. Un middleware temporal de laboratorio registró la respuesta HTTP 409 sin contenido privado; el segundo cliente conservó la cantidad local y la base mantuvo el primer cambio. Ambos clientes corrieron en un solo computador; falta la prueba física desde equipos distintos.
+
+## H09 · Dos clientes nativos aislados · 2026-12-12
+
+Dos procesos Tauri/WebView2 con perfiles y sesiones independientes de una misma cuenta editaron un borrador en FastAPI y MariaDB 11.4 aislados. A guardó cantidad 101; B intentó guardar 102, vio el diálogo de conflicto y conservó 102 en el formulario; la base conservó 101. El transporte HTTP nativo no fue observado directamente por Playwright, por lo que este ensayo no acredita por sí solo el código de respuesta. Un segundo ensayo inició la emisión desde ambas ventanas: una mostró éxito, la otra el diálogo de conflicto, y el documento emitido y su PDF se recuperaron desde MariaDB. Son sesiones de la misma cuenta en un computador; Playwright no observó directamente el transporte HTTP nativo. No sustituye la prueba física en dos computadores ni demuestra por sí solo el código HTTP.
+
+## Revisiones de presupuesto · candidato local · 2026-12-12
+
+En `develop/revisiones-presupuesto` se habilitan los RPC de creación e historial sobre la lógica existente. La interfaz permite crear un borrador desde un emitido conservando sus precios y el control de respuestas inciertas. Pasaron 31 pruebas de dominio y API con MariaDB aislada y 13 pruebas del diálogo, incluidos el bloqueo persistente tras una respuesta incierta y el rechazo de una revisión obsoleta. La regresión Playwright comprobó el historial. WebView2 verificó la creación vinculada contra FastAPI y MariaDB 11.4 aislada, conservando el precio y los bytes del PDF original; el historial también se comprobó con API sintética. Las pruebas de API con SQLite y MariaDB aislada verificaron acceso, conflicto 409 y conservación del PDF emitido. Faltan integración, decisión sobre traspaso a obra y homologación. No se modificó producción.
+
 ## B-013 · Bitácora · 2026-12-12
 
 En la rama `develop/bitacora-integrada` se habilitan las operaciones RPC existentes y se verifica mediante API el alcance, revocación y rechazo de revisión obsoleta. Pasaron 24 pruebas SQLite (seis omitidas sin configuración) y diez pruebas de dominio y restauración con MariaDB 11.4 aislada. La regresión Playwright comprobó la revisión manual de respuestas inciertas y WebView2 registró una observación con API sintética. En el candidato combinado pasaron 45 pruebas de backend con MariaDB aislada. Quedan CI y homologación comercial.
@@ -966,3 +1034,41 @@ B-008/B-021/B-026/B-036/B-040/B-041/B-044: en el candidato `e10987a` aprobaron 1
 B-023: aprobaron dos pruebas de revocación de sesiones y conservación de TOTP, y una inspección de disparadores y definidor con MariaDB aislada. El primer ensayo combinado tuvo un timeout de conexión durante la concurrencia; al repetirlo aisladamente, los tres casos aprobaron. No acredita recuperación comercial.
 
 Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_until`. Ese campo también representa bloqueos administrativos, por lo que limpiarlo automáticamente podría evadir una decisión de seguridad. Se conserva el control; un administrador debe desbloquear la cuenta cuando corresponda. Diferenciar causas de bloqueo requiere una evolución de esquema y pruebas específicas.
+
+2026-12-12 — Organización: se corrigió la contradicción introducida tras la unificación del equipo; AGENTS, la especificación y el tablero identifican un único responsable y conservan los IDs y atribuciones históricas. El verificador de gobernanza comprueba la instrucción vigente. No se alteraron protecciones ni revisiones existentes.
+
+2026-12-12 — H09: MariaDB aislada: 20 pruebas de revisiones aprobadas; escrituras externas intercaladas verificaron que cabecera, partidas y total conservan la misma instantánea que su revisión. Commit de prueba `3e13d5c`; PR #154 en CI. Pendiente homologación comercial en dos equipos.
+
+2026-12-12 — PR #154 integrado en `7fe95a0` tras aprobar sus comprobaciones. La homologación comercial en dos equipos y el despliegue compatible siguen pendientes.
+
+2026-12-12 — Trazabilidad: los requisitos 09, 17 y 18 ahora reflejan el cliente y API integrados; se distinguen las pruebas aisladas, la homologación pendiente y la decisión empresarial de traspaso a obra.
+
+2026-12-13 — B-067: se reprodujo en MariaDB aislada que una columna `company.phone` ausente podía quedar reemplazada silenciosamente por el valor SQLite predeterminado. La copia lógica ahora rechaza columnas faltantes o desconocidas para esquema 6 y conserva el respaldo anterior. Aprobaron 10 pruebas de respaldo/rendimiento y los dos casos dirigidos de columnas. No acredita restauración comercial ni reemplaza un volcado nativo con disparadores.
+
+2026-12-13 — Requisito 34: se inició un cálculo local de avance ponderado por costo directo contractual histórico, sin interpolar partidas sin avance ni generar porcentaje con costo total cero. Cuatro pruebas unitarias aprobadas. La persistencia, API, seguridad por proyecto, restauración, interfaz y homologación no están implementadas.
+
+2026-12-13 — B-068: candidato local agrega mediciones históricas por partida, aislamiento por proyecto, control `If-Match`, ponderación explícita y formulario que preserva la edición ante cambios y exige revisar envíos inciertos. MariaDB aislada verificó migración 015, API, rechazo de revisiones obsoletas, respaldo, restauración, sanitización y rechazo de registros corruptos; las pruebas de interfaz usan API simulada. Falta homologación nativa y comercial, verificar recuperación de copias anteriores y validar la ponderación empresarial. No desplegado.
+
+2026-12-13 — B-068: una copia sintética anterior a 015 se preparó con SHA-256 verificado, se restauró en MariaDB aislada y conservó el origen. Se rechazaron huella incorrecta, archivo de destino existente, WAL activo y otra tabla faltante. El procedimiento aún requiere prueba con un respaldo comercial real y autorización para actuar en producción.
+
+2026-12-13 — B-068: TypeScript, ESLint y 101 pruebas Vitest aprobados; 48 pruebas combinadas de API, bitácora y respaldos, 27 de migración y avance y casos dirigidos adicionales aprobaron en MariaDB aislada. Playwright verificó el flujo de avance con API simulada. Sigue pendiente validación nativa y comercial.
+
+2026-12-13 — B-068: compilación Tauri de staging y WebView2 nativo verificaron inicio, consulta y registro de avance con FastAPI y MariaDB aisladas, junto con su observación. Se corrigió y verificó el formato decimal con coma. Captura sintética privada: `C:\Users\basti\AppData\Local\SEFEL\Avance-fisico-080a5501cf\avance-nativo.png`. El servicio temporal quedó detenido. Esta prueba no acredita dos equipos ni operación comercial.
+
+2026-12-13 — B-068: la reconciliación de envíos inciertos consulta ahora historial paginado autorizado, sin exponer cuentas ni importes. Las pruebas cubren permisos, dos sesiones API sobre MariaDB y la revisión de historial con interfaz simulada. El ensayo anterior de disparadores falló por lentitud en una instancia local con 1.193 esquemas sintéticos; en otra instancia MariaDB aislada limpia aprobaron cinco casos.
+
+2026-12-13 — B-068: historial y fecha local verificados en WebView2 nativo con FastAPI y MariaDB aislada; captura privada actualizada. Se verificó que una falla de consulta impide confirmar la revisión de un envío incierto. La primera suite completa tuvo 371 casos aprobados y una migración rechazada por reutilizar un destino sintético ocupado; se inició nuevamente contra un destino vacío.
+
+2026-12-13 — Organización: el PR #157 propone reintroducir responsables técnicos separados y revisión cruzada; contradice la instrucción posterior del propietario que establece un responsable único. No se ha integrado ni modificado el PR; se preserva su contribución para aclaración.
+
+2026-12-13 — B-068: validación adicional de entradas y prueba que bloquea la confirmación cuando falla el historial. El método de ponderación sigue sujeto a aceptación empresarial.
+
+2026-12-13 — B-068: suite completa de backend aprobó 372 pruebas con MariaDB 11.4.14 aislada y destino nuevo; se excluyen los tres métodos GUI conforme a `backend/tools/run_tests.py`. TypeScript, ESLint y pruebas dirigidas de interfaz aprobaron en el candidato; pendiente CI, decisión empresarial sobre ponderación y homologación comercial.
+
+2026-12-13 — B-068: auditoría de copias en modo lectura identifica también avances corruptos sin modificar el archivo. Aprobaron nueve pruebas del auditor y la restauración negativa en MariaDB aislada.
+
+2026-12-13 — B-068: el formulario conserva la revisión observada al comenzar la edición. Si cambia antes de guardar, impide el envío y solicita revisar nuevamente; la revisión global también detecta cambios ajenos a la partida, por diseño conservador. La prueba de interfaz confirmó que no se envía una edición obsoleta.
+
+2026-12-13 — B-068: las consultas activas de avance e historial se actualizan cada cinco segundos y al recuperar foco o conexión; una prueba de interfaz observó la actualización y conservó el formulario en edición. No se atribuye sincronización inmediata ni se sustituye el control de revisión.
+
+2026-12-13 — B-068: el verificador de restauración nativa reconoció en MariaDB 11.4 aislada los disparadores instalados desde la migración 015 con definidor y permisos comprobados. La prueba no sustituye una restauración comercial.

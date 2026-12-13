@@ -1,3 +1,4 @@
+import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
   Plus,
@@ -76,10 +77,13 @@ export function BudgetsPage() {
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const selectedBudgetRef = useRef<number | null>(null);
+  const selectionEpochRef = useRef(0);
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
   const { data: linesData, isLoading: loadingLines, refetch: refetchLines } =
     useBudgetLines(selectedBudgetId ?? 0);
-  const { data: totalAmount, refetch: refetchTotal } = useBudgetTotal(selectedBudgetId ?? 0);
+  const { data: totalSnapshot, refetch: refetchTotal } = useBudgetTotal(selectedBudgetId ?? 0);
+  const totalAmount = totalSnapshot?.total;
 
   const budgetDetail = budgetData?.budget ?? null;
   const lines = linesData?.lines ?? [];
@@ -104,6 +108,8 @@ export function BudgetsPage() {
   });
 
   const handleSelectBudget = (id: number | null) => {
+    if (id !== selectedBudgetRef.current) selectionEpochRef.current += 1;
+    selectedBudgetRef.current = id;
     if (id === null) {
       concurrencyManager.closeSession();
       setSnapshot(null);
@@ -137,24 +143,32 @@ export function BudgetsPage() {
 
   const isRevisionDesynced = snapshot?.status === 'desynced';
   const isMissingRevision = snapshot?.status === 'missing_revision';
+  const isTotalDesynced = !!snapshot?.originalRevision && totalSnapshot?.revision !== snapshot.originalRevision;
+  const totalRevisionRef = useRef(totalSnapshot?.revision);
+  useEffect(() => { totalRevisionRef.current = totalSnapshot?.revision; }, [totalSnapshot?.revision]);
   const isWriteBlocked =
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
     !snapshot.originalRevision ||
+    isTotalDesynced ||
     snapshot.conflictState.hasConflict ||
     !!snapshot.pendingWrite ||
     concurrencyConflict.isOpen;
 
   const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
+    const selectionEpoch = selectionEpochRef.current;
     try {
-      const [resBudget, resLines] = await Promise.all([
+      const [resBudget, resLines, resTotal] = await Promise.all([
         refetchBudget(),
         refetchLines(),
         refetchTotal(),
       ]);
+      if (selectedBudgetRef.current !== budgetId || selectionEpochRef.current !== selectionEpoch) return false;
       const isCoherent =
         !resBudget.isError &&
         !resLines.isError &&
+        !resTotal.isError &&
+        resTotal.data != null &&
         !!resBudget.data &&
         !!resLines.data &&
         !!resBudget.data.budget &&
@@ -163,7 +177,9 @@ export function BudgetsPage() {
         !!resBudget.data.revision &&
         !!resLines.data.revision &&
         resBudget.data.revision.trim() !== '' &&
-        resBudget.data.revision === resLines.data.revision;
+        resBudget.data.revision === resLines.data.revision &&
+        resTotal.data.revision === resBudget.data.revision &&
+        resTotal.data.total != null;
 
       if (!isCoherent) {
         concurrencyManager.handlePostWriteReloadFailure(
@@ -174,6 +190,7 @@ export function BudgetsPage() {
       }
       return true;
     } catch {
+      if (selectedBudgetRef.current !== budgetId || selectionEpochRef.current !== selectionEpoch) return false;
       concurrencyManager.handlePostWriteReloadFailure(
         'Fallo de comunicación durante la recarga posterior de verificación. Escrituras bloqueadas por seguridad.'
       );
@@ -184,21 +201,21 @@ export function BudgetsPage() {
 
   const handleReloadServerData = async () => {
     setConcurrencyConflict({ isOpen: false, message: '' });
-    setEditingLineId(null);
-    setEditingQuantity('');
-    setSelectedItemId('');
-    setLineError('');
     if (selectedBudgetId) {
+      const selectionEpoch = selectionEpochRef.current;
       querySequenceRef.current += 1;
       try {
-        const [resBudget, resLines] = await Promise.all([
+        const [resBudget, resLines, resTotal] = await Promise.all([
           refetchBudget(),
           refetchLines(),
           refetchTotal(),
         ]);
+        if (selectedBudgetRef.current !== selectedBudgetId || selectionEpochRef.current !== selectionEpoch) return;
         const isCoherent =
           !resBudget.isError &&
           !resLines.isError &&
+          !resTotal.isError &&
+          resTotal.data != null &&
           !!resBudget.data &&
           !!resLines.data &&
           !!resBudget.data.budget &&
@@ -207,9 +224,15 @@ export function BudgetsPage() {
           !!resBudget.data.revision &&
           !!resLines.data.revision &&
           resBudget.data.revision.trim() !== '' &&
-          resBudget.data.revision === resLines.data.revision;
+          resBudget.data.revision === resLines.data.revision &&
+          resTotal.data.revision === resBudget.data.revision &&
+          resTotal.data.total != null;
 
         if (isCoherent && resBudget.data && resLines.data) {
+          setEditingLineId(null);
+          setEditingQuantity('');
+          setSelectedItemId('');
+          setLineError('');
           const reconciled = concurrencyManager.reconcileWithServer(
             resBudget.data,
             resLines.data,
@@ -241,6 +264,7 @@ export function BudgetsPage() {
           );
         }
       } catch {
+        if (selectedBudgetRef.current !== selectedBudgetId || selectionEpochRef.current !== selectionEpoch) return;
         concurrencyManager.handlePostWriteReloadFailure(
           'Fallo de comunicación al contactar al servidor durante la recarga.'
         );
@@ -307,7 +331,7 @@ export function BudgetsPage() {
   };
 
   const handleOpenEditBudget = () => {
-    if (!budgetDetail || !snapshot || (snapshot.status !== 'ready' && snapshot.status !== 'editing')) {
+    if (!budgetDetail || !snapshot || isWriteBlocked || (snapshot.status !== 'ready' && snapshot.status !== 'editing')) {
       toast.error(
         'No se puede editar: el presupuesto no dispone de una revisión válida o se encuentra desincronizado.',
         'Concurrencia'
@@ -390,7 +414,7 @@ export function BudgetsPage() {
 
     if (editingBudgetId) {
       const writeCheck = concurrencyManager.validateWrite(editingBudgetId);
-      if (!writeCheck.canWrite || !snapshot?.originalRevision) {
+      if (!writeCheck.canWrite || !snapshot?.originalRevision || isTotalDesynced) {
         const reason =
           writeCheck.reason ||
           'No se dispone de una revisión válida del servidor para este presupuesto. Recargue los datos.';
@@ -455,6 +479,10 @@ export function BudgetsPage() {
     e.preventDefault();
     if (!selectedBudgetId || !selectedItemId) return;
     setLineError('');
+    if (isTotalDesynced) {
+      setLineError('El total no corresponde a la revisión del presupuesto. Recargue los datos.');
+      return;
+    }
 
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
@@ -509,6 +537,10 @@ export function BudgetsPage() {
 
   const handleRemoveLine = async (lid: number) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -553,6 +585,10 @@ export function BudgetsPage() {
 
   const handleStartEditLine = (line: BudgetLine) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -581,6 +617,10 @@ export function BudgetsPage() {
 
   const handleSaveEditLine = async (line: BudgetLine) => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -636,6 +676,10 @@ export function BudgetsPage() {
 
   const handleIssueBudget = () => {
     if (!selectedBudgetId) return;
+    if (isTotalDesynced) {
+      toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
+      return;
+    }
     const writeCheck = concurrencyManager.validateWrite(selectedBudgetId);
     if (!writeCheck.canWrite || !snapshot?.originalRevision) {
       toast.error(
@@ -662,7 +706,7 @@ export function BudgetsPage() {
 
         // H09: Verificar contra snapshotRef.current para evitar stale closures
         const currentValidation = concurrencyManager.validateEmission(snapRev, selectedBudgetId);
-        if (!currentValidation.canWrite) {
+        if (!currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
           const reason =
             currentValidation.reason ||
             'El presupuesto fue modificado concurrentemente mientras confirmaba. Operación cancelada por seguridad.';
@@ -1132,8 +1176,8 @@ export function BudgetsPage() {
             </button>
             <button
               type="submit"
-              className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
-              disabled={saveBudgetMutation.isPending}
+              className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
+              disabled={saveBudgetMutation.isPending || (!!editingBudgetId && isWriteBlocked)}
             >
               {saveBudgetMutation.isPending
                 ? 'Guardando...'
@@ -1176,6 +1220,8 @@ export function BudgetsPage() {
               </div>
 
               <button
+                type="button"
+                aria-label="Cerrar detalle de presupuesto"
                 onClick={() => handleSelectBudget(null)}
                 className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
               >
@@ -1201,6 +1247,7 @@ export function BudgetsPage() {
                 </button>
               </div>
             )}
+            {isTotalDesynced && <div role="alert" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">El total no corresponde a la revisión del presupuesto. Recargue los datos antes de guardar.</div>}
             {isMissingRevision && (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
                 <div className="flex items-center gap-2">
@@ -1244,6 +1291,8 @@ export function BudgetsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <DuplicateBudgetDialog sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />
+                <BudgetRevisionHistory key={`history-${selectedBudgetId}`} budgetId={selectedBudgetId} onSelect={handleSelectBudget} />
+                {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>
                     <button

@@ -199,6 +199,49 @@ class BudgetRevisionCases:
             self.assertEqual([row['id'] for row in store.budget_revision_history(self.original)], [self.original])
             self.assertEqual(store.db.execute('SELECT COUNT(*) AS n FROM budget_lines').fetchone()['n'], 1)
 
+    def test_api_revision_creation_preserves_issued_pdf_and_enforces_scope(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            with store.db:
+                for account in ('manager', 'terrain'):
+                    store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                     (*password_material(password), account))
+        app = create_app(self.path, self.root / 'revision-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            def login(account):
+                result = client.post('/v1/login', json={'name': account, 'password': password})
+                self.assertEqual(result.status_code, 200, result.text)
+                return {'Authorization': 'Bearer ' + result.json()['token']}
+            manager, terrain = login('manager'), login('terrain')
+            def invoke(headers, method, args=(), revision=None):
+                request_headers = dict(headers)
+                if revision is not None:
+                    request_headers['If-Match'] = revision
+                return client.post('/v1/call', headers=request_headers, json={'method':method,'args':list(args)})
+            current = invoke(manager, 'role').headers['X-SEFEL-Revision']
+            denied = invoke(terrain, 'create_budget_revision', [self.original, '2026-12-12'], current)
+            self.assertEqual(denied.status_code, 403)
+            created = invoke(manager, 'create_budget_revision', [self.original, '2026-12-12'], current)
+            self.assertEqual(created.status_code, 200, created.text)
+            revision = created.json()
+            snapshot = [invoke(manager, method, [revision]) for method in ('budget', 'lines', 'total')]
+            self.assertTrue(all(response.status_code == 200 for response in snapshot))
+            self.assertEqual(len({response.headers['X-SEFEL-Budget-Revision'] for response in snapshot}), 1)
+            stale = invoke(manager, 'create_budget_revision', [self.original, '2026-12-12'], current)
+            self.assertEqual(stale.status_code, 409)
+            history = invoke(manager, 'budget_revision_history', [revision])
+            self.assertEqual(history.status_code, 200)
+            self.assertEqual([row['id'] for row in history.json()], [self.original, revision])
+            self.assertEqual(history.json()[1]['parent_id'], self.original)
+        with self.connect() as store:
+            self.assertEqual(store.document_bytes(self.original), self.original_pdf)
+            self.assertEqual(store.total(self.original), Decimal('1.47'))
+            self.assertEqual(store.total(revision), Decimal('1.47'))
+
     def test_parallel_creation_keeps_codes_and_lineage_consistent(self):
         barrier = Barrier(2)
 
@@ -243,6 +286,130 @@ class MariaBudgetRevisionTests(BudgetRevisionCases, unittest.TestCase):
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
+
+    def test_api_total_revision_and_value_share_mariadb_snapshot(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            draft = store.create_budget_revision(self.original, '2026-12-12')
+            item = store.lines(draft)[0]['item_id']
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+        app = create_app(self.path, self.root / 'atomic-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name':'manager','password':password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization':'Bearer ' + login.json()['token']}
+            request = lambda method: client.post('/v1/call', headers=headers, json={'method':method,'args':[draft]})
+            before = request('total')
+            self.assertEqual(before.status_code, 200)
+            original_lines = MariaStore.lines
+            changed = []
+            def interleaved(store, bid):
+                rows = original_lines(store, bid)
+                if not changed:
+                    changed.append(True)
+                    import pymysql
+                    with closing(pymysql.connect(host=self.config['host'], port=self.config['port'],
+                            user=self.config['user'], password=self.config['password'], database=self.config['database'],
+                            autocommit=True)) as writer, writer.cursor() as cursor:
+                        cursor.execute('UPDATE budget_lines SET quantity=%s WHERE budget_id=%s AND item_id=%s',
+                                       ('4', draft, item))
+                return rows
+            with patch.object(MariaStore, 'lines', interleaved):
+                during = request('total')
+            self.assertEqual(during.status_code, 200, during.text)
+            self.assertEqual(during.json(), before.json())
+            self.assertEqual(during.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+            after = request('total')
+            self.assertNotEqual(after.json(), before.json())
+            self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+
+    def test_api_lines_and_revision_share_snapshot_during_external_write(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        import pymysql
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            draft = store.create_budget_revision(self.original, '2026-12-12')
+            item = store.lines(draft)[0]['item_id']
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+        app = create_app(self.path, self.root / 'atomic-lines-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name':'manager','password':password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization':'Bearer ' + login.json()['token']}
+            request = lambda: client.post('/v1/call', headers=headers, json={'method':'lines','args':[draft]})
+            before = request()
+            self.assertEqual(before.status_code, 200)
+            original_lines = MariaStore.lines
+            changed = []
+            def interleaved(store, bid):
+                rows = original_lines(store, bid)
+                if not changed:
+                    changed.append(True)
+                    with closing(pymysql.connect(host=self.config['host'], port=self.config['port'],
+                            user=self.config['user'], password=self.config['password'], database=self.config['database'],
+                            autocommit=True)) as writer, writer.cursor() as cursor:
+                        cursor.execute('UPDATE budget_lines SET quantity=%s WHERE budget_id=%s AND item_id=%s',
+                                       ('4', draft, item))
+                return rows
+            with patch.object(MariaStore, 'lines', interleaved):
+                during = request()
+            self.assertEqual(during.status_code, 200, during.text)
+            self.assertEqual(during.json(), before.json())
+            self.assertEqual(during.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+            after = request()
+            self.assertNotEqual(after.json(), before.json())
+            self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+
+    def test_api_budget_revision_tracks_header_snapshot_during_external_write(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        import pymysql
+
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            draft = store.create_budget_revision(self.original, '2026-12-12')
+            with store.db:
+                store.db.execute('UPDATE users SET salt=?,digest=?,iterations=? WHERE name=?',
+                                 (*password_material(password), 'manager'))
+        app = create_app(self.path, self.root / 'atomic-header-sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            login = client.post('/v1/login', json={'name':'manager','password':password})
+            self.assertEqual(login.status_code, 200)
+            headers = {'Authorization':'Bearer ' + login.json()['token']}
+            request = lambda: client.post('/v1/call', headers=headers, json={'method':'budget','args':[draft]})
+            before = request()
+            self.assertEqual(before.status_code, 200)
+            original_budget = MariaStore.budget
+            changed = []
+            def interleaved(store, bid):
+                result = original_budget(store, bid)
+                if not changed:
+                    changed.append(True)
+                    with closing(pymysql.connect(host=self.config['host'], port=self.config['port'],
+                            user=self.config['user'], password=self.config['password'], database=self.config['database'],
+                            autocommit=True)) as writer, writer.cursor() as cursor:
+                        cursor.execute('UPDATE budgets SET project=%s WHERE id=%s', ('Cambio externo', draft))
+                return result
+            with patch.object(MariaStore, 'budget', interleaved):
+                during = request()
+            self.assertEqual(during.status_code, 200, during.text)
+            self.assertEqual(during.json(), before.json())
+            self.assertEqual(during.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
+            after = request()
+            self.assertEqual(after.json()['project'], 'Cambio externo')
+            self.assertNotEqual(after.headers['X-SEFEL-Budget-Revision'], before.headers['X-SEFEL-Budget-Revision'])
 
     def test_installation_migration_and_restore_preserve_original_and_revision(self):
         with self.connect() as store:

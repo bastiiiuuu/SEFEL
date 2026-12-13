@@ -613,6 +613,11 @@ export async function getTotal(bid: number) {
   return data;
 }
 
+export async function getTotalSnapshot(bid: number) {
+  const { data, budgetRevision } = await call<Decimal>('total', [bid]);
+  return { total: data, revision: budgetRevision ? String(budgetRevision) : null };
+}
+
 export async function getProjects() {
   const { data } = await call<Project[]>('projects', []);
   return data;
@@ -1086,6 +1091,20 @@ export async function redeemPasswordReset(code: string, newPassword: string) {
   return (await request<{ reset: boolean }>('/password-reset', { method: 'POST', body: JSON.stringify({ code, new_password: newPassword }) })).data;
 }
 
+export interface ProjectProgressLine { line_id: number; entry_id: number | null; code: string; name: string; unit: string; progress: Decimal | null; observation: string | null; created_at: string | null }
+export interface ProjectProgress { overall: Decimal | null; lines: ProjectProgressLine[] }
+export async function getProjectProgress(projectId: number) {
+  const { data, headers } = await call<ProjectProgress>('project_progress', [projectId]);
+  return { progress: data, revision: headers.get('X-SEFEL-Revision') };
+}
+export interface ProjectProgressEntry { id: number; budget_line_id: number; code: string; name: string; progress: Decimal; observation: string; created_at: string }
+export async function getProjectProgressHistory(projectId: number, beforeId?: number) {
+  return (await call<ProjectProgressEntry[]>('project_progress_history', [projectId], { before_id: beforeId ?? null, limit: 50 })).data;
+}
+export async function addProjectProgress(projectId: number, lineId: number, progress: string, observation: string, revision: string) {
+  return (await mutate<number>('add_project_progress', [projectId, lineId, progress, observation], {}, { ifMatch: revision })).data;
+}
+
 export interface ProjectLogEntry { id: number; project_id: number; author: string; created_at: string; body: string }
 export async function getProjectLog(projectId: number, beforeId?: number) {
   const { data, headers } = await call<ProjectLogEntry[]>('project_log', [projectId], { before_id: beforeId ?? null, limit: 50 });
@@ -1113,3 +1132,12 @@ export async function downloadProjectAttachment(pid: number, attachment: Project
   if (bytes.byteLength !== attachment.size_bytes || hash !== attachment.sha256) throw new Error('No se pudo verificar la integridad del archivo.');
   return bytes;
 }
+
+export async function createBudgetRevision(sourceId: number, date: string, revision: number) {
+  if (!Number.isSafeInteger(sourceId) || sourceId <= 0 || !Number.isSafeInteger(revision) || revision < 0) throw new Error('Se requiere un presupuesto y una revisión global válidos.');
+  const { data } = await mutate<number>('create_budget_revision', [sourceId, date], {}, { ifMatch: revision });
+  if (!Number.isSafeInteger(data) || data <= 0) throw new Error('No se pudo identificar el borrador creado. Revise la lista antes de reintentar.');
+  return data;
+}
+export interface BudgetRevisionEntry { id: number; code: string; date: string; status: string; parent_id: number | null; created_at: string | null; created_by: string | null; issued_at: string | null }
+export async function getBudgetRevisionHistory(sourceId: number) { return (await call<BudgetRevisionEntry[]>('budget_revision_history', [sourceId])).data; }
