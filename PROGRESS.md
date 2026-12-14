@@ -1,3 +1,19 @@
+## D-01 y H09 · Ensayo integrado · 2026-12-13
+
+Pasaron 34 pruebas de estabilización, costo unitario exacto, concurrencia y formato documental con SQLite y MariaDB 11.4 aisladas sobre el candidato de consulta de vigencias. No sustituyen la homologación del ejecutable y los dos equipos comerciales.
+
+## B-017 · Consulta nativa de vencimientos · 2026-12-13
+
+WebView2 consultó una cotización sintética emitida con fecha y margen explícitos contra FastAPI y MariaDB aisladas y mostró el vencimiento esperado. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
+
+## B-017 · Consulta de vencimientos · 2026-12-13
+
+Presupuestos incorpora consulta explícita por fecha y margen; cambiar el filtro oculta resultados anteriores y las fallas no muestran datos obsoletos. Pasaron dos pruebas de interfaz, TypeScript y ESLint. La emisión con vigencia y las reglas de vencimiento no fueron modificadas; faltan validación nativa, CI y homologación.
+
+## B-017 · Lecturas de vigencia por API · 2026-12-13
+
+Se habilitaron consultas existentes de vigencia y próximos vencimientos mediante RPC, sin habilitar cambios ni definir efectos empresariales del vencimiento. Once pruebas SQLite y MariaDB aislada verificaron fechas, roles, PDF histórico y acceso HTTP; faltan interfaz, CI y homologación.
+
 ## B-071 · Suite integrada · 2026-12-13
 
 Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
