@@ -189,7 +189,7 @@
 
 ---
 
-## 13. Funcionalidades NO implementadas (fuera de alcance RC5)
+## 13. Estado histórico RC5 y cambios posteriores
 
 | Funcionalidad | Estado | Nota |
 |---------------|--------|------|
@@ -197,9 +197,9 @@
 | Baja permanente cuentas | ❌ Pendiente | Análisis integridad referencial + auditoría |
 | Inventario compras / stock | ❌ Fuera alcance | No solicitado |
 | Rentabilidad / márgenes | ❌ Fuera alcance | No solicitado |
-| Seguimiento físico obra | ❌ Fuera alcance | No solicitado |
-| Registro público usuarios | ❌ No aplica | Cuentas solo admin |
-| 2FA / MFA | ❌ No implementado | Futuro |
+| Seguimiento físico obra | Pendiente de homologación | API, migración 015 y cliente integrados; véase requisito 34 |
+| Solicitudes abiertas de registro | Verificado mediante pruebas | Requieren aprobación administrativa; véase requisito 01 |
+| Segundo factor administrativo | Implementado; pendiente de homologación comercial | TOTP y recuperación en backend y cliente; `backend/src/test_admin_totp.py` |
 
 ---
 
