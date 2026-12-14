@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useState, useMemo } from 'react';
 import { Plus, Building2, Truck, Mail, Phone, MapPin, Edit2, ShieldAlert, X } from 'lucide-react';
 import { useContacts, useSaveContact } from '../hooks/useQueries';
@@ -8,8 +9,14 @@ import { useToast } from '../hooks/useToast';
 import { formatRut, validateRut } from '../utils/rut';
 
 export function ContactsPage() {
-  const [kind, setKind] = useState<'Cliente' | 'Proveedor'>('Cliente');
-  const [searchTerm, setSearchTerm] = useState('');
+  const searchLocation = useLocation();
+  const initial = searchLocation.state as { search?: string; contactKind?: 'Cliente' | 'Proveedor' } | null;
+  const [filter, setFilter] = useState({ location: searchLocation.key, kind: initial?.contactKind ?? 'Cliente', term: initial?.search ?? '' });
+  const currentFilter = filter.location === searchLocation.key ? filter : { location: searchLocation.key, kind: initial?.contactKind ?? 'Cliente', term: initial?.search ?? '' };
+  const kind = currentFilter.kind;
+  const searchTerm = currentFilter.term;
+  const setKind = (value: 'Cliente' | 'Proveedor') => setFilter({ ...currentFilter, kind: value });
+  const setSearchTerm = (value: string) => setFilter({ ...currentFilter, term: value });
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);

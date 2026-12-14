@@ -1,3 +1,5 @@
+import { PriceReferences } from './PriceReferences';
+import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
@@ -30,8 +32,15 @@ const formCategoryOptions = [
 export function ResourcesPage() {
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('Todas');
+  const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
+  const searchLocation = useLocation();
+  const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
+  const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
+  const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
+  const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
+  const [categoryState, setCategoryState] = useState({ location: searchLocation.key, value: 'Todas' });
+  const category = categoryState.location === searchLocation.key ? categoryState.value : 'Todas';
+  const setCategory = (value: string) => setCategoryState({ location: searchLocation.key, value });
 
   // Query
   const selectedCategory = category === 'Todas' ? undefined : category;
@@ -281,6 +290,9 @@ export function ResourcesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {permissions.business && <button type="button" onClick={() => setReferenceResource(r)} className="mr-2 rounded-lg border border-[var(--cx-line)] px-2.5 py-1 text-xs font-medium" aria-label={`Referencias de ${r.name}`}>
+                        Referencias
+                      </button>}
                       <button
                         onClick={() => handleOpenEdit(r)}
                         disabled={!canEdit}
@@ -299,6 +311,7 @@ export function ResourcesPage() {
         </div>
       </GlassCard>
 
+      {referenceResource && <PriceReferences resource={referenceResource} canEdit={canEdit} onClose={() => setReferenceResource(null)} />}
       <Modal
         isOpen={isModalOpen}
         onClose={() => {

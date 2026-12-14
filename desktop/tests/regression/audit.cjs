@@ -72,6 +72,28 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     projects: [{ id: 1, budget_id: 2, project: 'Obra ficticia', client: '', state: 'Proyecto en Ejecución' }],
     cost_summary: [{ category: 'Material', planned: money('100'), actual: money('10'), committed: money('5'), balance: money('90'), available: money('85') }],
   } });
+  await run('Búsqueda global abre el recurso y filtra el catálogo', async (page, calls) => {
+    await page.getByRole('button', { name: 'Buscar en SEFEL' }).waitFor();
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Buscar en SEFEL' });
+    await dialog.getByLabel('Buscar por nombre o código').fill('Acero');
+    await dialog.getByRole('button', { name: /Recurso.*Acero/ }).click();
+    await page.waitForURL('**/resources');
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Buscar por código o nombre de recurso..."]')?.value === 'REC-000001');
+    assert.equal(await page.getByPlaceholder('Buscar por código o nombre de recurso...').inputValue(), 'REC-000001');
+    assert(calls.includes('global_search'));
+  }, { replies: { global_search: [{ kind: 'resource', id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba' }] } });
+  await run('Búsqueda desde recursos restablece filtro previo', async (page) => {
+    await page.locator('nav a[href="/resources"]').click();
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Equipos y Maquinaria' }).click();
+    await page.getByRole('button', { name: 'Buscar en SEFEL' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Buscar en SEFEL' });
+    await dialog.getByLabel('Buscar por nombre o código').fill('Acero');
+    await dialog.getByRole('button', { name: /Recurso.*Acero/ }).click();
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Buscar por código o nombre de recurso..."]')?.value === 'REC-000001');
+    await page.getByRole('combobox').first().getByText('Todas las categorías').waitFor();
+  }, { replies: { global_search: [{ kind: 'resource', id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba' }] } });
   await run('Borrador sin cliente enviado a save_budget', async (page, calls) => {
     await page.locator('nav a[href="/budgets"]').click();
     await page.getByRole('button', { name: 'Nuevo Presupuesto' }).click();
@@ -376,6 +398,18 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await dialog.getByText('Origen: PRE-1').waitFor();
     assert(await dialog.getByRole('button', { name:'PRE-2' }).isVisible());
   }, { replies: { budget_summaries:[{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido',total:money('100')}], budget:{id:1,code:'PRE-1',project:'Obra sintética',client:'Cliente sintético',date:'2026-12-01',status:'Emitido'}, lines:[], total:money('100'), budget_revision_history:[{id:1,code:'PRE-1',date:'2026-12-01',status:'Emitido',parent_id:null},{id:2,code:'PRE-2',date:'2026-12-02',status:'En elaboración',parent_id:1}] } });
+  await run('Recursos consulta y registra referencias sin alterar el precio maestro', async (page, calls) => {
+    await page.locator('nav a[href="/resources"]').click();
+    await page.getByRole('button', { name: /Referencias de Acero/ }).click();
+    const dialog = page.getByRole('dialog', { name: /Referencias de Acero/ });
+    await dialog.getByText(/SKU 456/).waitFor();
+    await dialog.getByRole('button', { name: 'Registrar referencia' }).click();
+    for (const [name, value] of [['Fuente','Proveedor'], ['Identificador del producto','123'], ['SKU','456'], ['URL de Sodimac','https://www.sodimac.cl/producto'], ['Cantidad de presentación','25'], ['Unidad de presentación','kg'], ['Precio CLP','2590']]) await dialog.getByLabel(name, { exact: true }).fill(value);
+    await dialog.getByRole('button', { name: 'Guardar referencia' }).click();
+    await dialog.getByText('Referencia registrada.').waitFor();
+    assert(calls.includes('record_price_reference'));
+    assert(!calls.includes('save_resource'));
+  }, { replies: { revision: 42, record_price_reference: { id: 5 }, price_references: [{ id: 5, resource_id: 1, source: 'Proveedor', product_id: '123', sku_id: '456', url: 'https://www.sodimac.cl/producto', package_quantity: '25', package_unit: 'kg', target_unit: 'kg', price_clp: 2590, normalized_unit_price: '103.6000', observed_at: '2026-12-13' }] } });
   await run('Proyectos conserva importes legibles en ambos temas', async (page) => {
     await page.locator('nav a[href="/projects"]').click();
     const opener = page.getByRole('button', { name: 'Control Financiero' });
