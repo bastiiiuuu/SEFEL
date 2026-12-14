@@ -43,13 +43,19 @@ La importación lee las filas de origen y destino de forma incremental, resume c
 
 ### Revocación de sesiones durante la recuperación
 
-Con todas las instancias de la API detenidas, ejecutar el comando sobre cada archivo activo `--state` que vaya a utilizarse al arrancar. Mantener este archivo y la misma clave `--admin-totp-key` para conservar las inscripciones del segundo factor, el estado de los códigos de recuperación, los bloqueos de IP y la política de inactividad.
+Con todas las instancias de la API detenidas, ejecutar el comando sobre cada archivo activo `--state` que vaya a utilizarse al arrancar. Mantener este archivo y la misma clave `--admin-totp-key` para conservar las inscripciones del segundo factor, los códigos de recuperación del segundo factor, los bloqueos de IP y la política de inactividad.
 
 ```powershell
 python backend/tools/revoke_all_sessions.py --state runtime/estado-api.sqlite3
 ```
 
 El JSON indica cuántas sesiones se revocaron. Volver a ejecutar el comando devuelve cero si el servicio sigue detenido y nadie ha iniciado sesión. Si falla, revisar el archivo antes de abrir el servicio. En el ensayo verificar un `401` con una sesión anterior y un ingreso nuevo con TOTP. Si se cambia nuevamente de base durante la reversión, repetir el procedimiento sobre el estado que usará la API para que las sesiones de la etapa intermedia también queden revocadas.
+
+La regresión `MariaRecoverySessionRevocationTests` exporta un respaldo programado, lo restaura en otra base MariaDB aislada y reabre la API con el archivo de seguridad conservado. Comprueba que los tokens anteriores reciben 401, que un código de recuperación ya usado sigue consumido y que una sesión nueva con TOTP conserva la política de inactividad.
+
+Los códigos temporales de restablecimiento de contraseña de trabajadores se guardan en MariaDB. La restauración lógica parte sin esos códigos y requiere reaplicar 013. Si un volcado nativo incluye `worker_password_resets`, A debe coordinar con B la invalidación de sus códigos en el destino recuperado antes de reabrir la API. Los administradores autorizados emiten códigos nuevos cuando corresponda.
+
+Para preparar un volcado nativo de un esquema con 013 instalada, MariaDB 11.4.13 admite `--ignore-table-data=<esquema>.worker_password_resets`. En el ensayo sintético con `c8a29e5`, la tabla se restauró vacía con su clave foránea, se reaplicó 013 y se emitió un código nuevo. Se verificaron también 22 disparadores, el PDF emitido, su total y la bitácora. A debe validar esta opción con el ejecutable y el esquema del respaldo comercial antes de incorporarla a su tarea programada.
 
 ## Homologación comercial del árbol integrado
 
@@ -79,9 +85,13 @@ Después de importar el volcado en `sefel_test_*` sobre `127.0.0.1`, ejecutar la
 python backend/tools/check_native_restore.py --maria-config runtime/destino-privado.json --definer-user sefel_fixture_definer --definer-host localhost
 ```
 
-El código `0` confirma los disparadores que define el backend del candidato, sus cuerpos, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre sus tablas. El árbol integrado de revisiones y bitácora verifica catorce disparadores en seis tablas. El verificador acepta las dos formas oficiales de los disparadores de revisión, instaladas por la migración 006 o por el aprovisionamiento. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional con el emitido sintético y comparar el PDF recuperado.
+El código `0` confirma los disparadores que define el backend del candidato, sus cuerpos, el definidor bloqueado y las concesiones directas de `SELECT` y `TRIGGER` sobre sus tablas. El candidato del 12 de diciembre de 2026 verifica 22 disparadores en diez tablas. Usa el inventario del candidato que se va a restaurar. El verificador acepta las dos formas oficiales de los disparadores de revisión, instaladas por la migración 006 o por el aprovisionamiento. El código `1` identifica controles incumplidos en JSON. El código `2` indica que la configuración, la conexión, el esquema o los permisos impidieron completar la comprobación. Después del `0`, ejecutar la prueba funcional con el emitido sintético y comparar el PDF recuperado.
 
 El 30-11-2026 se comprobaron 136 pruebas sobre MariaDB 11.4. La suite incluyó migración, retroceso de esquema 5 a 6 con verificación de cambios e inmutabilidad. Un respaldo nativo sintético restauró diez disparadores y un PDF. Un segundo ensayo con definidor bloqueado rechazó la edición del presupuesto emitido con SQLSTATE 45000. El nuevo EXE del backend importó la base de ensayo y la API devolvió HTTP 200 para el catálogo autenticado. Falta volver a ejecutar la restauración del respaldo comercial en la VPS y verificar el cliente en otro computador.
+
+El 12-12-2026 se ensayó un volcado nativo sintético de MariaDB 11.4.13 en dos instancias descartables de loopback con el mismo nombre de esquema. En el destino, el diagnóstico falló hasta recrear el definidor bloqueado con sus concesiones directas. Se verificaron 22 disparadores, inicio de sesión, PDF idéntico, total y bitácora conservados. MariaDB rechazó una edición del emitido con error 1644. Este ensayo acredita el candidato en laboratorio. La restauración del esquema comercial vigente sigue pendiente de homologación por A.
+
+El candidato `40e2af1`, con 015 incorporada, restauró un segundo volcado sintético en MariaDB 11.4.13. El verificador comprobó 24 disparadores, incluidos los dos instalados desde el SQL de 015. El PDF emitido, el total, la bitácora y dos mediciones de avance coincidieron con el origen. MariaDB rechazó la actualización y el borrado de mediciones. La tabla de 013 se restauró vacía con su clave foránea y admitió una emisión nueva. La homologación del volcado comercial sigue en [#159](https://github.com/bastiiiuuu/SEFEL/issues/159).
 
 ### Cambio de tráfico y reversión
 

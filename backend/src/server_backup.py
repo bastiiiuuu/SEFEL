@@ -7,6 +7,7 @@ from contextlib import ExitStack, closing
 from datetime import datetime,timezone
 from pathlib import Path
 from maria_store import MariaStore
+from migrate_to_maria import validate_snapshot_domain
 
 
 def backup(config, destination):
@@ -21,10 +22,12 @@ def backup(config, destination):
         with closing(MariaStore(config, cache)) as store:
             store._export_snapshot(path)
             incomplete.callback(path.unlink, missing_ok=True)
-        with closing(sqlite3.connect(path)) as db:
+        with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+            db.execute('BEGIN')
             if (db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok'
                     or db.execute('PRAGMA foreign_key_check').fetchone()):
                 raise ValueError('El respaldo no supera integridad; no se declara válido.')
+            validate_snapshot_domain(db)
         with path.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         with marker.open('x', encoding='ascii') as stream:
