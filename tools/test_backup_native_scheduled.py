@@ -95,3 +95,22 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
         self.assertNotEqual(self.run_backup(expected='unrelated_database').returncode, 0)
         self.assertFalse((self.root / 'client-ran').exists())
+
+    def test_insecure_destination_refused_before_client_access(self):
+        subprocess.run(['icacls.exe', str(self.root), '/grant', '*S-1-1-0:(OI)(CI)R'],
+                       check=True, capture_output=True, timeout=20)
+        self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
+        self.assertNotEqual(self.run_backup().returncode, 0)
+        self.assertFalse((self.root / 'client-ran').exists())
+        self.assertFalse((self.root / 'backup-events.log').exists())
+
+    def test_failed_native_backup_never_records_success(self):
+        (self.root / 'backup-native-mariadb.ps1').write_text(
+            "param($ConfigPath,$Destination,$ClientExecutable,$DumpExecutable,$ExpectedSchema)\nthrow 'synthetic failure'\n",
+            encoding='utf-8')
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0)
+        log = (self.root / 'backup-events.log').read_text(encoding='utf-8-sig')
+        self.assertIn(' ERROR', log)
+        self.assertNotIn(' OK ', log)
+        self.assertNotIn(self.settings['password'], result.stdout + result.stderr + log)

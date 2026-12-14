@@ -1,3 +1,7 @@
+## A-002 · Preparación reproducible del respaldo programado · 2026-12-14
+
+Se preparó en una rama local una envoltura parametrizada que comprueba ACL, esquema permitido y espacio antes de consultar o respaldar. Diecinueve pruebas Windows aprobaron, incluidas fallas de permisos, esquema ajeno, falta de espacio y error de publicación; una prueba combinó la envoltura con el publicador real y clientes simulados. Se añadió su ejecución a CI. La herramienta es un candidato local: no se ha desplegado ni sustituye la tarea actualmente instalada en la VPS. Requiere CI, revisión e integración.
+
 ## B-017 · Suite de vigencia individual · 2026-12-14
 
 Tras integrar el candidato local con main aprobaron 126 pruebas Vitest. La consulta individual también se verificó previamente en WebView2 con FastAPI y MariaDB aisladas. Pendientes CI y homologación comercial.
