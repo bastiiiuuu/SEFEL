@@ -1,3 +1,65 @@
+## B-071 · Suite integrada · 2026-12-13
+
+Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
+
+## B-071 · Migración de historial de precios · 2026-12-13
+
+El ensayo registra la limpieza de cada esquema solo después de crearlo. Dos pruebas con MariaDB aislada aprobaron y la comparación de inventario confirmó que no se alteraron esquemas anteriores ni quedaron nuevos de estas dos familias.
+
+## B-071 · Inventario de ensayo · 2026-12-13
+
+Se comparó el inventario antes y después de nueve pruebas de referencias, vigencia, importación y precisión económica con MariaDB aislada: se conservaron los esquemas existentes y no quedaron esquemas nuevos de esas familias. Las nueve pruebas aprobaron.
+
+## B-071 · Ensayos de precios y cotizaciones · 2026-12-13
+
+Se añadió limpieza a las pruebas de referencias, vigencia, importación de recursos y precisión unitaria. Pasaron 44 pruebas con SQLite y MariaDB aislada. Se observó un esquema de referencias preexistente; no se eliminó ni se atribuye a esta ejecución. Falta comprobar el inventario antes y después de una repetición controlada.
+
+## B-071 · Identidad y recuperación · 2026-12-13
+
+Se añadió limpieza local a seis familias de pruebas de trabajadores, monitoreo, rendimiento, recuperación de acceso, documentos emitidos y disparadores. Siete pruebas seleccionadas aprobaron en MariaDB 11.4 aislada y no dejaron esquemas nuevos de esas familias. Continúan pendientes las demás familias y CI.
+
+## B-071 · Ensayos financieros · 2026-12-13
+
+Se amplió la limpieza local a concurrencia, revisiones, idempotencia, catálogo, gastos y comprobantes. Pasaron 113 pruebas SQLite y MariaDB 11.4 aislada; las seis familias no dejaron esquemas nuevos. Las demás familias siguen pendientes y no se borraron esquemas previos.
+
+## B-071 · Limpieza de esquemas de ensayo · 2026-12-13
+
+Las pruebas de bitácora, ofertas y respaldos registran la eliminación del esquema exacto que crean, solo en 127.0.0.1 y con identificador aleatorio validado. Pasaron 37 pruebas con MariaDB aislada y no quedaron esquemas de esas tres familias. Otras familias todavía necesitan limpieza; no se eliminaron esquemas preexistentes.
+
+## Recuperación · repetición con disparadores · 2026-12-13
+
+El test nativo de disparadores, definidor bloqueado y permisos directos aprobó en una instancia MariaDB 11.4 aislada nueva. No se ha demostrado la causa del timeout en la instancia anterior. La prueba usa datos sintéticos y no acredita la restauración comercial ni los PDF históricos.
+
+## Recuperación · revisión integrada · 2026-12-13
+
+Se cotejaron los commits históricos con main `77fa926b91f4` y se corrigieron estados de integración sin declarar homologación. En MariaDB 11.4 aislada pasaron 23 de 24 pruebas de respaldo y restauración; la consulta de disparadores del ensayo nativo excedió el tiempo de lectura. La instancia de ensayo acumulaba 596 esquemas; se requiere un ensayo limpio para determinar la causa y acreditar los disparadores. Un fallo inicial por dependencia PDF incompatible se resolvió usando las dependencias locales del proyecto. No se intervino producción.
+## B-070 · Contactos en búsqueda · 2026-12-13
+
+La regresión de reparto también verifica contactos comerciales junto con recursos, presupuestos y proyectos, y conserva el alcance de Terreno. Pasaron siete pruebas de búsqueda y API con SQLite y MariaDB 11.4 aisladas. Pendientes CI e integración.
+
+## B-070 · Búsqueda entre categorías · 2026-12-13
+
+Se reprodujo que veinte recursos impedían encontrar proyectos autorizados. Los resultados alternan categorías dentro del límite existente y mantienen el filtro por asignación. Pasaron siete pruebas SQLite, MariaDB aislada y API; falta CI y homologación.
+## B-072 · Impacto en WebView2 · 2026-12-13
+
+La compilación nativa de staging consultó el impacto de una referencia existente mediante FastAPI y MariaDB aisladas. WebView2 mostró el precio actual y el resultado; la base conservó una referencia y el precio maestro. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Pendientes CI, integración y homologación comercial.
+
+## B-072 · Impacto de referencias · 2026-12-13
+
+La interfaz consulta el cálculo existente de la API y muestra precios, APU y borradores autorizados sin modificarlos. Pasaron siete pruebas específicas de interfaz, TypeScript y ESLint. Falta validación nativa del nuevo panel e integración; no se modificó producción.
+
+## B-072 · Registro nativo de referencia · 2026-12-13
+
+Una compilación Tauri de staging registró y consultó una referencia desde WebView2 contra FastAPI y MariaDB 11.4 aisladas. La base contenía una sola referencia y conservó el precio maestro. La regresión visual también pasó. Evidencia privada: `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. La prueba usa datos sintéticos; falta integración y homologación comercial.
+
+## B-072 · Registro de referencias · 2026-12-13
+
+El cliente permite a perfiles con permiso de catálogo registrar referencias mediante el contrato existente, con revisión explícita y bloqueo de reintento incierto hasta revisar el historial. Las URL y unidades siguen sujetas a validación del backend. Pasaron 119 pruebas Vitest, TypeScript y ESLint; pendiente validación WebView2 y homologación. No se modificó producción.
+
+## B-072 · Consulta de referencias · 2026-12-13
+
+Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
@@ -1072,3 +1134,9 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-13 — B-068: las consultas activas de avance e historial se actualizan cada cinco segundos y al recuperar foco o conexión; una prueba de interfaz observó la actualización y conservó el formulario en edición. No se atribuye sincronización inmediata ni se sustituye el control de revisión.
 
 2026-12-13 — B-068: el verificador de restauración nativa reconoció en MariaDB 11.4 aislada los disparadores instalados desde la migración 015 con definidor y permisos comprobados. La prueba no sustituye una restauración comercial.
+
+2026-12-13 — Requisito 44: candidato local consulta mediante API autorizada, restringe proyectos a asignaciones vigentes, excluye presupuestos y contactos para Terreno y limita resultados. Ensayos SQLite y MariaDB aislada, permisos e inyección literal aprobados; pruebas de interfaz simulada cubren Ctrl+K, resultados, contactos y errores. Pendiente homologación nativa e integración.
+
+2026-12-13 — B-069: Tauri/WebView2 nativo con FastAPI y MariaDB 11.4 aisladas verificó Ctrl+K, búsqueda y navegación al catálogo filtrado. Captura sintética privada en `C:\Users\basti\AppData\Local\SEFEL\Busqueda-fisico-76c02cdfcc\busqueda-nativa.png`. Playwright, 112 pruebas Vitest, TypeScript y ESLint aprobaron; la API y alcance aprobaron 33 pruebas en conjunto aislado. Pendiente CI y homologación comercial.
+
+2026-12-13 — B-069: al navegar desde búsqueda se restablecen filtros de categoría y estado del módulo destino para no ocultar el resultado; TypeScript y 24 pruebas dirigidas de H09 y búsqueda aprobaron.
