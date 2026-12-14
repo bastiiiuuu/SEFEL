@@ -21,7 +21,7 @@ from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from provision_maria import provision
-from test_database_cleanup import drop_created_database
+from test_database_cleanup import drop_created_database, provision_test_database
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -32,7 +32,11 @@ class MigrationArtifactTests(unittest.TestCase):
         for provisioning in (False, True):
             with self.subTest(provisioning=provisioning), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                config = dict(self.config, database=self.config['database'] + '_new') if provisioning else self.empty_database()
+                if provisioning:
+                    token = secrets.token_hex(8)
+                    config = dict(self.config, database=f'sefel_test_provision_{token}')
+                else:
+                    config = self.empty_database()
                 first, second = root / 'primero.sqlite3', root / 'segundo.sqlite3'
                 for source, name in ((first, 'Primera empresa'), (second, 'Segunda empresa')):
                     with closing(Store(source)) as store, store.db:
@@ -49,7 +53,8 @@ class MigrationArtifactTests(unittest.TestCase):
                 report = root / 'primero.json'
                 with patch('migrate_to_maria.backup_source', side_effect=hold_first), ThreadPoolExecutor() as pool:
                     if provisioning:
-                        winner = pool.submit(provision, first, config, config['database'], root / 'runtime.json', report)
+                        winner = pool.submit(provision_test_database, self, first, config, token,
+                                             root / 'runtime.json', report)
                     else:
                         winner = pool.submit(migrate, first, config, report)
                     try:
@@ -94,7 +99,8 @@ class MigrationArtifactTests(unittest.TestCase):
             modified = source.read_bytes()
             report = root / 'informe.json'
             runtime = root / 'entorno.json'
-            fresh = config['database'] + '_new'
+            token = secrets.token_hex(8)
+            fresh = f'sefel_test_provision_{token}'
             for checksum in (published, 'marcador incompleto'):
                 with self.subTest(checksum=checksum):
                     marker.write_text(checksum, encoding='ascii')
@@ -115,7 +121,7 @@ class MigrationArtifactTests(unittest.TestCase):
 
             source.write_bytes(original)
             marker.write_text(published.upper() + '\n', encoding='ascii')
-            self.assertEqual(provision(source, config, fresh, runtime, report), fresh)
+            self.assertEqual(provision_test_database(self, source, config, token, runtime, report), fresh)
             self.assertEqual(list(root.glob('.sefel-verify-*')), [])
             with closing(Connection({**config, 'database': fresh})) as db:
                 self.assertEqual(db.execute('SELECT name FROM company').fetchone()['name'], 'Empresa original')
@@ -154,7 +160,8 @@ class MigrationArtifactTests(unittest.TestCase):
                 if problem == 'schema':
                     with closing(Store(source)) as store, store.db:
                         store.db.execute('CREATE TABLE unexpected_source(id INTEGER PRIMARY KEY)')
-                database = self.config['database'] + '_' + problem
+                token = secrets.token_hex(8)
+                database = f'sefel_test_provision_{token}'
                 runtime, report = root / 'entorno.json', root / 'informe.json'
                 with self.assertRaises((ValueError, sqlite3.DatabaseError)):
                     provision(source, self.config, database, runtime, report)
@@ -167,7 +174,7 @@ class MigrationArtifactTests(unittest.TestCase):
                 valid = root / 'valido.sqlite3'
                 with closing(Store(valid)) as store, store.db:
                     store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa de recuperación')")
-                self.assertEqual(provision(valid, self.config, database, runtime, report), database)
+                self.assertEqual(provision_test_database(self, valid, self.config, token, runtime, report), database)
                 self.assertTrue(runtime.exists())
                 self.assertEqual(json.loads(report.read_text(encoding='utf-8'))['status'],
                                  'IMPORTED_VERIFIED_NOT_CUTOVER')
@@ -347,6 +354,30 @@ class MigrationArtifactTests(unittest.TestCase):
                 cursor.execute('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s',
                                (self.config['database'],))
                 self.assertIsNone(cursor.fetchone())
+
+    def test_provision_fixture_cleans_a_schema_after_import_fails(self):
+        fixture = unittest.TestCase()
+        self.addCleanup(fixture.doCleanups)
+        token = secrets.token_hex(8)
+        database = f'sefel_test_provision_{token}'
+        retained = self.empty_database()['database']
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'origin.sqlite3'
+            with closing(Store(source)):
+                pass
+            with patch('migrate_to_maria._insert_source_rows', side_effect=RuntimeError('Importación interrumpida')):
+                with self.assertRaisesRegex(RuntimeError, 'Importación interrumpida'):
+                    provision_test_database(fixture, source, self.config, token,
+                                            root / 'runtime.json', root / 'restore.json')
+
+        with closing(self.admin()) as admin, admin.cursor() as cursor:
+            query = 'SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN (%s, %s)'
+            cursor.execute(query, (database, retained))
+            self.assertEqual({row[0] for row in cursor.fetchall()}, {database, retained})
+            self.assertTrue(fixture.doCleanups())
+            cursor.execute(query, (database, retained))
+            self.assertEqual({row[0] for row in cursor.fetchall()}, {retained})
 
     def test_restore_checks_commitment_payments_before_creating_target_tables(self):
         config = self.empty_database()

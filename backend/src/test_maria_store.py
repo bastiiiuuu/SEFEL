@@ -1,22 +1,22 @@
 """Real-engine tests, enabled explicitly against an isolated local MariaDB.
 
 Set SEFEL_MARIA_TEST_CONFIG to a JSON file naming a disposable sefel_test_* DB.
-The historical-upgrade test cleans only the local schema it creates.
+Each cleanup is scoped to the local schema created by that test.
 """
 import json
 import os
+import secrets
 import tempfile
 import unittest
-import time
 from pathlib import Path
 from unittest.mock import patch
 from core import Store
 from maria_store import MariaStore,Connection,mysql_sql
 from migrate_to_maria import migrate,validate_source_schema
-from provision_maria import provision
 from server_backup import backup as scheduled_backup
 from api_server import create_app
 from fastapi.testclient import TestClient
+from test_database_cleanup import provision_test_database
 
 
 class SQLTranslationTests(unittest.TestCase):
@@ -41,7 +41,6 @@ class SQLTranslationTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'),'Real-engine config not provided')
 class MariaIntegrationTests(unittest.TestCase):
     def test_synthetic_v5_upgrade_and_guarded_rollback(self):
-        import secrets
         import pymysql
         from academic_features import TABLES
         from maria_store import schema_from_sqlite
@@ -172,8 +171,8 @@ class MariaIntegrationTests(unittest.TestCase):
                 response=client.post('/v1/call',headers=headers,json={'method':'save_resource','args':['API-M','Material API','Material','un','25']})
                 self.assertEqual(response.status_code,200,response.text)
             runtime_path=Path(directory)/'runtime.json'
-            database='sefel_test_provision_'+str(int(time.time()))
-            provision(path,config,database,runtime_path,Path(directory)/'provision.json')
+            provision_test_database(self, path, config, secrets.token_hex(8), runtime_path,
+                                    Path(directory) / 'provision.json')
             runtime=json.loads(runtime_path.read_text())
             limited=MariaStore(runtime,Path(directory)/'cache')
             try:
