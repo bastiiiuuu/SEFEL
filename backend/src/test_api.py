@@ -77,6 +77,31 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_quote_validity_read_api_respects_commercial_roles(self):
+        manager = self.headers.copy()
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            bid = store.save_budget('', '2028-02-01', 'Obra sintética', 'Cliente sintético')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue_quote_with_validity(bid, '2028-02-01', 30)
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'terrain',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='manager'")
+        finally:
+            store.close()
+        self.assertEqual(self.call('quote_validity_days', headers=manager).json(), 30)
+        status = self.call('quote_validity', bid, '2028-02-20', 10, headers=manager)
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json()['status'], 'vence_pronto')
+        self.assertTrue(any(row['id'] == bid for row in self.call('expiring_quotes', '2028-02-20', 10, headers=manager).json()))
+        self.assertEqual(self.call('quote_validity', bid, 'fecha-invalida', 10, headers=manager).status_code, 422)
+        for account in ('admin', 'terrain'):
+            headers = self.login(account).copy()
+            for method, args in [('quote_validity_days', ()), ('quote_validity', (bid, '2028-02-20', 10)), ('expiring_quotes', ('2028-02-20', 10))]:
+                with self.subTest(account=account, method=method):
+                    self.assertEqual(self.call(method, *args, headers=headers).status_code, 403)
+        self.assertEqual(self.call('expiring_quotes', '2028-02-20', 10, headers={}).status_code, 401)
+
     def test_global_search_enforces_role_and_session(self):
         self.assertEqual(self.call('global_search', 'seed').status_code, 200)
         self.assertEqual(self.call('global_search', 'x').status_code, 422)

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const instructions = read('../AGENTS.md');
-assert.match(instructions, /único responsable/i, 'La organización vigente debe reflejar un responsable único.');
-assert.doesNotMatch(instructions, /el otro desarrollador revisa/i, 'No establecer una revisión externa ficticia.');
+assert.match(instructions, /responsabilidad final/i);
+assert.match(instructions, /A · Bastián/);
+assert.match(instructions, /B · Richard/);
 const matrix = read('../REQUIREMENTS-MATRIX.md');
 const specification = read('../ESPECIFICACION-MAESTRA.md').split(/\r?\n/);
 const rows = [...matrix.matchAll(/^\| (\d{2,3}) \| ([^|]+) \| ([^|]+) \| (\d+) \| ([^|]+) \|\s*$/gm)];
