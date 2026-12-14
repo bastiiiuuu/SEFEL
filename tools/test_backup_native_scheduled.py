@@ -73,4 +73,3 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
         self.assertNotEqual(self.run_backup().returncode, 0)
         self.assertFalse((self.root / 'client-ran').exists())
-

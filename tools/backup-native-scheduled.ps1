@@ -43,4 +43,3 @@ try {
  try{if($safeLog){[IO.File]::AppendAllText($log,([DateTime]::UtcNow.ToString('o')+" ERROR`n"),[Text.Encoding]::UTF8)}}catch{}
  exit 1
 }
-
