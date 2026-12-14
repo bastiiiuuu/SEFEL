@@ -1,3 +1,7 @@
+## B-017 · Suite de vigencia individual · 2026-12-14
+
+Tras integrar el candidato local con main aprobaron 126 pruebas Vitest. La consulta individual también se verificó previamente en WebView2 con FastAPI y MariaDB aisladas. Pendientes CI y homologación comercial.
+
 ## B-017 · Vigencia individual en WebView2 · 2026-12-14
 
 El ejecutable staging consultó una cotización sintética vencida con fecha explícita contra FastAPI y MariaDB aisladas y mostró el estado y fecha esperados. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
