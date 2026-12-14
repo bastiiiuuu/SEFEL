@@ -567,3 +567,7 @@ Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una
 El historial acepta `before_id` nulo o un entero positivo de 64 bits con signo. La API responde `422` cuando el cursor queda fuera de ese rango.
 
 Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.
+
+## Búsqueda global · candidato local
+
+`global_search(term)` requiere sesión y permiso empresarial; acepta 2–100 caracteres imprimibles, devuelve como máximo 20 identificadores, códigos y nombres y utiliza coincidencia literal parametrizada. Administrador técnico no consulta el catálogo; Terreno recibe únicamente proyectos asignados y catálogos autorizados, sin presupuestos ni contactos comerciales. La búsqueda no devuelve importes ni conteos de registros no autorizados. El cliente navega al módulo filtrado por código.

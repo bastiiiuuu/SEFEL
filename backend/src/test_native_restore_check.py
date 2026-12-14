@@ -23,13 +23,17 @@ class NativeRestoreCheckTests(unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_definer_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        config['database'] = 'sefel_test_definer_' + token
         user = 'sefel_fixture_' + secrets.token_hex(8)
         host = 'localhost'
         account = f"'{user}'@'{host}'"
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}`")
+
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'definer', token)
 
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'source.sqlite3'

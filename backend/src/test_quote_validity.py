@@ -152,11 +152,15 @@ class MariaQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
         self.config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(self.config['host'], '127.0.0.1')
         self.assertTrue(self.config['database'].startswith('sefel_test_'))
-        self.config['database'] = 'sefel_test_validity_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        self.config['database'] = 'sefel_test_validity_' + token
         connection = pymysql.connect(host=self.config['host'], port=self.config['port'], user=self.config['user'],
                                      password=self.config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{self.config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, self.config.copy(), 'validity', token)
+
         migrate(self.path, self.config, self.root / 'migration.json')
 
     def open_store(self):

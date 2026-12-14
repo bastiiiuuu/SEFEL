@@ -24,10 +24,13 @@ class MariaUnitPriceTests(unittest.TestCase):
         self.assertTrue(base['database'].startswith('sefel_test_'))
 
         def isolated_schema():
-            config = dict(base, database='sefel_test_unit_price_' + secrets.token_hex(8))
+            token = secrets.token_hex(8)
+            config = dict(base, database='sefel_test_unit_price_' + token)
             with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                          password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
                 cursor.execute(f"CREATE DATABASE `{config['database']}`")
+            from test_database_cleanup import drop_created_database
+            self.addCleanup(drop_created_database, config.copy(), 'unit_price', token)
             return config
 
         sql = Path(__file__).resolve().parents[2] / 'database/012_budget_unit_price_exact.sql'

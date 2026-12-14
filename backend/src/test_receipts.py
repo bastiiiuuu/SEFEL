@@ -297,11 +297,14 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_receipt_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        config['database'] = 'sefel_test_receipt_' + token
         connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'receipt', token)
         migrate(source.path, config, self.root / 'migration.json')
         self.maria_config = config
         store = MariaStore(config, self.root / 'cache')
