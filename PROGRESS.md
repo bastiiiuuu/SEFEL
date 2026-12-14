@@ -1,3 +1,31 @@
+## B-017 · Suite de vigencia individual · 2026-12-14
+
+Tras integrar el candidato local con main aprobaron 126 pruebas Vitest. La consulta individual también se verificó previamente en WebView2 con FastAPI y MariaDB aisladas. Pendientes CI y homologación comercial.
+
+## B-017 · Vigencia individual en WebView2 · 2026-12-14
+
+El ejecutable staging consultó una cotización sintética vencida con fecha explícita contra FastAPI y MariaDB aisladas y mostró el estado y fecha esperados. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
+
+## B-017 · Estado individual de vigencia · 2026-12-13
+
+Se preparó la consulta explícita del estado de una cotización emitida, incluida la distinción de documentos sin vigencia registrada. Pasaron seis pruebas de interfaz, TypeScript y ESLint. Depende de integrar el PR #164 y requiere comprobación nativa y homologación; no se modifica el documento.
+
+## D-01 y H09 · Ensayo integrado · 2026-12-13
+
+Pasaron 34 pruebas de estabilización, costo unitario exacto, concurrencia y formato documental con SQLite y MariaDB 11.4 aisladas sobre el candidato de consulta de vigencias. No sustituyen la homologación del ejecutable y los dos equipos comerciales.
+
+## B-017 · Consulta nativa de vencimientos · 2026-12-13
+
+WebView2 consultó una cotización sintética emitida con fecha y margen explícitos contra FastAPI y MariaDB aisladas y mostró el vencimiento esperado. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
+
+## B-017 · Consulta de vencimientos · 2026-12-13
+
+Presupuestos incorpora consulta explícita por fecha y margen; cambiar el filtro oculta resultados anteriores y las fallas no muestran datos obsoletos. Pasaron dos pruebas de interfaz, TypeScript y ESLint. La emisión con vigencia y las reglas de vencimiento no fueron modificadas; faltan validación nativa, CI y homologación.
+
+## B-017 · Lecturas de vigencia por API · 2026-12-13
+
+Se habilitaron consultas existentes de vigencia y próximos vencimientos mediante RPC, sin habilitar cambios ni definir efectos empresariales del vencimiento. Once pruebas SQLite y MariaDB aislada verificaron fechas, roles, PDF histórico y acceso HTTP; faltan interfaz, CI y homologación.
+
 ## B-071 · Suite integrada · 2026-12-13
 
 Después de integrar main localmente, aprobaron 189 pruebas de recuperación, concurrencia, documentos, precios y limpieza con SQLite y MariaDB 11.4 aisladas. Esta ejecución no equivale a una restauración comercial; otras familias de esquemas de prueba siguen pendientes.
