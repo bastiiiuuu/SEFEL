@@ -107,6 +107,9 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call('project_log', pid, headers=admin).status_code, 403)
         self.assertEqual(self.call('add_project_log_entry', pid, 'Avance registrado', headers=terrain).status_code, 200)
         self.assertEqual(self.call('project_log', pid, headers=terrain).json()[0]['body'], 'Avance registrado')
+        invalid_cursor = self.call('project_log', pid, 2**63, headers=terrain)
+        self.assertEqual(invalid_cursor.status_code, 422)
+        self.assertIn('cursor', invalid_cursor.json()['detail'])
         revision = self.call('role', headers=manager).headers['X-SEFEL-Revision']
         self.assertEqual(self.call('add_project_log_entry', pid, 'Otra observación', headers=manager).status_code, 200)
         stale = self.client.post('/v1/call', headers={**terrain, 'If-Match':revision}, json={'method':'add_project_log_entry','args':[pid,'Obsoleto']})

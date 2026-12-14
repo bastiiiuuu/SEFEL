@@ -24,6 +24,13 @@ def sample_image(format='PNG'):
     return output.getvalue()
 
 
+def sample_large_image():
+    pixels = random.Random(42).randbytes(1800 * 1800 * 3)
+    file = io.BytesIO()
+    Image.frombytes('RGB', (1800, 1800), pixels).save(file, format='PNG', compress_level=0)
+    return file.getvalue()
+
+
 def sample_pdf(*, encrypted=False, embedded=False):
     writer = PdfWriter()
     writer.add_blank_page(120, 160)
@@ -335,10 +342,39 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
             identifier = uploaded.json()['id']
             self.assertEqual(client.get(f'{root}/{identifier}', headers=manager).content, content)
             self.assertEqual(client.get(root, headers=technical).status_code, 403)
+
+            document_root = f'/v1/projects/{pid}/documents'
+            encoded_name = 'recepci%C3%B3n%20de%20obra.png'
+            document_headers = {**site, 'If-Match': uploaded.headers['X-SEFEL-Revision'],
+                                'X-SEFEL-Filename': encoded_name}
+            scan = sample_large_image()
+            self.assertTrue(9_500_000 < len(scan) <= MAX_RECEIPT_BYTES)
+            document = client.post(document_root, headers=document_headers, content=scan)
+            self.assertEqual(document.status_code, 200, document.text)
+            listed = client.get(document_root, headers=manager)
+            row, = listed.json()
+            self.assertEqual(row['file_name'], 'recepción de obra.png')
+
+            download = client.get(f'{document_root}/{document.json()["id"]}', headers=manager)
+            self.assertEqual(download.status_code, 200)
+            self.assertEqual(download.content, scan)
+            self.assertEqual(download.headers['X-SEFEL-SHA256'], hashlib.sha256(scan).hexdigest())
+            self.assertEqual(download.headers['Content-Type'], 'image/png')
+            self.assertEqual(download.headers['Content-Disposition'], "attachment; filename*=UTF-8''" + encoded_name)
+            self.assertEqual(download.headers['Cache-Control'], 'no-store')
+
+            document_headers['If-Match'] = document.headers['X-SEFEL-Revision']
+            oversized = client.post(document_root, headers=document_headers, content=b'0' * (MAX_RECEIPT_BYTES + 1))
+            self.assertEqual(oversized.status_code, 413)
+            unchanged = client.get(document_root, headers=manager)
+            self.assertEqual(unchanged.json(), listed.json())
+            self.assertEqual(unchanged.headers['X-SEFEL-Revision'], listed.headers['X-SEFEL-Revision'])
+
             with closing(MariaStore(config, self.root / 'http-cache')) as store, store.db:
                 store.actor='manager'
                 store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid,'site'))
             self.assertEqual(client.get(root, headers=site).status_code, 403)
+            self.assertEqual(client.get(f'{document_root}/{document.json()["id"]}', headers=site).status_code, 403)
         self.store = MariaStore(config, self.root / 'cache')
 
     def test_additive_migration_can_be_reapplied_and_backup_preserves_receipt_bytes(self):
@@ -367,10 +403,7 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         self.assertEqual(restored.db.execute('PRAGMA foreign_key_check').fetchall(), [])
 
     def test_large_valid_image_round_trips_through_mariadb(self):
-        pixels = random.Random(42).randbytes(1800 * 1800 * 3)
-        file = io.BytesIO()
-        Image.frombytes('RGB', (1800, 1800), pixels).save(file, format='PNG', compress_level=0)
-        content = file.getvalue()
+        content = sample_large_image()
         self.assertTrue(9_500_000 < len(content) <= MAX_RECEIPT_BYTES)
         pid, expense = self.projects[0]
         receipt = self.store.add_expense_receipt(pid, expense, 'escaneo.png', content)
