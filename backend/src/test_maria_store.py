@@ -1,7 +1,7 @@
 """Real-engine tests, enabled explicitly against an isolated local MariaDB.
 
 Set SEFEL_MARIA_TEST_CONFIG to a JSON file naming a disposable sefel_test_* DB.
-No test ever drops a table/database or connects to the FiveM database.
+The historical-upgrade test cleans only the local schema it creates.
 """
 import json
 import os
@@ -45,17 +45,20 @@ class MariaIntegrationTests(unittest.TestCase):
         import pymysql
         from academic_features import TABLES
         from maria_store import schema_from_sqlite
+        from test_database_cleanup import drop_created_database
         from upgrade_maria import main as upgrade_cli, rollback, upgrade
 
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config.get('host'), '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_v5_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        config['database'] = 'sefel_test_v5_' + token
         admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                password=config['password'], autocommit=True)
         try:
             with admin.cursor() as cursor:
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+            self.addCleanup(drop_created_database, config.copy(), 'v5', token)
         finally:
             admin.close()
 

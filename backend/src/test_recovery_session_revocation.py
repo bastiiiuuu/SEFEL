@@ -17,6 +17,7 @@ from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from server_backup import backup
+from test_database_cleanup import drop_created_database
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from revoke_all_sessions import revoke_sessions
@@ -105,9 +106,11 @@ class MariaRecoverySessionRevocationTests(RecoverySessionRevocationCases, unitte
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_session_restore_' + secrets.token_hex(6)
+        token = secrets.token_hex(6)
+        config['database'] = 'sefel_test_session_restore_' + token
         with closing(Connection(dict(config, database=None))) as admin:
             admin.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        self.addCleanup(drop_created_database, config.copy(), 'session_restore', token)
         return config
 
     def prepare(self, root, data):

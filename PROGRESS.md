@@ -1,3 +1,7 @@
+## B-071 · Limpieza de esquemas de recuperación · 2026-12-13
+
+Los ensayos de restauración, revocación de sesiones y actualización histórica registran la limpieza inmediatamente después de crear cada esquema local. Se usa el control de nombre exacto del verificador existente. Pasaron 16 pruebas con MariaDB 11.4.13 aislada. El inventario final tenía cero esquemas creados directamente por estas familias de pruebas.
+
 ## Respaldo y avance físico · 2026-12-13
 
 Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.

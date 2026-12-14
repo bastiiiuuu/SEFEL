@@ -21,6 +21,7 @@ from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from provision_maria import provision
+from test_database_cleanup import drop_created_database
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -31,9 +32,7 @@ class MigrationArtifactTests(unittest.TestCase):
         for provisioning in (False, True):
             with self.subTest(provisioning=provisioning), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                config = {**self.config, 'database': self.config['database'] + ('_new' if provisioning else '')}
-                if not provisioning:
-                    self.empty_database()
+                config = dict(self.config, database=self.config['database'] + '_new') if provisioning else self.empty_database()
                 first, second = root / 'primero.sqlite3', root / 'segundo.sqlite3'
                 for source, name in ((first, 'Primera empresa'), (second, 'Segunda empresa')):
                     with closing(Store(source)) as store, store.db:
@@ -177,9 +176,12 @@ class MigrationArtifactTests(unittest.TestCase):
                                      'Empresa de recuperación')
 
     def empty_database(self):
+        token = secrets.token_hex(6)
+        config = dict(self.config, database='sefel_test_artifact_' + token)
         with closing(self.admin()) as admin, admin.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE `{self.config['database']}`")
-        return dict(self.config)
+            cursor.execute(f"CREATE DATABASE `{config['database']}`")
+        self.addCleanup(drop_created_database, config.copy(), 'artifact', token)
+        return config
 
     def test_restore_verifies_destination_with_streamed_rows(self):
         config = self.empty_database()
@@ -251,7 +253,6 @@ class MigrationArtifactTests(unittest.TestCase):
 
     def test_preserves_both_source_backups_when_the_timestamp_matches(self):
         first = self.empty_database()
-        self.config['database'] += '_second'
         second = self.empty_database()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -308,9 +309,8 @@ class MigrationArtifactTests(unittest.TestCase):
                 ('wrong-media', 'documento de proyecto', 'UPDATE project_documents SET file_name=?,media_type=?',
                  ('documento.pdf', 'application/pdf')),
             )
-            for index, (name, error, statement, values) in enumerate(cases):
+            for name, error, statement, values in cases:
                 with self.subTest(case=name):
-                    self.config['database'] = f"{config['database']}_{index}"
                     invalid_config = self.empty_database()
                     invalid_report = root / f'{name}-report.json'
                     corrupted = root / f'{name}.sqlite3'
@@ -383,14 +383,13 @@ class MigrationArtifactTests(unittest.TestCase):
                 ('other-category', other_category, 'proyecto o categoría'),
                 ('other-project', foreign_expense, 'proyecto o categoría'),
             )
-            for index, (name, expense, diagnosis) in enumerate(cases):
+            for name, expense, diagnosis in cases:
                 with self.subTest(case=name):
                     copy = root / f'{name}.sqlite3'
                     copy.write_bytes(source.read_bytes())
                     with closing(sqlite3.connect(copy)) as snapshot, snapshot:
                         snapshot.execute('INSERT INTO expense_commitments VALUES(?,?)', (expense, commitment))
                     before = copy.read_bytes()
-                    self.config['database'] = f"{config['database']}_{index}"
                     target = self.empty_database()
                     report = root / f'{name}.json'
                     with self.assertRaisesRegex(ValueError, diagnosis):
