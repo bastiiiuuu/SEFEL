@@ -32,12 +32,12 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         subprocess.run(['icacls.exe', str(self.root), '/inheritance:r', '/grant:r', *grants],
                        check=True, capture_output=True, timeout=20)
 
-    def run_backup(self, limit=0, dump=None):
+    def run_backup(self, limit=0, dump=None, expected="sefel_test_fixture"):
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
         return subprocess.run(['powershell.exe', '-NoProfile', '-File', str(self.root / 'backup-native-scheduled.ps1'),
                                '-ConfigPath', str(self.config), '-Destination', str(self.root),
                                '-ClientExecutable', str(self.client), '-DumpExecutable', str(dump or self.client),
-                               '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', str(limit)],
+                               '-ExpectedSchema', expected, '-MinimumFreeBytes', str(limit)],
                               capture_output=True, text=True, timeout=20,
                               env={**os.environ, 'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')})
 
@@ -89,3 +89,9 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.assertEqual((len(sql), len(markers)), (1, 1))
         self.assertEqual(hashlib.sha256(sql[0].read_bytes()).hexdigest(), markers[0].read_text().strip())
         self.assertIn(' OK ', (self.root / 'backup-events.log').read_text(encoding='utf-8-sig'))
+
+    def test_unrelated_schema_is_rejected_before_client_access(self):
+        self.settings['database'] = 'unrelated_database'
+        self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
+        self.assertNotEqual(self.run_backup(expected='unrelated_database').returncode, 0)
+        self.assertFalse((self.root / 'client-ran').exists())

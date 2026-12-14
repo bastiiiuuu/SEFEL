@@ -25,7 +25,7 @@ try {
  Assert-PrivatePath $ConfigPath $false
  if($MinimumFreeBytes -lt 0){throw 'Margen de espacio inválido'}
  $config=Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
- if($config.host -ne '127.0.0.1' -or $config.database -ne $ExpectedSchema -or $config.user -eq 'root' -or [int]$config.port -lt 1 -or [int]$config.port -gt 65535){throw 'Configuración inesperada'}
+ if($config.host -ne '127.0.0.1' -or $config.database -ne $ExpectedSchema -or $ExpectedSchema -notmatch '^sefel_(2_0_prod|test_[a-z0-9_]+)$' -or [string]::IsNullOrWhiteSpace([string]$config.user) -or [string]::IsNullOrWhiteSpace([string]$config.password) -or $config.user -eq 'root' -or [int]$config.port -lt 1 -or [int]$config.port -gt 65535){throw 'Configuración inesperada'}
  $free=[long](Get-PSDrive -Name ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir)).Substring(0,1))).Free;if($free -lt $MinimumFreeBytes){throw 'Espacio insuficiente'}
  $previous=[Environment]::GetEnvironmentVariable('MYSQL_PWD','Process')
  try {
