@@ -1,5 +1,6 @@
 """Checks for the scheduling preflight; no production services are used."""
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,11 +32,11 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         subprocess.run(['icacls.exe', str(self.root), '/inheritance:r', '/grant:r', *grants],
                        check=True, capture_output=True, timeout=20)
 
-    def run_backup(self, limit=0):
+    def run_backup(self, limit=0, dump=None):
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
         return subprocess.run(['powershell.exe', '-NoProfile', '-File', str(self.root / 'backup-native-scheduled.ps1'),
                                '-ConfigPath', str(self.config), '-Destination', str(self.root),
-                               '-ClientExecutable', str(self.client), '-DumpExecutable', str(self.client),
+                               '-ClientExecutable', str(self.client), '-DumpExecutable', str(dump or self.client),
                                '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', str(limit)],
                               capture_output=True, text=True, timeout=20,
                               env={**os.environ, 'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')})
@@ -73,3 +74,18 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
         self.assertNotEqual(self.run_backup().returncode, 0)
         self.assertFalse((self.root / 'client-ran').exists())
+
+    def test_wrapper_runs_real_backup_entrypoint_and_verifies_marker(self):
+        shutil.copy2(Path(__file__).with_name('backup-native-mariadb.ps1'), self.root)
+        self.client.write_text(
+            '@echo off\nif exist "%~dp0queried" (echo 1 0 5) else (type nul > "%~dp0queried" & echo 100)\n',
+            encoding='ascii')
+        dump = self.root / 'dump.cmd'
+        dump.write_text('@echo off\nfor %%F in ("%~dp0*.sql.partial") do >"%%~F" echo synthetic-sql\n', encoding='ascii')
+        result = self.run_backup(dump=dump)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        sql = list(self.root.glob('*.sql'))
+        markers = list(self.root.glob('*.sha256'))
+        self.assertEqual((len(sql), len(markers)), (1, 1))
+        self.assertEqual(hashlib.sha256(sql[0].read_bytes()).hexdigest(), markers[0].read_text().strip())
+        self.assertIn(' OK ', (self.root / 'backup-events.log').read_text(encoding='utf-8-sig'))
