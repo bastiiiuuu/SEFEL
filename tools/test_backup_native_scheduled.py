@@ -1,4 +1,5 @@
 """Checks for the scheduling preflight; no production services are used."""
+import csv
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,11 @@ class ScheduledNativeBackupTests(unittest.TestCase):
                          'user': 'fixture', 'password': 'synthetic-password-never-log'}
         self.client = self.root / 'client.cmd'
         self.client.write_text('@echo 100\n', encoding='ascii')
+        output = subprocess.check_output(['whoami.exe', '/user', '/fo', 'csv', '/nh'], text=True)
+        sid = next(csv.reader([output.strip()]))[1]
+        grants = [f'*{value}:(OI)(CI)F' for value in (sid, 'S-1-5-18', 'S-1-5-32-544')]
+        subprocess.run(['icacls.exe', str(self.root), '/inheritance:r', '/grant:r', *grants],
+                       check=True, capture_output=True, timeout=20)
 
     def run_backup(self, limit=0):
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
@@ -31,11 +37,12 @@ class ScheduledNativeBackupTests(unittest.TestCase):
                                '-ConfigPath', str(self.config), '-Destination', str(self.root),
                                '-ClientExecutable', str(self.client), '-DumpExecutable', str(self.client),
                                '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', str(limit)],
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, timeout=20,
+                              env={**os.environ, 'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')})
 
     def test_success_records_hash_without_password(self):
         result = self.run_backup()
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((self.root / 'marker').exists())
         self.assertIn(' OK ', (self.root / 'backup-events.log').read_text(encoding='utf-8-sig'))
         self.assertNotIn(self.settings['password'], result.stdout + result.stderr +
@@ -58,3 +65,12 @@ class ScheduledNativeBackupTests(unittest.TestCase):
     def test_negative_space_margin_prevents_dump(self):
         self.assertNotEqual(self.run_backup(-1).returncode, 0)
         self.assertFalse((self.root / 'marker').exists())
+
+    def test_insecure_config_refused_before_client_reads_password(self):
+        self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        subprocess.run(['icacls.exe', str(self.config), '/grant', '*S-1-1-0:R'],
+                       check=True, capture_output=True, timeout=20)
+        self.client.write_text('@echo ran > "%~dp0client-ran"\n@echo 100\n', encoding='ascii')
+        self.assertNotEqual(self.run_backup().returncode, 0)
+        self.assertFalse((self.root / 'client-ran').exists())
+

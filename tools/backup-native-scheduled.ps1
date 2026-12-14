@@ -7,8 +7,22 @@ param(
  [long]$MinimumFreeBytes=2147483648
 )
 $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
-$dir=$Destination;$log=Join-Path $dir 'backup-events.log';$previous=$null
+function Assert-PrivatePath([string]$Path, [bool]$IsDirectory) {
+ $item=Get-Item -LiteralPath $Path -Force
+ if($item.PSIsContainer -ne $IsDirectory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ruta privada inválida'}
+ $acl=Get-Acl -LiteralPath $item.FullName
+ if($IsDirectory -and -not $acl.AreAccessRulesProtected){throw 'Destino sin protección de herencia'}
+ $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+ if((New-Object Security.Principal.NTAccount($acl.Owner)).Translate([Security.Principal.SecurityIdentifier]).Value -ne $sid){throw 'Propietario inesperado'}
+ $allowed=@($sid,'S-1-5-18','S-1-5-32-544','S-1-3-4')
+ foreach($rule in $acl.Access){if($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin $allowed){throw 'Permisos no autorizados'}}
+}
+$dir=$Destination;$log=Join-Path $dir 'backup-events.log';$previous=$null;$safeLog=$false
 try {
+ Assert-PrivatePath $dir $true
+ if(Test-Path -LiteralPath $log){Assert-PrivatePath $log $false}
+ $safeLog=$true
+ Assert-PrivatePath $ConfigPath $false
  if($MinimumFreeBytes -lt 0){throw 'Margen de espacio inválido'}
  $config=Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
  if($config.host -ne '127.0.0.1' -or $config.database -ne $ExpectedSchema -or $config.user -eq 'root' -or [int]$config.port -lt 1 -or [int]$config.port -gt 65535){throw 'Configuración inesperada'}
@@ -26,6 +40,7 @@ try {
  [IO.File]::AppendAllText($log,([DateTime]::UtcNow.ToString('o')+' OK bytes='+$result.Bytes+' sha256='+$result.SHA256+"`n"),[Text.Encoding]::UTF8)
  exit 0
 } catch {
- try{[IO.File]::AppendAllText($log,([DateTime]::UtcNow.ToString('o')+" ERROR`n"),[Text.Encoding]::UTF8)}catch{}
+ try{if($safeLog){[IO.File]::AppendAllText($log,([DateTime]::UtcNow.ToString('o')+" ERROR`n"),[Text.Encoding]::UTF8)}}catch{}
  exit 1
 }
+
