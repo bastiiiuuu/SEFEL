@@ -1,3 +1,7 @@
+## Restauración del historial financiero y de obra · 2026-12-13
+
+La regresión de respaldo programado restaura el mismo proyecto en otra base MariaDB y coteja el saldo exacto del compromiso, los estados de revisión de gastos, los bytes del comprobante y del PDF emitido, la bitácora y el avance físico. Pasaron 24 pruebas de gastos y migración con SQLite y MariaDB 11.4.13 aislada.
+
 ## B-071 · Limpieza de esquemas de recuperación · 2026-12-13
 
 Los ensayos de restauración, revocación de sesiones y actualización histórica registran la limpieza inmediatamente después de crear cada esquema local. Se usa el control de nombre exacto del verificador existente. Pasaron 16 pruebas con MariaDB 11.4.13 aislada. El inventario final tenía cero esquemas creados directamente por estas familias de pruebas.
