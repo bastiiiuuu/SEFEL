@@ -77,6 +77,13 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_global_search_enforces_role_and_session(self):
+        self.assertEqual(self.call('global_search', 'seed').status_code, 200)
+        self.assertEqual(self.call('global_search', 'x').status_code, 422)
+        self.assertEqual(self.call('global_search', 'seed', headers={}).status_code, 401)
+        admin = self.login('admin').copy()
+        self.assertEqual(self.call('global_search', 'seed', headers=admin).status_code, 403)
+
     def test_project_log_enforces_scope_and_current_revision(self):
         store = Store(self.path)
         try:

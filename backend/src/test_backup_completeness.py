@@ -28,11 +28,14 @@ class BackupCompletenessTests(unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_backup_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        config['database'] = 'sefel_test_backup_' + token
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin:
             with admin.cursor() as cursor:
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'backup', token)
         return config
 
     def test_backup_rejects_domain_tables_from_a_newer_schema_revision(self):

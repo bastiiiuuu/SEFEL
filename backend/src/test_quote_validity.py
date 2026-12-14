@@ -186,12 +186,15 @@ class MariaQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
 
     def new_database(self):
         import pymysql
+        from test_database_cleanup import drop_created_database
 
-        config = dict(self.config, database='sefel_test_validity_' + secrets.token_hex(8))
+        token = secrets.token_hex(8)
+        config = dict(self.config, database='sefel_test_validity_' + token)
         connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        self.addCleanup(drop_created_database, config.copy(), 'validity', token)
         return config
 
     def open_store(self):

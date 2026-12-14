@@ -53,10 +53,13 @@ class PasswordRecoveryTests(unittest.TestCase):
         self.install_recovery(self.database)
 
     def empty_database(self):
-        config = dict(self.config, database='sefel_test_password_reset_' + secrets.token_hex(6))
+        token = secrets.token_hex(6)
+        config = dict(self.config, database='sefel_test_password_reset_' + token)
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}`")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'password_reset', token)
         return config
 
     def install_recovery(self, config):
