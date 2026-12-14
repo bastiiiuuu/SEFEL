@@ -1,0 +1,60 @@
+"""Checks for the scheduling preflight; no production services are used."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+@unittest.skipUnless(os.name == 'nt', 'Requires Windows PowerShell')
+class ScheduledNativeBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        shutil.copy2(Path(__file__).with_name('backup-native-scheduled.ps1'), self.root)
+        (self.root / 'backup-native-mariadb.ps1').write_text(
+            "param($ConfigPath,$Destination,$ClientExecutable,$DumpExecutable,$ExpectedSchema)\n"
+            "Set-Content -LiteralPath (Join-Path $Destination 'marker') -Value ran\n"
+            "[pscustomobject]@{Schema=$ExpectedSchema;Bytes=1;SHA256=('a'*64)}\n", encoding='utf-8')
+        self.config = self.root / 'config.json'
+        self.settings = {'host': '127.0.0.1', 'port': 3307, 'database': 'sefel_test_fixture',
+                         'user': 'fixture', 'password': 'synthetic-password-never-log'}
+        self.client = self.root / 'client.cmd'
+        self.client.write_text('@echo 100\n', encoding='ascii')
+
+    def run_backup(self, limit=0):
+        self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        return subprocess.run(['powershell.exe', '-NoProfile', '-File', str(self.root / 'backup-native-scheduled.ps1'),
+                               '-ConfigPath', str(self.config), '-Destination', str(self.root),
+                               '-ClientExecutable', str(self.client), '-DumpExecutable', str(self.client),
+                               '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', str(limit)],
+                              capture_output=True, text=True, timeout=20)
+
+    def test_success_records_hash_without_password(self):
+        result = self.run_backup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / 'marker').exists())
+        self.assertIn(' OK ', (self.root / 'backup-events.log').read_text(encoding='utf-8-sig'))
+        self.assertNotIn(self.settings['password'], result.stdout + result.stderr +
+                         (self.root / 'backup-events.log').read_text(encoding='utf-8-sig'))
+
+    def test_insufficient_space_prevents_dump(self):
+        self.assertNotEqual(self.run_backup(9223372036854775807).returncode, 0)
+        self.assertFalse((self.root / 'marker').exists())
+
+    def test_schema_mismatch_prevents_dump(self):
+        self.settings['database'] = 'different_schema'
+        self.assertNotEqual(self.run_backup().returncode, 0)
+        self.assertFalse((self.root / 'marker').exists())
+
+    def test_client_error_prevents_dump(self):
+        self.client.write_text('@exit /b 1\n', encoding='ascii')
+        self.assertNotEqual(self.run_backup().returncode, 0)
+        self.assertFalse((self.root / 'marker').exists())
+
+    def test_negative_space_margin_prevents_dump(self):
+        self.assertNotEqual(self.run_backup(-1).returncode, 0)
+        self.assertFalse((self.root / 'marker').exists())
