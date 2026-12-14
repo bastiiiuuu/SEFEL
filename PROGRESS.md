@@ -1,4 +1,4 @@
-## B-069 · Consulta de pagos por compromiso · 2026-12-13
+## B-073 · Consulta de pagos por compromiso · 2026-12-13
 
 El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
 
