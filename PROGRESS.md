@@ -2,6 +2,18 @@
 
 Con autorización del propietario se generó un respaldo nativo del esquema comercial y se restauró en una instancia MariaDB aislada sin red. Coincidieron metadatos, 24 tablas, diez disparadores, recuentos, huellas de filas y claves foráneas; una emisión sintética verificó el rechazo de cambios posteriores. La copia no contenía PDF históricos, por lo que su recuperación sigue pendiente. Se programó un respaldo diario a las 03:30; la primera ejecución terminó correctamente y verifica espacio, SHA-256 y resultado. No existe eliminación automática ni copia fuera de la VPS configurada. La cuenta de respaldo dispone de privilegios TRIGGER y EVENT, por lo que requiere revisión de mínimo privilegio. Pendientes: retención y almacenamiento externo, alertas, autenticación restaurada y renovación real del certificado. Evidencia detallada privada en `%LOCALAPPDATA%/SEFEL/restore-native-20261214/evidencia.json`.
 
+## B-017 · Suite de vigencia individual · 2026-12-14
+
+Tras integrar el candidato local con main aprobaron 126 pruebas Vitest. La consulta individual también se verificó previamente en WebView2 con FastAPI y MariaDB aisladas. Pendientes CI y homologación comercial.
+
+## B-017 · Vigencia individual en WebView2 · 2026-12-14
+
+El ejecutable staging consultó una cotización sintética vencida con fecha explícita contra FastAPI y MariaDB aisladas y mostró el estado y fecha esperados. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
+
+## B-017 · Estado individual de vigencia · 2026-12-13
+
+Se preparó la consulta explícita del estado de una cotización emitida, incluida la distinción de documentos sin vigencia registrada. Pasaron seis pruebas de interfaz, TypeScript y ESLint. Depende de integrar el PR #164 y requiere comprobación nativa y homologación; no se modifica el documento.
+
 ## D-01 y H09 · Ensayo integrado · 2026-12-13
 
 Pasaron 34 pruebas de estabilización, costo unitario exacto, concurrencia y formato documental con SQLite y MariaDB 11.4 aisladas sobre el candidato de consulta de vigencias. No sustituyen la homologación del ejecutable y los dos equipos comerciales.

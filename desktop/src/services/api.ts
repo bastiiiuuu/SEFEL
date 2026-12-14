@@ -544,6 +544,14 @@ export interface ExpiringQuote {
   valid_from: string; valid_until: string; days_remaining: number; status: string;
   project_state: string | null;
 }
+export type QuoteValidity = { status: 'sin_vigencia_registrada' } | {
+  status: 'programada' | 'vigente' | 'vence_pronto' | 'vencida';
+  days: number; valid_from: string; valid_until: string; days_remaining: number;
+};
+export async function getQuoteValidity(budgetId: number, asOf: string, warningDays: number) {
+  return (await call<QuoteValidity>('quote_validity', [budgetId, asOf, warningDays])).data;
+}
+
 /** Consulta informativa; no cambia estados de cotizaciones ni obras. */
 export async function getExpiringQuotes(asOf: string, warningDays: number) {
   return (await call<ExpiringQuote[]>('expiring_quotes', [asOf, warningDays])).data;
