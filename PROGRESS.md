@@ -1,3 +1,7 @@
+## B-017 · Vigencia individual en WebView2 · 2026-12-14
+
+El ejecutable staging consultó una cotización sintética vencida con fecha explícita contra FastAPI y MariaDB aisladas y mostró el estado y fecha esperados. Evidencia privada en `%LOCALAPPDATA%/SEFEL/reference-native-current.txt`. Falta CI, integración y homologación comercial.
+
 ## B-017 · Estado individual de vigencia · 2026-12-13
 
 Se preparó la consulta explícita del estado de una cotización emitida, incluida la distinción de documentos sin vigencia registrada. Pasaron seis pruebas de interfaz, TypeScript y ESLint. Depende de integrar el PR #164 y requiere comprobación nativa y homologación; no se modifica el documento.
