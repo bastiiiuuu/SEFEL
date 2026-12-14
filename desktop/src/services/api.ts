@@ -539,6 +539,24 @@ export async function recordPriceReference(args: [number, string, string, string
   return (await mutate<{ id: number }>('record_price_reference', args, {}, { ifMatch: revision })).data;
 }
 
+export interface ExpiringQuote {
+  id: number; code: string; project: string; client: string; days: number;
+  valid_from: string; valid_until: string; days_remaining: number; status: string;
+  project_state: string | null;
+}
+export type QuoteValidity = { status: 'sin_vigencia_registrada' } | {
+  status: 'programada' | 'vigente' | 'vence_pronto' | 'vencida';
+  days: number; valid_from: string; valid_until: string; days_remaining: number;
+};
+export async function getQuoteValidity(budgetId: number, asOf: string, warningDays: number) {
+  return (await call<QuoteValidity>('quote_validity', [budgetId, asOf, warningDays])).data;
+}
+
+/** Consulta informativa; no cambia estados de cotizaciones ni obras. */
+export async function getExpiringQuotes(asOf: string, warningDays: number) {
+  return (await call<ExpiringQuote[]>('expiring_quotes', [asOf, warningDays])).data;
+}
+
 export async function getAllowed(permission = 'business') {
   const { data } = await call<boolean>('allowed', [permission]);
   return data;
