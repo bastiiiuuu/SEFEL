@@ -7,7 +7,7 @@ import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
 import { formatResourcePrice } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Decimal } from 'decimal.js';
 import { useResources, useSaveResource, useContacts } from '../hooks/useQueries';
 import type { Resource } from '../types/api';
@@ -34,6 +34,7 @@ const formCategoryOptions = [
 
 export function ResourcesPage() {
   const toast = useToast();
+  const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
@@ -115,7 +116,7 @@ export function ResourcesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || submittingRef.current) return;
     setFormError('');
     setFormSuccess('');
 
@@ -132,6 +133,7 @@ export function ResourcesPage() {
       return;
     }
 
+    submittingRef.current = true;
     try {
       const supplierIdNum = formData.supplierId ? parseInt(formData.supplierId, 10) : undefined;
       await saveMutation.mutateAsync({
@@ -149,11 +151,11 @@ export function ResourcesPage() {
         editingResource ? 'Recurso modificado exitosamente.' : 'Recurso creado exitosamente.'
       );
       toast.success(editingResource ? 'Recurso modificado.' : 'Recurso creado. Se muestra primero cuando coincide con los filtros.', 'Recursos');
-      setTimeout(() => {
-        setIsModalOpen(false);
-      }, 700);
+      setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el recurso.');
+    } finally {
+      submittingRef.current = false;
     }
   };
 

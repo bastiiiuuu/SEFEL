@@ -13,7 +13,7 @@ import {
   Layers,
   DollarSign,
 } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Decimal } from 'decimal.js';
 import type { EChartsOption } from 'echarts';
 import {
@@ -35,6 +35,7 @@ import { useToast } from '../hooks/useToast';
 
 export function APUPage() {
   const toast = useToast();
+  const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const searchLocation = useLocation();
@@ -104,7 +105,7 @@ export function APUPage() {
 
   const handleSaveAPU = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || submittingRef.current) return;
     setFormError('');
     setFormSuccess('');
 
@@ -117,6 +118,7 @@ export function APUPage() {
       return;
     }
 
+    submittingRef.current = true;
     try {
       const resAid = await saveApuMutation.mutateAsync({
         code: editingApu ? formData.code.trim() : '',
@@ -132,6 +134,8 @@ export function APUPage() {
       setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el APU.');
+    } finally {
+      submittingRef.current = false;
     }
   };
 

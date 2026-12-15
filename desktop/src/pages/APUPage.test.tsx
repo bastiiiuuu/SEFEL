@@ -35,3 +35,19 @@ it('selecciona el APU recién creado cuando el catálogo termina de actualizarse
   await waitFor(() => expect(api.getAPUBreakdown).toHaveBeenCalledWith(2));
   expect(screen.getAllByText('Análisis reciente').length).toBeGreaterThan(0);
 });
+
+it('ignora un segundo envío mientras se guarda el APU', async () => {
+  vi.mocked(api.getAPUs).mockResolvedValue([]);
+  let finish: (id: number) => void = () => {};
+  vi.mocked(api.saveAPU).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><APUPage /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: /nuevo apu/i }));
+  fireEvent.change(screen.getByLabelText(/nombre descriptivo del apu/i), { target: { value: 'Análisis nuevo' } });
+  fireEvent.change(screen.getByLabelText(/unidad de medida/i), { target: { value: 'm' } });
+  const form = screen.getByRole('button', { name: /crear apu/i }).closest('form');
+  expect(form).not.toBeNull();
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await waitFor(() => expect(api.saveAPU).toHaveBeenCalledTimes(1));
+  finish(2);
+});
