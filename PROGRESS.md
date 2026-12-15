@@ -1,3 +1,7 @@
+## A-002 · Autorización de monitoreo nativo · 2026-12-14
+
+Una API local conectada a MariaDB 11.4.14 aislada identificó un volcado nativo sintético con marca. Las pruebas con sesiones sintéticas confirman que perfiles comerciales sin permiso reciben 403. Se reconoció además un volcado sintético generado por mariadb-dump real. La marca solo acredita presencia, no integridad ni restauración. Pendientes CI, permisos del servicio y despliegue autorizado.
+
 ## A-002 · Monitoreo de respaldo nativo · 2026-12-14
 
 El candidato reconoce volcados nativos MariaDB publicados con una marca SHA-256 bien formada, además de los respaldos SQLite existentes. Las pruebas locales rechazan copias parciales y marcas inválidas. La métrica informa la presencia de la marca: no calcula la huella ni demuestra restauración. Falta validar con MariaDB aislada, permisos del servicio, CI y despliegue autorizado; no se modificó la VPS.
