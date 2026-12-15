@@ -10,6 +10,32 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
     login = test_api.APITests.login
     call = test_api.APITests.call
 
+    def test_project_can_precede_budget_and_send_without_duplicate_project(self):
+        manager = self.headers.copy()
+        created = self.call('create_project', 'Obra independiente', headers=manager)
+        self.assertEqual(created.status_code, 200, created.text)
+        pid = created.json()
+        project = next(row for row in self.call('projects', headers=manager).json() if row['id'] == pid)
+        self.assertIsNone(project['budget_id'])
+        self.assertEqual(project['state'], 'Sin presupuesto')
+        budget = self.call('save_budget', 'PRE-NEW', '2026-12-15', 'Obra independiente', 'Cliente', headers=manager)
+        self.assertEqual(budget.status_code, 200, budget.text)
+        bid = budget.json()
+        assigned = self.call('assign_project_budget', pid, bid, headers=manager)
+        self.assertEqual(assigned.status_code, 200, assigned.text)
+        self.assertEqual(self.call('budget_project', bid, headers=manager).json()['id'], pid)
+        items = self.call('items', headers=manager).json()
+        self.assertEqual(self.call('add_line', bid, items[0]['id'], '2', headers=manager).status_code, 200)
+        issued = self.call('issue', bid, headers=manager)
+        self.assertEqual(issued.status_code, 200, issued.text)
+        pdf = self.call('document_bytes', bid, headers=manager)
+        self.assertEqual(pdf.status_code, 200, pdf.text)
+        sent = self.call('mark_sent', bid, headers=manager)
+        self.assertEqual(sent.status_code, 200, sent.text)
+        projects = [row for row in self.call('projects', headers=manager).json() if row['budget_id'] == bid]
+        self.assertEqual(len(projects), 1)
+        self.assertEqual((projects[0]['id'], projects[0]['state']), (pid, 'Enviado a cliente'))
+
     def test_link_requires_current_revision_and_commercial_permission(self):
         store = Store(self.path)
         try:
