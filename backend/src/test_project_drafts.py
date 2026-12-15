@@ -49,6 +49,14 @@ class ProjectDraftTests(unittest.TestCase):
         self.assertEqual(len(projects), 2)
         self.assertTrue(all(p['budget_id'] is None and p['state'] == 'Sin presupuesto' for p in projects))
 
+    def test_project_creation_rejects_invalid_or_inactive_clients(self):
+        supplier = self.store.save_contact('Proveedor', 'PRO-S', 'Proveedor')
+        inactive = self.store.save_contact('Cliente', 'CLI-I', 'Cliente inactivo', active=False)
+        self.store.save_contact('Cliente', 'CLI-A', 'Cliente activo')
+        for client_id in (supplier, inactive, -1, True, '1'):
+            with self.subTest(client_id=client_id), self.assertRaises(ValueError):
+                self.store.create_project('Obra', client_id)
+
     def test_technical_and_site_cannot_create(self):
         with self.store.db:
             for name, role in [('tech', 'Administrador'), ('site', 'Jefe de Terreno')]:
