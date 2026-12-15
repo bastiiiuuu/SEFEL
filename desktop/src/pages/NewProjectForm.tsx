@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Contact } from '../types/api';
 
@@ -11,15 +11,17 @@ export function NewProjectForm({ clients, onCreate, onCancel }: {
   const [name, setName] = useState('');
   const [clientId, setClientId] = useState('');
   const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting.current) return;
     const value = name.trim();
     if (!value) { setError('Ingresa el nombre del proyecto.'); return; }
-    setError(''); setPending(true);
+    submitting.current = true; setError(''); setPending(true);
     try { await onCreate(value, clientId ? Number(clientId) : null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo crear el proyecto.'); }
-    finally { setPending(false); }
+    finally { submitting.current = false; setPending(false); }
   };
   return <form onSubmit={(event) => void submit(event)} className="space-y-4 text-[var(--cx-ink)]">
     <p className="text-sm text-[var(--cx-muted)]">El proyecto se creará sin presupuesto. Los costos estarán disponibles cuando se asocie un presupuesto base.</p>
