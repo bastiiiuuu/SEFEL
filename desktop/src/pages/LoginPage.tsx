@@ -1,7 +1,7 @@
 import { PasswordResetForm } from './PasswordResetForm';
 import { RegistrationForm } from './RegistrationForm';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { useThemeStore } from '../stores/themeStore';
+import { useDarkTheme, useThemeStore } from '../stores/themeStore';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -75,10 +75,8 @@ export function LoginPage() {
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [isTesting, setIsTesting] = useState(false);
 
-  const { theme, setTheme } = useThemeStore();
-  const isDark =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const isDark = useDarkTheme();
   const setIsDark = (value: boolean) => setTheme(value ? 'dark' : 'light');
 
   // Probe server health on load

@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
-import { formatMoney, formatFactor, formatUnitCost, formatResourcePrice } from '../utils/money';
+import { formatFactor, formatUnitCost, formatResourcePrice } from '../utils/money';
 import {
   Plus,
   Trash2,
@@ -31,7 +31,6 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
-import { useThemeStore } from '../stores/themeStore';
 
 export function APUPage() {
   const { permissions } = useAuth();
@@ -206,10 +205,10 @@ export function APUPage() {
     return res;
   }, [breakdown]);
 
-  const theme = useThemeStore((state) => state.theme);
-  const isDark =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const breakdownTotal = useMemo(
+    () => Object.values(categorySubtotals).reduce((sum, value) => sum.plus(value), new Decimal(0)),
+    [categorySubtotals]
+  );
   const breakdownChartOption = useMemo<EChartsOption>(() => {
     const data = Object.entries(categorySubtotals)
       .filter(([, total]) => !total.isZero())
@@ -229,17 +228,12 @@ export function APUPage() {
           return `${name}\n${formatUnitCost(categorySubtotals[name])} (${percent} %)`;
         },
       },
-      legend: {
-        type: 'scroll',
-        bottom: 0,
-        textStyle: { color: isDark ? '#c1c5cc' : '#48515d', fontSize: 11 },
-      },
       series: [
         {
           name: 'Composición del costo',
           type: 'pie',
-          radius: ['47%', '76%'],
-          center: ['50%', '41%'],
+          radius: ['58%', '84%'],
+          center: ['50%', '50%'],
           itemStyle: { borderRadius: 4 },
           label: { show: false },
           labelLine: { show: false },
@@ -247,7 +241,7 @@ export function APUPage() {
         },
       ],
     };
-  }, [categorySubtotals, isDark]);
+  }, [categorySubtotals]);
 
   return (
     <div className="space-y-6">
@@ -307,11 +301,11 @@ export function APUPage() {
 
             <GlassCardContent className="scrollbar-thin scrollbar-thumb-white/10 flex-1 space-y-1 overflow-y-auto p-2">
               {loadingApus ? (
-                <div className="py-12 text-center text-xs text-gray-400">
+                <div className="py-12 text-center text-xs text-gray-700 dark:text-gray-300">
                   Cargando catálogo APU...
                 </div>
               ) : filteredApus.length === 0 ? (
-                <div className="py-12 text-center text-xs text-gray-400">
+                <div className="py-12 text-center text-xs text-gray-700 dark:text-gray-300">
                   No se encontraron análisis.
                 </div>
               ) : (
@@ -328,7 +322,7 @@ export function APUPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-red-400">{apu.code}</span>
+                        <span className="font-mono text-xs font-bold text-red-800 dark:text-red-300">{apu.code}</span>
                         <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-[var(--cx-muted)]">
                           {apu.unit}
                         </span>
@@ -393,22 +387,40 @@ export function APUPage() {
                   </div>
                 </div>
 
-                {/* Cost composition */}
-                <div className="dark:border-white/8 dark:bg-white/2 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200/80 bg-gray-50/50 px-5 py-3">
-                  <div className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-                    <DollarSign className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
-                    <span>Composición de Costo Unitario Directo</span>
+                {/* La leyenda conserva los importes exactos, incluso para valores subcentavo. */}
+                <section className="border-b px-5 py-4 [background:var(--color-surface-opaque)] [border-color:var(--color-border)]" aria-label="Composición de costo unitario directo">
+                  <div className="flex items-center gap-2 text-sm font-semibold [color:var(--color-text)]">
+                    <DollarSign className="h-4 w-4 [color:var(--color-text-secondary)]" />
+                    <span>Composición de costo unitario directo</span>
                   </div>
-                  <div className="w-full max-w-sm">
-                    <GlassChart
-                      option={breakdownChartOption}
-                      height={152}
-                      loading={loadingBreakdown}
-                      isEmpty={Object.keys(breakdownChartOption).length === 0}
-                      emptyMessage="Sin costos para graficar."
-                    />
+                  <div className="mt-2 flex flex-wrap items-center gap-4">
+                    <div className="relative h-36 w-36 shrink-0">
+                      <GlassChart
+                        option={breakdownChartOption}
+                        height={144}
+                        loading={loadingBreakdown}
+                        isEmpty={Object.keys(breakdownChartOption).length === 0}
+                        emptyMessage="Sin costos"
+                      />
+                      {!loadingBreakdown && Object.keys(breakdownChartOption).length > 0 && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center break-all px-5 text-center text-xs font-semibold tabular-nums [color:var(--color-text)]">
+                          {formatUnitCost(breakdownTotal)}
+                        </div>
+                      )}
+                    </div>
+                    <ul className="min-w-48 flex-1 space-y-2 text-sm [color:var(--color-text)]">
+                      {Object.entries(categorySubtotals).filter(([, total]) => !total.isZero()).map(([name, total]) => {
+                        const percentage = breakdownTotal.isZero() ? '0' : total.dividedBy(breakdownTotal).times(100).toDecimalPlaces(1).toString();
+                        return (
+                          <li key={name} className="flex items-center justify-between gap-3">
+                            <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catalogCategoryColor(name) }} />{name}</span>
+                            <span className="whitespace-nowrap text-right tabular-nums">{formatUnitCost(total)} <span className="[color:var(--color-text-secondary)]">({percentage.replace('.', ',')} %)</span></span>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
-                </div>
+                </section>
 
                 {componentError && (
                   <div className="mx-5 mt-3 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-600 dark:text-red-300">
@@ -487,13 +499,13 @@ export function APUPage() {
                         <tbody className="divide-y divide-gray-200/80 text-xs dark:divide-white/5">
                           {loadingBreakdown ? (
                             <tr>
-                              <td colSpan={8} className="px-3 py-10 text-center text-gray-400">
+                              <td colSpan={8} className="px-3 py-10 text-center text-gray-700 dark:text-gray-300">
                                 Cargando componentes...
                               </td>
                             </tr>
                           ) : !breakdown || breakdown.length === 0 ? (
                             <tr>
-                              <td colSpan={8} className="px-3 py-10 text-center text-gray-400">
+                              <td colSpan={8} className="px-3 py-10 text-center text-gray-700 dark:text-gray-300">
                                 Este APU aún no tiene recursos ni mano de obra asignados.
                               </td>
                             </tr>
@@ -544,7 +556,7 @@ export function APUPage() {
                                         }
                                       }}
                                       disabled={!canEdit || setComponentMutation.isPending}
-                                      className="rounded-md p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-blue-400"
+                                      className="rounded-md p-1 text-gray-700 dark:text-gray-300 transition-colors hover:bg-white/5 hover:text-blue-400"
                                       title="Editar consumo"
                                     >
                                       <Edit2 className="h-3.5 w-3.5" />
@@ -555,7 +567,7 @@ export function APUPage() {
                                         void handleRemoveComponent(c.id);
                                       }}
                                       disabled={!canEdit || removeComponentMutation.isPending}
-                                      className="rounded-md p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400"
+                                      className="rounded-md p-1 text-gray-700 dark:text-gray-300 transition-colors hover:bg-white/5 hover:text-red-400"
                                       title="Quitar del APU"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
@@ -583,7 +595,7 @@ export function APUPage() {
                             >
                               <span className="text-gray-600 dark:text-gray-300">{catName}:</span>
                               <span className="font-mono font-bold text-gray-900 dark:text-white">
-                                {formatMoney(catTotal)}
+                                {formatUnitCost(catTotal)}
                               </span>
                             </div>
                           ))}
@@ -594,7 +606,7 @@ export function APUPage() {
                 </div>
               </div>
             ) : (
-              <div className="flex h-full flex-col items-center justify-center text-center text-gray-400">
+              <div className="flex h-full flex-col items-center justify-center text-center text-gray-700 dark:text-gray-300">
                 <p>Seleccione un APU del catálogo lateral.</p>
               </div>
             )}

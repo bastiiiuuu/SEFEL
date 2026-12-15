@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { cn } from '../../utils/cn';
-import { useThemeStore } from '../../stores/themeStore';
+import { useDarkTheme } from '../../stores/themeStore';
 import { fluidMotion, useReducedAppMotion } from '../../theme/motion';
 
 const chartOptions = { renderer: 'canvas' as const };
@@ -28,18 +28,13 @@ export const GlassChart = forwardRef<ReactECharts, GlassChartProps>(
     },
     ref
   ) => {
-    const theme = useThemeStore((state) => state.theme);
     const reduced = useReducedAppMotion();
-    const isDark =
-      theme === 'dark' ||
-      (theme === 'system' &&
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const isDark = useDarkTheme();
 
     const tooltipBg = isDark ? 'rgba(25, 28, 31, 0.95)' : 'rgba(255, 255, 255, 0.95)';
     const tooltipBorder = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)';
     const tooltipTextColor = isDark ? '#E6E8EB' : '#20242A';
-    const textColor = isDark ? '#A1A6AD' : '#545D68';
+    const textColor = isDark ? '#D1D5DB' : '#374151';
 
     // Merge base glass/theme styling into option
     const mergedOption: EChartsOption = {

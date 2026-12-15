@@ -1,3 +1,7 @@
+## Legibilidad APU y temas · 2026-12-15
+
+Rama `fix/legibilidad-temas`. El panel APU emplea superficie semántica y presenta subtotales de costo unitario sin redondear a centavos. El gráfico muestra categorías y total con Decimal. Los tokens Atelier reutilizan el sistema global y las gráficas responden al cambio del tema del sistema. TypeScript y ESLint aprobados. Vitest: 127 pruebas aprobadas. En WebView2 conectado a MariaDB aislada se observó el valor $ 0,0049000049 en ambos temas a 1366 × 768 y 1920 × 1080. Las capturas privadas están en `%LOCALAPPDATA%/SEFEL/evidencia-legibilidad`. La compilación y las capturas preceden el último ajuste de texto auxiliar en APU. Pendiente: nueva compilación y verificación visual, contraste integral, portales, escalado Windows 100/125 %, tablas y módulos restantes, regresión y revisión de integración. No se acredita WCAG AA global.
+
 ## A-002 · CI del monitoreo nativo · 2026-12-14
 
 El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
