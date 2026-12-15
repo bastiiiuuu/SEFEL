@@ -152,6 +152,8 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.addCleanup(lambda: subprocess.run(['cmd.exe', '/c', 'rmdir', str(junction)],
                                                capture_output=True, timeout=20))
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        subprocess.run(['icacls.exe', str(self.config), '/setowner', f'*{self.sid}'],
+                       check=True, capture_output=True, timeout=20)
         result = subprocess.run(['powershell.exe', '-NoProfile', '-File',
                                  str(self.root / 'backup-native-scheduled.ps1'),
                                  '-ConfigPath', str(self.config), '-Destination', str(junction),
@@ -189,6 +191,8 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         env = {**os.environ, 'PATH': str(self.root) + os.pathsep + os.environ.get('PATH', ''),
                'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')}
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        subprocess.run(['icacls.exe', str(self.config), '/setowner', f'*{self.sid}'],
+                       check=True, capture_output=True, timeout=20)
         result = subprocess.run(['powershell.exe', '-NoProfile', '-File',
                                  str(self.root / 'backup-native-scheduled.ps1'),
                                  '-ConfigPath', str(self.config), '-Destination', str(self.root),
