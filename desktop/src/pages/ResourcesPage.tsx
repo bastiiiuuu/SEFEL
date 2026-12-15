@@ -9,7 +9,7 @@ import { formatResourcePrice } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { Decimal } from 'decimal.js';
-import { useResources, useSaveResource, useContacts, useSetSupplier } from '../hooks/useQueries';
+import { useResources, useSaveResource, useContacts } from '../hooks/useQueries';
 import type { Resource } from '../types/api';
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
@@ -67,7 +67,6 @@ export function ResourcesPage() {
   const [formSuccess, setFormSuccess] = useState('');
 
   const saveMutation = useSaveResource();
-  const supplierMutation = useSetSupplier();
 
   const supplierOptions = useMemo(() => {
     return [
@@ -135,7 +134,7 @@ export function ResourcesPage() {
 
     try {
       const supplierIdNum = formData.supplierId ? parseInt(formData.supplierId, 10) : undefined;
-      const rid = await saveMutation.mutateAsync({
+      await saveMutation.mutateAsync({
         code: editingResource ? formData.code.trim() : '',
         name: formData.name.trim(),
         category: formData.category,
@@ -145,10 +144,6 @@ export function ResourcesPage() {
         rid: editingResource ? editingResource.id : undefined,
         supplierId: supplierIdNum,
       });
-
-      if (supplierIdNum && rid) {
-        await supplierMutation.mutateAsync({ rid, cid: supplierIdNum });
-      }
 
       setFormSuccess(
         editingResource ? 'Recurso modificado exitosamente.' : 'Recurso creado exitosamente.'
