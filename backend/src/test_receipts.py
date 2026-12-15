@@ -308,8 +308,13 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         migrate(source.path, config, self.root / 'migration.json')
         self.maria_config = config
         store = MariaStore(config, self.root / 'cache')
-        self.addCleanup(lambda: self.store.close())
+        self.addCleanup(self.close_fixture_store)
         return store
+
+    def close_fixture_store(self):
+        if self.store is not None:
+            store, self.store = self.store, None
+            store.close()
 
     def test_http_attachment_checks_scope_and_bytes_with_mariadb(self):
         from fastapi.testclient import TestClient
@@ -401,6 +406,63 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         self.assertEqual(restored.expense_receipt(pid, expense, receipt)['content'], payload)
         self.assertEqual(restored.cost_summary(pid), store.cost_summary(pid))
         self.assertEqual(restored.db.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+    def test_exact_wire_limit_and_next_byte_over_tcp(self):
+        from struct import pack
+        from urllib.parse import quote
+        from zlib import crc32
+
+        from api_server import create_app
+        from test_http_loopback import loopback_client, streamed
+        from workers import password_material
+
+        pid, expense = self.projects[0]
+        password = secrets.token_urlsafe(24)
+        salt, digest, iterations = password_material(password)
+        with self.store.db:
+            self.store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='site'",
+                                  (salt, digest, iterations))
+            self.store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'site'))
+        config = self.maria_config
+        self.close_fixture_store()
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'tcp-sessions.sqlite3',
+                         store_factory=lambda: MariaStore(config, self.root / 'tcp-cache'),
+                         trusted_hosts=('127.0.0.1',))
+        sample = sample_large_image()
+        self.assertEqual(sample[-8:-4], b'IEND')
+        chunk_size = MAX_RECEIPT_BYTES - len(sample) - 12
+        label = b'Synthetic\x00'
+        self.assertGreaterEqual(chunk_size, len(label))
+        chunk = b'tEXt' + label + b'a' * (chunk_size - len(label))
+        image = sample[:-12] + pack('>I', chunk_size) + chunk + pack('>I', crc32(chunk)) + sample[-12:]
+        self.assertEqual(len(image), MAX_RECEIPT_BYTES)
+        expected_hash = hashlib.sha256(image).hexdigest()
+        endpoints = (f'/v1/projects/{pid}/documents', f'/v1/projects/{pid}/expenses/{expense}/receipts')
+        with loopback_client(app) as client:
+            login = client.post('/v1/login', json={'name': 'site', 'password': password})
+            self.assertEqual(login.status_code, 200, login.text)
+            auth = {'Authorization': 'Bearer ' + login.json()['token']}
+            for endpoint in endpoints:
+                with self.subTest(endpoint=endpoint):
+                    baseline = client.get(endpoint, headers=auth)
+                    self.assertEqual(baseline.status_code, 200)
+                    headers = {**auth, 'If-Match': baseline.headers['X-SEFEL-Revision'],
+                               'X-SEFEL-Filename': quote('recepción de ensayo.png')}
+                    uploaded = client.post(endpoint, headers=headers, content=streamed(image))
+                    self.assertEqual(uploaded.status_code, 200, uploaded.text)
+                    self.assertEqual(uploaded.request.headers.get('transfer-encoding'), 'chunked')
+                    latest = client.get(endpoint, headers=auth)
+                    self.assertEqual(len(latest.json()), len(baseline.json()) + 1)
+                    downloaded = client.get(f'{endpoint}/{uploaded.json()["id"]}', headers=auth)
+                    self.assertEqual(downloaded.status_code, 200)
+                    self.assertEqual(downloaded.content, image)
+                    self.assertEqual(downloaded.headers['X-SEFEL-SHA256'], expected_hash)
+                    headers['If-Match'] = latest.headers['X-SEFEL-Revision']
+                    too_large = client.post(endpoint, headers=headers, content=streamed(image + b'0'))
+                    self.assertEqual(too_large.status_code, 413, too_large.text)
+                    after = client.get(endpoint, headers=auth)
+                    self.assertEqual(after.json(), latest.json())
+                    self.assertEqual(after.headers['X-SEFEL-Revision'], latest.headers['X-SEFEL-Revision'])
 
     def test_large_valid_image_round_trips_through_mariadb(self):
         content = sample_large_image()

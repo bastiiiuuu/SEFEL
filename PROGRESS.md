@@ -1,3 +1,7 @@
+## Regresión automatizada del transporte HTTP · 2026-12-14
+
+Las pruebas de backend incluyen ahora transferencias fragmentadas por TCP local con Uvicorn y MariaDB 11.4.13 aislada. Los catálogos aceptan 1 048 576 bytes. Documentos y comprobantes aceptan 10 000 000 bytes y conservan el contenido y su SHA-256. Un byte adicional devuelve 413 y conserva la revisión. Pasaron estos dos casos y las dos regresiones vecinas de integridad económica y permisos. A coordina las pruebas de proxy y cliente en #98 y #57.
+
 ## Importación de catálogos por HTTP · 2026-12-13
 
 En `6a6c1b3`, sobre `main` en `411ac16`, pasaron 22 pruebas regulares con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional sobre TCP local confirmó un CSV de 1 048 576 bytes con 16 recursos. Se vinculó uno de ellos a un APU desde XLSX y luego a una partida CSV con costo exacto `1.0625085`. La vista previa y la confirmación devolvieron HTTP 413 al superar el límite en un byte. Una confirmación con el contenido cambiado devolvió 422 y conservó el catálogo y su revisión. Un reintento con revisión obsoleta devolvió 409. A coordina la verificación del proxy y del cliente nativo en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).

@@ -300,9 +300,10 @@ class MariaCatalogImportTests(CatalogImportCases, unittest.TestCase):
         self.addCleanup(drop_created_database, self.config.copy(), 'catalog', token)
         migrate(self.path, self.config, self.root / 'migration.json')
 
-    def authenticated_catalog_api(self):
+    def authenticated_catalog_api(self, *, over_tcp=False):
         from fastapi.testclient import TestClient
         from api_server import create_app
+        from test_http_loopback import loopback_client
         from workers import password_material
 
         password = secrets.token_urlsafe(24)
@@ -312,11 +313,57 @@ class MariaCatalogImportTests(CatalogImportCases, unittest.TestCase):
                 store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='manager'",
                                  (salt, digest, iterations))
         app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=self.open_store,
-                         trusted_hosts=('testserver',))
-        client = self.enterContext(TestClient(app))
+                         trusted_hosts=('127.0.0.1' if over_tcp else 'testserver',))
+        client = self.enterContext(loopback_client(app) if over_tcp else TestClient(app))
         login = client.post('/v1/login', json={'name': 'manager', 'password': password})
         self.assertEqual(login.status_code, 200, login.text)
         return client, {'Authorization': 'Bearer ' + login.json()['token']}
+
+    def test_catalog_import_body_limit_over_tcp(self):
+        from resource_import import MAX_BYTES
+        from test_http_loopback import streamed
+
+        client, auth = self.authenticated_catalog_api(over_tcp=True)
+        resources = '/v1/catalog/import/recursos/csv'
+        template = client.get(f'{resources}/template', headers=auth)
+        self.assertEqual(template.status_code, 200)
+        names = [f'Recurso sintético TCP {index:02d}'.encode() for index in range(16)]
+        suffix = b';Material;kg;4.25\n'
+        base_size = len(template.content) + sum(len(name) + len(suffix) for name in names)
+        padding, remainder = divmod(MAX_BYTES - base_size, len(names))
+        content = template.content + b''.join(
+            name + b' ' * (padding + (index < remainder)) + suffix
+            for index, name in enumerate(names)
+        )
+        self.assertEqual(len(content), MAX_BYTES)
+
+        def preview(path, data):
+            response = client.post(f'{path}/preview', headers=auth, content=streamed(data))
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.request.headers.get('transfer-encoding'), 'chunked')
+            self.assertEqual(response.json()['errors'], [])
+            return {**auth, 'If-Match': response.headers['X-SEFEL-Revision'],
+                    'X-SEFEL-Import-SHA256': response.json()['sha256']}
+
+        def confirm(path, data, headers, expected=200):
+            response = client.post(f'{path}/confirm', headers=headers, content=streamed(data))
+            self.assertEqual(response.status_code, expected, response.text)
+            return response
+
+        headers = preview(resources, content)
+        self.assertEqual(headers['If-Match'], template.headers['X-SEFEL-Revision'])
+        too_large = client.post(f'{resources}/preview', headers=auth, content=streamed(content + b'\n'))
+        self.assertEqual(too_large.status_code, 413, too_large.text)
+        confirm(resources, content + b'\n', headers, 413)
+        changed = content.replace(names[0], names[0][:-1] + b'X', 1)
+        self.assertEqual(len(changed), len(content))
+        confirm(resources, changed, headers, 422)
+        self.assertEqual(client.get(f'{resources}/template', headers=auth).headers['X-SEFEL-Revision'],
+                         headers['If-Match'])
+
+        created = confirm(resources, content, headers).json()['created']
+        self.assertEqual(len(created), len(names))
+        confirm(resources, content, headers, 409)
 
     def test_http_import_links_resources_apu_and_partidas_at_exact_cost(self):
         client, headers = self.authenticated_catalog_api()
