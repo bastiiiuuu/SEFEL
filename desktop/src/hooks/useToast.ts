@@ -20,7 +20,7 @@ export const useToastStore = create<ToastStore>((set) => ({
     const id = Math.random().toString(36).substring(2, 9);
     const newToast: ToastMessage = { ...toast, id };
     set((state) => ({ toasts: [...state.toasts, newToast] }));
-    const duration = toast.duration ?? (toast.type === 'error' ? 12000 : 7000);
+    const duration = toast.duration ?? (toast.type === 'error' ? 0 : 7000);
     if (duration > 0) {
       setTimeout(() => {
         set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
