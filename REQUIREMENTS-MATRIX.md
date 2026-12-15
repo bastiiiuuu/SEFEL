@@ -353,7 +353,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 69 | Sesiones simultáneas | Implementado parcialmente | 1383 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 70 | Administración de sesiones | Verificado mediante pruebas | 1389 | `backend/src/test_workers.py`, `backend/src/test_admin_totp.py`, `backend/src/test_recovery_session_revocation.py`, `desktop/src/pages/RegistrationForm.test.tsx` |
 | 71 | Restablecimiento | Implementado parcialmente | 1403 | `backend/tools/recover_owner.py` y `backend/src/test_workers.py` cubren recuperación privada del propietario y revocación. `backend/src/test_admin_totp.py` prueba códigos de segundo factor. Falta el flujo de contraseña nueva con código temporal de un solo uso. |
-| 72 | Respaldos | Implementado parcialmente | 1413 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`; A-002 constató que la tarea periódica apunta al esquema anterior. Pendiente respaldo periódico del esquema comercial activo |
+| 72 | Respaldos | Implementado parcialmente | 1413 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`; A-002: tarea nativa comercial instalada y primera ejecución verificada el 14-12-2026. Pendientes monitoreo, retención, copia externa y homologación |
 | 73 | Retención | Implementado parcialmente | 1423 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 74 | Destino externo | Implementado parcialmente | 1429 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 75 | Panel de infraestructura | Implementado parcialmente | 1439 | Último respaldo y disponibilidad de la API en `backend/src/test_monitoring.py`. Pendiente homologación integral del panel, almacenamiento, certificado HTTPS y última restauración comprobada. |
@@ -362,7 +362,7 @@ Cotejo inicial del 3 de diciembre de 2026 sobre main `1a11d49`. La línea remite
 | 78 | Mantenimiento | Implementado parcialmente | 1479 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
 | 79 | Alertas de seguridad | Implementado parcialmente | 1493 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 80 | Descarga de respaldos | Implementado parcialmente | 1501 | `backend/src/server_backup.py`, `RESTORE-RUNBOOK.md`, `PUESTA-EN-MARCHA.md` |
-| 81 | Recuperación | Implementado parcialmente | 1509 | `backend/src/test_maria_store.py`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md`; copia comercial del 01-12 restaurada con diez disparadores, sin PDF presentes. Falta restaurar el respaldo periódico del esquema activo |
+| 81 | Recuperación | Implementado parcialmente | 1509 | `backend/src/test_maria_store.py`, `backend/tools/check_native_restore.py`, `RESTORE-RUNBOOK.md`; copia comercial del 14-12 restaurada aisladamente con diez disparadores e integridad de filas. Sin PDF históricos presentes; pendientes autenticación y recuperación documental |
 | 82 | Revisión de seguridad | Implementado parcialmente | 1515 | `backend/src/api_server.py`, `backend/src/admin_totp.py`, `backend/src/test_api.py` |
 | 83 | Comentarios | Implementado parcialmente | 1531 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
 | 84 | Manual del programador | Implementado parcialmente | 1553 | `backend/README.md`, `desktop/README.md`, `backend/docs/ARQUITECTURA.md`, `PROGRESS.md` |
