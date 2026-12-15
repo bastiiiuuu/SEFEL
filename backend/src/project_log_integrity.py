@@ -16,19 +16,28 @@ def normalize_observation(body):
     return body
 
 
-def validate_project_log(source):
+def project_log_problems(source):
     for author, created_at, body in source.execute('SELECT author,created_at,body FROM project_log_entries'):
         if not isinstance(author, str) or not author.strip():
-            raise ProjectLogSnapshotError('El origen contiene una entrada de bitácora sin responsable.')
+            yield 'El origen contiene una entrada de bitácora sin responsable.'
+            continue
         try:
             date = datetime.fromisoformat(created_at)
         except (TypeError, ValueError):
-            raise ProjectLogSnapshotError('El origen contiene una fecha de bitácora inválida.') from None
+            yield 'El origen contiene una fecha de bitácora inválida.'
+            continue
         if date.utcoffset() != timedelta(0):
-            raise ProjectLogSnapshotError('El origen contiene una fecha de bitácora sin hora UTC.')
+            yield 'El origen contiene una fecha de bitácora sin hora UTC.'
+            continue
         try:
             normalized = normalize_observation(body)
         except ValueError:
-            raise ProjectLogSnapshotError('El origen contiene una observación de bitácora inválida.') from None
+            yield 'El origen contiene una observación de bitácora inválida.'
+            continue
         if normalized != body:
-            raise ProjectLogSnapshotError('El origen contiene una observación de bitácora con formato inválido.')
+            yield 'El origen contiene una observación de bitácora con formato inválido.'
+
+
+def validate_project_log(source):
+    for problem in project_log_problems(source):
+        raise ProjectLogSnapshotError(problem)

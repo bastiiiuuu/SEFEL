@@ -243,6 +243,37 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
         self.store.add_project_progress(project, line, '50', 'Medición registrada')
         self.assertEqual(self.store.project_progress(project)['overall'], Decimal('50'))
 
+    def test_scheduled_backup_keeps_previous_copy_when_progress_is_invalid(self):
+        from contextlib import closing
+        from hashlib import file_digest
+        from maria_store import Connection
+        from server_backup import backup
+
+        project = self.projects[0]
+        budget = self.store.cost_project(project)['budget_id']
+        line = self.store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (budget,)).fetchone()['id']
+        entry = self.store.add_project_progress(project, line, '25', 'Medición válida')
+        self.store.close()
+
+        destination = self.root / 'scheduled'
+        previous = backup(self.config, destination)
+        marker = previous.with_suffix('.sha256')
+        expected = marker.read_text(encoding='ascii')
+        with closing(Connection(self.config)) as db:
+            db.execute(
+                'INSERT INTO project_progress_entries(project_id,budget_line_id,account,created_at,progress,observation) '
+                'SELECT project_id,budget_line_id,account,created_at,?,observation FROM project_progress_entries WHERE id=?',
+                ('110', entry),
+            )
+
+        with self.assertRaisesRegex(ValueError, 'avance físico inválidos'):
+            backup(self.config, destination)
+
+        self.assertEqual(set(destination.iterdir()), {previous, marker})
+        self.assertEqual(marker.read_text(encoding='ascii'), expected)
+        with previous.open('rb') as snapshot:
+            self.assertEqual(file_digest(snapshot, 'sha256').hexdigest(), expected)
+
     def test_backup_restore_sanitization_and_corruption_rejection(self):
         from contextlib import closing
         import sqlite3

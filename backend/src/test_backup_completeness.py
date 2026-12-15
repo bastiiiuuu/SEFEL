@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import sqlite3
+import sys
 import tempfile
 import unittest
 from contextlib import closing
@@ -14,6 +15,9 @@ from core import Store
 from maria_store import Connection, MariaStore
 from migrate_to_maria import migrate
 from server_backup import backup
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from audit_snapshot import audit
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
@@ -144,6 +148,39 @@ class BackupCompletenessTests(unittest.TestCase):
             self.assertEqual(set(destination.iterdir()), {good, good_marker})
             self.assertEqual(good_marker.read_text(encoding='ascii'), expected)
             self.assertEqual(hashlib.sha256(good.read_bytes()).hexdigest(), expected)
+
+    def test_scheduled_backup_rejects_domain_errors_before_publishing(self):
+        config = self.isolated_database()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source.sqlite3'
+            with closing(Store(source)):
+                pass
+            migrate(source, config, root / 'migration.json')
+            destination = root / 'scheduled'
+            previous = backup(config, destination)
+            marker = previous.with_suffix('.sha256')
+            expected = marker.read_text(encoding='ascii')
+
+            with closing(Connection(config)) as connection:
+                connection.execute('INSERT INTO quote_validity_settings(id,days) VALUES(1,4000000)')
+
+            with self.assertRaisesRegex(ValueError, 'configuración de vigencia inválida'):
+                backup(config, destination)
+
+            self.assertEqual(set(destination.iterdir()), {previous, marker})
+            self.assertEqual(marker.read_text(encoding='ascii'), expected)
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
+            with closing(Connection(config)) as connection:
+                result = connection.execute(
+                    "SELECT COUNT(*) AS total FROM audit WHERE event='respaldo programado'"
+                ).fetchone()
+                self.assertEqual(result['total'], 1)
+            diagnosis = audit(previous)
+            self.assertEqual(diagnosis['errors'], {})
+            self.assertIn('project_log', diagnosis['checked_optional_groups'])
+            self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), expected)
+            migrate(previous, self.isolated_database(), root / 'restore.json')
 
     def test_reserved_digest_path_is_never_overwritten(self):
         config = self.isolated_database()
