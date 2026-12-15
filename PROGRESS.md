@@ -1,3 +1,7 @@
+## B-016 · Ofertas y referencias con MariaDB aislada · 2026-12-14
+
+Tras resolver la integración con main, pasaron 15 pruebas de ofertas y referencias contra MariaDB 11.4.14 aislada, dos pruebas dirigidas de API y TypeScript y ESLint. Falta CI y homologación comercial.
+
 ## B-016 · Ofertas y búsqueda integradas localmente · 2026-12-13
 
 Se integró la búsqueda autorizada con la comparación de ofertas. Pasaron TypeScript, 113 pruebas Vitest, 17 pruebas de búsqueda y ofertas con MariaDB aislada y las dos pruebas API de autorización. La revisión humana anterior sigue abierta; falta CI y homologación.
@@ -13,6 +17,34 @@ La revisión solicitó mostrar las condiciones declaradas al comparar. La tarjet
 ## B-016 · Ofertas de proveedores · 2026-12-12
 
 En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 59 pruebas combinadas de backend con MariaDB aislada y la regresión Playwright verificó la selección explícita tras consultar el impacto. WebView2 mostró el impacto antes de aplicar una oferta y exigió revisión ante una respuesta incierta, con API sintética. Quedan CI y homologación comercial. No se activó extracción externa ni se modificó producción.
+
+## H09 · Regresión con MariaDB aislada · 2026-12-14
+
+Pasaron 14 pruebas `MariaBudgetConcurrencyTests` contra MariaDB 11.4.14 local y aislada, utilizando esquemas y datos sintéticos. Las excepciones de almacenamiento registradas pertenecen a casos de fallo simulado y la suite terminó en OK. Esta evidencia cubre backend; no sustituye las pruebas de dos clientes nativos ni la homologación comercial.
+
+## A-002 · Regresión del candidato de respaldo · 2026-12-14
+
+Con la última corrección local pasaron 25 pruebas Windows (una omitida por permisos de enlace simbólico). Se repitió la generación de un volcado sintético real contra MariaDB 11.4.14 aislada y su SHA-256 coincidió. La recuperación del volcado anterior fue probada en otra instancia aislada; aún faltan CI y homologación del candidato actual antes de desplegarlo.
+
+## A-002 · Protección contra enlaces duros · 2026-12-14
+
+Una prueba reprodujo que el candidato escribía en un archivo con varios enlaces duros. La envoltura local ahora verifica que el registro tenga un único enlace antes de abrirlo y rechaza un estado no verificable. Pasaron 23 pruebas, con una omisión por permisos de creación de enlaces simbólicos. Esta corrección no está desplegada en la VPS y queda pendiente de CI y homologación.
+
+## A-002 · Permisos del registro de respaldo · 2026-12-14
+
+La suite local rechazó un destino con permisos heredables de creador antes de iniciar el cliente o crear el registro. Se añadió una prueba de rechazo de enlace en el registro, omitida localmente porque Windows no permite crear el enlace con esta cuenta; CI debe acreditarla en un entorno que lo permita. El candidato sigue sin desplegar.
+
+## A-002 · Restauración del respaldo programado sintético · 2026-12-14
+
+Se verificó la huella del volcado producido por el candidato y se importó en una segunda instancia MariaDB 11.4.14 aislada en loopback. La fila sintética restaurada coincidió. Este ensayo verifica el mecanismo con una tabla sintética; no sustituye la restauración comercial completa ni prueba PDF o disparadores adicionales. El candidato permanece sin desplegar y pendiente de CI.
+
+## A-002 · Respaldo programado con MariaDB aislada · 2026-12-14
+
+El candidato local generó un volcado real de datos sintéticos con MariaDB 11.4.14 independiente en loopback. La huella SHA-256 coincidió y el archivo incluyó los datos ensayados. Las pruebas de errores de ACL, espacio, esquema y publicación usan dobles; falta restaurar este nuevo volcado y acreditar CI. El candidato no se ha desplegado en producción.
+
+## A-002 · Preparación reproducible del respaldo programado · 2026-12-14
+
+Se preparó en una rama local una envoltura parametrizada que comprueba ACL, esquema permitido y espacio antes de consultar o respaldar. Diecinueve pruebas Windows aprobaron, incluidas fallas de permisos, esquema ajeno, falta de espacio y error de publicación; una prueba combinó la envoltura con el publicador real y clientes simulados. Se añadió su ejecución a CI. La herramienta es un candidato local: no se ha desplegado ni sustituye la tarea actualmente instalada en la VPS. Requiere CI, revisión e integración.
 
 ## Restauración del historial financiero y de obra · 2026-12-13
 
