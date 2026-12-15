@@ -6,6 +6,86 @@ En `26d4f1a`, sobre `main` en `411ac16` con la migración 015, se compararon 120
 Al integrar `main` en `d460190`, pasaron 27 pruebas de revisión de gastos, pagos e idempotencia financiera en `e41e8b1` con SQLite y MariaDB 11.4.13 aislada. Incluyen la lectura agrupada, los saldos exactos y el aislamiento por obra.
 
 La simulación de B-073 en `1d1ea4f` con el candidato de catálogos en `296e01f` detectó un cruce de seguimiento en PROGRESS.md. El árbol combinado `cc1ee7a` aprobó nueve pruebas de pagos, catálogos, adjuntos, historiales y ofertas con MariaDB 11.4.13 y SQLite. Se verificaron el total exacto de compromisos, el aislamiento entre obras y una sola consulta de pagos. Al preparar la integración se volverá a comprobar el SHA vigente.
+## Regresión automatizada del transporte HTTP · 2026-12-14
+
+Las pruebas de backend incluyen ahora transferencias fragmentadas por TCP local con Uvicorn y MariaDB 11.4.13 aislada. Los catálogos aceptan 1 048 576 bytes. Documentos y comprobantes aceptan 10 000 000 bytes y conservan el contenido y su SHA-256. Un byte adicional devuelve 413 y conserva la revisión. Pasaron estos dos casos y las dos regresiones vecinas de integridad económica y permisos. A coordina las pruebas de proxy y cliente en #98 y #57.
+
+## Importación de catálogos por HTTP · 2026-12-13
+
+En `6a6c1b3`, sobre `main` en `411ac16`, pasaron 22 pruebas regulares con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional sobre TCP local confirmó un CSV de 1 048 576 bytes con 16 recursos. Se vinculó uno de ellos a un APU desde XLSX y luego a una partida CSV con costo exacto `1.0625085`. La vista previa y la confirmación devolvieron HTTP 413 al superar el límite en un byte. Una confirmación con el contenido cambiado devolvió 422 y conservó el catálogo y su revisión. Un reintento con revisión obsoleta devolvió 409. A coordina la verificación del proxy y del cliente nativo en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
+
+## Comprobantes y documentos por HTTP · 2026-12-13
+
+En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permisos y restauración con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional por TCP local con Uvicorn y MariaDB transmitió por fragmentos un PNG de 10 000 000 bytes a cada colección. Las dos descargas coincidieron byte por byte y por SHA-256. Añadir un byte devolvió HTTP 413 y conservó el listado y su revisión. La comprobación del límite en el proxy y la homologación del cliente corresponden a A en [#57](https://github.com/bastiiiuuu/SEFEL/issues/57).
+
+## Historial de bitácora y avance físico · 2026-12-13
+
+La API aplica a ambos historiales el rango de un identificador positivo de 64 bits y devuelve 422 ante un cursor inválido. Se comprobó el límite superior admitido, el rechazo del siguiente valor, la paginación y el alcance por proyecto. Pasaron 28 pruebas de dominio, API y restauración en `2315f92` con SQLite y MariaDB 11.4.13 aislada, sobre `main` en `411ac16` con la migración 015.
+## B-016 · Ofertas y referencias con MariaDB aislada · 2026-12-14
+
+Tras resolver la integración con main, pasaron 15 pruebas de ofertas y referencias contra MariaDB 11.4.14 aislada, dos pruebas dirigidas de API y TypeScript y ESLint. Falta CI y homologación comercial.
+
+## B-016 · Ofertas y búsqueda integradas localmente · 2026-12-13
+
+Se integró la búsqueda autorizada con la comparación de ofertas. Pasaron TypeScript, 113 pruebas Vitest, 17 pruebas de búsqueda y ofertas con MariaDB aislada y las dos pruebas API de autorización. La revisión humana anterior sigue abierta; falta CI y homologación.
+
+## B-016 · Integración de ofertas · 2026-12-13
+
+Se conservaron las condiciones de oferta y los cambios de main para revisiones y avance físico al resolver conflictos. TypeScript, ESLint y 106 pruebas Vitest aprobaron; 48 pruebas de backend se ejecutaron con MariaDB aislada, con un fallo inicial por arranque del servidor que pasó al repetirlo. Continúan la regresión visual, CI y la revisión solicitada; no se modificó producción.
+
+## B-016 · Condiciones de oferta · 2026-12-12
+
+La revisión solicitó mostrar las condiciones declaradas al comparar. La tarjeta las presenta y la regresión Playwright las comprueba antes de aplicar un precio. La revisión conserva su estado hasta que quien la emitió la resuelva; no se modificó producción.
+
+## B-016 · Ofertas de proveedores · 2026-12-12
+
+En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 59 pruebas combinadas de backend con MariaDB aislada y la regresión Playwright verificó la selección explícita tras consultar el impacto. WebView2 mostró el impacto antes de aplicar una oferta y exigió revisión ante una respuesta incierta, con API sintética. Quedan CI y homologación comercial. No se activó extracción externa ni se modificó producción.
+
+## H09 · Regresión con MariaDB aislada · 2026-12-14
+
+Pasaron 14 pruebas `MariaBudgetConcurrencyTests` contra MariaDB 11.4.14 local y aislada, utilizando esquemas y datos sintéticos. Las excepciones de almacenamiento registradas pertenecen a casos de fallo simulado y la suite terminó en OK. Esta evidencia cubre backend; no sustituye las pruebas de dos clientes nativos ni la homologación comercial.
+
+## A-002 · Regresión del candidato de respaldo · 2026-12-14
+
+Con la última corrección local pasaron 25 pruebas Windows (una omitida por permisos de enlace simbólico). Se repitió la generación de un volcado sintético real contra MariaDB 11.4.14 aislada y su SHA-256 coincidió. La recuperación del volcado anterior fue probada en otra instancia aislada; aún faltan CI y homologación del candidato actual antes de desplegarlo.
+
+## A-002 · Protección contra enlaces duros · 2026-12-14
+
+Una prueba reprodujo que el candidato escribía en un archivo con varios enlaces duros. La envoltura local ahora verifica que el registro tenga un único enlace antes de abrirlo y rechaza un estado no verificable. Pasaron 23 pruebas, con una omisión por permisos de creación de enlaces simbólicos. Esta corrección no está desplegada en la VPS y queda pendiente de CI y homologación.
+
+## A-002 · Permisos del registro de respaldo · 2026-12-14
+
+La suite local rechazó un destino con permisos heredables de creador antes de iniciar el cliente o crear el registro. Se añadió una prueba de rechazo de enlace en el registro, omitida localmente porque Windows no permite crear el enlace con esta cuenta; CI debe acreditarla en un entorno que lo permita. El candidato sigue sin desplegar.
+
+## A-002 · Restauración del respaldo programado sintético · 2026-12-14
+
+Se verificó la huella del volcado producido por el candidato y se importó en una segunda instancia MariaDB 11.4.14 aislada en loopback. La fila sintética restaurada coincidió. Este ensayo verifica el mecanismo con una tabla sintética; no sustituye la restauración comercial completa ni prueba PDF o disparadores adicionales. El candidato permanece sin desplegar y pendiente de CI.
+
+## A-002 · Respaldo programado con MariaDB aislada · 2026-12-14
+
+El candidato local generó un volcado real de datos sintéticos con MariaDB 11.4.14 independiente en loopback. La huella SHA-256 coincidió y el archivo incluyó los datos ensayados. Las pruebas de errores de ACL, espacio, esquema y publicación usan dobles; falta restaurar este nuevo volcado y acreditar CI. El candidato no se ha desplegado en producción.
+
+## A-002 · Preparación reproducible del respaldo programado · 2026-12-14
+
+Se preparó en una rama local una envoltura parametrizada que comprueba ACL, esquema permitido y espacio antes de consultar o respaldar. Diecinueve pruebas Windows aprobaron, incluidas fallas de permisos, esquema ajeno, falta de espacio y error de publicación; una prueba combinó la envoltura con el publicador real y clientes simulados. Se añadió su ejecución a CI. La herramienta es un candidato local: no se ha desplegado ni sustituye la tarea actualmente instalada en la VPS. Requiere CI, revisión e integración.
+
+## Restauración del historial financiero y de obra · 2026-12-13
+
+La regresión de respaldo programado restaura el mismo proyecto en otra base MariaDB y coteja el saldo exacto del compromiso, los estados de revisión de gastos, los bytes del comprobante y del PDF emitido, la bitácora y el avance físico. Pasaron 24 pruebas de gastos y migración con SQLite y MariaDB 11.4.13 aislada.
+
+## B-071 · Limpieza de esquemas de recuperación · 2026-12-13
+
+Los ensayos de restauración, revocación de sesiones y actualización histórica registran la limpieza inmediatamente después de crear cada esquema local. Se usa el control de nombre exacto del verificador existente. Pasaron 16 pruebas con MariaDB 11.4.13 aislada. El inventario final tenía cero esquemas creados directamente por estas familias de pruebas.
+
+Los ensayos de provisión registran la limpieza después de crear el destino y retiran las cuentas de ejecución derivadas de ese esquema. Una interrupción de la importación comprobó que se retira el destino parcial y se conserva otro esquema de ensayo. Pasaron 17 pruebas con MariaDB 11.4.13 aislada. El inventario final confirmó cero esquemas y cero cuentas de ejecución de los ensayos cubiertos.
+
+## Respaldo y avance físico · 2026-12-13
+
+Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.
+
+## Restauración de revisiones y vigencias · 2026-12-13
+
+En `f29b502`, sobre `main` en `411ac16` con la migración 015, pasaron 36 pruebas de vigencia, revisiones e integridad de emitidos con SQLite y MariaDB 11.4.13 aislada. Al importar la copia lógica en otro esquema MariaDB, se conservaron los tres PDF, los importes, el historial y la obra. El 29 de febrero de 2028, el original seguía próximo a vencer y su revisión ya estaba vencida. La cotización histórica conservó el estado `sin_vigencia_registrada`. Quedan el traspaso a obra en [#51](https://github.com/bastiiiuuu/SEFEL/issues/51) y el acuerdo de vigencia en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).
 
 ## B-017 · Suite de vigencia individual · 2026-12-14
 

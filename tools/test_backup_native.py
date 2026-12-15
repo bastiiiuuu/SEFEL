@@ -41,6 +41,9 @@ class NativeBackupSafetyTests(unittest.TestCase):
         result = subprocess.run(['icacls.exe', str(self.folder), '/inheritance:r', '/grant:r', *grants],
                                 capture_output=True, text=True, errors='replace', timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
+        owner = subprocess.run(['icacls.exe', str(self.folder), '/setowner', f'*{sid}', '/T', '/C'],
+                               capture_output=True, text=True, errors='replace', timeout=20)
+        self.assertEqual(owner.returncode, 0, owner.stderr)
 
     def assert_refused(self, result):
         self.assertNotEqual(result.returncode, 0)

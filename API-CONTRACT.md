@@ -378,7 +378,7 @@ El módulo de backend restaura contraseñas de trabajadores activos con un códi
 | Operación | Entrada | Permiso y respuesta |
 |---|---|---|
 | `issue_password_reset` por `POST /v1/call` | `args: [worker_id]` | `security` y `If-Match` vigente. Solo el propietario puede emitir códigos para perfiles técnicos. Devuelve `{ code, expires_at }` para entrega privada al trabajador. |
-| `POST /v1/password-reset` | `{ code, new_password }` | Código temporal válido. Devuelve `204` después del cambio. Los códigos vencidos, usados o inválidos tienen el mismo error `422`. Aplicar límites por origen y globales antes de consultar el código y devolver `429` cuando corresponda. |
+| `POST /v1/password-reset` | `{ code, new_password }` | Código temporal válido. Devuelve `200` con `{"reset":true}` después del cambio. Los códigos vencidos, usados o inválidos tienen el mismo error `422`. Aplicar límites por origen y globales antes de consultar el código y devolver `429` cuando corresponda. |
 
 El código se muestra una vez al administrador autorizado y vence en 15 minutos. Se propone entrega por un canal privado verificado. La propuesta conserva la inscripción TOTP y la recuperación del propietario por consola. Los códigos, contraseñas y huellas quedan fuera de registros y respuestas de error.
 
@@ -448,17 +448,17 @@ Cuando está habilitado el cifrador TOTP, los perfiles administrativos requieren
 
 En el PR vincular requisito, endpoint o RPC, método, campos y tipos wire, perfiles y alcance, errores, revisiones, compatibilidad, ejemplos sintéticos y pruebas. Implementar de forma compatible cuando los componentes se distribuyan en momentos distintos.
 
-## Comprobantes y documentos privados · candidato local
+## Comprobantes y documentos privados
 
-Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. El cliente y las rutas siguientes están implementados en el candidato; requieren integración y homologación comercial.
+Los requisitos 29 y 77 comparten validación y almacenamiento por segmentos. El dominio ofrece comprobantes asociados a un gasto y documentos asociados directamente a la obra. El cliente y las rutas siguientes se integraron en el PR #150. Está pendiente la homologación comercial.
 
 - Colecciones de archivos en `/v1/projects/{pid}/documents` y `/v1/projects/{pid}/expenses/{eid}/receipts`, con listado, carga y descarga por ID de archivo. En los comprobantes se valida que el gasto pertenezca a la obra de la solicitud. La carga requiere `If-Match`. Cada lectura y escritura comprueba la sesión y el alcance vigente del proyecto.
-- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite es 10 MB. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
-- Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. Se proponen respuestas `401` sin sesión, `403` fuera de permiso, `404` para archivo fuera del registro consultado, `409` por revisión obsoleta, `413` por tamaño y `422` por formato inválido. La carga transmite bytes en el cuerpo y el nombre codificado en UTF-8 con percent encoding en `X-SEFEL-Filename`. Antes de desplegar, verificar que el proxy permita el límite indicado y que estén aplicadas las migraciones 005 y 010.
+- El listado devuelve identificación, nombre, tipo, tamaño, autor, fecha y SHA-256. La descarga devuelve los bytes verificados como adjunto con caché privada deshabilitada y tipo de contenido explícito. El límite de carga es 10 000 000 bytes por solicitud. Los formatos validados son JPEG, PNG y PDF. La reanudación de un envío idéntico devuelve el ID previo solo cuando su contenido almacenado coincide con el tamaño y la huella registrados. Si la verificación falla, el dominio devuelve un error de integridad y conserva el registro.
+- Las obras finalizadas y los gastos anulados conservan sus archivos para lectura. La API devuelve `401` sin sesión, `403` fuera de permiso, `409` por revisión obsoleta, `413` por tamaño y `422` para formato inválido o cuando el archivo o gasto no pertenece al registro consultado. La carga transmite bytes en el cuerpo y el nombre codificado en UTF-8 con percent encoding en `X-SEFEL-Filename`. Antes de desplegar, verificar que el proxy permita el límite indicado y que estén aplicadas las migraciones 005 y 010.
 
-## Propuesta para revisión de A · Comparación manual de ofertas
+## Comparación manual de ofertas · candidato local
 
-El dominio cubre registro, comparación y selección manual. Las operaciones quedan pendientes de habilitación en el RPC según el acuerdo del issue #54.
+El candidato expone el registro, comparación y selección mediante RPC autenticado. Las escrituras exigen If-Match; el cliente muestra el impacto antes de confirmar y exige revisión ante una respuesta incierta. La integración y homologación comercial siguen pendientes.
 
 - `record_supplier_offer(resource_id, supplier_id, sku, source, observed_on, package_quantity, package_unit, published_price, currency, price_basis, terms)` guarda la oferta sin modificar el catálogo. Fecha `YYYY-MM-DD`, importes decimales y base `neto`, `total` o `sin_confirmar` declarada por el usuario. La fuente se guarda como texto.
 - `supplier_offers(resource_id)` devuelve los grupos comparables por moneda, base y unidad objetivo. El costo seleccionable es CLP con unidad compatible, base confirmada y proveedor y recurso activos. `supplier_offer_impact(resource_id, offer_id)` muestra el efecto con los datos actuales. Se conservan los importes declarados sin inferir impuestos ni convertir monedas.
@@ -541,13 +541,13 @@ A necesita cargar asignados antes de ofrecer cambios de acceso. Propuesta para B
   - `revoke_session(session_id)` *(permiso `security` + `If-Match`)*: revoca remotamente la sesión seleccionada.
 ## Importación de catálogos
 
-El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, Partidas y APU. El candidato incorpora transporte HTTP y una interfaz de vista previa para los tres catálogos.
+El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, Partidas y APU. El transporte HTTP y la interfaz de vista previa se integraron en el PR #145.
 
 - Transporte. `GET /v1/catalog/import/{catalog}/{format}/template` sirve la plantilla y `POST /v1/catalog/import/{catalog}/{format}/preview` recibe los bytes del archivo. `POST /v1/catalog/import/{catalog}/{format}/confirm` recibe los mismos bytes, el resumen de vista previa mediante `X-SEFEL-Import-SHA256` y `If-Match` de esa respuesta. Cada ruta de carga aplica el límite de archivo dedicado.
-- Formatos iniciales `csv` UTF-8 y `xlsx` de una sola hoja, hasta 1 MiB y 500 filas de datos. Los encabezados de Recursos son `nombre`, `categoría`, `unidad`, `precio`. Los de APU son `referencia`, `nombre`, `unidad`, `código recurso`, `consumo`. Los de Partidas son `referencia`, `nombre`, `descripción`, `unidad`, `código apu`, `factor`. La referencia de APU o Partida identifica un grupo dentro del archivo. El servidor asigna los códigos institucionales definitivos.
+- Formatos iniciales `csv` UTF-8 y `xlsx` de una sola hoja, hasta 1 MiB (1 048 576 bytes) y 500 filas de datos. Los encabezados de Recursos son `nombre`, `categoría`, `unidad`, `precio`. Los de APU son `referencia`, `nombre`, `unidad`, `código recurso`, `consumo`. Los de Partidas son `referencia`, `nombre`, `descripción`, `unidad`, `código apu`, `factor`. La referencia de APU o Partida identifica un grupo dentro del archivo. El servidor asigna los códigos institucionales definitivos.
 - Importar primero Recursos, luego APU y luego Partidas. Cada fila de APU apunta a un recurso activo. Cada fila de Partida apunta a un APU activo con la misma unidad. El servicio valida consumos y factores con las escalas vigentes. Una referencia puede agrupar varias relaciones. Las fórmulas o referencias inválidas se informan por número de fila.
 - La vista previa devuelve filas o grupos normalizados, relaciones resueltas, errores por fila y el resumen de confirmación. La confirmación vuelve a validar dentro de una transacción y vincula el resumen a los identificadores resueltos. Un lote con errores se rechaza completo. El resultado de un lote válido identifica los registros, códigos y filas relacionadas que quedaron guardados. La detección de duplicados compara recursos sin proveedor asociado y coincidencias de datos y relaciones en APU y Partidas.
-- Permiso de catálogo para acceder a la vista previa y confirmar. Respuestas propuestas `401` sin sesión, `403` fuera del permiso, `409` con revisión obsoleta y `422` para archivo o confirmación inválidos. Quedan por acordar transporte, presentación de los informes y el tratamiento de recursos con proveedor.
+- Permiso de catálogo para acceder a la vista previa y confirmar. La API devuelve `401` sin sesión, `403` fuera del permiso, `409` con revisión obsoleta, `413` al superar el límite de bytes y `422` para archivo o confirmación inválidos. La homologación del cliente nativo y la comprobación del límite en el proxy se coordinan en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98). Sigue pendiente acordar el tratamiento de recursos con proveedor.
 
 ## Recuperación de contraseña de trabajador · candidato
 
@@ -555,7 +555,7 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 
 ## Bitácora de obra · candidato local
 
-`project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con cursor por identificador y un máximo de 100 por página. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.
+`project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con un máximo de 100 por página. El cursor `before_id` es nulo o un entero positivo de 64 bits con signo. El servidor devuelve `422` si el cursor es inválido. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.
 
 ## Coherencia de totales de presupuesto · candidato local
 
@@ -564,6 +564,8 @@ Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una
 ## Avance físico por partida · candidato local
 
 `project_progress(pid)` consulta las partidas del presupuesto asociado al proyecto autorizado y devuelve último avance explícito, observación, identificador de entrada y porcentaje general. El cálculo usa como peso la cantidad por el precio unitario histórico sin redondeo intermedio; no devuelve importes ni pesos. Sin partidas, sin información en alguna partida o con costo directo total cero, el resultado general es nulo. `add_project_progress(pid, line_id, progress, observation)` registra una medición histórica con `If-Match` global, comprueba la asignación vigente y rechaza partidas ajenas, valores fuera de 0–100 y proyectos finalizados. Las correcciones crean entradas nuevas. `project_progress_history(pid, before_id, limit)` ofrece historial paginado y autorizado sin cuentas ni importes. La interfaz conserva la edición ante un cambio y exige consultar el historial y confirmar su revisión tras una respuesta incierta.
+
+El historial acepta `before_id` nulo o un entero positivo de 64 bits con signo. La API responde `422` cuando el cursor queda fuera de ese rango.
 
 Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.
 

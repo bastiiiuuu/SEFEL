@@ -151,7 +151,8 @@ class ProjectProgressCases:
         for value in ('-1', '100.01', 'NaN', True, '1.12345'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 store.add_project_progress(project, line, value, '')
-        for options in ({'before_id': 0}, {'limit': True}, {'limit': 101}):
+        self.assertEqual(store.project_progress_history(project, before_id=2**63 - 1), [])
+        for options in ({'before_id': 0}, {'before_id': 2**63}, {'limit': True}, {'limit': 101}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 store.project_progress_history(project, **options)
         with patch.object(store, 'event', side_effect=RuntimeError('Fallo de auditoría')):
@@ -228,6 +229,7 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
             history = call('project_progress_history', [project])
             self.assertEqual(history.status_code, 200)
             self.assertEqual([item['progress'] for item in decode(history.json())], [Decimal('40'), Decimal('33.25')])
+            self.assertEqual(call('project_progress_history', [project, 2**63]).status_code, 422)
             self.assertEqual(call('project_progress_history', [other]).status_code, 403)
 
     def test_migration_creates_table_for_existing_schema(self):
@@ -242,6 +244,37 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
         line = self.store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (budget,)).fetchone()['id']
         self.store.add_project_progress(project, line, '50', 'Medición registrada')
         self.assertEqual(self.store.project_progress(project)['overall'], Decimal('50'))
+
+    def test_scheduled_backup_keeps_previous_copy_when_progress_is_invalid(self):
+        from contextlib import closing
+        from hashlib import file_digest
+        from maria_store import Connection
+        from server_backup import backup
+
+        project = self.projects[0]
+        budget = self.store.cost_project(project)['budget_id']
+        line = self.store.db.execute('SELECT id FROM budget_lines WHERE budget_id=?', (budget,)).fetchone()['id']
+        entry = self.store.add_project_progress(project, line, '25', 'Medición válida')
+        self.store.close()
+
+        destination = self.root / 'scheduled'
+        previous = backup(self.config, destination)
+        marker = previous.with_suffix('.sha256')
+        expected = marker.read_text(encoding='ascii')
+        with closing(Connection(self.config)) as db:
+            db.execute(
+                'INSERT INTO project_progress_entries(project_id,budget_line_id,account,created_at,progress,observation) '
+                'SELECT project_id,budget_line_id,account,created_at,?,observation FROM project_progress_entries WHERE id=?',
+                ('110', entry),
+            )
+
+        with self.assertRaisesRegex(ValueError, 'avance físico inválidos'):
+            backup(self.config, destination)
+
+        self.assertEqual(set(destination.iterdir()), {previous, marker})
+        self.assertEqual(marker.read_text(encoding='ascii'), expected)
+        with previous.open('rb') as snapshot:
+            self.assertEqual(file_digest(snapshot, 'sha256').hexdigest(), expected)
 
     def test_backup_restore_sanitization_and_corruption_rejection(self):
         from contextlib import closing

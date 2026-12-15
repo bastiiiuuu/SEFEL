@@ -1,7 +1,9 @@
+import hashlib
 import json
 import os
 import secrets
 import sqlite3
+import sys
 import tempfile
 import unittest
 from contextlib import closing
@@ -13,6 +15,9 @@ from backup_exports import sanitize_business_backup
 from core import PROJECT_STATES, Store
 from maria_store import MariaStore
 from migrate_to_maria import migrate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from audit_snapshot import audit
 
 
 class ProjectLogCases:
@@ -77,6 +82,16 @@ class ProjectLogCases:
             store.add_project_log_entry(pid, 'Perfil técnico')
         store.actor = 'manager'
         self.assertEqual(store.project_log(pid)[0]['author'], 'Ana Pérez')
+
+    def test_page_cursor_uses_positive_signed_64_bit_ids(self):
+        store = self.store
+        pid = self.projects[0]
+        entry = store.add_project_log_entry(pid, 'Observación de ensayo')
+        self.assertEqual([row['id'] for row in store.project_log(pid, before_id=2**63 - 1)], [entry])
+        self.assertEqual(store.project_log(pid, before_id=entry), [])
+        for cursor in (0, -1, True, '2', 2**63):
+            with self.subTest(cursor=cursor), self.assertRaisesRegex(ValueError, 'cursor'):
+                store.project_log(pid, before_id=cursor)
 
     def test_authorship_distinguishes_workers_with_the_same_display_name(self):
         store = self.store
@@ -178,6 +193,7 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
         cases = (
             ('body', 'manager', '2026-11-24T00:00:00+00:00', '   '),
             ('created_at', 'manager', '2026-02-30T00:00:00+00:00', 'Observación'),
+            ('offset', 'manager', '2026-11-24T00:00:00-03:00', 'Observación'),
             ('author', '   ', '2026-11-24T00:00:00+00:00', 'Observación'),
         )
         for label, author, created_at, body in cases:
@@ -190,6 +206,12 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
                         (pid, author, created_at, body),
                     )
                     self.assertEqual(source.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+
+                with snapshot.open('rb') as source:
+                    before = hashlib.file_digest(source, 'sha256').hexdigest()
+                self.assertEqual(audit(snapshot)['errors'], {'project_log_entry_invalid': 1})
+                with snapshot.open('rb') as source:
+                    self.assertEqual(hashlib.file_digest(source, 'sha256').hexdigest(), before)
 
                 target = self.new_database()
                 report = self.root / f'restore-{label}.json'
@@ -222,6 +244,9 @@ class MariaProjectLogTests(ProjectLogCases, unittest.TestCase):
         expected = store.project_log(pid)
         backup = self.root / 'backup.sqlite3'
         store.backup(backup)
+        diagnosis = audit(backup)
+        self.assertIn('project_log', diagnosis['checked_optional_groups'])
+        self.assertEqual(diagnosis['errors'], {})
         restored = Store(backup)
         self.addCleanup(restored.close)
         restored.actor = 'manager'

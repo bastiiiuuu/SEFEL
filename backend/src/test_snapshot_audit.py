@@ -88,6 +88,37 @@ class SnapshotAuditTests(unittest.TestCase):
         store.advance_project(pid, 'Proyecto Aprobado')
         return original, pid
 
+    def test_counts_invalid_log_entries_without_modifying_the_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'project-log.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                store.add_project_log_entry(pid, 'Observación válida')
+                self.assertEqual(audit(path)['errors'], {})
+                with store.db:
+                    store.db.executemany(
+                        'INSERT INTO project_log_entries(project_id,author,created_at,body) VALUES(?,?,?,?)',
+                        [(pid, ' ', '2026-12-05T00:00:00+00:00', 'Observación'),
+                         (pid, 'Responsable', '2026-02-30T00:00:00+00:00', 'Observación'),
+                         (pid, 'Responsable', '2026-12-05T00:00:00+00:00', ' ')],
+                    )
+            before = hashlib.sha256(path.read_bytes()).digest()
+            self.assertEqual(audit(path)['errors'], {'project_log_entry_invalid': 3})
+            self.assertEqual(hashlib.sha256(path.read_bytes()).digest(), before)
+
+    def test_checks_legacy_log_entries_without_author_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'legacy-log.sqlite3'
+            with closing(Store(path)) as store:
+                _, pid = self._project_fixture(store)
+                store.add_project_log_entry(pid, 'Observación histórica')
+                with store.db:
+                    store.db.execute('ALTER TABLE project_log_entries DROP COLUMN author_account')
+
+            report = audit(path)
+            self.assertIn('project_log', report['checked_optional_groups'])
+            self.assertEqual(report['errors'], {})
+
     def test_reports_attachment_metadata_that_disagrees_with_the_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'document.sqlite3'
@@ -199,8 +230,11 @@ class SnapshotAuditTests(unittest.TestCase):
                 baseline = audit(path)
                 self.assertEqual(baseline['errors'], {})
                 self.assertEqual(baseline['observations']['expenses_awaiting_review'], 1)
-                self.assertIn('project_progress', baseline['checked_optional_groups'])
-                self.assertEqual(len(baseline['checked_optional_groups']), 8)
+                self.assertEqual(set(baseline['checked_optional_groups']), {
+                    'project_log', 'expense_receipts', 'project_documents', 'expense_reviews',
+                    'budget_revisions', 'supplier_pricing', 'quote_validity', 'financial_idempotency',
+                    'project_progress',
+                })
 
                 with store.db:
                     store.db.execute("INSERT INTO projects(budget_id,state,updated_at) VALUES(?,'Enviado a cliente',?)",
