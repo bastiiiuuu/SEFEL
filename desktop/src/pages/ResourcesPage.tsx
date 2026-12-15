@@ -1,4 +1,6 @@
 import { SupplierOffers } from './SupplierOffers';
+
+import { PriceReferences } from './PriceReferences';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
@@ -32,6 +34,7 @@ const formCategoryOptions = [
 export function ResourcesPage() {
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
+  const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -290,6 +293,10 @@ export function ResourcesPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       {canEdit && <SupplierOffers resource={r} suppliers={suppliers ?? []} />}
+
+                      {permissions.business && <button type="button" onClick={() => setReferenceResource(r)} className="mr-2 rounded-lg border border-[var(--cx-line)] px-2.5 py-1 text-xs font-medium" aria-label={`Referencias de ${r.name}`}>
+                        Referencias
+                      </button>}
                       <button
                         onClick={() => handleOpenEdit(r)}
                         disabled={!canEdit}
@@ -308,6 +315,7 @@ export function ResourcesPage() {
         </div>
       </GlassCard>
 
+      {referenceResource && <PriceReferences resource={referenceResource} canEdit={canEdit} onClose={() => setReferenceResource(null)} />}
       <Modal
         isOpen={isModalOpen}
         onClose={() => {

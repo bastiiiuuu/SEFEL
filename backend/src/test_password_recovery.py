@@ -53,10 +53,13 @@ class PasswordRecoveryTests(unittest.TestCase):
         self.install_recovery(self.database)
 
     def empty_database(self):
-        config = dict(self.config, database='sefel_test_password_reset_' + secrets.token_hex(6))
+        token = secrets.token_hex(6)
+        config = dict(self.config, database='sefel_test_password_reset_' + token)
         with closing(pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)) as admin, admin.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}`")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'password_reset', token)
         return config
 
     def install_recovery(self, config):
@@ -180,6 +183,27 @@ class PasswordRecoveryTests(unittest.TestCase):
         migrate(snapshot, restored, self.root / 'restored.json')
         self.install_recovery(restored)
         with closing(MariaStore(restored, self.root / 'restored-cache')) as store:
-            with self.assertRaisesRegex(ValueError, INVALID_RESET):
-                redeem_password_reset(store, code, self.new_password)
-            store.login(self.rut, self.old_password)
+            store.login('fixture_owner', self.owner_password)
+            replacement = issue_password_reset(store, self.worker)['code']
+        self.install_recovery(restored)
+
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'restored-sessions.sqlite3',
+                         store_factory=lambda: MariaStore(restored, self.root / 'restored-cache'),
+                         trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            def login(password):
+                return client.post('/v1/login', json={'name': self.rut, 'password': password})
+
+            worker = login(self.old_password)
+            self.assertEqual(worker.status_code, 200)
+            payload = {'code': code, 'new_password': self.new_password}
+            self.assertEqual(client.post('/v1/password-reset', json=payload).status_code, 422)
+            payload['code'] = replacement
+            response = client.post('/v1/password-reset', json=payload)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'reset': True})
+            self.assertEqual(client.post('/v1/password-reset', json=payload).status_code, 422)
+            headers = {'Authorization': 'Bearer ' + worker.json()['token']}
+            self.assertEqual(client.post('/v1/call', headers=headers, json={'method': 'role'}).status_code, 401)
+            self.assertEqual(login(self.old_password).status_code, 401)
+            self.assertEqual(login(self.new_password).status_code, 200)

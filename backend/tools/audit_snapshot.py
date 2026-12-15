@@ -16,6 +16,7 @@ from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_cu
 from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
 from issued_snapshot_validation import quote_validity_problems
+from project_log_integrity import project_log_problems
 from supplier_price_integrity import supplier_price_change_mismatches
 from project_progress import progress_snapshot_problems
 
@@ -51,6 +52,7 @@ DECIMALS = {
 }
 
 DDL_GROUPS = {
+    'project_log': {'project_log_entries'},
     'expense_receipts': {'expense_receipts', 'expense_receipt_chunks'},
     'project_documents': {'project_documents', 'project_document_chunks'},
     'budget_revisions': {'budget_revisions'},
@@ -114,6 +116,8 @@ def _attachment_errors(db, table, chunks, chunk_key):
 
 
 def _check_optional_domains(db, groups, errors, observations):
+    if 'project_log' in groups:
+        errors['project_log_entry_invalid'] = sum(1 for _ in project_log_problems(db))
     if 'expense_receipts' in groups:
         errors['expense_receipt_invalid'] = _attachment_errors(db, 'expense_receipts', 'expense_receipt_chunks', 'receipt_id')
     if 'project_documents' in groups:

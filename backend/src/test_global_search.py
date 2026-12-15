@@ -32,6 +32,27 @@ class SearchCases:
         store.save_resource('SRC-XSS', '<script>alert(1)</script>', 'Material', 'kg', '1')
         self.assertEqual(store.global_search('<script>')[0]['name'], '<script>alert(1)</script>')
 
+    def test_results_include_other_kinds_when_resources_fill_the_limit(self):
+        store = self.store
+        assigned, other = self.projects
+        for index in range(25):
+            store.save_resource(f'LOG-M-{index:03}', f'Material LOG {index}', 'Material', 'kg', '1')
+        with store.db:
+            store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (assigned, 'site'))
+        store.actor = 'site'
+        rows = store.global_search('LOG')
+        self.assertEqual(len(rows), 20)
+        self.assertTrue(any(row['kind'] == 'resource' for row in rows))
+        self.assertTrue(any(row['kind'] == 'project' and row['id'] == assigned for row in rows))
+        self.assertFalse(any(row['kind'] == 'project' and row['id'] == other for row in rows))
+        store.actor = 'manager'
+        rows = store.global_search('LOG')
+        self.assertTrue(any(row['kind'] == 'budget' for row in rows))
+        self.assertTrue(any(row['kind'] == 'project' for row in rows))
+        store.save_contact('Proveedor', 'PRO-LOG', 'Proveedor LOG')
+        rows = store.global_search('LOG')
+        self.assertTrue(any(row['kind'] == 'contact' and row['contact_kind'] == 'Proveedor' for row in rows))
+
     def test_literal_search_validation_and_limits(self):
         store = self.store
         for term in ("' OR 1=1 --", '%_', 'xx; DROP TABLE users'):

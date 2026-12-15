@@ -104,7 +104,8 @@ class MariaPerformanceAndBackupTests(unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config.get('host'), '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_perf_' + secrets.token_hex(6)
+        token = secrets.token_hex(6)
+        config['database'] = 'sefel_test_perf_' + token
         admin = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                 password=config['password'], autocommit=True)
         try:
@@ -112,6 +113,9 @@ class MariaPerformanceAndBackupTests(unittest.TestCase):
                 cursor.execute('CREATE DATABASE `' + config['database'] + '`')
         finally:
             admin.close()
+
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'perf', token)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -192,11 +192,14 @@ class MariaExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
         config = json.loads(Path(os.environ['SEFEL_MARIA_TEST_CONFIG']).read_text(encoding='utf-8-sig'))
         self.assertEqual(config['host'], '127.0.0.1')
         self.assertTrue(config['database'].startswith('sefel_test_'))
-        config['database'] = 'sefel_test_expense_review_' + secrets.token_hex(8)
+        token = secrets.token_hex(8)
+        config['database'] = 'sefel_test_expense_review_' + token
         connection = pymysql.connect(host=config['host'], port=config['port'], user=config['user'],
                                      password=config['password'], autocommit=True)
         with connection, connection.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        from test_database_cleanup import drop_created_database
+        self.addCleanup(drop_created_database, config.copy(), 'expense_review', token)
         return config
 
     def prepare_storage(self):
@@ -299,6 +302,43 @@ class MariaExpenseReviewTests(ExpenseReviewCases, unittest.TestCase):
             self.assertEqual(store.expenses(self.other_pid)[0]['review_status'], 'anulado')
             self.assertEqual(store.cost_summary(self.pid)[0]['actual'], Decimal('29.25'))
             self.assertEqual(store.cost_summary(self.other_pid)[0]['actual'], Decimal('0'))
+
+    def test_scheduled_restore_preserves_financial_and_project_history(self):
+        from server_backup import backup
+        from test_receipts import sample_image
+
+        image = sample_image()
+        with self.connect() as store:
+            commitment = store.add_commitment(self.pid, 'Material', 'Reserva para recuperación', '100')
+            store.add_expense(self.pid, 'Material', '2026-12-03', 'Pago histórico', '5.03',
+                              commitment_id=commitment)
+            approved = self.submit(store, '25.06', commitment)
+            pending = self.submit(store, '7', commitment)
+            receipt = store.add_expense_receipt(self.pid, approved, 'comprobante.png', image)
+            store.review_expense(self.pid, approved, 'aprobado')
+
+            budget = store.cost_project(self.pid)['budget_id']
+            line, = store.lines(budget)
+            observed = store.add_project_progress(self.pid, line['id'], '40.25', 'Avance de ensayo')
+            store.add_project_log_entry(self.pid, 'Observación de recuperación')
+            expected, = store.commitments(self.pid)
+            self.assertEqual((expected['paid'], expected['outstanding']), (Decimal('30.09'), Decimal('69.91')))
+            history = store.project_progress_history(self.pid, before_id=observed + 1)
+            log = store.project_log(self.pid)
+            pdf = store.document_bytes(budget)
+
+        snapshot = backup(self.config, self.root / 'scheduled')
+        target = self.new_database()
+        migrate(snapshot, target, self.root / 'restore-scheduled.json')
+        with closing(MariaStore(target, self.root / 'restored-cache')) as recovered:
+            recovered.actor = 'manager'
+            self.assertEqual(recovered.commitments(self.pid), [expected])
+            self.assertEqual(self.status(recovered, approved)['review_status'], 'aprobado')
+            self.assertEqual(self.status(recovered, pending)['review_status'], 'pendiente')
+            self.assertEqual(recovered.expense_receipt(self.pid, approved, receipt)['content'], image)
+            self.assertEqual(recovered.project_progress_history(self.pid, before_id=observed + 1), history)
+            self.assertEqual(recovered.project_log(self.pid), log)
+            self.assertEqual(recovered.document_bytes(budget), pdf)
 
     def test_reapply_migration_and_restore_pending_and_approved_costs(self):
         with self.connect() as store:

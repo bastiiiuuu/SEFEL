@@ -1,3 +1,5 @@
+import { QuoteValidityDialog } from './QuoteValidityDialog';
+import { ExpiringQuotes } from './ExpiringQuotes';
 import { useLocation } from 'react-router-dom';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
@@ -890,6 +892,7 @@ export function BudgetsPage() {
             Elaboración, cubicación, emisión oficial y respaldo inmutable en PDF
           </p>
         </div>
+        <div className="flex flex-wrap gap-2"><ExpiringQuotes />
         <button
           onClick={handleOpenCreate}
           className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-red-950/40 transition-all hover:from-red-600 hover:to-red-500"
@@ -897,6 +900,7 @@ export function BudgetsPage() {
           <Plus className="h-4 w-4" />
           <span>Nuevo Presupuesto</span>
         </button>
+        </div>
       </div>
 
       {budgetError && (
@@ -1299,6 +1303,7 @@ export function BudgetsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <DuplicateBudgetDialog sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />
                 <BudgetRevisionHistory key={`history-${selectedBudgetId}`} budgetId={selectedBudgetId} onSelect={handleSelectBudget} />
+                {isIssued && <QuoteValidityDialog key={`validity-${selectedBudgetId}`} budgetId={selectedBudgetId} />}
                 {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>
