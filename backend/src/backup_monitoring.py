@@ -14,7 +14,12 @@ def has_completion_marker(path, snapshot):
             if not re.fullmatch(rb'[0-9a-fA-F]{64}(?:\r?\n)?', file.read(67)):
                 return False
         with path.open('rb') as file:
-            return file.read(16) == b'SQLite format 3\x00'
+            if path.suffix == '.sqlite3':
+                return file.read(16) == b'SQLite format 3\x00'
+            # A marker means publication completed; it does not prove restoration
+            # or that the digest still matches the contents.
+            header = file.read(4096)
+            return b'-- MariaDB dump ' in header and snapshot.st_size > 0
     except OSError:
         # A concurrent publication, retention pass or unreadable file must not fail monitoring.
         return False
@@ -28,7 +33,9 @@ def backup_metric(directory):
     candidates = []
     try:
         for path in Path(directory).iterdir():
-            if not path.name.startswith('SEFEL-') or path.suffix != '.sqlite3':
+            is_sqlite = path.name.startswith('SEFEL-') and path.suffix == '.sqlite3'
+            is_native = path.name.startswith('SEFEL-native-') and path.suffix == '.sql'
+            if not (is_sqlite or is_native):
                 continue
             try:
                 snapshot = path.stat()

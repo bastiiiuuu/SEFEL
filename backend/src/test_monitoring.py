@@ -92,6 +92,29 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(metrics.json()['sessions']['active_sessions'], 2)
         self.assertEqual({row['account'] for row in sessions.json()}, {'admin', 'terreno'})
 
+    def test_native_dump_appears_only_after_complete_marker(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'native-backups'
+        bdir.mkdir()
+        path = bdir / 'SEFEL-native-20261214.sql'
+        path.write_bytes(b'/* sandbox */\n-- MariaDB dump 10.19\nsynthetic data')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        marker = path.with_suffix('.sha256')
+        marker.write_text('x' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        marker.write_text(hashlib.sha256(path.read_bytes()).hexdigest(), encoding='ascii')
+        metric = backup_metric(str(bdir))
+        self.assertEqual(metric['status'], 'available')
+        self.assertEqual(metric['latest_file'], path.name)
+        self.assertTrue(metric['sha256_present'])
+        later = bdir / 'SEFEL-native-partial.sql'
+        later.write_bytes(b'-- MariaDB dump 10.19\npartial')
+        os.utime(later, (path.stat().st_mtime + 5, path.stat().st_mtime + 5))
+        self.assertEqual(backup_metric(str(bdir))['latest_file'], path.name)
+        path.write_bytes(b'not a database dump')
+        marker.write_text('a' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+
     def test_metrics_select_latest_completed_backup_and_report_absence(self):
         admin_h = self.login('admin', 'clave-ficticia-admin-2026')
         bdir = Path(self.tmp.name) / 'backups'

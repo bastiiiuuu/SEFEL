@@ -1,3 +1,7 @@
+## A-002 · Monitoreo de respaldo nativo · 2026-12-14
+
+El candidato reconoce volcados nativos MariaDB publicados con una marca SHA-256 bien formada, además de los respaldos SQLite existentes. Las pruebas locales rechazan copias parciales y marcas inválidas. La métrica informa la presencia de la marca: no calcula la huella ni demuestra restauración. Falta validar con MariaDB aislada, permisos del servicio, CI y despliegue autorizado; no se modificó la VPS.
+
 ## H09 · Regresión con MariaDB aislada · 2026-12-14
 
 Pasaron 14 pruebas `MariaBudgetConcurrencyTests` contra MariaDB 11.4.14 local y aislada, utilizando esquemas y datos sintéticos. Las excepciones de almacenamiento registradas pertenecen a casos de fallo simulado y la suite terminó en OK. Esta evidencia cubre backend; no sustituye las pruebas de dos clientes nativos ni la homologación comercial.
