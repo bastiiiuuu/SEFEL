@@ -2,14 +2,19 @@
 
 ## Inicio de sesión de trabajo
 
-1. Lee este archivo y el encargo vigente. El proyecto tiene un único responsable; atiende las tareas de frontend, backend e infraestructura según sus prioridades y autorizaciones.
+1. Lee este archivo y el encargo vigente. Identifica tu rol técnico A o B antes de editar. El propietario conserva la responsabilidad final del proyecto.
 2. Comprueba `git status -sb`, rama y cambios locales. Ejecuta `git fetch origin` y compara con `origin/main` sin sobrescribir trabajo existente.
 3. Lee [TASKS.md](TASKS.md), el último bloque de [PROGRESS.md](PROGRESS.md) y [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Consulta los requisitos y la evidencia de la tarea.
-4. Selecciona la tarea ejecutable de mayor prioridad del backlog unificado, con independencia de su prefijo histórico A o B. Registra la rama y el siguiente paso antes de editar.
+4. Selecciona la tarea ejecutable de mayor prioridad de tu rol. Registra la rama, las áreas que editarás y el siguiente paso antes de trabajar.
 
 ## Responsable y alcance vigentes
 
-El propietario es el único responsable del proyecto. El equipo de desarrollo atiende conjuntamente cliente, backend, datos, seguridad, integración, infraestructura y homologación. Los identificadores A y B, responsables originales, contribuciones y evidencias anteriores se conservan como historia; no representan una dependencia de personas distintas.
+El propietario conserva la responsabilidad final de SEFEL y autoriza las intervenciones en producción. La ejecución técnica se reparte entre dos desarrolladores.
+
+- A · Bastián. Frontend, diseño, React, TypeScript, Tauri, Rust y WebView2. Integración, VPS, infraestructura, despliegue, instaladores, actualizaciones, distribución y homologación comercial.
+- B · Richard. Backend, Python, FastAPI, MariaDB, migraciones, seguridad del servidor, reglas de negocio, precisión económica, concurrencia, integridad financiera, respaldos, restauración y pruebas de backend.
+
+Se preservan IDs, avances, atribuciones y evidencias. Cada desarrollador usa su copia y rama. Si ambos necesitan editar los mismos archivos, acuerdan en GitHub el orden y el responsable de cada cambio. Las dependencias y cambios compartidos se acuerdan en GitHub y en [API-CONTRACT.md](API-CONTRACT.md).
 
 Los ensayos de backend y restauración usan entornos aislados y datos sintéticos. La VPS y producción solo se intervienen con autorización específica; no se inspeccionan ni modifican servicios ajenos. Las credenciales, configuraciones privadas y datos empresariales quedan fuera del repositorio y de las evidencias públicas. Los cambios compartidos se documentan en el contrato API.
 
@@ -27,7 +32,7 @@ Los ensayos de backend y restauración usan entornos aislados y datos sintético
 - El equipo trabaja en ramas de desarrollo y conserva avances mediante commits locales coherentes. Agrupa cambios relacionados y abre el PR cuando el bloque esté terminado y estable.
 - Antes de abrirlo, ejecuta las pruebas locales pertinentes, corrige los fallos y verifica contrato del backend, seguridad, integridad y regresiones. Sincroniza con main al preparar la integración y vuelve a comprobar los cambios que afecte esa sincronización.
 - Mantén un solo PR activo para los cambios propios. Si una dependencia técnica exige otro, regístrala en TASKS.md. Tras publicar, comprueba los controles obligatorios del SHA vigente e integra cuando estén aprobados y la integración esté autorizada. Durante CI, avanza en tareas locales independientes. Consulta los resultados al cambiar de estado e inspecciona los registros cuando haya fallos.
-- Realiza una autorrevisión verificable del SHA vigente, con controles y pruebas proporcionales al riesgo. No presentes la autorrevisión como revisión humana independiente. Respeta cualquier revisión existente y las protecciones de GitHub; no suplantes ni descartes aprobaciones o solicitudes de cambio.
+- A y B revisan en GitHub los cambios del otro antes de integrar. Registra qué SHA se revisó y sus pruebas. La autorrevisión complementa los controles. Respeta las protecciones, aprobaciones y solicitudes de cambio. Si la revisión está pendiente, continúa con trabajo independiente.
 
 ### Eficiencia y comunicación
 

@@ -166,6 +166,28 @@ class MariaQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_http_validity_reads_with_mariadb_and_roles(self):
+        from fastapi.testclient import TestClient
+        from api_server import create_app
+        from workers import password_material
+        password = 'synthetic-password-2026'
+        with self.connect() as store:
+            bid = self.draft(store)
+            store.issue_quote_with_validity(bid, '2028-02-01', 30)
+            with patch('core.ITERATIONS', 1000):
+                salt, digest, iterations = password_material(password)
+            with store.db:
+                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name IN ('manager','terrain','technical')", (salt, digest, iterations))
+        app = create_app(self.path, self.root / 'state.sqlite3', store_factory=self.open_store, trusted_hosts=('testserver',))
+        with TestClient(app) as client:
+            for account in ('manager', 'terrain', 'technical'):
+                login = client.post('/v1/login', json={'name': account, 'password': password})
+                self.assertEqual(login.status_code, 200)
+                headers = {'Authorization': 'Bearer ' + login.json()['token']}
+                response = client.post('/v1/call', headers=headers, json={'method':'quote_validity','args':[bid, '2028-02-20', 10]})
+                self.assertEqual(response.status_code, 200 if account == 'manager' else 403)
+                if account == 'manager': self.assertEqual(response.json()['status'], 'vence_pronto')
+
     def test_reapply_migration_and_restore_period_and_two_pdf_documents(self):
         with self.connect() as store:
             store.db.execute('DROP TABLE budget_quote_validity')
