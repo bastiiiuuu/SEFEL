@@ -1473,7 +1473,11 @@ class Store(AcademicFeatures, Workers):
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
                 'WHERE (p.budget_id=? OR r.root_id=?) AND p.budget_id<>? LIMIT 1', (root, root, bid),
             ).fetchone()
-            if linked:
+            additional_family = self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
+            ).fetchone()
+            if linked or additional_family:
                 raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
             existing_project = self.db.execute('SELECT id,state FROM projects WHERE budget_id=?', (bid,)).fetchone()
             if existing_project:
