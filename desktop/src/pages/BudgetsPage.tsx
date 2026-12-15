@@ -1150,6 +1150,7 @@ export function BudgetsPage() {
               className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
               required
             />
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">Escribe el nombre de la obra para este presupuesto. El proyecto de control se crea al emitir el presupuesto y registrar su envío; esta pantalla no vincula presupuestos a proyectos existentes.</p>
           </div>
 
           <div>
@@ -1241,6 +1242,7 @@ export function BudgetsPage() {
             </div>
 
             {/* Notification messages */}
+            {isIssued && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">Este presupuesto está emitido y conserva sus valores históricos. Para realizar cambios, crea una revisión o duplica el presupuesto.</div>}
             {isRevisionDesynced && (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
                 <div className="flex items-center gap-2">

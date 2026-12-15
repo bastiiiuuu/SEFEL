@@ -3,6 +3,9 @@ import * as api from '../services/api';
 import type { UserRole } from '../types/api';
 import type { Decimal } from 'decimal.js';
 
+const newestFirst = <T extends { id: number }>(rows: T[]): T[] =>
+  [...rows].sort((left, right) => right.id - left.id);
+
 // Query keys
 export const queryKeys = {
   resources: (search?: string, category?: string) =>
@@ -39,6 +42,7 @@ export function useResources(search?: string, category?: string) {
   return useQuery({
     queryKey: queryKeys.resources(search, category),
     queryFn: () => api.getResources(search, category),
+    select: newestFirst,
   });
 }
 
@@ -89,6 +93,7 @@ export function useContacts(kind: 'Cliente' | 'Proveedor', search?: string) {
   return useQuery({
     queryKey: queryKeys.contacts(kind, search),
     queryFn: () => api.getContacts(kind, search),
+    select: newestFirst,
   });
 }
 
@@ -131,6 +136,7 @@ export function useItems() {
   return useQuery({
     queryKey: queryKeys.items(),
     queryFn: () => api.getItems(),
+    select: newestFirst,
   });
 }
 
@@ -209,6 +215,7 @@ export function useAPUs() {
   return useQuery({
     queryKey: queryKeys.apus(),
     queryFn: () => api.getAPUs(),
+    select: newestFirst,
   });
 }
 
