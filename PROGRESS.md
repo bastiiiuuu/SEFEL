@@ -1,3 +1,7 @@
+## H09 · Regresión con MariaDB aislada · 2026-12-14
+
+Pasaron 14 pruebas `MariaBudgetConcurrencyTests` contra MariaDB 11.4.14 local y aislada, utilizando esquemas y datos sintéticos. Las excepciones de almacenamiento registradas pertenecen a casos de fallo simulado y la suite terminó en OK. Esta evidencia cubre backend; no sustituye las pruebas de dos clientes nativos ni la homologación comercial.
+
 ## A-002 · Regresión del candidato de respaldo · 2026-12-14
 
 Con la última corrección local pasaron 25 pruebas Windows (una omitida por permisos de enlace simbólico). Se repitió la generación de un volcado sintético real contra MariaDB 11.4.14 aislada y su SHA-256 coincidió. La recuperación del volcado anterior fue probada en otra instancia aislada; aún faltan CI y homologación del candidato actual antes de desplegarlo.
