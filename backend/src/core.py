@@ -1441,6 +1441,15 @@ class Store(AcademicFeatures, Workers):
                 if existing['project_id'] == pid:
                     return {'linked': True, 'financial_effect': False}
                 raise ValueError('El presupuesto ya está asociado a otro proyecto.')
+            root = self._budget_family_root(bid)
+            if self.db.execute(
+                'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
+                'WHERE (p.budget_id=? OR r.root_id=?) AND p.id<>? LIMIT 1', (root, root, pid),
+            ).fetchone() or self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE (l.budget_id=? OR r.root_id=?) AND l.project_id<>? LIMIT 1', (root, root, pid),
+            ).fetchone():
+                raise ValueError('Otro presupuesto de esta familia pertenece a un proyecto diferente.')
             self.db.execute('INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (pid,bid))
             self.event('asociar presupuesto adicional', detail=f'{pid}: {bid}')
         return {'linked': True, 'financial_effect': False}
