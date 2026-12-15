@@ -13,6 +13,23 @@ En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permiso
 ## Historial de bitácora y avance físico · 2026-12-13
 
 La API aplica a ambos historiales el rango de un identificador positivo de 64 bits y devuelve 422 ante un cursor inválido. Se comprobó el límite superior admitido, el rechazo del siguiente valor, la paginación y el alcance por proyecto. Pasaron 28 pruebas de dominio, API y restauración en `2315f92` con SQLite y MariaDB 11.4.13 aislada, sobre `main` en `411ac16` con la migración 015.
+## Restauración del historial financiero y de obra · 2026-12-13
+
+La regresión de respaldo programado restaura el mismo proyecto en otra base MariaDB y coteja el saldo exacto del compromiso, los estados de revisión de gastos, los bytes del comprobante y del PDF emitido, la bitácora y el avance físico. Pasaron 24 pruebas de gastos y migración con SQLite y MariaDB 11.4.13 aislada.
+
+## B-071 · Limpieza de esquemas de recuperación · 2026-12-13
+
+Los ensayos de restauración, revocación de sesiones y actualización histórica registran la limpieza inmediatamente después de crear cada esquema local. Se usa el control de nombre exacto del verificador existente. Pasaron 16 pruebas con MariaDB 11.4.13 aislada. El inventario final tenía cero esquemas creados directamente por estas familias de pruebas.
+
+Los ensayos de provisión registran la limpieza después de crear el destino y retiran las cuentas de ejecución derivadas de ese esquema. Una interrupción de la importación comprobó que se retira el destino parcial y se conserva otro esquema de ensayo. Pasaron 17 pruebas con MariaDB 11.4.13 aislada. El inventario final confirmó cero esquemas y cero cuentas de ejecución de los ensayos cubiertos.
+
+## Respaldo y avance físico · 2026-12-13
+
+Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.
+
+## Restauración de revisiones y vigencias · 2026-12-13
+
+En `f29b502`, sobre `main` en `411ac16` con la migración 015, pasaron 36 pruebas de vigencia, revisiones e integridad de emitidos con SQLite y MariaDB 11.4.13 aislada. Al importar la copia lógica en otro esquema MariaDB, se conservaron los tres PDF, los importes, el historial y la obra. El 29 de febrero de 2028, el original seguía próximo a vencer y su revisión ya estaba vencida. La cotización histórica conservó el estado `sin_vigencia_registrada`. Quedan el traspaso a obra en [#51](https://github.com/bastiiiuuu/SEFEL/issues/51) y el acuerdo de vigencia en [#55](https://github.com/bastiiiuuu/SEFEL/issues/55).
 
 ## B-017 · Suite de vigencia individual · 2026-12-14
 
