@@ -115,6 +115,24 @@ class MonitoringApiTests(unittest.TestCase):
         marker.write_text('a' * 64, encoding='ascii')
         self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
 
+    def test_native_dump_metric_is_restricted_to_administration(self):
+        bdir = Path(self.tmp.name) / 'native-api'
+        bdir.mkdir()
+        dump = bdir / 'SEFEL-native-synthetic.sql'
+        dump.write_bytes(b'-- MariaDB dump 10.19\nsynthetic content')
+        dump.with_suffix('.sha256').write_text(hashlib.sha256(dump.read_bytes()).hexdigest(), encoding='ascii')
+        admin = self.login('admin', 'clave-ficticia-admin-2026')
+        mayor = self.login('mayor', 'clave-ficticia-mayor-2026')
+        terreno = self.login('terreno', 'clave-ficticia-terreno-26')
+        with patch.dict(os.environ, {'SEFEL_BACKUP_DIR': str(bdir)}):
+            for headers in (mayor, terreno):
+                response = self.client.post('/v1/call', headers=headers, json={'method': 'system_metrics'})
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn(dump.name, response.text)
+            response = self.client.post('/v1/call', headers=admin, json={'method': 'system_metrics'})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['backup']['latest_file'], dump.name)
+
     def test_metrics_select_latest_completed_backup_and_report_absence(self):
         admin_h = self.login('admin', 'clave-ficticia-admin-2026')
         bdir = Path(self.tmp.name) / 'backups'
