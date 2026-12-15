@@ -1,3 +1,7 @@
+## A-002 · Protección contra enlaces duros · 2026-12-14
+
+Una prueba reprodujo que el candidato escribía en un archivo con varios enlaces duros. La envoltura local ahora verifica que el registro tenga un único enlace antes de abrirlo y rechaza un estado no verificable. Pasaron 23 pruebas, con una omisión por permisos de creación de enlaces simbólicos. Esta corrección no está desplegada en la VPS y queda pendiente de CI y homologación.
+
 ## A-002 · Permisos del registro de respaldo · 2026-12-14
 
 La suite local rechazó un destino con permisos heredables de creador antes de iniciar el cliente o crear el registro. Se añadió una prueba de rechazo de enlace en el registro, omitida localmente porque Windows no permite crear el enlace con esta cuenta; CI debe acreditarla en un entorno que lo permita. El candidato sigue sin desplegar.

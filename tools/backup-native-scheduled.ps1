@@ -20,7 +20,11 @@ function Assert-PrivatePath([string]$Path, [bool]$IsDirectory) {
 $dir=$Destination;$log=Join-Path $dir 'backup-events.log';$previous=$null;$safeLog=$false
 try {
  Assert-PrivatePath $dir $true
- if(Test-Path -LiteralPath $log){Assert-PrivatePath $log $false}
+ if(Test-Path -LiteralPath $log){
+  Assert-PrivatePath $log $false
+  $links=@(& fsutil.exe hardlink list $log 2>$null)
+  if($LASTEXITCODE -ne 0 -or $links.Count -ne 1){throw 'Registro enlazado o no verificable'}
+ }
  $safeLog=$true
  Assert-PrivatePath $ConfigPath $false
  if($MinimumFreeBytes -lt 0){throw 'Margen de espacio inválido'}

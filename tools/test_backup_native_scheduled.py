@@ -157,3 +157,12 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse((target / 'backup-events.log').exists())
         self.assertFalse((target / 'marker').exists())
+
+    def test_hardlinked_log_is_rejected_without_changing_target(self):
+        target = self.root / 'target-hardlink.txt'
+        target.write_text('unchanged', encoding='utf-8')
+        os.link(target, self.root / 'backup-events.log')
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(target.read_text(encoding='utf-8'), 'unchanged')
+        self.assertFalse((self.root / 'marker').exists())
