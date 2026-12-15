@@ -145,6 +145,18 @@ class MonitoringApiTests(unittest.TestCase):
         os.symlink(marker_target, candidate.with_suffix('.sha256'))
         self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
 
+    def test_native_metric_does_not_claim_digest_validation(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'native-marker-only'
+        bdir.mkdir()
+        dump = bdir / 'SEFEL-native-synthetic.sql'
+        dump.write_bytes(b'-- MariaDB dump 10.19\nsynthetic content')
+        dump.with_suffix('.sha256').write_text('0' * 64, encoding='ascii')
+        metric = backup_metric(str(bdir))
+        self.assertEqual(metric['status'], 'available')
+        self.assertTrue(metric['sha256_present'])
+        self.assertNotIn('sha256_verified', metric)
+
     def test_native_dump_metric_is_restricted_to_administration(self):
         bdir = Path(self.tmp.name) / 'native-api'
         bdir.mkdir()
