@@ -1,6 +1,7 @@
 import { QuoteValidityDialog } from './QuoteValidityDialog';
 import { ExpiringQuotes } from './ExpiringQuotes';
 import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
@@ -40,6 +41,7 @@ import {
   useMarkSent,
   useContacts,
   useItems,
+  useProjects,
 } from '../hooks/useQueries';
 import * as api from '../services/api';
 import type { BudgetSummary, BudgetLine, Item } from '../types/api';
@@ -59,6 +61,7 @@ const statusOptions = [
 ];
 
 export function BudgetsPage() {
+  const queryClient = useQueryClient();
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -71,6 +74,8 @@ export function BudgetsPage() {
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
   const { data: clients } = useContacts('Cliente');
   const { data: items } = useItems();
+  const { data: projects } = useProjects();
+  const [targetProjectId, setTargetProjectId] = useState('');
 
   // Modal Crear Presupuesto
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -327,6 +332,7 @@ export function BudgetsPage() {
     concurrencyManager.discardEditing();
     setSnapshot(concurrencyManager.getSnapshot());
     setEditingBudgetId(null);
+    setTargetProjectId('');
     setCreateFormData({
       code: '',
       date: new Date().toISOString().split('T')[0],
@@ -450,9 +456,21 @@ export function BudgetsPage() {
         revision: editingBudgetId ? snapshot?.originalRevision : undefined,
       });
 
-      setCreateSuccess(
-        editingBudgetId ? 'Presupuesto actualizado con éxito.' : 'Presupuesto creado con éxito.'
-      );
+      if (!editingBudgetId && targetProjectId && newBid) {
+        try {
+          await api.linkProjectBudget(Number(targetProjectId), newBid, await api.getRevision());
+          await queryClient.invalidateQueries({ queryKey: ['project-budget-links', Number(targetProjectId)] });
+        } catch {
+          handleCloseCreateModal();
+          handleSelectBudget(newBid);
+          toast.error('El presupuesto se creó, pero no se pudo asociar. Ábrelo desde Proyectos para vincularlo; no lo crees nuevamente.', 'Asociación pendiente');
+          return;
+        }
+      }
+
+      const confirmation = editingBudgetId ? 'Presupuesto actualizado con éxito.' : targetProjectId ? 'Presupuesto creado y asociado al proyecto.' : 'Presupuesto creado con éxito.';
+      setCreateSuccess(confirmation);
+      toast.success(confirmation, 'Presupuesto');
       if (editingBudgetId) {
         await verifyPostWriteReload(editingBudgetId);
       }
@@ -1134,6 +1152,19 @@ export function BudgetsPage() {
             </div>
           </div>
 
+          {!editingBudgetId && <div>
+            <label htmlFor="existing-project" className="mb-1 block text-xs font-semibold text-[var(--cx-muted)]">Proyecto existente (opcional)</label>
+            <select id="existing-project" value={targetProjectId} onChange={(event) => {
+              const value = event.target.value;
+              setTargetProjectId(value);
+              const selected = projects?.find((project) => String(project.id) === value);
+              if (selected) updateFormField('project', selected.project);
+            }} className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)]">
+              <option value="">Obra nueva</option>
+              {(projects ?? []).filter((project) => project.state !== 'Proyecto Finalizado').map((project) => <option key={project.id} value={project.id}>{project.project_code} · {project.project}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">El presupuesto será adicional y no cambiará automáticamente los costos del proyecto.</p>
+          </div>}
           <div>
             <label
               htmlFor="budget-project"
@@ -1150,7 +1181,7 @@ export function BudgetsPage() {
               className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
               required
             />
-            <p className="mt-1 text-xs text-[var(--cx-muted)]">Escribe el nombre de la obra para este presupuesto. El proyecto de control se crea al emitir el presupuesto y registrar su envío; esta pantalla no vincula presupuestos a proyectos existentes.</p>
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">Para una obra nueva, el proyecto de control se crea al emitir el presupuesto y registrar su envío.</p>
           </div>
 
           <div>

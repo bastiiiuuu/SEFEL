@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BudgetsPage } from '../pages/BudgetsPage';
+import { useToastStore } from '../hooks/useToast';
 import * as api from '../services/api';
 import { Decimal } from 'decimal.js';
 import type { Budget, BudgetLine, BudgetSummary } from '../types/api';
@@ -20,6 +21,9 @@ vi.mock('../services/api', async () => {
     getTotalSnapshot: vi.fn(),
     getContacts: vi.fn(),
     getItems: vi.fn(),
+    getProjects: vi.fn(),
+    getRevision: vi.fn(),
+    linkProjectBudget: vi.fn(),
     saveBudget: vi.fn(),
     addLine: vi.fn(),
     removeLine: vi.fn(),
@@ -67,6 +71,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
   };
 
   beforeEach(() => {
+    useToastStore.setState({ toasts: [] });
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: 0 },
@@ -87,6 +92,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
     vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-budget-10-alpha' });
     vi.mocked(api.getContacts).mockResolvedValue([]);
+    vi.mocked(api.getProjects).mockResolvedValue([]);
     vi.mocked(api.getItems).mockResolvedValue([
       { id: 50, code: 'PAR-001', name: 'Hormigón H25', description: 'Hormigón H25', unit: 'm3', active: 1, apu_id: null, apu_count: 0 },
       { id: 51, code: 'PAR-002', name: 'Enfierradura', description: 'Enfierradura', unit: 'kg', active: 1, apu_id: null, apu_count: 0 },
@@ -439,5 +445,32 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled();
     });
+  });
+  it('crea un presupuesto y lo vincula a un proyecto elegido sin cambiar su base', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    vi.mocked(api.linkProjectBudget).mockResolvedValue({ linked: true });
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(api.linkProjectBudget).toHaveBeenCalledWith(4, 11, 8));
+  });
+  it('avisa que el borrador existe si falla la asociación y evita crearlo dos veces', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    vi.mocked(api.linkProjectBudget).mockRejectedValue(new Error('Conexión interrumpida'));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('no lo crees nuevamente'))).toBe(true));
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
   });
 });
