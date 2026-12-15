@@ -13,6 +13,26 @@ En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permiso
 ## Historial de bitácora y avance físico · 2026-12-13
 
 La API aplica a ambos historiales el rango de un identificador positivo de 64 bits y devuelve 422 ante un cursor inválido. Se comprobó el límite superior admitido, el rechazo del siguiente valor, la paginación y el alcance por proyecto. Pasaron 28 pruebas de dominio, API y restauración en `2315f92` con SQLite y MariaDB 11.4.13 aislada, sobre `main` en `411ac16` con la migración 015.
+## B-016 · Ofertas y referencias con MariaDB aislada · 2026-12-14
+
+Tras resolver la integración con main, pasaron 15 pruebas de ofertas y referencias contra MariaDB 11.4.14 aislada, dos pruebas dirigidas de API y TypeScript y ESLint. Falta CI y homologación comercial.
+
+## B-016 · Ofertas y búsqueda integradas localmente · 2026-12-13
+
+Se integró la búsqueda autorizada con la comparación de ofertas. Pasaron TypeScript, 113 pruebas Vitest, 17 pruebas de búsqueda y ofertas con MariaDB aislada y las dos pruebas API de autorización. La revisión humana anterior sigue abierta; falta CI y homologación.
+
+## B-016 · Integración de ofertas · 2026-12-13
+
+Se conservaron las condiciones de oferta y los cambios de main para revisiones y avance físico al resolver conflictos. TypeScript, ESLint y 106 pruebas Vitest aprobaron; 48 pruebas de backend se ejecutaron con MariaDB aislada, con un fallo inicial por arranque del servidor que pasó al repetirlo. Continúan la regresión visual, CI y la revisión solicitada; no se modificó producción.
+
+## B-016 · Condiciones de oferta · 2026-12-12
+
+La revisión solicitó mostrar las condiciones declaradas al comparar. La tarjeta las presenta y la regresión Playwright las comprueba antes de aplicar un precio. La revisión conserva su estado hasta que quien la emitió la resuelva; no se modificó producción.
+
+## B-016 · Ofertas de proveedores · 2026-12-12
+
+En `develop/comparacion-ofertas` se habilitan las operaciones RPC ya existentes; una prueba API SQLite verifica roles, revisión obsoleta y selección con precio anterior esperado. Pasaron 59 pruebas combinadas de backend con MariaDB aislada y la regresión Playwright verificó la selección explícita tras consultar el impacto. WebView2 mostró el impacto antes de aplicar una oferta y exigió revisión ante una respuesta incierta, con API sintética. Quedan CI y homologación comercial. No se activó extracción externa ni se modificó producción.
+
 ## H09 · Regresión con MariaDB aislada · 2026-12-14
 
 Pasaron 14 pruebas `MariaBudgetConcurrencyTests` contra MariaDB 11.4.14 local y aislada, utilizando esquemas y datos sintéticos. Las excepciones de almacenamiento registradas pertenecen a casos de fallo simulado y la suite terminó en OK. Esta evidencia cubre backend; no sustituye las pruebas de dos clientes nativos ni la homologación comercial.
