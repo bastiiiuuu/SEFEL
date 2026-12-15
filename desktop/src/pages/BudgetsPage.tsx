@@ -1,7 +1,7 @@
 import { QuoteValidityDialog } from './QuoteValidityDialog';
 import { ExpiringQuotes } from './ExpiringQuotes';
-import { useLocation } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
@@ -91,6 +91,12 @@ export function BudgetsPage() {
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const linkedProject = useQuery({
+    queryKey: ['budget-project', selectedBudgetId],
+    queryFn: () => api.getBudgetProject(selectedBudgetId ?? 0),
+    enabled: selectedBudgetId !== null,
+    retry: false,
+  });
   const selectedBudgetRef = useRef<number | null>(null);
   const selectionEpochRef = useRef(0);
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
@@ -460,6 +466,7 @@ export function BudgetsPage() {
         try {
           await api.linkProjectBudget(Number(targetProjectId), newBid, await api.getRevision());
           await queryClient.invalidateQueries({ queryKey: ['project-budget-links', Number(targetProjectId)] });
+          await queryClient.invalidateQueries({ queryKey: ['budget-project', newBid] });
         } catch {
           handleCloseCreateModal();
           handleSelectBudget(newBid);
@@ -1272,6 +1279,7 @@ export function BudgetsPage() {
               </button>
             </div>
 
+            {linkedProject.data && <Link to="/projects" state={{ search: linkedProject.data.project_code }} className="mt-3 inline-block text-sm font-semibold text-red-600 underline focus-visible:outline focus-visible:outline-2">Ver proyecto {linkedProject.data.project_code}</Link>}
             {/* Notification messages */}
             {isIssued && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">Este presupuesto está emitido y conserva sus valores históricos. Para realizar cambios, crea una revisión o duplica el presupuesto.</div>}
             {isRevisionDesynced && (

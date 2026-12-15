@@ -22,6 +22,7 @@ vi.mock('../services/api', async () => {
     getContacts: vi.fn(),
     getItems: vi.fn(),
     getProjects: vi.fn(),
+    getBudgetProject: vi.fn(),
     getRevision: vi.fn(),
     linkProjectBudget: vi.fn(),
     saveBudget: vi.fn(),
@@ -93,6 +94,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-budget-10-alpha' });
     vi.mocked(api.getContacts).mockResolvedValue([]);
     vi.mocked(api.getProjects).mockResolvedValue([]);
+    vi.mocked(api.getBudgetProject).mockResolvedValue(null);
     vi.mocked(api.getItems).mockResolvedValue([
       { id: 50, code: 'PAR-001', name: 'Hormigón H25', description: 'Hormigón H25', unit: 'm3', active: 1, apu_id: null, apu_count: 0 },
       { id: 51, code: 'PAR-002', name: 'Enfierradura', description: 'Enfierradura', unit: 'kg', active: 1, apu_id: null, apu_count: 0 },
@@ -458,6 +460,12 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     fireEvent.change(selector, { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
     await waitFor(() => expect(api.linkProjectBudget).toHaveBeenCalledWith(4, 11, 8));
+  });
+  it('ofrece navegación al proyecto vinculado desde el presupuesto', async () => {
+    vi.mocked(api.getBudgetProject).mockResolvedValue({ id: 4, project_code: 'OBR-000004' });
+    renderComponent();
+    await openBudget10();
+    expect(await screen.findByRole('link', { name: 'Ver proyecto OBR-000004' })).toHaveAttribute('href', '/projects');
   });
   it('avisa que el borrador existe si falla la asociación y evita crearlo dos veces', async () => {
     vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);

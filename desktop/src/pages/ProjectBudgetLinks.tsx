@@ -11,7 +11,13 @@ export function ProjectBudgetLinks({ projectId, baseBudgetId }: { projectId: num
   const budgets = useBudgetSummaries();
   const mutation = useMutation({
     mutationFn: async (budgetId: number) => api.linkProjectBudget(projectId, budgetId, await api.getRevision()),
-    onSuccess: async () => { setSelected(''); await queryClient.invalidateQueries({ queryKey: ['project-budget-links', projectId] }); },
+    onSuccess: async (_, budgetId) => {
+      setSelected('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['project-budget-links', projectId] }),
+        queryClient.invalidateQueries({ queryKey: ['budget-project', budgetId] }),
+      ]);
+    },
   });
   const options = (budgets.data ?? []).filter((b) => b.id !== baseBudgetId && !links.data?.some((item) => item.id === b.id));
   return <section className="my-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-[var(--cx-ink)]">

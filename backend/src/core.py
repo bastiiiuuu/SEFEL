@@ -1365,6 +1365,24 @@ class Store(AcademicFeatures, Workers):
         return self.rows('SELECT b.id,b.code,b.project,b.status FROM project_budget_links l '
                          'JOIN budgets b ON b.id=l.budget_id WHERE l.project_id=? ORDER BY b.id DESC', (pid,))
 
+    def budget_project(self, bid):
+        self.guard()
+        if type(bid) is not int or bid <= 0:
+            raise ValueError('Presupuesto inválido.')
+        rows = self.db.execute('SELECT id AS project_id FROM projects WHERE budget_id=? '
+                               'UNION SELECT project_id FROM project_budget_links WHERE budget_id=?',
+                               (bid, bid)).fetchall()
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise ValueError('El presupuesto tiene asociaciones inconsistentes.')
+        pid = rows[0]['project_id']
+        try:
+            self.cost_project(pid)
+        except PermissionError:
+            return None
+        return {'id': pid, 'project_code': f'OBR-{pid:06d}'}
+
     def link_project_budget(self, pid, bid):
         self.guard_commercial()
         if type(pid) is not int or type(bid) is not int or pid <= 0 or bid <= 0:

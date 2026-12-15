@@ -9,7 +9,7 @@ import App from './App.tsx';
 const liveQueryKeys = new Set([
   'resources', 'contacts', 'items', 'item_apus', 'item_cost', 'apus', 'apu_breakdown',
   'apu_cost', 'budgets', 'projects', 'active_project_financials', 'cost_summary',
-  'expenses', 'commitments', 'worker-records', 'accounts', 'project-budget-links',
+  'expenses', 'commitments', 'worker-records', 'accounts', 'project-budget-links', 'budget-project',
 ]);
 
 const queryClient = new QueryClient({

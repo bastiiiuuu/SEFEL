@@ -93,3 +93,16 @@ class ProjectBudgetLinkTests(unittest.TestCase):
             self.store.project_budget_links(self.project)
         with self.assertRaises(PermissionError):
             self.store.link_project_budget(self.project, self.extra)
+
+    def test_budget_project_returns_base_and_additional_without_leaking_unassigned(self):
+        base = self.store.projects()[0]['budget_id']
+        expected = {'id': self.project, 'project_code': f'OBR-{self.project:06d}'}
+        self.assertEqual(self.store.budget_project(base), expected)
+        self.assertIsNone(self.store.budget_project(self.extra))
+        self.store.link_project_budget(self.project, self.extra)
+        self.assertEqual(self.store.budget_project(self.extra), expected)
+        with self.store.db:
+            self.store.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                  ('site', b'0', b'0', 1000, 'Jefe de Terreno'))
+        self.store.actor = 'site'
+        self.assertIsNone(self.store.budget_project(self.extra))

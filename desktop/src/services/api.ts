@@ -717,6 +717,9 @@ export async function getRevision() {
 }
 
 export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function getBudgetProject(bid: number) {
+  return (await call<{ id: number; project_code: string } | null>('budget_project', [bid])).data;
+}
 export async function getProjectBudgetLinks(pid: number) {
   return (await call<ProjectBudgetLink[]>('project_budget_links', [pid])).data;
 }
