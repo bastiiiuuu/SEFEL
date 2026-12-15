@@ -4,11 +4,17 @@ import stat
 from pathlib import Path
 
 
+def is_regular_file(info):
+    # Do not follow symlinks or Windows reparse points when checking files.
+    return (stat.S_ISREG(info.st_mode)
+            and not (getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)))
+
+
 def has_completion_marker(path, snapshot):
     try:
         marker = path.with_suffix('.sha256')
-        marker_info = marker.stat()
-        if not stat.S_ISREG(marker_info.st_mode) or marker_info.st_mtime_ns < snapshot.st_mtime_ns:
+        marker_info = marker.lstat()
+        if not is_regular_file(marker_info) or marker_info.st_mtime_ns < snapshot.st_mtime_ns:
             return False
         with marker.open('rb') as file:
             if not re.fullmatch(rb'[0-9a-fA-F]{64}(?:\r?\n)?', file.read(67)):
@@ -38,10 +44,10 @@ def backup_metric(directory):
             if not (is_sqlite or is_native):
                 continue
             try:
-                snapshot = path.stat()
+                snapshot = path.lstat()
             except OSError:
                 continue
-            if stat.S_ISREG(snapshot.st_mode):
+            if is_regular_file(snapshot):
                 candidates.append((path, snapshot))
     except OSError:
         return unavailable

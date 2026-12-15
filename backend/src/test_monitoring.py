@@ -115,6 +115,36 @@ class MonitoringApiTests(unittest.TestCase):
         marker.write_text('a' * 64, encoding='ascii')
         self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
 
+    def test_reparse_attribute_is_not_accepted_as_regular_file(self):
+        import stat
+        from types import SimpleNamespace
+        from backup_monitoring import is_regular_file
+        regular = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0)
+        redirected = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400))
+        self.assertTrue(is_regular_file(regular))
+        self.assertFalse(is_regular_file(redirected))
+
+    def test_native_dump_reparse_points_are_not_followed(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'links'
+        bdir.mkdir()
+        outside = Path(self.tmp.name) / 'outside.sql'
+        outside.write_bytes(b'-- MariaDB dump 10.19\nsynthetic')
+        marker_target = Path(self.tmp.name) / 'outside.sha256'
+        marker_target.write_text('a' * 64, encoding='ascii')
+        candidate = bdir / 'SEFEL-native-link.sql'
+        try:
+            os.symlink(outside, candidate)
+        except OSError as exc:
+            self.skipTest('No se permite crear enlaces simbólicos: ' + str(exc))
+        candidate.with_suffix('.sha256').write_text('a' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        candidate.unlink()
+        candidate.write_bytes(b'-- MariaDB dump 10.19\nsynthetic')
+        candidate.with_suffix('.sha256').unlink()
+        os.symlink(marker_target, candidate.with_suffix('.sha256'))
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+
     def test_native_dump_metric_is_restricted_to_administration(self):
         bdir = Path(self.tmp.name) / 'native-api'
         bdir.mkdir()
