@@ -1,3 +1,7 @@
+## A-002 · CI del monitoreo nativo · 2026-12-14
+
+El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
+
 ## A-002 · Autorización de monitoreo nativo · 2026-12-14
 
 Una API local conectada a MariaDB 11.4.14 aislada identificó un volcado nativo sintético con marca. Las pruebas con sesiones sintéticas confirman que perfiles comerciales sin permiso reciben 403. Se reconoció además un volcado sintético generado por mariadb-dump real. La marca solo acredita presencia, no integridad ni restauración. Pendientes CI, permisos del servicio y despliegue autorizado.
