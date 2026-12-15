@@ -1418,6 +1418,9 @@ class Store(AcademicFeatures, Workers):
             if self.db.execute(
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
                 'WHERE p.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
+            ).fetchone() or self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
             ).fetchone():
                 raise ValueError('Otro documento de esta familia ya pertenece a un proyecto.')
             self.db.execute("UPDATE projects SET budget_id=?,state='En elaboración',updated_at=? WHERE id=?", (bid, now(), pid))

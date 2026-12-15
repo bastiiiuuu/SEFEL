@@ -71,6 +71,14 @@ class ProjectBudgetLinkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.link_project_budget(second, revision)
 
+    def test_revision_of_additional_budget_cannot_be_base_elsewhere(self):
+        self.store.link_project_budget(self.project, self.extra)
+        revision = self.store.create_budget_revision(self.extra, '2026-12-02')
+        second = self.store.create_project('Otra obra')
+        with self.assertRaises(ValueError):
+            self.store.assign_project_budget(second, revision)
+        self.assertIsNone(next(p for p in self.store.projects() if p['id'] == second)['budget_id'])
+
     def test_concurrent_idempotent_links(self):
         path = self.store.path
         barrier = threading.Barrier(2)
