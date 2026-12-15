@@ -4,6 +4,8 @@ import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { ProjectBudgetLinks } from './ProjectBudgetLinks';
+import { NewProjectForm } from './NewProjectForm';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
 import {
@@ -23,6 +25,7 @@ import { Decimal } from 'decimal.js';
 import type { EChartsOption } from 'echarts';
 import {
   useProjects,
+  useContacts,
   useCostSummary,
   useExpenses,
   useCommitments,
@@ -65,6 +68,9 @@ const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 export function ProjectsPage() {
   const user = useAuth().user;
   const owner = user?.role === 'Administrador principal';
+  const queryClient = useQueryClient();
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const { data: projectClients } = useContacts('Cliente');
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -563,7 +569,15 @@ export function ProjectsPage() {
             Control de presupuestos asignados, gastos reales imputados y compromisos vigentes
           </p>
         </div>
+        {(owner || user?.role === 'Cargo Mayor') && <button type="button" onClick={() => setNewProjectOpen(true)} className="rounded bg-red-700 px-4 py-2 text-white">Nuevo proyecto</button>}
       </div>
+      <Modal isOpen={newProjectOpen} onClose={() => setNewProjectOpen(false)} title="Nuevo proyecto">
+        <NewProjectForm clients={projectClients ?? []} onCancel={() => setNewProjectOpen(false)} onCreate={async (name, clientId) => {
+          await api.createProject(name, clientId, await api.getRevision());
+          await queryClient.invalidateQueries({ queryKey: ['projects'] });
+          setNewProjectOpen(false);
+        }} />
+      </Modal>
 
       {projectError && (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
@@ -710,7 +724,7 @@ export function ProjectsPage() {
                   <span className="font-semibold text-gray-200">{selectedProject.client}</span> ·
                   Presupuesto ID: #{selectedProject.budget_id}
                 </p>
-                {(owner || user?.role === 'Cargo Mayor') && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
+                {(owner || user?.role === 'Cargo Mayor') && selectedProject.budget_id !== null && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
               </div>
 
               <div className="flex items-center gap-2">

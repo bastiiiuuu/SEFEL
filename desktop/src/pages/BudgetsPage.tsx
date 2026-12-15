@@ -469,9 +469,16 @@ export function BudgetsPage() {
 
       if (!editingBudgetId && targetProjectId && newBid) {
         try {
-          await api.linkProjectBudget(Number(targetProjectId), newBid, await api.getRevision());
+          const project = projects?.find((item) => item.id === Number(targetProjectId));
+          if (!project) throw new Error('Proyecto no disponible.');
+          if (project.budget_id === null) {
+            await api.assignProjectBudget(project.id, newBid, await api.getRevision());
+          } else {
+            await api.linkProjectBudget(project.id, newBid, await api.getRevision());
+          }
           await queryClient.invalidateQueries({ queryKey: ['project-budget-links', Number(targetProjectId)] });
           await queryClient.invalidateQueries({ queryKey: ['budget-project', newBid] });
+          await queryClient.invalidateQueries({ queryKey: ['projects'] });
         } catch {
           handleCloseCreateModal();
           handleSelectBudget(newBid);
@@ -1175,7 +1182,7 @@ export function BudgetsPage() {
               <option value="">Obra nueva</option>
               {(projects ?? []).filter((project) => project.state !== 'Proyecto Finalizado').map((project) => <option key={project.id} value={project.id}>{project.project_code} · {project.project}</option>)}
             </select>
-            <p className="mt-1 text-xs text-[var(--cx-muted)]">El presupuesto será adicional y no cambiará automáticamente los costos del proyecto.</p>
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">Si el proyecto aún no tiene presupuesto, será su presupuesto base; de lo contrario se vinculará como adicional sin cambiar sus costos.</p>
           </div>}
           <div>
             <label

@@ -717,6 +717,12 @@ export async function getRevision() {
 }
 
 export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function createProject(name: string, clientId: number | null, revision: number) {
+  return (await mutate<number>('create_project', [name, clientId], {}, { ifMatch: revision })).data;
+}
+export async function assignProjectBudget(pid: number, bid: number, revision: number) {
+  return (await mutate<{ assigned: boolean }>('assign_project_budget', [pid, bid], {}, { ifMatch: revision })).data;
+}
 export async function getBudgetProject(bid: number) {
   return (await call<{ id: number; project_code: string } | null>('budget_project', [bid])).data;
 }
