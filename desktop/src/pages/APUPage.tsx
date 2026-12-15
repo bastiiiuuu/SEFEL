@@ -31,8 +31,10 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
+import { useToast } from '../hooks/useToast';
 
 export function APUPage() {
+  const toast = useToast();
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const searchLocation = useLocation();
@@ -125,6 +127,7 @@ export function APUPage() {
       });
 
       setFormSuccess(editingApu ? 'APU modificado exitosamente.' : 'APU creado exitosamente.');
+      toast.success(editingApu ? 'APU modificado.' : 'APU creado. Se muestra primero cuando coincide con la búsqueda.', 'APU');
       setTimeout(() => {
         setIsModalOpen(false);
         const targetId = editingApu ? editingApu.id : resAid;

@@ -15,6 +15,7 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { Modal } from '../components/ui/Modal';
+import { useToast } from '../hooks/useToast';
 
 const categoryFilterOptions = [
   { value: 'Todas', label: 'Todas las categorías' },
@@ -32,6 +33,7 @@ const formCategoryOptions = [
 ];
 
 export function ResourcesPage() {
+  const toast = useToast();
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
@@ -151,6 +153,7 @@ export function ResourcesPage() {
       setFormSuccess(
         editingResource ? 'Recurso modificado exitosamente.' : 'Recurso creado exitosamente.'
       );
+      toast.success(editingResource ? 'Recurso modificado.' : 'Recurso creado. Se muestra primero cuando coincide con los filtros.', 'Recursos');
       setTimeout(() => {
         setIsModalOpen(false);
       }, 700);

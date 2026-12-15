@@ -17,8 +17,10 @@ import type { Item, APU } from '../types/api';
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
+import { useToast } from '../hooks/useToast';
 
 export function ItemsPage() {
+  const toast = useToast();
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const searchLocation = useLocation();
@@ -130,6 +132,7 @@ export function ItemsPage() {
       });
 
       setFormSuccess(editingItem ? 'Partida actualizada con éxito.' : 'Partida creada con éxito.');
+      toast.success(editingItem ? 'Partida actualizada.' : 'Partida creada. Se muestra primero cuando coincide con la búsqueda.', 'Partidas');
       setTimeout(() => {
         setIsModalOpen(false);
       }, 700);
