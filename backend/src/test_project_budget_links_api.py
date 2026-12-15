@@ -24,8 +24,16 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
         assigned = self.call('assign_project_budget', pid, bid, headers=manager)
         self.assertEqual(assigned.status_code, 200, assigned.text)
         self.assertEqual(self.call('budget_project', bid, headers=manager).json()['id'], pid)
+        snapshots = [self.call(method, bid, headers=manager) for method in ('budget', 'lines', 'total')]
+        revisions = [result.headers.get('X-SEFEL-Budget-Revision') for result in snapshots]
+        self.assertTrue(revisions[0])
+        self.assertEqual(revisions, [revisions[0]] * 3)
         items = self.call('items', headers=manager).json()
         self.assertEqual(self.call('add_line', bid, items[0]['id'], '2', headers=manager).status_code, 200)
+        stale = self.client.post('/v1/call', json={'method': 'add_line', 'args': [bid, items[0]['id'], '3'], 'kwargs': {}},
+                                 headers={**manager, 'If-Match': revisions[0]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(str(self.call('lines', bid, headers=manager).json()[0]['quantity']), '2')
         issued = self.call('issue', bid, headers=manager)
         self.assertEqual(issued.status_code, 200, issued.text)
         pdf = self.call('document_bytes', bid, headers=manager)
