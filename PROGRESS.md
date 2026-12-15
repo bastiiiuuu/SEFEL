@@ -1,3 +1,7 @@
+## A-002 · Permisos del registro de respaldo · 2026-12-14
+
+La suite local rechazó un destino con permisos heredables de creador antes de iniciar el cliente o crear el registro. Se añadió una prueba de rechazo de enlace en el registro, omitida localmente porque Windows no permite crear el enlace con esta cuenta; CI debe acreditarla en un entorno que lo permita. El candidato sigue sin desplegar.
+
 ## A-002 · Restauración del respaldo programado sintético · 2026-12-14
 
 Se verificó la huella del volcado producido por el candidato y se importó en una segunda instancia MariaDB 11.4.14 aislada en loopback. La fila sintética restaurada coincidió. Este ensayo verifica el mecanismo con una tabla sintética; no sustituye la restauración comercial completa ni prueba PDF o disparadores adicionales. El candidato permanece sin desplegar y pendiente de CI.

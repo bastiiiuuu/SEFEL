@@ -114,3 +114,24 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.assertIn(' ERROR', log)
         self.assertNotIn(' OK ', log)
         self.assertNotIn(self.settings['password'], result.stdout + result.stderr + log)
+
+    def test_first_run_never_creates_a_public_log(self):
+        # A protected parent may still contain a permissive CREATOR OWNER ACE.
+        subprocess.run(['icacls.exe', str(self.root), '/grant', '*S-1-3-0:(OI)(CI)(IO)F'],
+                       check=True, capture_output=True, timeout=20)
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'marker').exists())
+        self.assertFalse((self.root / 'backup-events.log').exists())
+
+    def test_reparse_point_log_is_refused_without_touching_target(self):
+        target = self.root / 'target.txt'
+        target.write_text('unchanged', encoding='utf-8')
+        try:
+            os.symlink(target, self.root / 'backup-events.log')
+        except OSError as exc:
+            self.skipTest('Windows does not permit symlink creation: ' + str(exc))
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(target.read_text(encoding='utf-8'), 'unchanged')
+        self.assertFalse((self.root / 'marker').exists())
