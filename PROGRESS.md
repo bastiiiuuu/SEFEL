@@ -5,6 +5,8 @@ El listado carga los pagos de todos los compromisos de una obra en una consulta 
 En `26d4f1a`, sobre `main` en `411ac16` con la migración 015, se compararon 120 compromisos y 360 pagos sintéticos con la implementación anterior. Los resultados completos coincidieron y las consultas de pagos bajaron de 120 a una. En 12 recorridos alternados sobre MariaDB 11.4.13 local, la mediana pasó de 64,7 a 10,8 ms.
 Al integrar `main` en `d460190`, pasaron 27 pruebas de revisión de gastos, pagos e idempotencia financiera en `e41e8b1` con SQLite y MariaDB 11.4.13 aislada. Incluyen la lectura agrupada, los saldos exactos y el aislamiento por obra.
 
+La simulación de B-073 en `1d1ea4f` con el candidato de catálogos en `296e01f` detectó un cruce de seguimiento en PROGRESS.md. El árbol combinado `cc1ee7a` aprobó nueve pruebas de pagos, catálogos, adjuntos, historiales y ofertas con MariaDB 11.4.13 y SQLite. Se verificaron el total exacto de compromisos, el aislamiento entre obras y una sola consulta de pagos. Al preparar la integración se volverá a comprobar el SHA vigente.
+
 ## B-017 · Suite de vigencia individual · 2026-12-14
 
 Tras integrar el candidato local con main aprobaron 126 pruebas Vitest. La consulta individual también se verificó previamente en WebView2 con FastAPI y MariaDB aisladas. Pendientes CI y homologación comercial.
