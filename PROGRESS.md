@@ -1,3 +1,7 @@
+## A-002 · Restauración del respaldo programado sintético · 2026-12-14
+
+Se verificó la huella del volcado producido por el candidato y se importó en una segunda instancia MariaDB 11.4.14 aislada en loopback. La fila sintética restaurada coincidió. Este ensayo verifica el mecanismo con una tabla sintética; no sustituye la restauración comercial completa ni prueba PDF o disparadores adicionales. El candidato permanece sin desplegar y pendiente de CI.
+
 ## A-002 · Respaldo programado con MariaDB aislada · 2026-12-14
 
 El candidato local generó un volcado real de datos sintéticos con MariaDB 11.4.14 independiente en loopback. La huella SHA-256 coincidió y el archivo incluyó los datos ensayados. Las pruebas de errores de ACL, espacio, esquema y publicación usan dobles; falta restaurar este nuevo volcado y acreditar CI. El candidato no se ha desplegado en producción.
