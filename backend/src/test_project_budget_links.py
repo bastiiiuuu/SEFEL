@@ -1,0 +1,95 @@
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import Store
+
+
+class ProjectBudgetLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.directory.name) / 'data.sqlite')
+        with patch('core.ITERATIONS', 1000):
+            self.store.create_admin('owner', 'test-password-2026')
+        self.store.login('owner', 'test-password-2026')
+        self.store.seed_demo()
+        base = self.store.save_budget('BASE', '2026-12-01', 'Obra', 'Cliente')
+        self.store.add_line(base, self.store.items()[0]['id'], '2')
+        self.store.issue(base)
+        self.store.document_bytes(base, b'%PDF-base')
+        self.store.mark_sent(base)
+        self.project = self.store.projects()[0]['id']
+        self.extra = self.store.save_budget('EXTRA', '2026-12-01', 'Otra', 'Cliente')
+        self.store.add_line(self.extra, self.store.items()[0]['id'], '3')
+        self.store.issue(self.extra)
+        self.store.document_bytes(self.extra, b'%PDF-extra')
+
+    def tearDown(self):
+        self.store.close()
+        self.directory.cleanup()
+
+    def test_extra_is_informational_and_preserves_emitted_documents(self):
+        before = self.store.cost_summary(self.project)
+        self.assertEqual(self.store.link_project_budget(self.project, self.extra),
+                         {'linked': True, 'financial_effect': False})
+        self.assertEqual(self.store.link_project_budget(self.project, self.extra)['linked'], True)
+        self.assertEqual(self.store.cost_summary(self.project), before)
+        self.assertEqual(self.store.document_bytes(self.extra), b'%PDF-extra')
+        self.assertEqual(self.store.project_budget_links(self.project)[0]['id'], self.extra)
+        with self.assertRaises(ValueError):
+            self.store.mark_sent(self.extra)
+
+    def test_rejects_base_and_invalid_ids(self):
+        base = self.store.projects()[0]['budget_id']
+        with self.assertRaises(ValueError):
+            self.store.link_project_budget(self.project, base)
+        with self.assertRaises(ValueError):
+            self.store.link_project_budget(self.project, -1)
+
+    def test_same_budget_cannot_link_to_two_projects(self):
+        other = self.store.save_budget('OTHER', '2026-12-01', 'Otra obra', 'Cliente')
+        self.store.add_line(other, self.store.items()[0]['id'], '1')
+        self.store.issue(other)
+        self.store.document_bytes(other, b'%PDF-other')
+        self.store.mark_sent(other)
+        second = next(p['id'] for p in self.store.projects() if p['budget_id'] == other)
+        self.store.link_project_budget(self.project, self.extra)
+        with self.assertRaises(ValueError):
+            self.store.link_project_budget(second, self.extra)
+
+    def test_concurrent_idempotent_links(self):
+        path = self.store.path
+        barrier = threading.Barrier(2)
+        outcomes = []
+
+        def run():
+            store = Store(path)
+            try:
+                store.actor = 'owner'
+                barrier.wait(timeout=5)
+                outcomes.append(store.link_project_budget(self.project, self.extra))
+            except Exception as exc:
+                outcomes.append(exc)
+            finally:
+                store.close()
+
+        threads = [threading.Thread(target=run) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+        self.assertFalse(any(thread.is_alive() for thread in threads))
+        self.assertEqual(outcomes, [{'linked': True, 'financial_effect': False}] * 2)
+        self.assertEqual(len(self.store.project_budget_links(self.project)), 1)
+
+    def test_site_worker_cannot_read_unassigned_or_write(self):
+        with self.store.db:
+            self.store.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                  ('site', b'0', b'0', 1000, 'Jefe de Terreno'))
+        self.store.actor = 'site'
+        with self.assertRaises(PermissionError):
+            self.store.project_budget_links(self.project)
+        with self.assertRaises(PermissionError):
+            self.store.link_project_budget(self.project, self.extra)

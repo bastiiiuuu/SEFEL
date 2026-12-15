@@ -147,6 +147,10 @@ class Store(AcademicFeatures, Workers):
           WHEN (SELECT status FROM budgets WHERE id=NEW.budget_id)='Emitido'
           BEGIN SELECT RAISE(ABORT,'Presupuesto emitido inmutable'); END;
         ''')
+        self.db.execute('''CREATE TABLE IF NOT EXISTS project_budget_links (
+          project_id INTEGER NOT NULL REFERENCES projects(id),
+          budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+          PRIMARY KEY(project_id, budget_id))''')
         self.actor = None
         self.device = socket.gethostname()
         self.dummy_salt = secrets.token_bytes(16)
@@ -1356,10 +1360,40 @@ class Store(AcademicFeatures, Workers):
         for row in rows:row['project_code']=f"OBR-{row['id']:06d}"
         return rows
 
+    def project_budget_links(self, pid):
+        self.cost_project(pid)
+        return self.rows('SELECT b.id,b.code,b.project,b.status FROM project_budget_links l '
+                         'JOIN budgets b ON b.id=l.budget_id WHERE l.project_id=? ORDER BY b.id DESC', (pid,))
+
+    def link_project_budget(self, pid, bid):
+        self.guard_commercial()
+        if type(pid) is not int or type(bid) is not int or pid <= 0 or bid <= 0:
+            raise ValueError('Proyecto o presupuesto inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.cost_project(pid, write=True)
+            lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
+            if not self.db.execute(lock_sql, (bid,)).fetchone():
+                raise ValueError('Presupuesto no encontrado.')
+            if self.db.execute('SELECT id FROM projects WHERE budget_id=?', (bid,)).fetchone():
+                raise ValueError('El presupuesto ya es presupuesto base de un proyecto.')
+            existing = self.db.execute('SELECT project_id FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone()
+            if existing:
+                if existing['project_id'] == pid:
+                    return {'linked': True, 'financial_effect': False}
+                raise ValueError('El presupuesto ya está asociado a otro proyecto.')
+            self.db.execute('INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (pid,bid))
+            self.event('asociar presupuesto adicional', detail=f'{pid}: {bid}')
+        return {'linked': True, 'financial_effect': False}
+
     def mark_sent(self,bid):
         self.guard_commercial()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
+            lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
+            self.db.execute(lock_sql, (bid,)).fetchone()
+            if self.db.execute('SELECT 1 FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone():
+                raise ValueError('El presupuesto ya está asociado a un proyecto existente.')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
             if self._read_customer_pdf(bid) is None:
                 raise ValueError('Genera primero el PDF del cliente.')
