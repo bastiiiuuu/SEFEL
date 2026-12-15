@@ -166,3 +166,10 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(target.read_text(encoding='utf-8'), 'unchanged')
         self.assertFalse((self.root / 'marker').exists())
+
+    def test_existing_valid_log_allows_subsequent_backups(self):
+        self.assertEqual(self.run_backup().returncode, 0)
+        self.assertEqual(self.run_backup().returncode, 0)
+        entries = (self.root / 'backup-events.log').read_text(encoding='utf-8-sig').splitlines()
+        self.assertEqual(len(entries), 2)
+        self.assertTrue(all(' OK ' in entry for entry in entries))
