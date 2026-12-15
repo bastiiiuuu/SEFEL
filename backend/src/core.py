@@ -1371,10 +1371,10 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Proyecto o presupuesto inválido.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
-            self.cost_project(pid, write=True)
             lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
             if not self.db.execute(lock_sql, (bid,)).fetchone():
                 raise ValueError('Presupuesto no encontrado.')
+            self.cost_project(pid, write=True)
             if self.db.execute('SELECT id FROM projects WHERE budget_id=?', (bid,)).fetchone():
                 raise ValueError('El presupuesto ya es presupuesto base de un proyecto.')
             existing = self.db.execute('SELECT project_id FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone()
