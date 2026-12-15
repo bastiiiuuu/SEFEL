@@ -231,6 +231,16 @@ class MariaMonitoringApiTests(unittest.TestCase):
                 self.assertNotIn('projects', data['database'])
                 self.assertEqual(data['backup']['latest_file'], scheduled.name)
                 self.assertTrue(data['backup']['sha256_present'])
+                native = backups / 'SEFEL-native-synthetic.sql'
+                native.write_bytes(b'-- MariaDB dump 10.19\nsynthetic SQL')
+                native.with_suffix('.sha256').write_text(hashlib.sha256(native.read_bytes()).hexdigest(), encoding='ascii')
+                native_time = later + 5
+                os.utime(native, (native_time, native_time))
+                os.utime(native.with_suffix('.sha256'), (native_time, native_time))
+                res = client.post('/v1/call', headers={'Authorization': 'Bearer ' + token},
+                                  json={'method': 'system_metrics'})
+                self.assertEqual(res.status_code, 200, res.text)
+                self.assertEqual(res.json()['backup']['latest_file'], native.name)
 
 
 if __name__ == '__main__':
