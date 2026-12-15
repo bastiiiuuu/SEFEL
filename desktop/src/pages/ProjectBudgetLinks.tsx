@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import * as api from '../services/api';
 import { useBudgetSummaries } from '../hooks/useQueries';
 
@@ -18,7 +19,7 @@ export function ProjectBudgetLinks({ projectId, baseBudgetId }: { projectId: num
     <p className="my-1 text-xs text-[var(--cx-muted)]">La asociación permite consultar el presupuesto desde este proyecto; no cambia su presupuesto base ni sus costos.</p>
     {links.isLoading && <p>Cargando asociaciones…</p>}
     {links.isError && <p role="alert">No se pudieron consultar las asociaciones.</p>}
-    {links.data && (links.data.length ? <ul>{links.data.map((item) => <li key={item.id}>{item.code} · {item.project} · {item.status}</li>)}</ul> : <p>No hay presupuestos adicionales asociados.</p>)}
+    {links.data && (links.data.length ? <ul>{links.data.map((item) => <li key={item.id}><Link className="underline decoration-red-500 underline-offset-2 focus-visible:outline focus-visible:outline-2" to="/budgets" state={{ search: item.code }}>{item.code} · {item.project}</Link> · {item.status}</li>)}</ul> : <p>No hay presupuestos adicionales asociados.</p>)}
     <label className="mt-2 block" htmlFor="project-budget-link">Seleccionar presupuesto</label>
     <select id="project-budget-link" value={selected} onChange={(event) => setSelected(event.target.value)} className="mt-1 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] p-2">
       <option value="">Seleccionar…</option>{options.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.project} · {b.status}</option>)}
