@@ -3,6 +3,7 @@ import { ProjectProgressPanel } from './ProjectProgressPanel';
 import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
+import { ProjectBudgetLinks } from './ProjectBudgetLinks';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
 import {
@@ -709,6 +710,7 @@ export function ProjectsPage() {
                   <span className="font-semibold text-gray-200">{selectedProject.client}</span> ·
                   Presupuesto ID: #{selectedProject.budget_id}
                 </p>
+                {(owner || user?.role === 'Cargo Mayor') && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
               </div>
 
               <div className="flex items-center gap-2">

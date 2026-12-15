@@ -716,6 +716,14 @@ export async function getRevision() {
   return data;
 }
 
+export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function getProjectBudgetLinks(pid: number) {
+  return (await call<ProjectBudgetLink[]>('project_budget_links', [pid])).data;
+}
+export async function linkProjectBudget(pid: number, bid: number, revision: number) {
+  return (await mutate<unknown>('link_project_budget', [pid, bid], {}, { ifMatch: revision })).data;
+}
+
 export async function getDocumentBytes(bid: number): Promise<Uint8Array> {
   const { data } = await call<Uint8Array>('document_bytes', [bid]);
   return data;
