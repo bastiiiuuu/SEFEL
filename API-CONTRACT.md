@@ -500,6 +500,7 @@ El issue #64 documenta la duplicación de gastos y compromisos si el cliente pie
   - `database`: `{ status, audit_revision, users, locked_accounts, pending_workers }`
   - `sessions`: `{ status, active_sessions, blocked_ips }`
   - `backup`: `{ status: "available", latest_file, size_bytes, sha256_present, modified_epoch }` o `{ status: "unavailable", reason }`
+    - Se consideran snapshots SQLite y volcados nativos MariaDB publicados con marca SHA-256 de formato válido. La marca presente no significa que se haya calculado la huella ni verificado la restauración. Los enlaces y puntos de redirección se excluyen. La visibilidad depende de la configuración y permisos efectivos del servicio.
     - Para `available`, selecciona el último SQLite de SEFEL con fichero SHA-256 legible, de formato válido y fechado al mismo tiempo o después de la copia. Las copias parciales quedan fuera. `sha256_present` acredita la presencia de esa marca. El cotejo de la huella del contenido se realiza como parte del procedimiento de restauración.
   - `host_resources`: `{ status: "unavailable", reason }` (métricas de VPS reservadas al operador A)
 - **Errores:** `401` sesión inválida, `403` sin permiso `security`, `422` argumentos inesperados.
