@@ -1,6 +1,9 @@
 """Limpieza de esquemas creados por pruebas, únicamente en MariaDB local."""
+import hashlib
 import re
+import unittest
 from contextlib import closing
+from unittest.mock import patch
 
 import pymysql
 
@@ -13,7 +16,8 @@ def drop_created_database(config, prefix, token):
                'workers': 12, 'mon': 12, 'perf': 12,
                'password_reset': 12, 'issued_restore': 12, 'ref': 12,
                'validity': 16, 'import': 16, 'unit_price': 16,
-               'price_old': 14, 'price_restore': 14}
+               'price_old': 14, 'price_restore': 14,
+               'session_restore': 12, 'artifact': 12, 'v5': 16, 'provision': 16}
     if (config.get('host') != '127.0.0.1'
             or prefix not in lengths
             or not re.fullmatch(r'[0-9a-f]{%d}' % lengths[prefix], token)
@@ -23,10 +27,31 @@ def drop_created_database(config, prefix, token):
                                  password=config['password'], autocommit=True)) as connection:
         with connection.cursor() as cursor:
             cursor.execute(f"DROP DATABASE IF EXISTS `{config['database']}`")
+            if prefix == 'provision':
+                worker = 'sefel_app_' + hashlib.sha256(config['database'].encode()).hexdigest()[:10]
+                for host in ('127.0.0.1', 'localhost'):
+                    cursor.execute('DROP USER IF EXISTS %s@%s', (worker, host))
 
 
-import unittest
-from unittest.mock import patch
+def provision_test_database(case, source, config, token, runtime_path, report_path):
+    """Register cleanup only after this test has created its destination."""
+    from migrate_to_maria import import_snapshot
+    from provision_maria import provision
+
+    if config.get('host') != '127.0.0.1' or not re.fullmatch(r'[0-9a-f]{16}', token):
+        raise ValueError('Se requiere un esquema de provisión de prueba local.')
+    database = f'sefel_test_provision_{token}'
+
+    def tracked_import(source, destination, report, *, target, create_destination):
+        def create_and_register():
+            create_destination()
+            case.addCleanup(drop_created_database, destination.copy(), 'provision', token)
+
+        return import_snapshot(source, destination, report, target=target, create_destination=create_and_register)
+
+    with patch('provision_maria.import_snapshot', side_effect=tracked_import):
+        return provision(source, config, database, runtime_path, report_path)
+
 
 class CleanupGuardTests(unittest.TestCase):
     def test_refuses_nonlocal_or_unexpected_database_without_connecting(self):

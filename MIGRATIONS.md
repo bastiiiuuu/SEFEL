@@ -98,6 +98,12 @@ py -3.13 -m venv .venv
 
 `server_main.py upgrade` corresponde exclusivamente a la actualización histórica de 5 a 6. Su `--rollback-report` requiere el informe original y verifica las huellas y el inventario de las tablas vigentes. Si el inventario difiere, conservar la base en esquema 6 y revisar las migraciones posteriores antes de continuar. En esta fase se comprobó restauración a una base nueva. Una reversión del actualizador histórico requiere un fixture representativo del esquema 5 y un ensayo propio. Esta fase cambia validaciones y controles de aplicación, sin migración de columnas ni conversión a DECIMAL. Se conserva almacenamiento decimal en texto con validación de dominio y restricciones del esquema. Si falla una importación, conservar el diagnóstico y la copia previa que se haya completado. Repetir en otro destino vacío tras corregir la causa. MariaDB ejecuta DDL con confirmaciones implícitas. La marca de esquema por sí sola no acredita que una migración terminó.
 
+## 013 · Códigos de restablecimiento de trabajadores
+
+Aplicar `database/013_worker_password_resets.sql` en el esquema MariaDB 6 después de `001_worker_identity.sql` y antes de habilitar el flujo de recuperación. El SQL crea `worker_password_resets` con una clave foránea a `worker_enrollment(id)`. Verificar la tabla y sus restricciones en el destino, también al repetir `CREATE TABLE IF NOT EXISTS`.
+
+Después de una restauración lógica, volver a aplicar 013 en el esquema recuperado antes de habilitar el endpoint. La copia lógica excluye la tabla de códigos y el administrador autorizado emite un código nuevo. `PasswordRecoveryTests.test_logical_restore_excludes_pending_codes` comprueba la instalación, la reaplicación con un código vigente, el canje único y la revocación de sesiones anteriores. Para revertir la aplicación, conservar la tabla y coordinar la recuperación comercial mediante [RESTORE-RUNBOOK.md](RESTORE-RUNBOOK.md).
+
 ## Migración 014 · Cuenta autora de la bitácora
 
 Aplicar `database/014_project_log_author_account.sql` sobre el esquema 6 después de 004 y antes de iniciar el backend actualizado. El DDL agrega una columna nullable y puede ejecutarse dos veces. Las observaciones anteriores conservan nombre, fecha y texto. La cuenta se guarda en las observaciones nuevas a partir de la sesión que las registra. El respaldo completo conserva ese dato. En la descarga empresarial se omite la cuenta y se conserva el nombre visible de la observación.

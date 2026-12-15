@@ -11,15 +11,7 @@ from pathlib import Path
 
 def prepare(source, destination, expected_sha256):
     from core import Store
-    from issued_snapshot_validation import validate_issued_records
-    from supplier_price_integrity import validate_supplier_price_changes
-    from project_log_integrity import validate_project_log
-    from expense_review_integrity import validate_expense_reviews
-    from financial_idempotency import validate_financial_confirmations
-    from snapshot_attachment_validation import validate_attachment_records
-    from snapshot_commitment_validation import validate_commitment_records
-    from migrate_to_maria import validate_source_schema
-    from project_progress import validate_progress_snapshot
+    from migrate_to_maria import validate_snapshot_domain, validate_source_schema
 
     if not isinstance(expected_sha256, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', expected_sha256):
         raise ValueError('Indica la huella SHA-256 verificada independientemente.')
@@ -67,14 +59,7 @@ def prepare(source, destination, expected_sha256):
                     for definition in definitions:
                         db.execute(definition[0])
                     validate_source_schema(db)
-                    validate_issued_records(db)
-                    validate_supplier_price_changes(db)
-                    validate_project_log(db)
-                    validate_progress_snapshot(db)
-                    validate_expense_reviews(db)
-                    validate_financial_confirmations(db)
-                    validate_attachment_records(db)
-                    validate_commitment_records(db)
+                    validate_snapshot_domain(db)
             finally:
                 reference.close()
         with destination.open('rb') as stream:
