@@ -1,3 +1,7 @@
+## A-002 · Regresión del candidato de respaldo · 2026-12-14
+
+Con la última corrección local pasaron 25 pruebas Windows (una omitida por permisos de enlace simbólico). Se repitió la generación de un volcado sintético real contra MariaDB 11.4.14 aislada y su SHA-256 coincidió. La recuperación del volcado anterior fue probada en otra instancia aislada; aún faltan CI y homologación del candidato actual antes de desplegarlo.
+
 ## A-002 · Protección contra enlaces duros · 2026-12-14
 
 Una prueba reprodujo que el candidato escribía en un archivo con varios enlaces duros. La envoltura local ahora verifica que el registro tenga un único enlace antes de abrirlo y rechaza un estado no verificable. Pasaron 23 pruebas, con una omisión por permisos de creación de enlaces simbólicos. Esta corrección no está desplegada en la VPS y queda pendiente de CI y homologación.
