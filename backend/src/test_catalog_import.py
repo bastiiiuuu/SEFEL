@@ -300,35 +300,124 @@ class MariaCatalogImportTests(CatalogImportCases, unittest.TestCase):
         self.addCleanup(drop_created_database, self.config.copy(), 'catalog', token)
         migrate(self.path, self.config, self.root / 'migration.json')
 
-    def test_http_preview_revalidates_related_cost_before_confirmation(self):
+    def authenticated_catalog_api(self, *, over_tcp=False):
         from fastapi.testclient import TestClient
         from api_server import create_app
+        from test_http_loopback import loopback_client
         from workers import password_material
 
+        password = secrets.token_urlsafe(24)
         with self.connect() as store:
-            with patch('core.ITERATIONS', 1000):
-                salt, digest, iterations = password_material('synthetic-password-2026')
+            salt, digest, iterations = password_material(password)
             with store.db:
-                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='manager'", (salt, digest, iterations))
-        app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=lambda: self.open_store(), trusted_hosts=('testserver',))
-        content = template_with_data('apu', 'csv', [('A1', 'Estructura', 'm2', 'REC-ACERO', '2')])
-        with TestClient(app) as client:
-            token = client.post('/v1/login', json={'name':'manager', 'password':'synthetic-password-2026'}).json()['token']
-            headers = {'Authorization':'Bearer ' + token}
-            path = '/v1/catalog/import/apu/csv'
-            preview = client.post(path + '/preview', headers=headers, content=content)
+                store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='manager'",
+                                 (salt, digest, iterations))
+        app = create_app(self.path, self.root / 'sessions.sqlite3', store_factory=self.open_store,
+                         trusted_hosts=('127.0.0.1' if over_tcp else 'testserver',))
+        client = self.enterContext(loopback_client(app) if over_tcp else TestClient(app))
+        login = client.post('/v1/login', json={'name': 'manager', 'password': password})
+        self.assertEqual(login.status_code, 200, login.text)
+        return client, {'Authorization': 'Bearer ' + login.json()['token']}
+
+    def test_catalog_import_body_limit_over_tcp(self):
+        from resource_import import MAX_BYTES
+        from test_http_loopback import streamed
+
+        client, auth = self.authenticated_catalog_api(over_tcp=True)
+        resources = '/v1/catalog/import/recursos/csv'
+        template = client.get(f'{resources}/template', headers=auth)
+        self.assertEqual(template.status_code, 200)
+        names = [f'Recurso sintético TCP {index:02d}'.encode() for index in range(16)]
+        suffix = b';Material;kg;4.25\n'
+        base_size = len(template.content) + sum(len(name) + len(suffix) for name in names)
+        padding, remainder = divmod(MAX_BYTES - base_size, len(names))
+        content = template.content + b''.join(
+            name + b' ' * (padding + (index < remainder)) + suffix
+            for index, name in enumerate(names)
+        )
+        self.assertEqual(len(content), MAX_BYTES)
+
+        def preview(path, data):
+            response = client.post(f'{path}/preview', headers=auth, content=streamed(data))
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.request.headers.get('transfer-encoding'), 'chunked')
+            self.assertEqual(response.json()['errors'], [])
+            return {**auth, 'If-Match': response.headers['X-SEFEL-Revision'],
+                    'X-SEFEL-Import-SHA256': response.json()['sha256']}
+
+        def confirm(path, data, headers, expected=200):
+            response = client.post(f'{path}/confirm', headers=headers, content=streamed(data))
+            self.assertEqual(response.status_code, expected, response.text)
+            return response
+
+        headers = preview(resources, content)
+        self.assertEqual(headers['If-Match'], template.headers['X-SEFEL-Revision'])
+        too_large = client.post(f'{resources}/preview', headers=auth, content=streamed(content + b'\n'))
+        self.assertEqual(too_large.status_code, 413, too_large.text)
+        confirm(resources, content + b'\n', headers, 413)
+        changed = content.replace(names[0], names[0][:-1] + b'X', 1)
+        self.assertEqual(len(changed), len(content))
+        confirm(resources, changed, headers, 422)
+        self.assertEqual(client.get(f'{resources}/template', headers=auth).headers['X-SEFEL-Revision'],
+                         headers['If-Match'])
+
+        created = confirm(resources, content, headers).json()['created']
+        self.assertEqual(len(created), len(names))
+        confirm(resources, content, headers, 409)
+
+    def test_http_import_links_resources_apu_and_partidas_at_exact_cost(self):
+        client, headers = self.authenticated_catalog_api()
+
+        def import_file(catalog, file_format, content, expected_errors=()):
+            route = f'/v1/catalog/import/{catalog}/{file_format}'
+            preview = client.post(route + '/preview', headers=headers, content=content)
             self.assertEqual(preview.status_code, 200, preview.text)
-            self.assertEqual(preview.json()['errors'], [])
-            with self.connect() as store, store.db:
-                store.db.execute('UPDATE resources SET price=? WHERE id=?', ('13.2', self.steel))
-            confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':preview.headers['X-SEFEL-Revision'],
-                                  'X-SEFEL-Import-SHA256':preview.json()['sha256']}, content=content)
-            self.assertEqual(confirm.status_code, 422, confirm.text)
-            fresh = client.post(path + '/preview', headers=headers, content=content)
-            confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':fresh.headers['X-SEFEL-Revision'],
-                                  'X-SEFEL-Import-SHA256':fresh.json()['sha256']}, content=content)
-            self.assertEqual(confirm.status_code, 200, confirm.text)
-            self.assertEqual(len(confirm.json()['created']), 1)
+            self.assertEqual([entry['row'] for entry in preview.json()['errors']], list(expected_errors))
+            confirmation = client.post(route + '/confirm', content=content, headers={
+                **headers, 'If-Match': preview.headers['X-SEFEL-Revision'],
+                'X-SEFEL-Import-SHA256': preview.json()['sha256'],
+            })
+            self.assertEqual(confirmation.status_code, 200, confirmation.text)
+            return confirmation.json()
+
+        template = client.get('/v1/catalog/import/recursos/csv/template', headers=headers)
+        self.assertEqual(template.status_code, 200)
+        resource, = import_file('recursos', 'csv', template.content + b'Muestra;Material;kg;4.25\n')['created']
+
+        rows = [('capa', 'Capa', 'm²', resource['code'], '0.125001')]
+        invalid = template_with_data('apu', 'xlsx', rows + [('capa', 'Capa', 'm²', 'NO-EXISTE', '1')])
+        with self.connect() as store:
+            before = store.apus()
+        result = import_file('apu', 'xlsx', invalid, expected_errors=(3,))
+        self.assertEqual(result['created'], [])
+        with self.connect() as store:
+            self.assertEqual(store.apus(), before)
+
+        apu, = import_file('apu', 'xlsx', template_with_data('apu', 'xlsx', rows))['created']
+        partida = template_with_data('partidas', 'csv',
+                                    [('pa', 'Partida importada', 'Ensayo', 'm2', apu['code'], '2')])
+        item, = import_file('partidas', 'csv', partida)['created']
+        with self.connect() as store:
+            self.assertEqual(store.apu_cost(item['id']), Decimal('1.0625085'))
+            self.assertEqual(store.item_apus(item['id'])[0]['id'], apu['id'])
+
+    def test_http_preview_revalidates_related_cost_before_confirmation(self):
+        client, headers = self.authenticated_catalog_api()
+        content = template_with_data('apu', 'csv', [('A1', 'Estructura', 'm2', 'REC-ACERO', '2')])
+        path = '/v1/catalog/import/apu/csv'
+        preview = client.post(path + '/preview', headers=headers, content=content)
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['errors'], [])
+        with self.connect() as store, store.db:
+            store.db.execute('UPDATE resources SET price=? WHERE id=?', ('13.2', self.steel))
+        confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':preview.headers['X-SEFEL-Revision'],
+                              'X-SEFEL-Import-SHA256':preview.json()['sha256']}, content=content)
+        self.assertEqual(confirm.status_code, 422, confirm.text)
+        fresh = client.post(path + '/preview', headers=headers, content=content)
+        confirm = client.post(path + '/confirm', headers={**headers, 'If-Match':fresh.headers['X-SEFEL-Revision'],
+                              'X-SEFEL-Import-SHA256':fresh.json()['sha256']}, content=content)
+        self.assertEqual(confirm.status_code, 200, confirm.text)
+        self.assertEqual(len(confirm.json()['created']), 1)
 
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
