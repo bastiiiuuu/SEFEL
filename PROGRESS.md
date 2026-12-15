@@ -1,3 +1,16 @@
+## A-002 · CI del monitoreo nativo · 2026-12-14
+
+El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
+
+## A-002 · Autorización de monitoreo nativo · 2026-12-14
+
+Una API local conectada a MariaDB 11.4.14 aislada identificó un volcado nativo sintético con marca. Las pruebas con sesiones sintéticas confirman que perfiles comerciales sin permiso reciben 403. Se reconoció además un volcado sintético generado por mariadb-dump real. La marca solo acredita presencia, no integridad ni restauración. Pendientes CI, permisos del servicio y despliegue autorizado.
+
+## A-002 · Monitoreo de respaldo nativo · 2026-12-14
+
+El candidato reconoce volcados nativos MariaDB publicados con una marca SHA-256 bien formada, además de los respaldos SQLite existentes. Las pruebas locales rechazan copias parciales y marcas inválidas. La métrica informa la presencia de la marca: no calcula la huella ni demuestra restauración. Falta validar con MariaDB aislada, permisos del servicio, CI y despliegue autorizado; no se modificó la VPS.
+
+
 ## Regresión automatizada del transporte HTTP · 2026-12-14
 
 Las pruebas de backend incluyen ahora transferencias fragmentadas por TCP local con Uvicorn y MariaDB 11.4.13 aislada. Los catálogos aceptan 1 048 576 bytes. Documentos y comprobantes aceptan 10 000 000 bytes y conservan el contenido y su SHA-256. Un byte adicional devuelve 413 y conserva la revisión. Pasaron estos dos casos y las dos regresiones vecinas de integridad económica y permisos. A coordina las pruebas de proxy y cliente en #98 y #57.
