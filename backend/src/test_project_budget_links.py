@@ -106,3 +106,22 @@ class ProjectBudgetLinkTests(unittest.TestCase):
                                   ('site', b'0', b'0', 1000, 'Jefe de Terreno'))
         self.store.actor = 'site'
         self.assertIsNone(self.store.budget_project(self.extra))
+
+    def test_site_worker_can_only_read_links_for_assigned_project(self):
+        self.store.link_project_budget(self.project, self.extra)
+        with self.store.db:
+            self.store.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                  ('site', b'0', b'0', 1000, 'Jefe de Terreno'))
+            self.store.db.execute('INSERT INTO project_assignments(project_id,account) VALUES(?,?)',
+                                  (self.project, 'site'))
+        self.store.actor = 'site'
+        self.assertEqual(self.store.project_budget_links(self.project)[0]['id'], self.extra)
+        self.assertEqual(self.store.budget_project(self.extra)['id'], self.project)
+        with self.assertRaises(PermissionError):
+            self.store.link_project_budget(self.project, self.extra)
+        with self.store.db:
+            self.store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?',
+                                  (self.project, 'site'))
+        self.assertIsNone(self.store.budget_project(self.extra))
+        with self.assertRaises(PermissionError):
+            self.store.project_budget_links(self.project)
