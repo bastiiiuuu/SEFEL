@@ -135,3 +135,25 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(target.read_text(encoding='utf-8'), 'unchanged')
         self.assertFalse((self.root / 'marker').exists())
+
+    def test_junction_destination_is_refused_before_client_access(self):
+        target = self.root / 'target-dir'
+        target.mkdir()
+        junction = self.root / 'junction'
+        created = subprocess.run(['cmd.exe', '/c', 'mklink', '/J', str(junction), str(target)],
+                                 capture_output=True, text=True, timeout=20)
+        if created.returncode:
+            self.skipTest('Windows did not permit junction creation')
+        self.addCleanup(lambda: subprocess.run(['cmd.exe', '/c', 'rmdir', str(junction)],
+                                               capture_output=True, timeout=20))
+        self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-File',
+                                 str(self.root / 'backup-native-scheduled.ps1'),
+                                 '-ConfigPath', str(self.config), '-Destination', str(junction),
+                                 '-ClientExecutable', str(self.client), '-DumpExecutable', str(self.client),
+                                 '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', '0'],
+                                capture_output=True, text=True, timeout=20,
+                                env={**os.environ, 'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')})
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((target / 'backup-events.log').exists())
+        self.assertFalse((target / 'marker').exists())
