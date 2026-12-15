@@ -2,19 +2,19 @@
 
 ## Inicio de sesión de trabajo
 
-1. Lee este archivo y el encargo vigente. Identifica tu rol técnico A o B antes de editar. El propietario conserva la responsabilidad final del proyecto.
+1. Lee este archivo y el encargo vigente. Atiende todas las áreas según la prioridad del backlog unificado. El propietario conserva la responsabilidad final del proyecto.
 2. Comprueba `git status -sb`, rama y cambios locales. Ejecuta `git fetch origin` y compara con `origin/main` sin sobrescribir trabajo existente.
 3. Lee [TASKS.md](TASKS.md), el último bloque de [PROGRESS.md](PROGRESS.md) y [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Consulta los requisitos y la evidencia de la tarea.
-4. Selecciona la tarea ejecutable de mayor prioridad de tu rol. Registra la rama, las áreas que editarás y el siguiente paso antes de trabajar.
+4. Selecciona la tarea ejecutable de mayor prioridad del backlog unificado. Registra la rama, las áreas que editarás y el siguiente paso antes de trabajar.
 
 ## Responsable y alcance vigentes
 
-El propietario conserva la responsabilidad final de SEFEL y autoriza las intervenciones en producción. La ejecución técnica se reparte entre dos desarrolladores.
+El propietario conserva la responsabilidad final de SEFEL y atiende todas las tareas técnicas. La asignación histórica siguiente documenta contribuciones y especialidades; no exige responsables separados. El encargo vigente unifica las tareas sin modificar sus atribuciones históricas.
 
 - A · Bastián. Frontend, diseño, React, TypeScript, Tauri, Rust y WebView2. Integración, VPS, infraestructura, despliegue, instaladores, actualizaciones, distribución y homologación comercial.
 - B · Richard. Backend, Python, FastAPI, MariaDB, migraciones, seguridad del servidor, reglas de negocio, precisión económica, concurrencia, integridad financiera, respaldos, restauración y pruebas de backend.
 
-Se preservan IDs, avances, atribuciones y evidencias. Cada desarrollador usa su copia y rama. Si ambos necesitan editar los mismos archivos, acuerdan en GitHub el orden y el responsable de cada cambio. Las dependencias y cambios compartidos se acuerdan en GitHub y en [API-CONTRACT.md](API-CONTRACT.md).
+Se preservan IDs, avances, atribuciones y evidencias. El equipo utiliza ramas aisladas y preserva los cambios existentes. Las dependencias y los cambios compartidos se registran en GitHub y en [API-CONTRACT.md](API-CONTRACT.md).
 
 Los ensayos de backend y restauración usan entornos aislados y datos sintéticos. La VPS y producción solo se intervienen con autorización específica; no se inspeccionan ni modifican servicios ajenos. Las credenciales, configuraciones privadas y datos empresariales quedan fuera del repositorio y de las evidencias públicas. Los cambios compartidos se documentan en el contrato API.
 
