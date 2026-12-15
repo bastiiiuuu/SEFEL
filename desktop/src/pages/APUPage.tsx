@@ -45,11 +45,11 @@ export function APUPage() {
   const { data: apus, isLoading: loadingApus, error: apuError } = useAPUs();
   const { data: resources } = useResources();
 
-  const [selectedAPU, setSelectedAPU] = useState<APU | null>(null);
+  const [selectedApuId, setSelectedApuId] = useState<number | null>(null);
   const [editingApu, setEditingApu] = useState<APU | null>(null);
 
   // Computed active APU (fallback to first available)
-  const activeApu = selectedAPU ?? (apus && apus.length > 0 ? apus[0] : null);
+  const activeApu = apus?.find((apu) => apu.id === selectedApuId) ?? (apus && apus.length > 0 ? apus[0] : null);
   const currentApuId = activeApu?.id ?? 0;
   const { data: breakdown, isLoading: loadingBreakdown } = useAPUBreakdown(currentApuId);
   const { data: templateCost } = useAPUTemplateCost(currentApuId);
@@ -128,14 +128,8 @@ export function APUPage() {
 
       setFormSuccess(editingApu ? 'APU modificado exitosamente.' : 'APU creado exitosamente.');
       toast.success(editingApu ? 'APU modificado.' : 'APU creado. Se muestra primero cuando coincide con la búsqueda.', 'APU');
-      setTimeout(() => {
-        setIsModalOpen(false);
-        const targetId = editingApu ? editingApu.id : resAid;
-        if (targetId && apus) {
-          const found = apus.find((a) => a.id === targetId);
-          if (found) setSelectedAPU(found);
-        }
-      }, 700);
+      setSelectedApuId(editingApu ? editingApu.id : resAid);
+      setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el APU.');
     }
@@ -313,11 +307,11 @@ export function APUPage() {
                 </div>
               ) : (
                 filteredApus.map((apu) => {
-                  const isSelected = selectedAPU?.id === apu.id;
+                  const isSelected = activeApu?.id === apu.id;
                   return (
                     <button
                       key={apu.id}
-                      onClick={() => setSelectedAPU(apu)}
+                      onClick={() => setSelectedApuId(apu.id)}
                       className={`w-full rounded-xl border p-3 text-left transition-all ${
                         isSelected
                           ? 'border-red-500/40 bg-gradient-to-r from-red-600/20 to-red-600/5 text-white shadow-sm'
