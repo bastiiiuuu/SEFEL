@@ -481,4 +481,25 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('no lo crees nuevamente'))).toBe(true));
     expect(api.saveBudget).toHaveBeenCalledTimes(1);
   });
+  it('impide crear otro borrador mientras se asocia el primero', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    let resolveLink: (value: unknown) => void = () => {};
+    vi.mocked(api.linkProjectBudget).mockImplementation(() => new Promise((resolve) => { resolveLink = resolve; }));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    const create = screen.getByRole('button', { name: /crear presupuesto/i });
+    const form = create.closest('form');
+    expect(form).not.toBeNull();
+    fireEvent.click(create);
+    await waitFor(() => expect(api.linkProjectBudget).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form);
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
+    resolveLink({ linked: true });
+    await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('creado y asociado'))).toBe(true));
+  });
 });

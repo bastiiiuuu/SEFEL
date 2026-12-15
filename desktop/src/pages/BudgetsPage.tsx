@@ -327,6 +327,8 @@ export function BudgetsPage() {
   const [actionSuccess, setActionSuccess] = useState('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [editingBudgetId, setEditingBudgetId] = useState<number | null>(null);
+  const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
+  const submittingBudgetRef = useRef(false);
 
   const saveBudgetMutation = useSaveBudget();
   const addLineMutation = useAddLine();
@@ -425,6 +427,7 @@ export function BudgetsPage() {
 
   const handleCreateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingBudgetRef.current) return;
     setCreateError('');
     setCreateSuccess('');
 
@@ -445,6 +448,8 @@ export function BudgetsPage() {
       }
     }
 
+    submittingBudgetRef.current = true;
+    setIsSubmittingBudget(true);
     try {
       concurrencyManager.markWritePending(true);
       setSnapshot(concurrencyManager.getSnapshot());
@@ -481,10 +486,8 @@ export function BudgetsPage() {
       if (editingBudgetId) {
         await verifyPostWriteReload(editingBudgetId);
       }
-      setTimeout(() => {
-        handleCloseCreateModal();
-        if (newBid) handleSelectBudget(newBid);
-      }, 700);
+      handleCloseCreateModal();
+      if (newBid) handleSelectBudget(newBid);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error al guardar presupuesto.';
       if (
@@ -504,6 +507,8 @@ export function BudgetsPage() {
         setCreateError(msg);
       }
     } finally {
+      submittingBudgetRef.current = false;
+      setIsSubmittingBudget(false);
       concurrencyManager.markWritePending(false);
       setSnapshot(concurrencyManager.getSnapshot());
     }
@@ -1088,11 +1093,11 @@ export function BudgetsPage() {
 
       <Modal
         isOpen={isCreateModalOpen}
-        onClose={handleCloseCreateModal}
+        onClose={() => { if (!isSubmittingBudget) handleCloseCreateModal(); }}
         title={editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
         size="lg"
         closeOnOverlayClick={false}
-        closeOnEscape={!saveBudgetMutation.isPending && !concurrencyConflict.isOpen}
+        closeOnEscape={!isSubmittingBudget && !concurrencyConflict.isOpen}
         showCloseButton={!saveBudgetMutation.isPending}
       >
         {createError && (
@@ -1220,16 +1225,16 @@ export function BudgetsPage() {
               type="button"
               onClick={handleCloseCreateModal}
               className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-[var(--cx-ink)]"
-              disabled={saveBudgetMutation.isPending}
+              disabled={isSubmittingBudget}
             >
               Cancelar
             </button>
             <button
               type="submit"
               className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
-              disabled={saveBudgetMutation.isPending || (!!editingBudgetId && isWriteBlocked)}
+              disabled={isSubmittingBudget || (!!editingBudgetId && isWriteBlocked)}
             >
-              {saveBudgetMutation.isPending
+              {isSubmittingBudget
                 ? 'Guardando...'
                 : editingBudgetId
                   ? 'Guardar Cambios'
