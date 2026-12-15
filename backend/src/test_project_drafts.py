@@ -64,6 +64,21 @@ class ProjectDraftTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.add_line(bid, self.store.items()[0]['id'], '3')
 
+    def test_revision_cannot_become_base_of_another_project(self):
+        original = self.store.save_budget('ORIGINAL', '2026-12-01', 'Obra', 'Cliente')
+        self.store.add_line(original, self.store.items()[0]['id'], '1')
+        self.store.issue(original)
+        self.store.document_bytes(original, b'%PDF-original')
+        self.store.mark_sent(original)
+        revision = self.store.create_budget_revision(original, '2026-12-02')
+        another_project = self.store.create_project('Otra obra')
+        with self.assertRaises(ValueError):
+            self.store.assign_project_budget(another_project, revision)
+        row = next(p for p in self.store.projects() if p['id'] == another_project)
+        self.assertIsNone(row['budget_id'])
+        self.assertEqual(row['state'], 'Sin presupuesto')
+        self.assertEqual(self.store.document_bytes(original), b'%PDF-original')
+
     def test_project_creation_rejects_invalid_or_inactive_clients(self):
         supplier = self.store.save_contact('Proveedor', 'PRO-S', 'Proveedor')
         inactive = self.store.save_contact('Cliente', 'CLI-I', 'Cliente inactivo', active=False)
