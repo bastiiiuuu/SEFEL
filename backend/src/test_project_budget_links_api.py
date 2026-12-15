@@ -33,5 +33,8 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertFalse(result.json()['financial_effect'])
         self.assertEqual(self.call('project_budget_links', pid, headers=manager).json()[0]['id'], additional)
+        self.assertEqual(self.call('budget_project', base, headers=manager).json()['id'], pid)
+        self.assertEqual(self.call('budget_project', additional, headers=manager).json()['id'], pid)
         admin = self.login('admin').copy()
         self.assertEqual(self.call('link_project_budget', pid, additional, headers=admin).status_code, 403)
+        self.assertEqual(self.call('budget_project', additional, headers=admin).status_code, 403)
