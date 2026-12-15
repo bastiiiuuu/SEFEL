@@ -1,0 +1,87 @@
+import tempfile
+import hashlib
+import sqlite3
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import Store
+
+
+class ProjectDraftTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / 'db.sqlite'
+        self.store = Store(self.path)
+        with patch('core.ITERATIONS', 1000):
+            self.store.create_admin('owner', 'test-password-2026')
+        self.store.login('owner', 'test-password-2026')
+        self.store.seed_demo()
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def test_create_assign_and_send(self):
+        project = self.store.create_project('Habilitación de bodega')
+        row = next(x for x in self.store.projects() if x['id'] == project)
+        self.assertEqual((row['budget_id'], row['state'], row['project']),
+                         (None, 'Sin presupuesto', 'Habilitación de bodega'))
+        self.assertEqual(self.store.global_search('Habilitación')[0]['id'], project)
+        with self.assertRaises(ValueError):
+            self.store.add_expense(project, 'Material', '2026-12-01', 'Gasto', '100')
+        bid = self.store.save_budget('B1', '2026-12-01', 'Presupuesto', 'Cliente')
+        self.assertEqual(self.store.assign_project_budget(project, bid), {'assigned': True})
+        self.assertEqual(self.store.assign_project_budget(project, bid), {'assigned': True})
+        self.store.add_line(bid, self.store.items()[0]['id'], '2')
+        self.store.issue(bid)
+        self.store.document_bytes(bid, b'%PDF-test')
+        self.store.mark_sent(bid)
+        rows = self.store.projects()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]['id'], rows[0]['state']), (project, 'Enviado a cliente'))
+        self.assertEqual(self.store.document_bytes(bid), b'%PDF-test')
+
+    def test_multiple_projects_can_start_without_budget(self):
+        first = self.store.create_project('Obra uno')
+        second = self.store.create_project('Obra dos')
+        projects = [p for p in self.store.projects() if p['id'] in (first, second)]
+        self.assertEqual(len(projects), 2)
+        self.assertTrue(all(p['budget_id'] is None and p['state'] == 'Sin presupuesto' for p in projects))
+
+    def test_technical_and_site_cannot_create(self):
+        with self.store.db:
+            for name, role in [('tech', 'Administrador'), ('site', 'Jefe de Terreno')]:
+                self.store.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
+                                      (name, b'0', b'0', 1000, role))
+        for actor in ('tech', 'site'):
+            self.store.actor = actor
+            with self.assertRaises(PermissionError):
+                self.store.create_project('Obra')
+
+    def test_historical_snapshot_is_validated_before_upgrade(self):
+        from migrate_to_maria import validate_source_schema
+        base = self.store.save_budget('BASE', '2026-12-01', 'Obra', 'Cliente')
+        self.store.add_line(base, self.store.items()[0]['id'], '2')
+        self.store.issue(base)
+        self.store.document_bytes(base, b'%PDF-historico')
+        self.store.mark_sent(base)
+        self.store.close()
+        db = sqlite3.connect(self.path)
+        db.execute('PRAGMA foreign_keys=OFF')
+        db.executescript("""DROP TABLE project_budget_links;
+            CREATE TABLE projects_old(id INTEGER PRIMARY KEY,budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+              state TEXT NOT NULL CHECK(state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado')),
+              updated_at TEXT NOT NULL);
+            INSERT INTO projects_old SELECT id,budget_id,state,updated_at FROM projects;
+            DROP TABLE projects;
+            ALTER TABLE projects_old RENAME TO projects;""")
+        db.commit()
+        before = hashlib.sha256(self.path.read_bytes()).hexdigest()
+        validate_source_schema(db, legacy_projects=True)
+        db.close()
+        self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(), before)
+        self.store = Store(self.path)
+        self.store.actor = 'owner'
+        self.assertEqual(self.store.document_bytes(base), b'%PDF-historico')
+        self.assertFalse(self.store.db.execute('PRAGMA foreign_key_check').fetchall())

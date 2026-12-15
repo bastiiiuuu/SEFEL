@@ -43,7 +43,7 @@ def locked_restore_destination(config):
         yield target
 
 
-def validate_source_schema(source):
+def validate_source_schema(source, *, legacy_projects=False):
     """Validate compatible source data and return DDL from the application schema."""
     with tempfile.TemporaryDirectory() as directory:
         reference=Store(Path(directory)/'schema.sqlite3')
@@ -54,6 +54,11 @@ def validate_source_schema(source):
                 return {name:{r[1]:(r[2],r[5]) for r in db.execute('PRAGMA table_info('+name+')')} for name in tables}
             expected_shape=shape(reference.db)
             source_shape = shape(source)
+            if legacy_projects:
+                for name in ('project_name', 'project_client', 'project_client_id'):
+                    expected_shape['projects'].pop(name)
+                if 'project_budget_links' not in source_shape:
+                    expected_shape.pop('project_budget_links')
             if 'project_log_entries' in source_shape:
                 source_shape['project_log_entries'].setdefault(
                     'author_account', expected_shape['project_log_entries']['author_account'],
@@ -62,6 +67,8 @@ def validate_source_schema(source):
                 raise ValueError('La estructura de origen no coincide con SEFEL esquema 6.')
             for table in expected_shape:
                 expected={(r[2],r[3],r[4]) for r in reference.db.execute('PRAGMA foreign_key_list('+table+')')}
+                if legacy_projects and table == 'projects':
+                    expected = {fk for fk in expected if fk[1] != 'project_client_id'}
                 actual={(r[2],r[3],r[4]) for r in source.execute('PRAGMA foreign_key_list('+table+')')}
                 if expected!=actual:raise ValueError('Las referencias del origen no coinciden con el esquema esperado.')
             return schema_from_sqlite(reference.db)
@@ -178,6 +185,22 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
+        project_columns = {row[1] for row in source.execute('PRAGMA table_info(projects)')}
+        if 'project_name' not in project_columns:
+            # Nunca alterar el respaldo original. Validar primero su estructura y
+            # copiar una instantánea coherente antes de aplicar migraciones SQLite.
+            validate_source_schema(source, legacy_projects=True)
+            validate_snapshot_domain(source)
+            staged_dir = Path(resources.enter_context(tempfile.TemporaryDirectory()))
+            staged_path = staged_dir / 'legacy.sqlite3'
+            with closing(sqlite3.connect(staged_path)) as staged:
+                source.backup(staged)
+            with closing(Store(staged_path)):
+                pass
+            source.close()
+            source = resources.enter_context(closing(sqlite3.connect(staged_path.resolve().as_uri() + '?mode=ro', uri=True)))
+            source.row_factory = sqlite3.Row
+            source.execute('BEGIN')
         table_definitions = validate_source_schema(source)
         validate_snapshot_domain(source)
         tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]

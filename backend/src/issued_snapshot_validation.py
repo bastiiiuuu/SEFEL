@@ -19,6 +19,7 @@ def budget_revision_integrity_counts(source):
     duplicate_families = source.execute('''SELECT COUNT(*) FROM (
         SELECT COALESCE(r.root_id,p.budget_id) AS root
         FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id
+        WHERE p.budget_id IS NOT NULL
         GROUP BY root HAVING COUNT(*)>1)''').fetchone()[0]
     return {'budget_revision_lineage': invalid_lineage, 'multiple_projects_in_budget_family': duplicate_families}
 
