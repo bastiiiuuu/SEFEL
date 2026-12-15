@@ -24,6 +24,13 @@ def sample_image(format='PNG'):
     return output.getvalue()
 
 
+def sample_large_image():
+    pixels = random.Random(42).randbytes(1800 * 1800 * 3)
+    file = io.BytesIO()
+    Image.frombytes('RGB', (1800, 1800), pixels).save(file, format='PNG', compress_level=0)
+    return file.getvalue()
+
+
 def sample_pdf(*, encrypted=False, embedded=False):
     writer = PdfWriter()
     writer.add_blank_page(120, 160)
@@ -301,8 +308,13 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         migrate(source.path, config, self.root / 'migration.json')
         self.maria_config = config
         store = MariaStore(config, self.root / 'cache')
-        self.addCleanup(lambda: self.store.close())
+        self.addCleanup(self.close_fixture_store)
         return store
+
+    def close_fixture_store(self):
+        if self.store is not None:
+            store, self.store = self.store, None
+            store.close()
 
     def test_http_attachment_checks_scope_and_bytes_with_mariadb(self):
         from fastapi.testclient import TestClient
@@ -335,10 +347,39 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
             identifier = uploaded.json()['id']
             self.assertEqual(client.get(f'{root}/{identifier}', headers=manager).content, content)
             self.assertEqual(client.get(root, headers=technical).status_code, 403)
+
+            document_root = f'/v1/projects/{pid}/documents'
+            encoded_name = 'recepci%C3%B3n%20de%20obra.png'
+            document_headers = {**site, 'If-Match': uploaded.headers['X-SEFEL-Revision'],
+                                'X-SEFEL-Filename': encoded_name}
+            scan = sample_large_image()
+            self.assertTrue(9_500_000 < len(scan) <= MAX_RECEIPT_BYTES)
+            document = client.post(document_root, headers=document_headers, content=scan)
+            self.assertEqual(document.status_code, 200, document.text)
+            listed = client.get(document_root, headers=manager)
+            row, = listed.json()
+            self.assertEqual(row['file_name'], 'recepción de obra.png')
+
+            download = client.get(f'{document_root}/{document.json()["id"]}', headers=manager)
+            self.assertEqual(download.status_code, 200)
+            self.assertEqual(download.content, scan)
+            self.assertEqual(download.headers['X-SEFEL-SHA256'], hashlib.sha256(scan).hexdigest())
+            self.assertEqual(download.headers['Content-Type'], 'image/png')
+            self.assertEqual(download.headers['Content-Disposition'], "attachment; filename*=UTF-8''" + encoded_name)
+            self.assertEqual(download.headers['Cache-Control'], 'no-store')
+
+            document_headers['If-Match'] = document.headers['X-SEFEL-Revision']
+            oversized = client.post(document_root, headers=document_headers, content=b'0' * (MAX_RECEIPT_BYTES + 1))
+            self.assertEqual(oversized.status_code, 413)
+            unchanged = client.get(document_root, headers=manager)
+            self.assertEqual(unchanged.json(), listed.json())
+            self.assertEqual(unchanged.headers['X-SEFEL-Revision'], listed.headers['X-SEFEL-Revision'])
+
             with closing(MariaStore(config, self.root / 'http-cache')) as store, store.db:
                 store.actor='manager'
                 store.db.execute('DELETE FROM project_assignments WHERE project_id=? AND account=?', (pid,'site'))
             self.assertEqual(client.get(root, headers=site).status_code, 403)
+            self.assertEqual(client.get(f'{document_root}/{document.json()["id"]}', headers=site).status_code, 403)
         self.store = MariaStore(config, self.root / 'cache')
 
     def test_additive_migration_can_be_reapplied_and_backup_preserves_receipt_bytes(self):
@@ -366,11 +407,65 @@ class MariaReceiptTests(ReceiptCases, unittest.TestCase):
         self.assertEqual(restored.cost_summary(pid), store.cost_summary(pid))
         self.assertEqual(restored.db.execute('PRAGMA foreign_key_check').fetchall(), [])
 
+    def test_exact_wire_limit_and_next_byte_over_tcp(self):
+        from struct import pack
+        from urllib.parse import quote
+        from zlib import crc32
+
+        from api_server import create_app
+        from test_http_loopback import loopback_client, streamed
+        from workers import password_material
+
+        pid, expense = self.projects[0]
+        password = secrets.token_urlsafe(24)
+        salt, digest, iterations = password_material(password)
+        with self.store.db:
+            self.store.db.execute("UPDATE users SET salt=?,digest=?,iterations=? WHERE name='site'",
+                                  (salt, digest, iterations))
+            self.store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'site'))
+        config = self.maria_config
+        self.close_fixture_store()
+        app = create_app(self.root / 'unused.sqlite3', self.root / 'tcp-sessions.sqlite3',
+                         store_factory=lambda: MariaStore(config, self.root / 'tcp-cache'),
+                         trusted_hosts=('127.0.0.1',))
+        sample = sample_large_image()
+        self.assertEqual(sample[-8:-4], b'IEND')
+        chunk_size = MAX_RECEIPT_BYTES - len(sample) - 12
+        label = b'Synthetic\x00'
+        self.assertGreaterEqual(chunk_size, len(label))
+        chunk = b'tEXt' + label + b'a' * (chunk_size - len(label))
+        image = sample[:-12] + pack('>I', chunk_size) + chunk + pack('>I', crc32(chunk)) + sample[-12:]
+        self.assertEqual(len(image), MAX_RECEIPT_BYTES)
+        expected_hash = hashlib.sha256(image).hexdigest()
+        endpoints = (f'/v1/projects/{pid}/documents', f'/v1/projects/{pid}/expenses/{expense}/receipts')
+        with loopback_client(app) as client:
+            login = client.post('/v1/login', json={'name': 'site', 'password': password})
+            self.assertEqual(login.status_code, 200, login.text)
+            auth = {'Authorization': 'Bearer ' + login.json()['token']}
+            for endpoint in endpoints:
+                with self.subTest(endpoint=endpoint):
+                    baseline = client.get(endpoint, headers=auth)
+                    self.assertEqual(baseline.status_code, 200)
+                    headers = {**auth, 'If-Match': baseline.headers['X-SEFEL-Revision'],
+                               'X-SEFEL-Filename': quote('recepción de ensayo.png')}
+                    uploaded = client.post(endpoint, headers=headers, content=streamed(image))
+                    self.assertEqual(uploaded.status_code, 200, uploaded.text)
+                    self.assertEqual(uploaded.request.headers.get('transfer-encoding'), 'chunked')
+                    latest = client.get(endpoint, headers=auth)
+                    self.assertEqual(len(latest.json()), len(baseline.json()) + 1)
+                    downloaded = client.get(f'{endpoint}/{uploaded.json()["id"]}', headers=auth)
+                    self.assertEqual(downloaded.status_code, 200)
+                    self.assertEqual(downloaded.content, image)
+                    self.assertEqual(downloaded.headers['X-SEFEL-SHA256'], expected_hash)
+                    headers['If-Match'] = latest.headers['X-SEFEL-Revision']
+                    too_large = client.post(endpoint, headers=headers, content=streamed(image + b'0'))
+                    self.assertEqual(too_large.status_code, 413, too_large.text)
+                    after = client.get(endpoint, headers=auth)
+                    self.assertEqual(after.json(), latest.json())
+                    self.assertEqual(after.headers['X-SEFEL-Revision'], latest.headers['X-SEFEL-Revision'])
+
     def test_large_valid_image_round_trips_through_mariadb(self):
-        pixels = random.Random(42).randbytes(1800 * 1800 * 3)
-        file = io.BytesIO()
-        Image.frombytes('RGB', (1800, 1800), pixels).save(file, format='PNG', compress_level=0)
-        content = file.getvalue()
+        content = sample_large_image()
         self.assertTrue(9_500_000 < len(content) <= MAX_RECEIPT_BYTES)
         pid, expense = self.projects[0]
         receipt = self.store.add_expense_receipt(pid, expense, 'escaneo.png', content)

@@ -2,6 +2,35 @@
 
 Con autorización del propietario se generó un respaldo nativo del esquema comercial y se restauró en una instancia MariaDB aislada sin red. Coincidieron metadatos, 24 tablas, diez disparadores, recuentos, huellas de filas y claves foráneas; una emisión sintética verificó el rechazo de cambios posteriores. La copia no contenía PDF históricos, por lo que su recuperación sigue pendiente. Se programó un respaldo diario a las 03:30; la primera ejecución terminó correctamente y verifica espacio, SHA-256 y resultado. No existe eliminación automática ni copia fuera de la VPS configurada. La cuenta de respaldo dispone de privilegios TRIGGER y EVENT, por lo que requiere revisión de mínimo privilegio. Pendientes: retención y almacenamiento externo, alertas, autenticación restaurada y renovación real del certificado. Evidencia detallada privada en `%LOCALAPPDATA%/SEFEL/restore-native-20261214/evidencia.json`.
 
+
+## A-002 · CI del monitoreo nativo · 2026-12-14
+
+El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
+
+## A-002 · Autorización de monitoreo nativo · 2026-12-14
+
+Una API local conectada a MariaDB 11.4.14 aislada identificó un volcado nativo sintético con marca. Las pruebas con sesiones sintéticas confirman que perfiles comerciales sin permiso reciben 403. Se reconoció además un volcado sintético generado por mariadb-dump real. La marca solo acredita presencia, no integridad ni restauración. Pendientes CI, permisos del servicio y despliegue autorizado.
+
+## A-002 · Monitoreo de respaldo nativo · 2026-12-14
+
+El candidato reconoce volcados nativos MariaDB publicados con una marca SHA-256 bien formada, además de los respaldos SQLite existentes. Las pruebas locales rechazan copias parciales y marcas inválidas. La métrica informa la presencia de la marca: no calcula la huella ni demuestra restauración. Falta validar con MariaDB aislada, permisos del servicio, CI y despliegue autorizado; no se modificó la VPS.
+
+
+## Regresión automatizada del transporte HTTP · 2026-12-14
+
+Las pruebas de backend incluyen ahora transferencias fragmentadas por TCP local con Uvicorn y MariaDB 11.4.13 aislada. Los catálogos aceptan 1 048 576 bytes. Documentos y comprobantes aceptan 10 000 000 bytes y conservan el contenido y su SHA-256. Un byte adicional devuelve 413 y conserva la revisión. Pasaron estos dos casos y las dos regresiones vecinas de integridad económica y permisos. A coordina las pruebas de proxy y cliente en #98 y #57.
+
+## Importación de catálogos por HTTP · 2026-12-13
+
+En `6a6c1b3`, sobre `main` en `411ac16`, pasaron 22 pruebas regulares con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional sobre TCP local confirmó un CSV de 1 048 576 bytes con 16 recursos. Se vinculó uno de ellos a un APU desde XLSX y luego a una partida CSV con costo exacto `1.0625085`. La vista previa y la confirmación devolvieron HTTP 413 al superar el límite en un byte. Una confirmación con el contenido cambiado devolvió 422 y conservó el catálogo y su revisión. Un reintento con revisión obsoleta devolvió 409. A coordina la verificación del proxy y del cliente nativo en [#98](https://github.com/bastiiiuuu/SEFEL/issues/98).
+
+## Comprobantes y documentos por HTTP · 2026-12-13
+
+En `2ad1b6d`, sobre `main` en `411ac16`, pasaron 20 pruebas de adjuntos, permisos y restauración con SQLite y MariaDB 11.4.13 aislada. Una prueba adicional por TCP local con Uvicorn y MariaDB transmitió por fragmentos un PNG de 10 000 000 bytes a cada colección. Las dos descargas coincidieron byte por byte y por SHA-256. Añadir un byte devolvió HTTP 413 y conservó el listado y su revisión. La comprobación del límite en el proxy y la homologación del cliente corresponden a A en [#57](https://github.com/bastiiiuuu/SEFEL/issues/57).
+
+## Historial de bitácora y avance físico · 2026-12-13
+
+La API aplica a ambos historiales el rango de un identificador positivo de 64 bits y devuelve 422 ante un cursor inválido. Se comprobó el límite superior admitido, el rechazo del siguiente valor, la paginación y el alcance por proyecto. Pasaron 28 pruebas de dominio, API y restauración en `2315f92` con SQLite y MariaDB 11.4.13 aislada, sobre `main` en `411ac16` con la migración 015.
 ## B-016 · Ofertas y referencias con MariaDB aislada · 2026-12-14
 
 Tras resolver la integración con main, pasaron 15 pruebas de ofertas y referencias contra MariaDB 11.4.14 aislada, dos pruebas dirigidas de API y TypeScript y ESLint. Falta CI y homologación comercial.

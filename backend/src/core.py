@@ -1421,7 +1421,7 @@ class Store(AcademicFeatures, Workers):
         project = self.cost_project(pid)
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError('El tamaño de página debe estar entre 1 y 100.')
-        if before_id is not None and (type(before_id) is not int or before_id <= 0):
+        if before_id is not None and (type(before_id) is not int or not 1 <= before_id < 2**63):
             raise ValueError('El cursor de avance es inválido.')
         query = ('SELECT e.id,e.budget_line_id,l.code,l.name,e.progress,e.observation,e.created_at '
                  'FROM project_progress_entries e JOIN budget_lines l ON l.id=e.budget_line_id '
@@ -1461,7 +1461,7 @@ class Store(AcademicFeatures, Workers):
         self.cost_project(pid)
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError('El tamaño de página debe estar entre 1 y 100.')
-        if before_id is not None and (type(before_id) is not int or before_id <= 0):
+        if before_id is not None and (type(before_id) is not int or not 1 <= before_id < 2**63):
             raise ValueError('El cursor de la bitácora es inválido.')
         query = 'SELECT id,project_id,author,created_at,body FROM project_log_entries WHERE project_id=?'
         args = [pid]
