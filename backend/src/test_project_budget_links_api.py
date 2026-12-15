@@ -1,8 +1,15 @@
+import unittest
+
 from core import Store
-from test_api import APITests
+import test_api
 
 
-class ProjectBudgetLinksApiTests(APITests):
+class ProjectBudgetLinksApiTests(unittest.TestCase):
+    setUp = test_api.APITests.setUp
+    tearDown = test_api.APITests.tearDown
+    login = test_api.APITests.login
+    call = test_api.APITests.call
+
     def test_link_requires_current_revision_and_commercial_permission(self):
         store = Store(self.path)
         try:
