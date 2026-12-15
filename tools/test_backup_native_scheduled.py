@@ -28,12 +28,17 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         self.client.write_text('@echo 100\n', encoding='ascii')
         output = subprocess.check_output(['whoami.exe', '/user', '/fo', 'csv', '/nh'], text=True)
         sid = next(csv.reader([output.strip()]))[1]
+        self.sid = sid
         grants = [f'*{value}:(OI)(CI)F' for value in (sid, 'S-1-5-18', 'S-1-5-32-544')]
         subprocess.run(['icacls.exe', str(self.root), '/inheritance:r', '/grant:r', *grants],
+                       check=True, capture_output=True, timeout=20)
+        subprocess.run(['icacls.exe', str(self.root), '/setowner', f'*{sid}', '/T', '/C'],
                        check=True, capture_output=True, timeout=20)
 
     def run_backup(self, limit=0, dump=None, expected="sefel_test_fixture"):
         self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        subprocess.run(['icacls.exe', str(self.config), '/setowner', f'*{self.sid}'],
+                       check=True, capture_output=True, timeout=20)
         return subprocess.run(['powershell.exe', '-NoProfile', '-File', str(self.root / 'backup-native-scheduled.ps1'),
                                '-ConfigPath', str(self.config), '-Destination', str(self.root),
                                '-ClientExecutable', str(self.client), '-DumpExecutable', str(dump or self.client),
@@ -177,6 +182,8 @@ class ScheduledNativeBackupTests(unittest.TestCase):
     def test_untrusted_path_cannot_replace_hardlink_inspection(self):
         log = self.root / 'backup-events.log'
         log.write_text('prior\n', encoding='utf-8')
+        subprocess.run(['icacls.exe', str(log), '/setowner', f'*{self.sid}'],
+                       check=True, capture_output=True, timeout=20)
         fake = self.root / 'fsutil.cmd'
         fake.write_text('@echo hijacked > "%~dp0hijacked"\n@echo only-one\n', encoding='ascii')
         env = {**os.environ, 'PATH': str(self.root) + os.pathsep + os.environ.get('PATH', ''),
