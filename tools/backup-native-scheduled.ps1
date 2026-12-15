@@ -22,7 +22,8 @@ try {
  Assert-PrivatePath $dir $true
  if(Test-Path -LiteralPath $log){
   Assert-PrivatePath $log $false
-  $links=@(& fsutil.exe hardlink list $log 2>$null)
+  $fsutil=Join-Path $env:SystemRoot 'System32\fsutil.exe'
+  $links=@(& $fsutil hardlink list $log 2>$null)
   if($LASTEXITCODE -ne 0 -or $links.Count -ne 1){throw 'Registro enlazado o no verificable'}
  }
  $safeLog=$true

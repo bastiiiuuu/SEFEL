@@ -173,3 +173,20 @@ class ScheduledNativeBackupTests(unittest.TestCase):
         entries = (self.root / 'backup-events.log').read_text(encoding='utf-8-sig').splitlines()
         self.assertEqual(len(entries), 2)
         self.assertTrue(all(' OK ' in entry for entry in entries))
+
+    def test_untrusted_path_cannot_replace_hardlink_inspection(self):
+        log = self.root / 'backup-events.log'
+        log.write_text('prior\n', encoding='utf-8')
+        fake = self.root / 'fsutil.cmd'
+        fake.write_text('@echo hijacked > "%~dp0hijacked"\n@echo only-one\n', encoding='ascii')
+        env = {**os.environ, 'PATH': str(self.root) + os.pathsep + os.environ.get('PATH', ''),
+               'PSModulePath': str(Path(os.environ['SystemRoot']) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'Modules')}
+        self.config.write_text(json.dumps(self.settings), encoding='utf-8')
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-File',
+                                 str(self.root / 'backup-native-scheduled.ps1'),
+                                 '-ConfigPath', str(self.config), '-Destination', str(self.root),
+                                 '-ClientExecutable', str(self.client), '-DumpExecutable', str(self.client),
+                                 '-ExpectedSchema', 'sefel_test_fixture', '-MinimumFreeBytes', '0'],
+                                capture_output=True, text=True, timeout=20, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'hijacked').exists())
