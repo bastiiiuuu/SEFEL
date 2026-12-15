@@ -1,3 +1,7 @@
+## A-002 · Respaldo programado con MariaDB aislada · 2026-12-14
+
+El candidato local generó un volcado real de datos sintéticos con MariaDB 11.4.14 independiente en loopback. La huella SHA-256 coincidió y el archivo incluyó los datos ensayados. Las pruebas de errores de ACL, espacio, esquema y publicación usan dobles; falta restaurar este nuevo volcado y acreditar CI. El candidato no se ha desplegado en producción.
+
 ## A-002 · Preparación reproducible del respaldo programado · 2026-12-14
 
 Se preparó en una rama local una envoltura parametrizada que comprueba ACL, esquema permitido y espacio antes de consultar o respaldar. Diecinueve pruebas Windows aprobaron, incluidas fallas de permisos, esquema ajeno, falta de espacio y error de publicación; una prueba combinó la envoltura con el publicador real y clientes simulados. Se añadió su ejecución a CI. La herramienta es un candidato local: no se ha desplegado ni sustituye la tarea actualmente instalada en la VPS. Requiere CI, revisión e integración.
