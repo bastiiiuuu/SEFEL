@@ -49,6 +49,21 @@ class ProjectDraftTests(unittest.TestCase):
         self.assertEqual(len(projects), 2)
         self.assertTrue(all(p['budget_id'] is None and p['state'] == 'Sin presupuesto' for p in projects))
 
+    def test_assigning_issued_budget_preserves_snapshot_and_document(self):
+        project = self.store.create_project('Proyecto nuevo')
+        bid = self.store.save_budget('ISSUED', '2026-12-01', 'Obra', 'Cliente')
+        self.store.add_line(bid, self.store.items()[0]['id'], '2')
+        self.store.issue(bid)
+        self.store.document_bytes(bid, b'%PDF-historico')
+        document = self.store.customer_document(bid)
+        total = self.store.total(bid)
+        self.assertEqual(self.store.assign_project_budget(project, bid), {'assigned': True})
+        self.assertEqual(self.store.customer_document(bid), document)
+        self.assertEqual(self.store.total(bid), total)
+        self.assertEqual(self.store.document_bytes(bid), b'%PDF-historico')
+        with self.assertRaises(ValueError):
+            self.store.add_line(bid, self.store.items()[0]['id'], '3')
+
     def test_project_creation_rejects_invalid_or_inactive_clients(self):
         supplier = self.store.save_contact('Proveedor', 'PRO-S', 'Proveedor')
         inactive = self.store.save_contact('Cliente', 'CLI-I', 'Cliente inactivo', active=False)
