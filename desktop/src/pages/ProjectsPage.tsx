@@ -50,6 +50,8 @@ import { clearFinancialAttempt, financialMarkerKey, newFinancialAttempt, uncerta
 
 const projectStateOptions = [
   { value: 'Todos', label: 'Todos los estados' },
+  { value: 'Sin presupuesto', label: 'Sin presupuesto' },
+  { value: 'En elaboración', label: 'Presupuesto en elaboración' },
   { value: 'Enviado a cliente', label: 'Enviado a cliente' },
   { value: 'Proyecto Aprobado', label: 'Proyecto Aprobado' },
   { value: 'Proyecto en Ejecución', label: 'Proyecto en Ejecución' },
@@ -722,14 +724,14 @@ export function ProjectsPage() {
                 <p className="mt-1 text-xs text-gray-400">
                   Cliente:{' '}
                   <span className="font-semibold text-gray-200">{selectedProject.client}</span> ·
-                  Presupuesto ID: #{selectedProject.budget_id}
+                  {selectedProject.budget_id === null ? 'Sin presupuesto base' : `Presupuesto ID: #${selectedProject.budget_id}`}
                 </p>
                 {(owner || user?.role === 'Cargo Mayor') && selectedProject.budget_id !== null && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
               </div>
 
               <div className="flex items-center gap-2">
                 <ProjectAttachments projectId={selectedProject.id} readOnly={selectedProject.state === 'Proyecto Finalizado'} />
-                {selectedProject.state !== 'Proyecto Finalizado' && (
+                {['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
                   <button
                     onClick={() => {
                       void handleAdvanceState();
@@ -754,6 +756,7 @@ export function ProjectsPage() {
             </div>
 
             {/* Notification messages */}
+            {(selectedProject.state === 'Sin presupuesto' || selectedProject.state === 'En elaboración') && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">{selectedProject.budget_id === null ? 'Crea un presupuesto y selecciona este proyecto para asignarlo como base.' : 'El presupuesto base está en elaboración. Emítelo y registra su envío para habilitar el control financiero.'}</div>}
             {actionError && (
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -825,7 +828,8 @@ export function ProjectsPage() {
             )}
 
             {/* Tab 1: Cost Control Matrix & Chart */}
-            {activeTab === 'costs' && (
+            {activeTab === 'costs' && selectedProject.budget_id === null && <p className="mt-4 text-sm text-[var(--cx-muted)]">El control de costos estará disponible cuando el proyecto tenga un presupuesto base.</p>}
+            {activeTab === 'costs' && selectedProject.budget_id !== null && (
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-hidden">
                 <div className="flex flex-shrink-0 items-center justify-between">
                   <p className="text-xs text-gray-400">
