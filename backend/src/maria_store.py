@@ -237,7 +237,7 @@ def schema_from_sqlite(source):
             definitions.extend(('CHECK (days>0)', 'CHECK (valid_from <= valid_until)',
                                 'KEY budget_quote_expiry (valid_until, budget_id)'))
         if table=='users':definitions.append("CHECK (role IN ('Administrador','Cargo Mayor','Jefe de Terreno'))")
-        if table=='projects':definitions.append("CHECK (state IN ('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
+        if table=='projects':definitions.append("CHECK (state IN ('Sin presupuesto','En elaboración','Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado'))")
         if table == 'project_progress_entries':
             definitions.append('KEY project_progress_history (project_id, budget_line_id, id)')
         if table == 'project_log_entries':

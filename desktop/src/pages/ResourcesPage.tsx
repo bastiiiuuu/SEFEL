@@ -7,14 +7,16 @@ import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useAuth } from '../hooks/useAuth';
 import { formatResourcePrice } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Decimal } from 'decimal.js';
-import { useResources, useSaveResource, useContacts, useSetSupplier } from '../hooks/useQueries';
+import { useResources, useSaveResource, useContacts } from '../hooks/useQueries';
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import type { Resource } from '../types/api';
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { Modal } from '../components/ui/Modal';
+import { useToast } from '../hooks/useToast';
 
 const categoryFilterOptions = [
   { value: 'Todas', label: 'Todas las categorías' },
@@ -32,6 +34,8 @@ const formCategoryOptions = [
 ];
 
 export function ResourcesPage() {
+  const toast = useToast();
+  const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
@@ -65,7 +69,6 @@ export function ResourcesPage() {
   const [formSuccess, setFormSuccess] = useState('');
 
   const saveMutation = useSaveResource();
-  const supplierMutation = useSetSupplier();
 
   const supplierOptions = useMemo(() => {
     return [
@@ -114,7 +117,7 @@ export function ResourcesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || submittingRef.current) return;
     setFormError('');
     setFormSuccess('');
 
@@ -131,9 +134,10 @@ export function ResourcesPage() {
       return;
     }
 
+    submittingRef.current = true;
     try {
       const supplierIdNum = formData.supplierId ? parseInt(formData.supplierId, 10) : undefined;
-      const rid = await saveMutation.mutateAsync({
+      await saveMutation.mutateAsync({
         code: editingResource ? formData.code.trim() : '',
         name: formData.name.trim(),
         category: formData.category,
@@ -144,18 +148,15 @@ export function ResourcesPage() {
         supplierId: supplierIdNum,
       });
 
-      if (supplierIdNum && rid) {
-        await supplierMutation.mutateAsync({ rid, cid: supplierIdNum });
-      }
-
       setFormSuccess(
         editingResource ? 'Recurso modificado exitosamente.' : 'Recurso creado exitosamente.'
       );
-      setTimeout(() => {
-        setIsModalOpen(false);
-      }, 700);
+      toast.success(editingResource ? 'Recurso modificado.' : 'Recurso creado. Se muestra primero cuando coincide con los filtros.', 'Recursos');
+      setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el recurso.');
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -171,6 +172,7 @@ export function ResourcesPage() {
             Materiales, mano de obra especializada, equipos y herramientas para análisis de costos
           </p>
         </div>
+        <RefreshCatalogButton queryKey="resources" />
         {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}

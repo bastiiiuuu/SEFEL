@@ -1,6 +1,7 @@
 import { QuoteValidityDialog } from './QuoteValidityDialog';
 import { ExpiringQuotes } from './ExpiringQuotes';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BudgetRevisionHistory } from './BudgetRevisionHistory';
 import { formatMoney, formatCubication, formatUnitCost } from '../utils/money';
 import {
@@ -25,6 +26,10 @@ import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { onlyActive } from '../utils/catalogOrder';
+import { useAuth } from '../hooks/useAuth';
+import { uncertainFinancialResult } from '../services/financialUncertainty';
 import { exportFile } from '../services/fileExport';
 import type { NativeExportResult } from '../services/fileExport';
 import { ExportConfirmationDialog } from '../components/ui/ExportConfirmationDialog';
@@ -40,6 +45,7 @@ import {
   useMarkSent,
   useContacts,
   useItems,
+  useProjects,
 } from '../hooks/useQueries';
 import * as api from '../services/api';
 import type { BudgetSummary, BudgetLine, Item } from '../types/api';
@@ -59,6 +65,9 @@ const statusOptions = [
 ];
 
 export function BudgetsPage() {
+  const { user } = useAuth();
+  const createMarkerKey = user ? `sefel_budget_create_pending_${encodeURIComponent(api.getApiBaseUrl())}_${encodeURIComponent(user.name.toLowerCase())}` : null;
+  const queryClient = useQueryClient();
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -71,6 +80,8 @@ export function BudgetsPage() {
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
   const { data: clients } = useContacts('Cliente');
   const { data: items } = useItems();
+  const { data: projects } = useProjects();
+  const [targetProjectId, setTargetProjectId] = useState('');
 
   // Modal Crear Presupuesto
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -83,9 +94,18 @@ export function BudgetsPage() {
   });
   const [createError, setCreateError] = useState('');
   const [createSuccess, setCreateSuccess] = useState('');
+  const [uncertainCreate, setUncertainCreate] = useState(false);
+  const [createBaseline, setCreateBaseline] = useState<number[]>([]);
+  const [createCandidates, setCreateCandidates] = useState<BudgetSummary[] | null>(null);
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const linkedProject = useQuery({
+    queryKey: ['budget-project', selectedBudgetId],
+    queryFn: () => api.getBudgetProject(selectedBudgetId ?? 0),
+    enabled: selectedBudgetId !== null,
+    retry: false,
+  });
   const selectedBudgetRef = useRef<number | null>(null);
   const selectionEpochRef = useRef(0);
   const { data: budgetData, refetch: refetchBudget } = useBudget(selectedBudgetId ?? 0);
@@ -316,6 +336,8 @@ export function BudgetsPage() {
   const [actionSuccess, setActionSuccess] = useState('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [editingBudgetId, setEditingBudgetId] = useState<number | null>(null);
+  const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
+  const submittingBudgetRef = useRef(false);
 
   const saveBudgetMutation = useSaveBudget();
   const addLineMutation = useAddLine();
@@ -327,6 +349,7 @@ export function BudgetsPage() {
     concurrencyManager.discardEditing();
     setSnapshot(concurrencyManager.getSnapshot());
     setEditingBudgetId(null);
+    setTargetProjectId('');
     setCreateFormData({
       code: '',
       date: new Date().toISOString().split('T')[0],
@@ -336,6 +359,21 @@ export function BudgetsPage() {
     });
     setCreateError('');
     setCreateSuccess('');
+    setCreateCandidates(null);
+    try {
+      if (!createMarkerKey) throw new Error();
+      const saved = localStorage.getItem(createMarkerKey);
+      if (saved !== null) {
+        const ids: unknown = JSON.parse(saved);
+        if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Error();
+        setCreateBaseline(ids);
+        setUncertainCreate(true);
+        setCreateError('El resultado anterior no se confirmó. Consulte los presupuestos antes de volver a crear uno.');
+      } else setUncertainCreate(false);
+    } catch {
+      setUncertainCreate(true);
+      setCreateError('No se pudo recuperar el estado del envío. Revise los presupuestos antes de continuar.');
+    }
     setIsCreateModalOpen(true);
   };
 
@@ -413,6 +451,7 @@ export function BudgetsPage() {
 
   const handleCreateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingBudgetRef.current || (!editingBudgetId && uncertainCreate)) return;
     setCreateError('');
     setCreateSuccess('');
 
@@ -433,13 +472,26 @@ export function BudgetsPage() {
       }
     }
 
+    submittingBudgetRef.current = true;
+    setIsSubmittingBudget(true);
+    let createSent = false;
     try {
+      if (!editingBudgetId) {
+        if (!createMarkerKey || localStorage.getItem(createMarkerKey) !== null) throw new Error('No se pudo proteger la creación. Revise los presupuestos.');
+        const rows = await api.getBudgetSummaries();
+        const ids = rows.map((row) => row.id);
+        const saved = JSON.stringify(ids);
+        localStorage.setItem(createMarkerKey, saved);
+        if (localStorage.getItem(createMarkerKey) !== saved) throw new Error('No se pudo proteger la creación. Revise los presupuestos.');
+        setCreateBaseline(ids);
+      }
       concurrencyManager.markWritePending(true);
       setSnapshot(concurrencyManager.getSnapshot());
 
       const clientIdNum = createFormData.clientId
         ? parseInt(createFormData.clientId, 10)
         : undefined;
+      createSent = !editingBudgetId;
       const newBid = await saveBudgetMutation.mutateAsync({
         code: editingBudgetId ? createFormData.code.trim() : '',
         date: createFormData.date,
@@ -450,18 +502,57 @@ export function BudgetsPage() {
         revision: editingBudgetId ? snapshot?.originalRevision : undefined,
       });
 
-      setCreateSuccess(
-        editingBudgetId ? 'Presupuesto actualizado con éxito.' : 'Presupuesto creado con éxito.'
-      );
+      if (!editingBudgetId && createMarkerKey) {
+        localStorage.removeItem(createMarkerKey);
+        if (localStorage.getItem(createMarkerKey) !== null) throw new Error('No se pudo registrar el resultado de la creación.');
+      }
+
+      if (!editingBudgetId && targetProjectId && newBid) {
+        try {
+          const project = projects?.find((item) => item.id === Number(targetProjectId));
+          if (!project) throw new Error('Proyecto no disponible.');
+          if (project.budget_id === null) {
+            await api.assignProjectBudget(project.id, newBid, await api.getRevision());
+          } else {
+            await api.linkProjectBudget(project.id, newBid, await api.getRevision());
+          }
+          await queryClient.invalidateQueries({ queryKey: ['project-budget-links', Number(targetProjectId)] });
+          await queryClient.invalidateQueries({ queryKey: ['budget-project', newBid] });
+          await queryClient.invalidateQueries({ queryKey: ['projects'] });
+        } catch {
+          handleCloseCreateModal();
+          handleSelectBudget(newBid);
+          toast.error('El presupuesto se creó, pero no se pudo asociar. Ábrelo desde Proyectos para vincularlo; no lo crees nuevamente.', 'Asociación pendiente');
+          return;
+        }
+      }
+
+      const confirmation = editingBudgetId ? 'Presupuesto actualizado con éxito.' : targetProjectId ? 'Presupuesto creado y asociado al proyecto.' : 'Presupuesto creado con éxito.';
+      setCreateSuccess(confirmation);
+      toast.success(confirmation, 'Presupuesto');
       if (editingBudgetId) {
         await verifyPostWriteReload(editingBudgetId);
       }
-      setTimeout(() => {
-        handleCloseCreateModal();
-        if (newBid) handleSelectBudget(newBid);
-      }, 700);
+      handleCloseCreateModal();
+      if (newBid) handleSelectBudget(newBid);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error al guardar presupuesto.';
+      if (!editingBudgetId && createMarkerKey) {
+        if (createSent && uncertainFinancialResult(err)) {
+          setUncertainCreate(true);
+          setCreateCandidates(null);
+          setCreateError('No se confirmó la creación. El presupuesto podría existir: consulte los registros antes de volver a intentarlo.');
+          return;
+        }
+        try {
+          localStorage.removeItem(createMarkerKey);
+          if (localStorage.getItem(createMarkerKey) !== null) throw new Error();
+        } catch {
+          setUncertainCreate(true);
+          setCreateError('No se pudo registrar el resultado. Revise los presupuestos antes de continuar.');
+          return;
+        }
+      }
       if (
         (err as { status?: number })?.status === 409 ||
         msg.includes('409') ||
@@ -479,6 +570,8 @@ export function BudgetsPage() {
         setCreateError(msg);
       }
     } finally {
+      submittingBudgetRef.current = false;
+      setIsSubmittingBudget(false);
       concurrencyManager.markWritePending(false);
       setSnapshot(concurrencyManager.getSnapshot());
     }
@@ -846,7 +939,7 @@ export function BudgetsPage() {
 
   // Items options for GlassSelect
   const itemOptions = useMemo(() => {
-    return (items ?? []).map((i: Item) => ({
+    return onlyActive(items ?? []).map((i: Item) => ({
       value: String(i.id),
       label: `${i.code} · ${i.name}`,
       description: `Unidad: ${i.unit}`,
@@ -892,7 +985,7 @@ export function BudgetsPage() {
             Elaboración, cubicación, emisión oficial y respaldo inmutable en PDF
           </p>
         </div>
-        <div className="flex flex-wrap gap-2"><ExpiringQuotes />
+        <div className="flex flex-wrap gap-2"><RefreshCatalogButton queryKey="budgets" /><ExpiringQuotes />
         <button
           onClick={handleOpenCreate}
           className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-red-950/40 transition-all hover:from-red-600 hover:to-red-500"
@@ -1063,17 +1156,43 @@ export function BudgetsPage() {
 
       <Modal
         isOpen={isCreateModalOpen}
-        onClose={handleCloseCreateModal}
+        onClose={() => { if (!isSubmittingBudget && !uncertainCreate) handleCloseCreateModal(); }}
         title={editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
         size="lg"
         closeOnOverlayClick={false}
-        closeOnEscape={!saveBudgetMutation.isPending && !concurrencyConflict.isOpen}
-        showCloseButton={!saveBudgetMutation.isPending}
+        closeOnEscape={!isSubmittingBudget && !uncertainCreate && !concurrencyConflict.isOpen}
+        showCloseButton={!saveBudgetMutation.isPending && !uncertainCreate}
       >
         {createError && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
             <AlertCircle className="h-4 w-4 flex-shrink-0" />
             <span>{createError}</span>
+          </div>
+        )}
+
+        {uncertainCreate && !editingBudgetId && (
+          <div className="mb-4 space-y-2 text-sm" role="status">
+            <button type="button" disabled={isSubmittingBudget} className="rounded-lg border border-[var(--cx-line)] px-3 py-2" onClick={() => {
+              setIsSubmittingBudget(true);
+              void api.getBudgetSummaries().then((rows) => {
+                setCreateCandidates(rows.filter((row) => !createBaseline.includes(row.id)));
+                void queryClient.invalidateQueries({ queryKey: ['budgets'] });
+              }).catch(() => setCreateError('No se pudo consultar la lista. No vuelva a enviar hasta comprobarla.')).finally(() => setIsSubmittingBudget(false));
+            }}>Consultar presupuestos nuevos</button>
+            {createCandidates && <>
+              <p>Compruebe cuáles registros corresponden a su operación:</p>
+              <ul>{createCandidates.map((row) => <li key={row.id}>{row.code} · {row.project} · {row.date}</li>)}</ul>
+              {createCandidates.length === 0 && <p>No aparecen presupuestos nuevos en la consulta.</p>}
+              <button type="button" className="rounded-lg border border-[var(--cx-line)] px-3 py-2" onClick={() => {
+                try {
+                  if (!createMarkerKey) throw new Error();
+                  localStorage.removeItem(createMarkerKey);
+                  if (localStorage.getItem(createMarkerKey) !== null) throw new Error();
+                  setUncertainCreate(false);
+                  handleCloseCreateModal();
+                } catch { setCreateError('No se pudo registrar la revisión. No vuelva a intentar todavía.'); }
+              }}>Ya revisé la lista</button>
+            </>}
           </div>
         )}
 
@@ -1134,6 +1253,19 @@ export function BudgetsPage() {
             </div>
           </div>
 
+          {!editingBudgetId && <div>
+            <label htmlFor="existing-project" className="mb-1 block text-xs font-semibold text-[var(--cx-muted)]">Proyecto existente (opcional)</label>
+            <select id="existing-project" value={targetProjectId} onChange={(event) => {
+              const value = event.target.value;
+              setTargetProjectId(value);
+              const selected = projects?.find((project) => String(project.id) === value);
+              if (selected) updateFormField('project', selected.project);
+            }} className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)]">
+              <option value="">Obra nueva</option>
+              {(projects ?? []).filter((project) => project.state !== 'Proyecto Finalizado').map((project) => <option key={project.id} value={project.id}>{project.project_code} · {project.project}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">Si el proyecto aún no tiene presupuesto, será su presupuesto base; de lo contrario se vinculará como adicional sin cambiar sus costos.</p>
+          </div>}
           <div>
             <label
               htmlFor="budget-project"
@@ -1150,6 +1282,7 @@ export function BudgetsPage() {
               className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
               required
             />
+            <p className="mt-1 text-xs text-[var(--cx-muted)]">Para una obra nueva, el proyecto de control se crea al emitir el presupuesto y registrar su envío.</p>
           </div>
 
           <div>
@@ -1181,16 +1314,16 @@ export function BudgetsPage() {
               type="button"
               onClick={handleCloseCreateModal}
               className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-[var(--cx-ink)]"
-              disabled={saveBudgetMutation.isPending}
+              disabled={isSubmittingBudget || uncertainCreate}
             >
               Cancelar
             </button>
             <button
               type="submit"
               className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
-              disabled={saveBudgetMutation.isPending || (!!editingBudgetId && isWriteBlocked)}
+              disabled={isSubmittingBudget || uncertainCreate || (!!editingBudgetId && isWriteBlocked)}
             >
-              {saveBudgetMutation.isPending
+              {isSubmittingBudget
                 ? 'Guardando...'
                 : editingBudgetId
                   ? 'Guardar Cambios'
@@ -1240,7 +1373,9 @@ export function BudgetsPage() {
               </button>
             </div>
 
+            {linkedProject.data && <Link to="/projects" state={{ search: linkedProject.data.project_code }} className="mt-3 inline-block text-sm font-semibold text-red-600 underline focus-visible:outline focus-visible:outline-2">Ver proyecto {linkedProject.data.project_code}</Link>}
             {/* Notification messages */}
+            {isIssued && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">Este presupuesto está emitido y conserva sus valores históricos. Para realizar cambios, crea una revisión o duplica el presupuesto.</div>}
             {isRevisionDesynced && (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
                 <div className="flex items-center gap-2">
