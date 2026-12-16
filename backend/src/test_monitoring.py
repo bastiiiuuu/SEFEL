@@ -92,6 +92,89 @@ class MonitoringApiTests(unittest.TestCase):
         self.assertEqual(metrics.json()['sessions']['active_sessions'], 2)
         self.assertEqual({row['account'] for row in sessions.json()}, {'admin', 'terreno'})
 
+    def test_native_dump_appears_only_after_complete_marker(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'native-backups'
+        bdir.mkdir()
+        path = bdir / 'SEFEL-native-20261214.sql'
+        path.write_bytes(b'/* sandbox */\n-- MariaDB dump 10.19\nsynthetic data')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        marker = path.with_suffix('.sha256')
+        marker.write_text('x' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        marker.write_text(hashlib.sha256(path.read_bytes()).hexdigest(), encoding='ascii')
+        metric = backup_metric(str(bdir))
+        self.assertEqual(metric['status'], 'available')
+        self.assertEqual(metric['latest_file'], path.name)
+        self.assertTrue(metric['sha256_present'])
+        later = bdir / 'SEFEL-native-partial.sql'
+        later.write_bytes(b'-- MariaDB dump 10.19\npartial')
+        os.utime(later, (path.stat().st_mtime + 5, path.stat().st_mtime + 5))
+        self.assertEqual(backup_metric(str(bdir))['latest_file'], path.name)
+        path.write_bytes(b'not a database dump')
+        marker.write_text('a' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+
+    def test_reparse_attribute_is_not_accepted_as_regular_file(self):
+        import stat
+        from types import SimpleNamespace
+        from backup_monitoring import is_regular_file
+        regular = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0)
+        redirected = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400))
+        self.assertTrue(is_regular_file(regular))
+        self.assertFalse(is_regular_file(redirected))
+
+    def test_native_dump_reparse_points_are_not_followed(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'links'
+        bdir.mkdir()
+        outside = Path(self.tmp.name) / 'outside.sql'
+        outside.write_bytes(b'-- MariaDB dump 10.19\nsynthetic')
+        marker_target = Path(self.tmp.name) / 'outside.sha256'
+        marker_target.write_text('a' * 64, encoding='ascii')
+        candidate = bdir / 'SEFEL-native-link.sql'
+        try:
+            os.symlink(outside, candidate)
+        except OSError as exc:
+            self.skipTest('No se permite crear enlaces simbólicos: ' + str(exc))
+        candidate.with_suffix('.sha256').write_text('a' * 64, encoding='ascii')
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+        candidate.unlink()
+        candidate.write_bytes(b'-- MariaDB dump 10.19\nsynthetic')
+        candidate.with_suffix('.sha256').unlink()
+        os.symlink(marker_target, candidate.with_suffix('.sha256'))
+        self.assertEqual(backup_metric(str(bdir))['status'], 'unavailable')
+
+    def test_native_metric_does_not_claim_digest_validation(self):
+        from backup_monitoring import backup_metric
+        bdir = Path(self.tmp.name) / 'native-marker-only'
+        bdir.mkdir()
+        dump = bdir / 'SEFEL-native-synthetic.sql'
+        dump.write_bytes(b'-- MariaDB dump 10.19\nsynthetic content')
+        dump.with_suffix('.sha256').write_text('0' * 64, encoding='ascii')
+        metric = backup_metric(str(bdir))
+        self.assertEqual(metric['status'], 'available')
+        self.assertTrue(metric['sha256_present'])
+        self.assertNotIn('sha256_verified', metric)
+
+    def test_native_dump_metric_is_restricted_to_administration(self):
+        bdir = Path(self.tmp.name) / 'native-api'
+        bdir.mkdir()
+        dump = bdir / 'SEFEL-native-synthetic.sql'
+        dump.write_bytes(b'-- MariaDB dump 10.19\nsynthetic content')
+        dump.with_suffix('.sha256').write_text(hashlib.sha256(dump.read_bytes()).hexdigest(), encoding='ascii')
+        admin = self.login('admin', 'clave-ficticia-admin-2026')
+        mayor = self.login('mayor', 'clave-ficticia-mayor-2026')
+        terreno = self.login('terreno', 'clave-ficticia-terreno-26')
+        with patch.dict(os.environ, {'SEFEL_BACKUP_DIR': str(bdir)}):
+            for headers in (mayor, terreno):
+                response = self.client.post('/v1/call', headers=headers, json={'method': 'system_metrics'})
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn(dump.name, response.text)
+            response = self.client.post('/v1/call', headers=admin, json={'method': 'system_metrics'})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['backup']['latest_file'], dump.name)
+
     def test_metrics_select_latest_completed_backup_and_report_absence(self):
         admin_h = self.login('admin', 'clave-ficticia-admin-2026')
         bdir = Path(self.tmp.name) / 'backups'
@@ -190,6 +273,16 @@ class MariaMonitoringApiTests(unittest.TestCase):
                 self.assertNotIn('projects', data['database'])
                 self.assertEqual(data['backup']['latest_file'], scheduled.name)
                 self.assertTrue(data['backup']['sha256_present'])
+                native = backups / 'SEFEL-native-synthetic.sql'
+                native.write_bytes(b'-- MariaDB dump 10.19\nsynthetic SQL')
+                native.with_suffix('.sha256').write_text(hashlib.sha256(native.read_bytes()).hexdigest(), encoding='ascii')
+                native_time = later + 5
+                os.utime(native, (native_time, native_time))
+                os.utime(native.with_suffix('.sha256'), (native_time, native_time))
+                res = client.post('/v1/call', headers={'Authorization': 'Bearer ' + token},
+                                  json={'method': 'system_metrics'})
+                self.assertEqual(res.status_code, 200, res.text)
+                self.assertEqual(res.json()['backup']['latest_file'], native.name)
 
 
 if __name__ == '__main__':
