@@ -48,6 +48,26 @@ class ProjectBudgetLinkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.link_project_budget(self.project, -1)
 
+    def test_additional_budget_can_be_linked_while_base_is_a_draft(self):
+        pid = self.store.create_project('Obra en elaboración')
+        base = self.store.save_budget('BASE-DRAFT', '2026-12-01', 'Obra en elaboración', 'Cliente')
+        self.store.assign_project_budget(pid, base)
+        before = self.store.cost_summary(pid)
+        self.assertFalse(self.store.link_project_budget(pid, self.extra)['financial_effect'])
+        self.assertEqual(self.store.cost_summary(pid), before)
+        self.assertEqual(self.store.cost_project(pid)['budget_id'], base)
+        self.assertEqual(self.store.project_budget_links(pid)[0]['id'], self.extra)
+        self.assertEqual(self.store.document_bytes(self.extra), b'%PDF-extra')
+
+    def test_additional_budget_requires_base_and_rejects_finished_project(self):
+        empty = self.store.create_project('Obra sin presupuesto')
+        with self.assertRaisesRegex(ValueError, 'presupuesto base'):
+            self.store.link_project_budget(empty, self.extra)
+        with self.store.db:
+            self.store.db.execute("UPDATE projects SET state='Proyecto Finalizado' WHERE id=?", (self.project,))
+        with self.assertRaisesRegex(ValueError, 'solo lectura'):
+            self.store.link_project_budget(self.project, self.extra)
+
     def test_same_budget_cannot_link_to_two_projects(self):
         other = self.store.save_budget('OTHER', '2026-12-01', 'Otra obra', 'Cliente')
         self.store.add_line(other, self.store.items()[0]['id'], '1')

@@ -1436,7 +1436,11 @@ class Store(AcademicFeatures, Workers):
             lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
             if not self.db.execute(lock_sql, (bid,)).fetchone():
                 raise ValueError('Presupuesto no encontrado.')
-            self.cost_project(pid, write=True)
+            project = self.cost_project(pid)
+            if project['state'] == PROJECT_STATES[-1]:
+                raise ValueError('El proyecto finalizado es de solo lectura.')
+            if project['budget_id'] is None:
+                raise ValueError('Asigna primero un presupuesto base al proyecto.')
             if self.db.execute('SELECT id FROM projects WHERE budget_id=?', (bid,)).fetchone():
                 raise ValueError('El presupuesto ya es presupuesto base de un proyecto.')
             existing = self.db.execute('SELECT project_id FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone()
