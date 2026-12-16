@@ -1307,3 +1307,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-16 — La regresión Playwright detectó controles inaccesibles fuera del área visible en avance físico y bitácora del diálogo financiero. Se agregó desplazamiento al contenido de ambas pestañas. La repetición completó 39 escenarios observados, incluidos avance y revisión de bitácora, con salida cero. Se ejecutó en navegador con API simulada, no acredita WebView2 ni producción.
 
 2026-12-16 — Se compiló el candidato Windows desde `b97c0b8` después de corregir el desplazamiento. Vitest aprobó 147 pruebas; ESLint y TypeScript aprobaron. El instalador no tiene firma Authenticode y no fue instalado ni homologado contra producción. La rama local continúa pendiente de integración y el backend comercial de actualización.
+
+2026-12-16 — Sobre `965b29e` se ejecutaron conjuntamente los módulos locales de TOTP administrativo, trabajadores, vínculos de presupuestos y reglas académicas: 53 pruebas, 13 omitidas, resultado OK. Esta ejecución no acredita las omitidas ni sustituye la homologación comercial con MariaDB.
