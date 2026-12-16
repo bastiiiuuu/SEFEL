@@ -16,11 +16,15 @@ def budget_revision_integrity_counts(source):
         JOIN budgets b ON b.id=r.parent_id
         LEFT JOIN budget_revisions parent ON parent.budget_id=r.parent_id
         WHERE b.status<>'Emitido' OR r.root_id<>COALESCE(parent.root_id,r.parent_id)''').fetchone()[0]
+    has_links = source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_budget_links'").fetchone()
+    associations = '''SELECT p.id AS project_id, p.budget_id AS budget_id
+                      FROM projects p WHERE p.budget_id IS NOT NULL'''
+    if has_links:
+        associations += ' UNION ALL SELECT project_id, budget_id FROM project_budget_links'
     duplicate_families = source.execute('''SELECT COUNT(*) FROM (
-        SELECT COALESCE(r.root_id,p.budget_id) AS root
-        FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id
-        WHERE p.budget_id IS NOT NULL
-        GROUP BY root HAVING COUNT(*)>1)''').fetchone()[0]
+        SELECT COALESCE(r.root_id,a.budget_id) AS root
+        FROM (''' + associations + ''') a LEFT JOIN budget_revisions r ON r.budget_id=a.budget_id
+        GROUP BY root HAVING COUNT(DISTINCT a.project_id)>1)''').fetchone()[0]
     return {'budget_revision_lineage': invalid_lineage, 'multiple_projects_in_budget_family': duplicate_families}
 
 
