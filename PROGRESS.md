@@ -1311,3 +1311,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-16 — Sobre `965b29e` se ejecutaron conjuntamente los módulos locales de TOTP administrativo, trabajadores, vínculos de presupuestos y reglas académicas: 53 pruebas, 13 omitidas, resultado OK. Esta ejecución no acredita las omitidas ni sustituye la homologación comercial con MariaDB.
 
 2026-12-16 — Las 13 pruebas omitidas de trabajadores se ejecutaron posteriormente en una instancia MariaDB 11.4 nueva, sintética y ligada a loopback: 13 aprobadas. La instancia temporal se detuvo al finalizar. No se reutilizó la credencial local expuesta y no se intervino la VPS comercial.
+
+2026-12-16 — La ejecución aislada de migración, comprobación de restauración nativa y concurrencia reunió 31 pruebas: 30 aprobaron y una falló inicialmente porque faltaba el esquema sintético de destino. Tras crearlo vacío, la prueba de migración, respaldo e inmutabilidad se repitió y aprobó. MariaDB quedó detenida. No equivale a restaurar ni validar el respaldo comercial.
