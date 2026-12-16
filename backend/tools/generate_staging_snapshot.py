@@ -14,7 +14,7 @@ from documents import build_pdf
 
 LIMITS = {
     'resources': (1000, 10000), 'items': (500, 5000), 'budgets': (200, 2000),
-    'contacts': (100, 1000), 'projects': (50, 500), 'users': (5, 50),
+    'contacts': (100, 1000), 'projects': (50, 500), 'users': (5, 51),
     'components_per_apu': (10, 20), 'lines_per_budget': (10, 20),
 }
 
@@ -32,7 +32,7 @@ def populate(store, options, passwords):
     store.login('fixture_admin', passwords['fixture_admin'])
     for index in range(1, options.users):
         name = f'fixture_user_{index:02}'
-        role = 'Cargo Mayor' if index == 1 else 'Jefe de Terreno'
+        role = 'Cargo Mayor' if index == 1 or getattr(options, 'commercial_users', False) else 'Jefe de Terreno'
         store.create_account(name, passwords[name], role)
     store.login('fixture_user_01', passwords['fixture_user_01'])
     contacts = [store.save_contact('Cliente', f'CLI-{i:06}', f'Cliente ficticio {i}')
@@ -66,6 +66,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path, help='Directorio nuevo, privado, fuera del repositorio')
     parser.add_argument('--seed', type=int, default=42)
+    parser.add_argument('--commercial-users', action='store_true',
+                        help='Usa Cargo Mayor para todas las cuentas ficticias excepto el administrador')
     parser.add_argument('--confirm-isolated-staging', action='store_true', required=True)
     for key, (default, _) in LIMITS.items():
         parser.add_argument('--' + key.replace('_', '-'), type=int, default=default)
