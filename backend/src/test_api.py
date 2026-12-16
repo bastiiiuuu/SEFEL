@@ -377,6 +377,9 @@ class APITests(unittest.TestCase):
         root = f'/v1/projects/{pid}/expenses/{expense}/receipts'
         revision = self.call('role', headers=owner).headers['X-SEFEL-Revision']
         headers = {**owner, 'If-Match':revision, 'X-SEFEL-Filename':'boleta.png'}
+        import base64
+        corrupt = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a6QAAAAASUVORK5CYII=')
+        self.assertEqual(self.client.post(root, headers=headers, content=corrupt).status_code, 422)
         uploaded = self.client.post(root, headers=headers, content=content)
         self.assertEqual(uploaded.status_code, 200, uploaded.text)
         identifier = uploaded.json()['id']

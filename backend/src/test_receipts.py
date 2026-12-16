@@ -44,6 +44,14 @@ def sample_pdf(*, encrypted=False, embedded=False):
 
 
 class ReceiptValidationTests(unittest.TestCase):
+    def test_png_with_corrupt_chunk_checksum_is_a_validation_error(self):
+        import base64
+        content = base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a6QAAAAASUVORK5CYII='
+        )
+        with self.assertRaisesRegex(ValueError, 'imagen'):
+            validate_receipt('plano.png', content)
+
     def test_format_comes_from_decoded_content(self):
         for name, content, media_type in (
             ('escaneo.pdf', sample_pdf(), 'application/pdf'),

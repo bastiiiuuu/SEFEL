@@ -70,7 +70,7 @@ def _image_media_type(content):
             with Image.open(io.BytesIO(content), formats=list(FORMATS)) as image:
                 image.load()
         return media_type
-    except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
         raise ValueError('El comprobante debe ser una imagen JPEG, PNG o un PDF válido.') from error
 
 

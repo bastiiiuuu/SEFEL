@@ -147,6 +147,12 @@ class Store(AcademicFeatures, Workers):
           WHEN (SELECT status FROM budgets WHERE id=NEW.budget_id)='Emitido'
           BEGIN SELECT RAISE(ABORT,'Presupuesto emitido inmutable'); END;
         ''')
+        from project_draft_schema import upgrade_project_drafts
+        upgrade_project_drafts(self.db)
+        self.db.execute('''CREATE TABLE IF NOT EXISTS project_budget_links (
+          project_id INTEGER NOT NULL REFERENCES projects(id),
+          budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+          PRIMARY KEY(project_id, budget_id))''')
         self.actor = None
         self.device = socket.gethostname()
         self.dummy_salt = secrets.token_bytes(16)
@@ -417,7 +423,7 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Busca entre 2 y 100 caracteres imprimibles.')
         if re.fullmatch(r'OBR-[0-9]{1,12}', term, re.IGNORECASE):
             project_id = int(term[4:])
-            query = ('SELECT p.id,b.project AS name FROM projects p JOIN budgets b ON b.id=p.budget_id ')
+            query = ("SELECT p.id,COALESCE(NULLIF(p.project_name,''),b.project) AS name FROM projects p LEFT JOIN budgets b ON b.id=p.budget_id ")
             args = []
             if self.role() == 'Jefe de Terreno':
                 query += 'JOIN project_assignments a ON a.project_id=p.id AND a.account=? '
@@ -441,13 +447,13 @@ class Store(AcademicFeatures, Workers):
                              f'WHERE (instr(lower(code),lower(?))>0 OR instr(lower({name}),lower(?))>0) '
                              'ORDER BY id DESC LIMIT 20', (term, term))
             groups.append([{'kind': kind, **row} for row in rows])
-        query = ('SELECT p.id,b.code,b.project AS name FROM projects p '
-                 'JOIN budgets b ON b.id=p.budget_id ')
+        query = ("SELECT p.id,COALESCE(b.code,'') AS code,COALESCE(NULLIF(p.project_name,''),b.project) AS name FROM projects p "
+                 'LEFT JOIN budgets b ON b.id=p.budget_id ')
         args = []
         if self.role() == 'Jefe de Terreno':
             query += 'JOIN project_assignments a ON a.project_id=p.id AND a.account=? '
             args.append(self.actor)
-        query += 'WHERE instr(lower(b.code),lower(?))>0 OR instr(lower(b.project),lower(?))>0 ORDER BY p.id DESC LIMIT 20'
+        query += "WHERE instr(lower(COALESCE(b.code,'')),lower(?))>0 OR instr(lower(COALESCE(NULLIF(p.project_name,''),b.project)),lower(?))>0 ORDER BY p.id DESC LIMIT 20"
         args.extend((term, term))
         groups.append([{'kind': 'project', **{**row, 'code': f"OBR-{row['id']:06d}"}} for row in self.rows(query, args)])
         # Distribuir el límite entre categorías evita ocultar proyectos cuando abundan recursos.
@@ -1347,7 +1353,7 @@ class Store(AcademicFeatures, Workers):
 
     def projects(self):
         self.guard()
-        query = 'SELECT p.*,b.code,b.project,b.client FROM projects p JOIN budgets b ON b.id=p.budget_id'
+        query = "SELECT p.*,COALESCE(b.code,'') AS code,COALESCE(NULLIF(p.project_name,''),b.project) AS project,COALESCE(NULLIF(p.project_client,''),b.client,'') AS client FROM projects p LEFT JOIN budgets b ON b.id=p.budget_id"
         args = ()
         if self.role() == 'Jefe de Terreno':
             query += ' JOIN project_assignments a ON a.project_id=p.id WHERE a.account=?'
@@ -1356,10 +1362,113 @@ class Store(AcademicFeatures, Workers):
         for row in rows:row['project_code']=f"OBR-{row['id']:06d}"
         return rows
 
+    def create_project(self, name, client_id=None):
+        self.guard_commercial()
+        name = required(name, 'Proyecto')
+        client, _ = self._budget_client('', client_id)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            project_id = self.db.execute(
+                "INSERT INTO projects(budget_id,state,updated_at,project_name,project_client,project_client_id) "
+                "VALUES(NULL,'Sin presupuesto',?,?,?,?)", (now(), name, client, client_id),
+            ).lastrowid
+            self.event('crear proyecto', detail=project_id)
+        return project_id
+
+    def project_budget_links(self, pid):
+        self.cost_project(pid)
+        return self.rows('SELECT b.id,b.code,b.project,b.status FROM project_budget_links l '
+                         'JOIN budgets b ON b.id=l.budget_id WHERE l.project_id=? ORDER BY b.id DESC', (pid,))
+
+    def budget_project(self, bid):
+        self.guard()
+        if type(bid) is not int or bid <= 0:
+            raise ValueError('Presupuesto inválido.')
+        rows = self.db.execute('SELECT id AS project_id FROM projects WHERE budget_id=? '
+                               'UNION SELECT project_id FROM project_budget_links WHERE budget_id=?',
+                               (bid, bid)).fetchall()
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise ValueError('El presupuesto tiene asociaciones inconsistentes.')
+        pid = rows[0]['project_id']
+        try:
+            self.cost_project(pid)
+        except PermissionError:
+            return None
+        return {'id': pid, 'project_code': f'OBR-{pid:06d}'}
+    def assign_project_budget(self, pid, bid):
+        self.guard_commercial()
+        if type(pid) is not int or type(bid) is not int or pid <= 0 or bid <= 0:
+            raise ValueError('Proyecto o presupuesto inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            suffix = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
+            budget = self.db.execute('SELECT id FROM budgets WHERE id=?' + suffix, (bid,)).fetchone()
+            project = self.db.execute('SELECT * FROM projects WHERE id=?' + suffix, (pid,)).fetchone()
+            if not budget or not project:
+                raise ValueError('Proyecto o presupuesto no encontrado.')
+            if project['budget_id'] == bid:
+                return {'assigned': True}
+            if project['budget_id'] is not None or project['state'] != 'Sin presupuesto':
+                raise ValueError('El proyecto ya tiene presupuesto base.')
+            if self.db.execute('SELECT id FROM projects WHERE budget_id=?', (bid,)).fetchone() or self.db.execute('SELECT project_id FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone():
+                raise ValueError('El presupuesto ya pertenece a un proyecto.')
+            root = self._budget_family_root(bid)
+            if self.db.execute(
+                'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
+                'WHERE p.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
+            ).fetchone() or self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
+            ).fetchone():
+                raise ValueError('Otro documento de esta familia ya pertenece a un proyecto.')
+            self.db.execute("UPDATE projects SET budget_id=?,state='En elaboración',updated_at=? WHERE id=?", (bid, now(), pid))
+            self.event('asignar presupuesto base', detail=f'{pid}: {bid}')
+        return {'assigned': True}
+
+    def link_project_budget(self, pid, bid):
+        self.guard_commercial()
+        if type(pid) is not int or type(bid) is not int or pid <= 0 or bid <= 0:
+            raise ValueError('Proyecto o presupuesto inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
+            if not self.db.execute(lock_sql, (bid,)).fetchone():
+                raise ValueError('Presupuesto no encontrado.')
+            project = self.cost_project(pid)
+            if project['state'] == PROJECT_STATES[-1]:
+                raise ValueError('El proyecto finalizado es de solo lectura.')
+            if project['budget_id'] is None:
+                raise ValueError('Asigna primero un presupuesto base al proyecto.')
+            if self.db.execute('SELECT id FROM projects WHERE budget_id=?', (bid,)).fetchone():
+                raise ValueError('El presupuesto ya es presupuesto base de un proyecto.')
+            existing = self.db.execute('SELECT project_id FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone()
+            if existing:
+                if existing['project_id'] == pid:
+                    return {'linked': True, 'financial_effect': False}
+                raise ValueError('El presupuesto ya está asociado a otro proyecto.')
+            root = self._budget_family_root(bid)
+            if self.db.execute(
+                'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
+                'WHERE (p.budget_id=? OR r.root_id=?) AND p.id<>? LIMIT 1', (root, root, pid),
+            ).fetchone() or self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE (l.budget_id=? OR r.root_id=?) AND l.project_id<>? LIMIT 1', (root, root, pid),
+            ).fetchone():
+                raise ValueError('Otro presupuesto de esta familia pertenece a un proyecto diferente.')
+            self.db.execute('INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (pid,bid))
+            self.event('asociar presupuesto adicional', detail=f'{pid}: {bid}')
+        return {'linked': True, 'financial_effect': False}
+
     def mark_sent(self,bid):
         self.guard_commercial()
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
+            lock_sql = 'SELECT id FROM budgets WHERE id=?' + ('' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE')
+            self.db.execute(lock_sql, (bid,)).fetchone()
+            if self.db.execute('SELECT 1 FROM project_budget_links WHERE budget_id=?', (bid,)).fetchone():
+                raise ValueError('El presupuesto ya está asociado a un proyecto existente.')
             if self.budget(bid)['status']!='Emitido':raise ValueError('Solo puedes registrar el envío de un presupuesto emitido.')
             if self._read_customer_pdf(bid) is None:
                 raise ValueError('Genera primero el PDF del cliente.')
@@ -1368,9 +1477,17 @@ class Store(AcademicFeatures, Workers):
                 'SELECT 1 FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id '
                 'WHERE (p.budget_id=? OR r.root_id=?) AND p.budget_id<>? LIMIT 1', (root, root, bid),
             ).fetchone()
-            if linked:
+            additional_family = self.db.execute(
+                'SELECT 1 FROM project_budget_links l LEFT JOIN budget_revisions r ON r.budget_id=l.budget_id '
+                'WHERE l.budget_id=? OR r.root_id=? LIMIT 1', (root, root),
+            ).fetchone()
+            if linked or additional_family:
                 raise ValueError('Ya existe un proyecto para otro documento de esta familia de presupuestos.')
-            if self.db.execute('SELECT 1 FROM projects WHERE budget_id=?', (bid,)).fetchone():
+            existing_project = self.db.execute('SELECT id,state FROM projects WHERE budget_id=?', (bid,)).fetchone()
+            if existing_project:
+                if existing_project['state'] == 'En elaboración':
+                    self.db.execute("UPDATE projects SET state='Enviado a cliente',updated_at=? WHERE id=?", (now(), existing_project['id']))
+                    self.event('registrar envío a cliente', detail=bid)
                 return
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
@@ -1381,6 +1498,7 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             row=self.db.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
             if not row:raise ValueError('Proyecto no encontrado.')
+            if row['state'] not in PROJECT_STATES:raise ValueError('Primero emite y registra el envío del presupuesto base.')
             current=PROJECT_STATES.index(row['state'])
             if current==len(PROJECT_STATES)-1 or new_state!=PROJECT_STATES[current+1]:raise ValueError('El proyecto debe avanzar al siguiente estado del flujo.')
             if new_state == PROJECT_STATES[-1] and self.db.execute(
@@ -1400,6 +1518,8 @@ class Store(AcademicFeatures, Workers):
         row=self.db.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
         if not row:raise ValueError('Proyecto no encontrado.')
         if write and row['state']==PROJECT_STATES[-1]:raise ValueError('El proyecto finalizado es de solo lectura.')
+        if write and row['state'] in ('Sin presupuesto', 'En elaboración'):
+            raise ValueError('Primero emite y registra el envío del presupuesto base.')
         return row
 
     def project_progress(self, pid):
