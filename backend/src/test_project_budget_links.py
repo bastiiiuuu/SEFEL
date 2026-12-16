@@ -90,12 +90,15 @@ class ProjectBudgetLinkTests(unittest.TestCase):
 
     def test_snapshot_detects_family_split_across_project_links(self):
         from issued_snapshot_validation import budget_revision_integrity_counts
+        from migrate_to_maria import validate_snapshot_domain
         self.store.link_project_budget(self.project, self.extra)
         revision = self.store.create_budget_revision(self.extra, '2026-12-02')
         second = self.store.create_project('Otra obra')
         with self.store.db:
             self.store.db.execute('INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (second, revision))
         self.assertEqual(budget_revision_integrity_counts(self.store.db)['multiple_projects_in_budget_family'], 1)
+        with self.assertRaises(ValueError):
+            validate_snapshot_domain(self.store.db)
 
     def test_concurrent_idempotent_links(self):
         path = self.store.path
