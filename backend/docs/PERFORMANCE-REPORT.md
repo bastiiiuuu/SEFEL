@@ -19,3 +19,27 @@ Se ejecutan 64 peticiones por nivel y ocho repeticiones por método. La salida J
 | 50 | 651,75 | 869,80 | 55,63 |
 
 Las 320 respuestas fueron HTTP 200. Con ocho muestras por método, p95 y p99 coinciden con el máximo observado. La cifra orienta dónde medir con más muestras. El agregado llama a cost_summary por proyecto y el lock local serializa el procesamiento. Falta medir cuánto tiempo se atribuye a la espera frente al costo SQL. Esta corrida no mide carga de escrituras, usuarios distintos, red, uso de CPU/memoria, consultas MariaDB, EXPLAIN o clientes nativos. La regresión de 114 pruebas en MariaDB aislada cubre comportamiento, no rendimiento.
+
+## Repetir la medición con MariaDB aislada
+
+Prepara una instancia desechable en loopback con un esquema vacío cuyo nombre empiece con `sefel_test_`. Guarda un JSON privado con `host` igual a `127.0.0.1` y los campos `port`, `database`, `user` y `password`. El ejecutor copia el fixture SQLite e importa esa copia al esquema vacío. Conserva la instancia solo durante el ensayo.
+
+```powershell
+python backend/tools/measure_staging_reads.py RUTA_PRIVADA_NUEVA --maria-config RUTA_PRIVADA_CONFIG --repetitions 50 > resultado-mariadb.json
+```
+
+Usa la misma semilla, volumen y número de repeticiones para comparar motores. La salida identifica el motor y conserva las métricas originales. Cada nivel comparte una sesión comercial y mide concurrencia de solicitudes dentro de FastAPI. Registra los códigos HTTP distintos de 200 y devuelve código de salida 1 si aparecen. Registra también hardware, versiones y volumen junto a los resultados publicados. La medida no acredita usuarios simultáneos, tráfico por el proxy ni una capacidad comercial de la VPS.
+
+### Ensayo comparativo en el entorno local
+
+La semilla 42 generó 60 recursos, 35 partidas con APU, 25 presupuestos, 10 proyectos activos y cinco cuentas ficticias. Se tomaron 12 muestras por método y nivel, con una sesión comercial. SQLite y MariaDB 11.4.13 respondieron 480 solicitudes cada uno con HTTP 200.
+
+| Solicitudes en paralelo | SQLite, mediana del agregado (ms) | MariaDB, mediana del agregado (ms) |
+| ---: | ---: | ---: |
+| 1 | 24.04 | 92.86 |
+| 5 | 52.54 | 238.53 |
+| 10 | 104.99 | 441.01 |
+| 20 | 198.25 | 877.10 |
+| 50 | 435.32 | 2063.99 |
+
+Las comparaciones sirven como línea base local. El volumen es menor que la línea base SQLite anterior y cada nivel usa una sola cuenta y un cliente dentro del proceso.
