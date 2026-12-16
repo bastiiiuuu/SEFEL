@@ -288,7 +288,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       }
       throw new APIError(
         401,
-        detail || 'Usuario o contraseña incorrectos. Verifique sus credenciales.',
+        detail || 'No se pudo iniciar sesión. Revise sus datos y el segundo factor si corresponde.',
         options.method,
         'UNAUTHORIZED'
       );

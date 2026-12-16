@@ -276,7 +276,7 @@ export function LoginPage() {
               <div className="flex-1">
                 <p className="mb-0.5 font-semibold">
                   {error.type === 'UNAUTHORIZED'
-                    ? 'Credenciales inválidas'
+                    ? 'No se pudo iniciar sesión'
                     : error.type === 'CONNECTION'
                       ? 'Error de comunicación'
                       : error.type === 'CERTIFICATE'
