@@ -64,6 +64,28 @@ class NativeRestoreCheckTests(unittest.TestCase):
                     db.execute(f"GRANT SELECT, TRIGGER ON `{config['database']}`.`{table}` TO {account}")
                 self.assertTrue(check_restore(config, user, host)['passed'])
 
+                missing = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(missing['worker_password_resets'], 'missing')
+                self.assertFalse(missing['passed'])
+                reset_migration = Path(__file__).resolve().parents[2] / 'database' / '013_worker_password_resets.sql'
+                db.execute(reset_migration.read_text(encoding='utf-8'))
+                empty = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(empty['worker_password_resets'], 'empty')
+                self.assertTrue(empty['passed'])
+
+                with db:
+                    worker = db.execute(
+                        'INSERT INTO worker_enrollment(rut,state,expires,authorized_by,created_at) VALUES(?,?,?,?,?)',
+                        ('12345678-5', 'authorized', 0, 'fixture', '2026-12-01'),
+                    ).lastrowid
+                    db.execute('INSERT INTO worker_password_resets VALUES(?,?,?,?)',
+                               (worker, secrets.token_bytes(32), 2, 1))
+                populated = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(populated['worker_password_resets'], 'populated')
+                self.assertFalse(populated['passed'])
+                self.assertTrue(check_restore(config, user, host)['passed'])
+                self.assertEqual(db.execute('SELECT COUNT(*) AS n FROM worker_password_resets').fetchone()['n'], 1)
+
                 progress_migration = Path(__file__).resolve().parents[2] / 'database' / '015_project_progress.sql'
                 progress_triggers = [sql.strip() for sql in progress_migration.read_text(encoding='utf-8').split(';')
                                      if sql.strip().startswith('CREATE TRIGGER IF NOT EXISTS keep_project_progress_')]
