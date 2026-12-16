@@ -8,6 +8,7 @@ import secrets
 import socket
 import sqlite3
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -1486,23 +1487,31 @@ class Store(AcademicFeatures, Workers):
             self.event('agregar observación de proyecto', detail=f'{pid}: {entry}')
         return entry
 
-    def cost_summary(self,pid):
-        project=self.cost_project(pid)
+    def cost_summary(self, pid):
+        project = self.cost_project(pid)
+        return self._cost_summary_rows(
+            self._budget_lines(project['budget_id']),
+            self.rows('SELECT * FROM project_allocations WHERE project_id=?', (pid,)),
+            self._expense_rows((pid,)), self._commitments_for_projects((pid,)),
+        )
+
+    @staticmethod
+    def _cost_summary_rows(lines, allocations, expenses, commitments):
         planned={category:Decimal(0) for category in CATEGORIES}
         # Use the issued APU snapshots, never current master prices.
-        for line in self._budget_lines(project['budget_id']):
+        for line in lines:
             for component in json.loads(line['breakdown']):
                 category = component['category']
                 planned[category] = decimal_sum((planned[category], decimal_product(component['partial'], line['quantity'])))
-        for row in self.rows('SELECT * FROM project_allocations WHERE project_id=?',(pid,)):
+        for row in allocations:
             planned[row['category']]=Decimal(row['amount'])
         spent={category:Decimal(0) for category in CATEGORIES}
-        for row in self.expenses(pid):
+        for row in expenses:
             if row['review_status'] in ('registrado', 'aprobado'):
                 category = row['category']
                 spent[category] = decimal_sum((spent[category], row['amount']))
         committed={c:Decimal(0) for c in CATEGORIES}
-        for row in self.commitments(pid):
+        for row in commitments:
             category = row['category']
             committed[category] = decimal_sum((committed[category], row['outstanding']))
         result = []
@@ -1517,13 +1526,36 @@ class Store(AcademicFeatures, Workers):
         return result
 
     def active_project_financials(self):
-        """Sum recorded financials for approved and executing projects."""
+        """Sum exact financials for authorized approved and executing projects."""
         self.guard()
-        active = [project for project in self.projects() if project['state'] in PROJECT_STATES[1:3]]
-        categories = [row for project in active for row in self.cost_summary(project['id'])]
-        totals = {key: decimal_sum(row[key] for row in categories)
-                  for key in ('planned', 'actual', 'committed', 'balance', 'available')}
-        return {'active_projects': len(active), 'has_recorded_expenses': totals['actual'] > 0, **totals}
+        active_ids = tuple(project['id'] for project in self.projects() if project['state'] in PROJECT_STATES[1:3])
+        totals = dict.fromkeys(('planned', 'actual', 'committed', 'balance', 'available'), Decimal('0.00'))
+
+        def by_project(rows):
+            groups = defaultdict(list)
+            for row in rows:
+                groups[row['project_id']].append(row)
+            return groups
+
+        # Keep bind counts bounded on both engines and preserve per-project rounding.
+        for offset in range(0, len(active_ids), 200):
+            project_ids = active_ids[offset:offset+200]
+            placeholders = ','.join('?' for _ in project_ids)
+            lines = by_project(self.rows(
+                'SELECT p.id AS project_id,l.breakdown,l.quantity FROM projects p '
+                f'JOIN budget_lines l ON l.budget_id=p.budget_id WHERE p.id IN ({placeholders}) ORDER BY l.id',
+                project_ids,
+            ))
+            allocations = by_project(self.rows(
+                f'SELECT * FROM project_allocations WHERE project_id IN ({placeholders})', project_ids,
+            ))
+            expenses = by_project(self._expense_rows(project_ids))
+            commitments = by_project(self._commitments_for_projects(project_ids))
+            for pid in project_ids:
+                rows = self._cost_summary_rows(lines[pid], allocations[pid], expenses[pid], commitments[pid])
+                for key in totals:
+                    totals[key] = decimal_sum((totals[key], *(row[key] for row in rows)))
+        return {'active_projects': len(active_ids), 'has_recorded_expenses': totals['actual'] > 0, **totals}
 
     def set_allocations(self,pid,values):
         self.guard('catalog')
@@ -1538,13 +1570,17 @@ class Store(AcademicFeatures, Workers):
 
     def expenses(self,pid):
         self.cost_project(pid)
+        return self._expense_rows((pid,))
+
+    def _expense_rows(self, project_ids):
+        placeholders = ','.join('?' for _ in project_ids)
         return self.rows(
             "SELECT e.*, CASE WHEN e.void_reason IS NOT NULL THEN 'anulado' "
             "ELSE COALESCE(r.status,'registrado') END AS review_status, "
             'r.reviewed_by,r.reviewed_at,r.reason AS review_reason,l.commitment_id '
             'FROM project_expenses e LEFT JOIN expense_reviews r ON r.expense_id=e.id '
             'LEFT JOIN expense_commitments l ON l.expense_id=e.id '
-            'WHERE e.project_id=? ORDER BY e.date DESC,e.id DESC', (pid,),
+            f'WHERE e.project_id IN ({placeholders}) ORDER BY e.date DESC,e.id DESC', project_ids,
         )
 
     def _validate_expense_commitment(self, pid, commitment_id, category, value):

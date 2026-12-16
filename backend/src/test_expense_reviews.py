@@ -116,6 +116,31 @@ class ExpenseReviewCases:
             self.assertEqual(dashboard['actual'], summary['actual'])
             self.assertEqual(dashboard['committed'], summary['committed'])
 
+    def test_dashboard_batches_authorized_projects_and_matches_each_cost_summary(self):
+        with self.connect() as store:
+            first = store.add_commitment(self.pid, 'Material', 'Primera reserva', '10.13')
+            other = store.add_commitment(self.other_pid, 'Material', 'Reserva de otra obra', '20.15')
+            store.add_expense(self.pid, 'Material', '2026-12-03', 'Primer pago', '1.05', commitment_id=first)
+            store.add_expense(self.other_pid, 'Material', '2026-12-03', 'Otro pago', '5.29', commitment_id=other)
+            self.submit(store, '0.99', first)
+            per_project = {pid: store.cost_summary(pid) for pid in (self.pid, self.other_pid)}
+            query_log = Mock(wraps=store.db)
+            with patch.object(store, 'db', query_log):
+                totals = store.active_project_financials()
+            self.assertEqual(totals['active_projects'], 2)
+            keys = ('planned', 'actual', 'committed', 'balance', 'available')
+            self.assertEqual({key: totals[key] for key in keys},
+                             {key: sum(row[key] for rows in per_project.values() for row in rows) for key in keys})
+            statements = [call.args[0] for call in query_log.execute.call_args_list]
+            for fragment in ('FROM project_allocations', 'FROM project_expenses e', 'FROM project_commitments c'):
+                self.assertEqual(sum(fragment in statement for statement in statements), 1, fragment)
+
+        with self.connect('terrain') as store:
+            totals = store.active_project_financials()
+            self.assertEqual(totals['active_projects'], 1)
+            self.assertEqual({key: totals[key] for key in keys},
+                             {key: sum(row[key] for row in per_project[self.pid]) for key in keys})
+
     def test_pending_rejected_and_approved_values_in_project_and_dashboard(self):
         with self.connect() as store:
             legacy = self.status(store, self.legacy)
