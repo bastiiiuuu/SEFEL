@@ -2,16 +2,23 @@
 import sqlite3
 
 
+def _has_project_draft_columns(db):
+    return any(column[1] == 'project_name' for column in db.execute('PRAGMA table_info(projects)'))
+
+
 def upgrade_project_drafts(db):
     if not isinstance(db, sqlite3.Connection):
         raise TypeError('Migración SQLite únicamente')
-    columns = {row[1] for row in db.execute('PRAGMA table_info(projects)')}
-    if 'project_name' in columns:
+    if _has_project_draft_columns(db):
         return
     db.commit()
     db.execute('PRAGMA foreign_keys=OFF')
     try:
         db.execute('BEGIN IMMEDIATE')
+        # Another connection may have upgraded the table while we waited for the write lock.
+        if _has_project_draft_columns(db):
+            db.commit()
+            return
         db.execute("""CREATE TABLE projects_new (
             id INTEGER PRIMARY KEY, budget_id INTEGER UNIQUE REFERENCES budgets(id),
             state TEXT NOT NULL CHECK(state IN ('Sin presupuesto','En elaboración','Enviado a cliente',
