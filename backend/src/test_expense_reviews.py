@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import Mock, patch
@@ -94,6 +94,27 @@ class ExpenseReviewCases:
             self.assertEqual([(row['id'], row['paid'], row['outstanding']) for row in summaries],
                              [(first, Decimal('15.24'), Decimal('84.76')),
                               (second, Decimal('0.03'), Decimal('0'))])
+
+    def test_financial_summaries_preserve_cents_under_a_reduced_decimal_context(self):
+        with self.connect() as store:
+            commitment = store.add_commitment(self.pid, 'Material', 'Reserva principal', '10000.12')
+            store.add_commitment(self.pid, 'Material', 'Reserva menor', '0.02')
+            for value in ('1234.56', '0.07'):
+                store.add_expense(self.pid, 'Material', '2026-12-03', 'Pago sintético', value,
+                                  commitment_id=commitment)
+
+            with localcontext() as context:
+                context.prec = 5
+                primary = next(row for row in store.commitments(self.pid) if row['id'] == commitment)
+                summary = next(row for row in store.cost_summary(self.pid) if row['category'] == 'Material')
+                dashboard = store.active_project_financials()
+
+            self.assertEqual(primary['paid'], Decimal('1234.63'))
+            self.assertEqual(primary['outstanding'], Decimal('8765.49'))
+            self.assertEqual(summary['actual'], Decimal('1238.88'))
+            self.assertEqual(summary['committed'], Decimal('8765.51'))
+            self.assertEqual(dashboard['actual'], summary['actual'])
+            self.assertEqual(dashboard['committed'], summary['committed'])
 
     def test_pending_rejected_and_approved_values_in_project_and_dashboard(self):
         with self.connect() as store:

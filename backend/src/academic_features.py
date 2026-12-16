@@ -208,7 +208,11 @@ class AcademicFeatures:
             }
         for row in rows:
             row['paid'] = totals.get(row['id'], Decimal(0))
-            row['outstanding'] = max(Decimal(0), Decimal(row['amount']) - row['paid']) if row['closed_reason'] is None else Decimal(0)
+            if row['closed_reason'] is None:
+                remaining = decimal_sum((row['amount'], row['paid'].copy_negate()))
+                row['outstanding'] = max(Decimal(0), remaining)
+            else:
+                row['outstanding'] = Decimal(0)
         return rows
 
     def add_commitment(self, pid, category, description, value):

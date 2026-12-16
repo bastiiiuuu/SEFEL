@@ -1499,9 +1499,12 @@ class Store(AcademicFeatures, Workers):
         spent={category:Decimal(0) for category in CATEGORIES}
         for row in self.expenses(pid):
             if row['review_status'] in ('registrado', 'aprobado'):
-                spent[row['category']] += Decimal(row['amount'])
+                category = row['category']
+                spent[category] = decimal_sum((spent[category], row['amount']))
         committed={c:Decimal(0) for c in CATEGORIES}
-        for row in self.commitments(pid):committed[row['category']]+=row['outstanding']
+        for row in self.commitments(pid):
+            category = row['category']
+            committed[category] = decimal_sum((committed[category], row['outstanding']))
         result = []
         for category in CATEGORIES:
             allocated = rounded(planned[category])
