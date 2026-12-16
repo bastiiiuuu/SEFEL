@@ -100,6 +100,15 @@ class ProjectBudgetLinkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_snapshot_domain(self.store.db)
 
+    def test_snapshot_allows_same_family_in_one_project(self):
+        from issued_snapshot_validation import budget_revision_integrity_counts
+        from migrate_to_maria import validate_snapshot_domain
+        self.store.link_project_budget(self.project, self.extra)
+        revision = self.store.create_budget_revision(self.extra, '2026-12-02')
+        self.store.link_project_budget(self.project, revision)
+        self.assertEqual(budget_revision_integrity_counts(self.store.db)['multiple_projects_in_budget_family'], 0)
+        validate_snapshot_domain(self.store.db)
+
     def test_concurrent_idempotent_links(self):
         path = self.store.path
         barrier = threading.Barrier(2)
