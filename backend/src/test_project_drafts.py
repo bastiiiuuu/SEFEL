@@ -49,6 +49,20 @@ class ProjectDraftTests(unittest.TestCase):
         self.assertEqual(len(projects), 2)
         self.assertTrue(all(p['budget_id'] is None and p['state'] == 'Sin presupuesto' for p in projects))
 
+    def test_financial_writes_require_issued_budget_and_recorded_send(self):
+        project = self.store.create_project('Proyecto pendiente')
+        bid = self.store.save_budget('DRAFT', '2026-12-01', 'Proyecto pendiente', 'Cliente')
+        self.store.assign_project_budget(project, bid)
+        for operation in (
+            lambda: self.store.add_expense(project, 'Material', '2026-12-01', 'Gasto', '100'),
+            lambda: self.store.add_commitment(project, 'Material', 'Suministro', '100'),
+            lambda: self.store.advance_project(project, 'Proyecto Aprobado'),
+        ):
+            with self.assertRaises(ValueError):
+                operation()
+        self.assertEqual(self.store.expenses(project), [])
+        self.assertEqual(self.store.commitments(project), [])
+
     def test_assigning_issued_budget_preserves_snapshot_and_document(self):
         project = self.store.create_project('Proyecto nuevo')
         bid = self.store.save_budget('ISSUED', '2026-12-01', 'Obra', 'Cliente')
