@@ -635,8 +635,9 @@ export function ProjectsPage() {
               ) : projectList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-400">
-                    No hay proyectos registrados. Los proyectos se crean al registrar el envío de un
-                    presupuesto emitido.
+                    {search.trim() || stateFilter !== 'Todos'
+                      ? 'No hay proyectos que coincidan con los filtros.'
+                      : 'No hay proyectos registrados. Cree uno con «Nuevo proyecto» o registre el envío de un presupuesto emitido.'}
                   </td>
                 </tr>
               ) : (
