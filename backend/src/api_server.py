@@ -168,6 +168,30 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         response.headers['X-Content-Type-Options']='nosniff'
         return response
 
+    @app.middleware('http')
+    async def correlate_request(request, call_next):
+        request_id = secrets.token_hex(16)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            from starlette.responses import JSONResponse
+            request.state.failure_category = 'unhandled_exception'
+            response = JSONResponse({'detail': 'No se pudo completar la operación.'}, status_code=500)
+        response.headers['X-SEFEL-Request-ID'] = request_id
+        if response.status_code >= 400:
+            route = getattr(request.scope.get('route'), 'path', None) or 'unmatched'
+            category = getattr(request.state, 'failure_category',
+                               'server_error' if response.status_code >= 500 else 'request_rejected')
+            level = logging.ERROR if response.status_code >= 500 else logging.INFO
+            logging.getLogger('sefel.request').log(level, json.dumps({
+                'time': now(), 'level': logging.getLevelName(level), 'request_id': request_id,
+                'route': route, 'operation': getattr(request.state, 'rpc_operation', None),
+                'status': response.status_code, 'category': category,
+                'duration_ms': round((time.perf_counter() - started) * 1000, 2),
+            }))
+        return response
+
     def current_idle_seconds(db):
         row = db.execute('SELECT idle_seconds FROM session_settings WHERE id=1').fetchone()
         return int(row[0]) if row else DEFAULT_IDLE_SECONDS
@@ -281,7 +305,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from None
             except Exception:
-                logging.exception('SEFEL password reset failed')
+                request.state.failure_category = 'password_reset_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -387,7 +411,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except HTTPException:
                 raise
             except Exception:
-                logging.exception('SEFEL catalog import failed: %s', operation)
+                request.state.failure_category = 'catalog_import_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -441,7 +465,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except HTTPException:
                 raise
             except Exception:
-                logging.exception('SEFEL attachment operation failed')
+                request.state.failure_category = 'attachment_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -451,6 +475,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with lock:
             digest,account,auth_epoch,second_factor=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
+            request.state.rpc_operation = data.method
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
                 snapshot = [store.budget(bid), store.lines(bid)]
@@ -650,13 +675,13 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except PermissionError as exc:raise HTTPException(403,str(exc)) from None
             except FinancialKeyConflict as exc:raise HTTPException(409,str(exc)) from None
             except FinancialConfirmationError:
-                logging.error('SEFEL financial confirmation integrity check failed')
+                request.state.failure_category = 'financial_confirmation_integrity'
                 raise HTTPException(500, 'No se pudo verificar la operación financiera.') from None
             except ValueError as exc:raise HTTPException(422,str(exc)) from None
             except sqlite3.IntegrityError:raise HTTPException(409,'Registro duplicado o documento protegido.') from None
             except HTTPException:raise
             except Exception:
-                logging.exception('SEFEL API operation failed: %s',data.method)
+                request.state.failure_category = 'rpc_failure'
                 raise HTTPException(500,'No se pudo completar la operación.') from None
             finally:store.close()
 

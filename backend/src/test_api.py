@@ -65,6 +65,32 @@ class APITests(unittest.TestCase):
 
     def tearDown(self):self.client.close();self.tmp.cleanup()
 
+    def test_request_id_correlates_failures_without_logging_request_or_exception_values(self):
+        import json
+
+        forged = 'identificador-externo-que-no-debe-registrarse'
+        marker = 'detalle-privado-sintetico'
+        url = '/v1/call?private=' + marker
+        self.assertRegex(self.client.get('/health').headers['X-SEFEL-Request-ID'], r'^[0-9a-f]{32}$')
+        with patch.object(Store, 'resources', side_effect=RuntimeError(marker)):
+            with self.assertLogs('sefel.request', level='ERROR') as captured:
+                response = self.client.post(url, headers={**self.headers, 'X-SEFEL-Request-ID': forged},
+                                            json={'method': 'resources', 'args': [marker]})
+        self.assertEqual(response.status_code, 500)
+        request_id = response.headers['X-SEFEL-Request-ID']
+        self.assertRegex(request_id, r'^[0-9a-f]{32}$')
+        self.assertNotEqual(request_id, forged)
+        log, = captured.records
+        self.assertIsNone(log.exc_info)
+        message = log.getMessage()
+        for private in (forged, marker, self.token):
+            self.assertNotIn(private, message)
+        event = json.loads(message)
+        self.assertEqual((event['request_id'], event['route'], event['status'], event['category']),
+                         (request_id, '/v1/call', 500, 'rpc_failure'))
+        self.assertEqual((event['operation'], event['level']), ('resources', 'ERROR'))
+        self.assertGreaterEqual(event['duration_ms'], 0)
+
     def login(self,name='manager'):
         r=self.client.post('/v1/login',json={'name':name,'password':'testing-password-2026'})
         self.assertEqual(r.status_code,200,r.text);self.token=r.json()['token'];self.headers={'Authorization':'Bearer '+self.token}
