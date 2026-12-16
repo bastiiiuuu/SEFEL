@@ -541,4 +541,24 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
     expect(api.saveBudget).toHaveBeenCalledTimes(1);
   });
+  it('no envía la creación si no puede preparar la lista de conciliación', async () => {
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    vi.mocked(api.getBudgetSummaries).mockRejectedValue(new Error('Sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    expect(api.saveBudget).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+  });
+  it('permite corregir y reintentar si el servidor rechaza la creación sin efectuarla', async () => {
+    vi.mocked(api.saveBudget).mockRejectedValueOnce(new api.APIError(422, 'Datos inválidos'));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText('Datos inválidos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /consultar presupuestos nuevos/i })).not.toBeInTheDocument();
+  });
 });
