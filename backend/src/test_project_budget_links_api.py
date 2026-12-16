@@ -10,6 +10,28 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
     login = test_api.APITests.login
     call = test_api.APITests.call
 
+    def test_link_draft_to_project_with_draft_base_preserves_financial_block(self):
+        manager = self.headers.copy()
+        pid = self.call('create_project', 'Obra independiente', headers=manager).json()
+        base = self.call('save_budget', 'BASE-DRAFT', '2026-12-16', 'Obra independiente', 'Cliente', headers=manager).json()
+        extra = self.call('save_budget', 'EXTRA-DRAFT', '2026-12-16', 'Ampliación', 'Cliente', headers=manager).json()
+        self.assertEqual(self.call('assign_project_budget', pid, base, headers=manager).status_code, 200)
+        before = self.call('cost_summary', pid, headers=manager)
+        self.assertEqual(before.status_code, 200, before.text)
+        revision = self.call('role', headers=manager).headers['X-SEFEL-Revision']
+        self.assertEqual(self.call('save_contact', 'Cliente', 'CLI-REV', 'Cliente', headers=manager).status_code, 200)
+        payload = {'method': 'link_project_budget', 'args': [pid, extra], 'kwargs': {}}
+        stale = self.client.post('/v1/call', json=payload, headers={**manager, 'If-Match': revision})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.call('project_budget_links', pid, headers=manager).json(), [])
+        result = self.call('link_project_budget', pid, extra, headers=manager)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertFalse(result.json()['financial_effect'])
+        self.assertEqual(self.call('cost_summary', pid, headers=manager).json(), before.json())
+        project = next(row for row in self.call('projects', headers=manager).json() if row['id'] == pid)
+        self.assertEqual((project['budget_id'], project['state']), (base, 'En elaboración'))
+        self.assertEqual(self.call('budget_project', extra, headers=manager).json()['id'], pid)
+
     def test_project_can_precede_budget_and_send_without_duplicate_project(self):
         manager = self.headers.copy()
         created = self.call('create_project', 'Obra independiente', headers=manager)
