@@ -26,6 +26,7 @@ import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useAuth } from '../hooks/useAuth';
 import { uncertainFinancialResult } from '../services/financialUncertainty';
 import { exportFile } from '../services/fileExport';
@@ -983,7 +984,7 @@ export function BudgetsPage() {
             Elaboración, cubicación, emisión oficial y respaldo inmutable en PDF
           </p>
         </div>
-        <div className="flex flex-wrap gap-2"><ExpiringQuotes />
+        <div className="flex flex-wrap gap-2"><RefreshCatalogButton queryKey="budgets" /><ExpiringQuotes />
         <button
           onClick={handleOpenCreate}
           className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-red-950/40 transition-all hover:from-red-600 hover:to-red-500"

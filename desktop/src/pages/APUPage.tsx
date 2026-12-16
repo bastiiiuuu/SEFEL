@@ -1,3 +1,4 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
@@ -256,6 +257,7 @@ export function APUPage() {
             Estructuración detallada de costos directos, rendimientos e insumos por partida
           </p>
         </div>
+        <RefreshCatalogButton queryKey={['apus', 'apu_breakdown', 'apu_cost']} />
         {canEdit && <CatalogImport catalog="apu" />}
         <button
           onClick={handleOpenCreate}

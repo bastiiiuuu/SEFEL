@@ -10,6 +10,7 @@ import { Plus, Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState, useMemo, useRef } from 'react';
 import { Decimal } from 'decimal.js';
 import { useResources, useSaveResource, useContacts } from '../hooks/useQueries';
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import type { Resource } from '../types/api';
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
@@ -171,6 +172,7 @@ export function ResourcesPage() {
             Materiales, mano de obra especializada, equipos y herramientas para análisis de costos
           </p>
         </div>
+        <RefreshCatalogButton queryKey="resources" />
         {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}

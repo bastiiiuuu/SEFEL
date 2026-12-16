@@ -1,3 +1,4 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
@@ -203,6 +204,7 @@ export function ItemsPage() {
             Catálogo de actividades de obra, unidades de cubicación y enlace a rendimientos APU
           </p>
         </div>
+        <RefreshCatalogButton queryKey={['items', 'item_apus', 'item_cost']} />
         {canEdit && <CatalogImport catalog="partidas" />}
         <button
           onClick={handleOpenCreate}

@@ -1,3 +1,4 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useLocation } from 'react-router-dom';
 import { ProjectProgressPanel } from './ProjectProgressPanel';
 import { ProjectLogPanel } from './ProjectLogPanel';
@@ -571,6 +572,7 @@ export function ProjectsPage() {
             Control de presupuestos asignados, gastos reales imputados y compromisos vigentes
           </p>
         </div>
+        <RefreshCatalogButton queryKey="projects" />
         {(owner || user?.role === 'Cargo Mayor') && <button type="button" onClick={() => setNewProjectOpen(true)} className="rounded bg-red-700 px-4 py-2 text-white">Nuevo proyecto</button>}
       </div>
       <Modal isOpen={newProjectOpen} onClose={() => setNewProjectOpen(false)} title="Nuevo proyecto">
