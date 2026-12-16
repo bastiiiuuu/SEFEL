@@ -26,6 +26,8 @@ import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
+import { useAuth } from '../hooks/useAuth';
+import { uncertainFinancialResult } from '../services/financialUncertainty';
 import { exportFile } from '../services/fileExport';
 import type { NativeExportResult } from '../services/fileExport';
 import { ExportConfirmationDialog } from '../components/ui/ExportConfirmationDialog';
@@ -61,6 +63,8 @@ const statusOptions = [
 ];
 
 export function BudgetsPage() {
+  const { user } = useAuth();
+  const createMarkerKey = user ? `sefel_budget_create_pending_${encodeURIComponent(api.getApiBaseUrl())}_${encodeURIComponent(user.name.toLowerCase())}` : null;
   const queryClient = useQueryClient();
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
@@ -88,6 +92,9 @@ export function BudgetsPage() {
   });
   const [createError, setCreateError] = useState('');
   const [createSuccess, setCreateSuccess] = useState('');
+  const [uncertainCreate, setUncertainCreate] = useState(false);
+  const [createBaseline, setCreateBaseline] = useState<number[]>([]);
+  const [createCandidates, setCreateCandidates] = useState<BudgetSummary[] | null>(null);
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
@@ -350,6 +357,21 @@ export function BudgetsPage() {
     });
     setCreateError('');
     setCreateSuccess('');
+    setCreateCandidates(null);
+    try {
+      if (!createMarkerKey) throw new Error();
+      const saved = localStorage.getItem(createMarkerKey);
+      if (saved !== null) {
+        const ids: unknown = JSON.parse(saved);
+        if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Error();
+        setCreateBaseline(ids);
+        setUncertainCreate(true);
+        setCreateError('El resultado anterior no se confirmó. Consulte los presupuestos antes de volver a crear uno.');
+      } else setUncertainCreate(false);
+    } catch {
+      setUncertainCreate(true);
+      setCreateError('No se pudo recuperar el estado del envío. Revise los presupuestos antes de continuar.');
+    }
     setIsCreateModalOpen(true);
   };
 
@@ -427,7 +449,7 @@ export function BudgetsPage() {
 
   const handleCreateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingBudgetRef.current) return;
+    if (submittingBudgetRef.current || (!editingBudgetId && uncertainCreate)) return;
     setCreateError('');
     setCreateSuccess('');
 
@@ -450,13 +472,24 @@ export function BudgetsPage() {
 
     submittingBudgetRef.current = true;
     setIsSubmittingBudget(true);
+    let createSent = false;
     try {
+      if (!editingBudgetId) {
+        if (!createMarkerKey || localStorage.getItem(createMarkerKey) !== null) throw new Error('No se pudo proteger la creación. Revise los presupuestos.');
+        const rows = await api.getBudgetSummaries();
+        const ids = rows.map((row) => row.id);
+        const saved = JSON.stringify(ids);
+        localStorage.setItem(createMarkerKey, saved);
+        if (localStorage.getItem(createMarkerKey) !== saved) throw new Error('No se pudo proteger la creación. Revise los presupuestos.');
+        setCreateBaseline(ids);
+      }
       concurrencyManager.markWritePending(true);
       setSnapshot(concurrencyManager.getSnapshot());
 
       const clientIdNum = createFormData.clientId
         ? parseInt(createFormData.clientId, 10)
         : undefined;
+      createSent = !editingBudgetId;
       const newBid = await saveBudgetMutation.mutateAsync({
         code: editingBudgetId ? createFormData.code.trim() : '',
         date: createFormData.date,
@@ -466,6 +499,11 @@ export function BudgetsPage() {
         bid: editingBudgetId ?? undefined,
         revision: editingBudgetId ? snapshot?.originalRevision : undefined,
       });
+
+      if (!editingBudgetId && createMarkerKey) {
+        localStorage.removeItem(createMarkerKey);
+        if (localStorage.getItem(createMarkerKey) !== null) throw new Error('No se pudo registrar el resultado de la creación.');
+      }
 
       if (!editingBudgetId && targetProjectId && newBid) {
         try {
@@ -497,6 +535,22 @@ export function BudgetsPage() {
       if (newBid) handleSelectBudget(newBid);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error al guardar presupuesto.';
+      if (!editingBudgetId && createMarkerKey) {
+        if (createSent && uncertainFinancialResult(err)) {
+          setUncertainCreate(true);
+          setCreateCandidates(null);
+          setCreateError('No se confirmó la creación. El presupuesto podría existir: consulte los registros antes de volver a intentarlo.');
+          return;
+        }
+        try {
+          localStorage.removeItem(createMarkerKey);
+          if (localStorage.getItem(createMarkerKey) !== null) throw new Error();
+        } catch {
+          setUncertainCreate(true);
+          setCreateError('No se pudo registrar el resultado. Revise los presupuestos antes de continuar.');
+          return;
+        }
+      }
       if (
         (err as { status?: number })?.status === 409 ||
         msg.includes('409') ||
@@ -1100,17 +1154,43 @@ export function BudgetsPage() {
 
       <Modal
         isOpen={isCreateModalOpen}
-        onClose={() => { if (!isSubmittingBudget) handleCloseCreateModal(); }}
+        onClose={() => { if (!isSubmittingBudget && !uncertainCreate) handleCloseCreateModal(); }}
         title={editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
         size="lg"
         closeOnOverlayClick={false}
-        closeOnEscape={!isSubmittingBudget && !concurrencyConflict.isOpen}
-        showCloseButton={!saveBudgetMutation.isPending}
+        closeOnEscape={!isSubmittingBudget && !uncertainCreate && !concurrencyConflict.isOpen}
+        showCloseButton={!saveBudgetMutation.isPending && !uncertainCreate}
       >
         {createError && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
             <AlertCircle className="h-4 w-4 flex-shrink-0" />
             <span>{createError}</span>
+          </div>
+        )}
+
+        {uncertainCreate && !editingBudgetId && (
+          <div className="mb-4 space-y-2 text-sm" role="status">
+            <button type="button" disabled={isSubmittingBudget} className="rounded-lg border border-[var(--cx-line)] px-3 py-2" onClick={() => {
+              setIsSubmittingBudget(true);
+              void api.getBudgetSummaries().then((rows) => {
+                setCreateCandidates(rows.filter((row) => !createBaseline.includes(row.id)));
+                void queryClient.invalidateQueries({ queryKey: ['budgets'] });
+              }).catch(() => setCreateError('No se pudo consultar la lista. No vuelva a enviar hasta comprobarla.')).finally(() => setIsSubmittingBudget(false));
+            }}>Consultar presupuestos nuevos</button>
+            {createCandidates && <>
+              <p>Compruebe cuáles registros corresponden a su operación:</p>
+              <ul>{createCandidates.map((row) => <li key={row.id}>{row.code} · {row.project} · {row.date}</li>)}</ul>
+              {createCandidates.length === 0 && <p>No aparecen presupuestos nuevos en la consulta.</p>}
+              <button type="button" className="rounded-lg border border-[var(--cx-line)] px-3 py-2" onClick={() => {
+                try {
+                  if (!createMarkerKey) throw new Error();
+                  localStorage.removeItem(createMarkerKey);
+                  if (localStorage.getItem(createMarkerKey) !== null) throw new Error();
+                  setUncertainCreate(false);
+                  handleCloseCreateModal();
+                } catch { setCreateError('No se pudo registrar la revisión. No vuelva a intentar todavía.'); }
+              }}>Ya revisé la lista</button>
+            </>}
           </div>
         )}
 
@@ -1232,14 +1312,14 @@ export function BudgetsPage() {
               type="button"
               onClick={handleCloseCreateModal}
               className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-[var(--cx-ink)]"
-              disabled={isSubmittingBudget}
+              disabled={isSubmittingBudget || uncertainCreate}
             >
               Cancelar
             </button>
             <button
               type="submit"
               className="rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
-              disabled={isSubmittingBudget || (!!editingBudgetId && isWriteBlocked)}
+              disabled={isSubmittingBudget || uncertainCreate || (!!editingBudgetId && isWriteBlocked)}
             >
               {isSubmittingBudget
                 ? 'Guardando...'

@@ -73,6 +73,10 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
   };
 
   beforeEach(() => {
+    const values = new Map<string, string>();
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => values.get(key) ?? null);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => { values.set(key, value); });
+    vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => { values.delete(key); });
     useToastStore.setState({ toasts: [] });
     queryClient = new QueryClient({
       defaultOptions: {
@@ -516,5 +520,25 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(api.saveBudget).toHaveBeenCalledTimes(1);
     resolveLink({ linked: true });
     await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('creado y asociado'))).toBe(true));
+  });
+  it('exige revisar presupuestos tras una respuesta incierta incluso al reabrir la pantalla', async () => {
+    vi.mocked(api.saveBudget).mockRejectedValue(new Error('Conexión interrumpida'));
+    const view = renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText(/el presupuesto podría existir/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
+    view.unmount();
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
+    vi.mocked(api.getBudgetSummaries).mockResolvedValue([mockSummary, { ...mockSummary, id: 11, code: 'PRE-2026-002', project: 'Obra nueva' }]);
+    fireEvent.click(screen.getByRole('button', { name: /consultar presupuestos nuevos/i }));
+    expect((await screen.findAllByText(/PRE-2026-002/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /ya revisé la lista/i }));
+    fireEvent.click(screen.getByRole('button', { name: /nuevo presupuesto/i }));
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
   });
 });
