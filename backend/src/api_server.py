@@ -697,7 +697,13 @@ def main():
                         help='Requiere códigos automáticos en las altas por RPC.')
     parser.add_argument('--admin-totp-key', type=Path,
                         help='Archivo privado de la clave de cifrado del segundo factor administrativo.')
+    parser.add_argument('--log-max-bytes', type=int, default=2_000_000,
+                        help='Tamaño máximo del registro técnico antes de rotarlo.')
+    parser.add_argument('--log-backup-count', type=int, default=3,
+                        help='Número de archivos técnicos rotados que se conservan.')
     args=parser.parse_args()
+    if args.log_max_bytes < 1 or args.log_backup_count < 1:
+        parser.error('El tamaño y la cantidad de archivos rotados deben ser positivos.')
     cipher = None
     if args.admin_totp_key:
         from cryptography.fernet import Fernet
@@ -719,7 +725,10 @@ def main():
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')
     import uvicorn
     args.state.parent.mkdir(parents=True,exist_ok=True)
-    logging.basicConfig(level=logging.INFO,handlers=[RotatingFileHandler(args.state.parent/'server.log',maxBytes=2_000_000,backupCount=3,encoding='utf-8')])
+    logging.basicConfig(level=logging.INFO, handlers=[RotatingFileHandler(
+        args.state.parent / 'server.log', maxBytes=args.log_max_bytes,
+        backupCount=args.log_backup_count, encoding='utf-8',
+    )])
     uvicorn.run(create_app(args.data,args.state,store_factory=factory,trusted_hosts=(args.public_host,'127.0.0.1','localhost'),
                            automatic_codes=args.automatic_codes,totp_cipher=cipher),
                 host='127.0.0.1',port=args.port,proxy_headers=True,forwarded_allow_ips='127.0.0.1',access_log=False,limit_concurrency=20,log_config=None)

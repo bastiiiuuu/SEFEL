@@ -1,6 +1,7 @@
 import tempfile
 import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from decimal import Decimal
 from unittest.mock import patch
@@ -90,6 +91,36 @@ class APITests(unittest.TestCase):
                          (request_id, '/v1/call', 500, 'rpc_failure'))
         self.assertEqual((event['operation'], event['level']), ('resources', 'ERROR'))
         self.assertGreaterEqual(event['duration_ms'], 0)
+
+    def test_cli_rotates_technical_logs_and_keeps_business_audit(self):
+        import logging
+        from api_server import main
+
+        store = Store(self.path)
+        try:
+            events_before = store.db.execute('SELECT COUNT(*) FROM audit').fetchone()[0]
+        finally:
+            store.close()
+
+        args = ['sefel', '--data', str(self.path), '--state', str(self.state),
+                '--public-host', 'testserver', '--log-max-bytes', '256', '--log-backup-count', '2']
+        with patch('sys.argv', args), patch('uvicorn.run'), patch('logging.basicConfig') as configure:
+            main()
+        handler, = configure.call_args.kwargs['handlers']
+        self.addCleanup(handler.close)
+        for index in range(10):
+            message = logging.LogRecord('sefel.request', logging.INFO, __file__, 0,
+                                        '%d %s', (index, 'x' * 180), None)
+            handler.handle(message)
+        handler.close()
+        self.assertEqual({path.name for path in self.path.parent.glob('server.log*')},
+                         {'server.log', 'server.log.1', 'server.log.2'})
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM audit').fetchone()[0], events_before)
+
+        with patch('sys.argv', [*args, '--log-backup-count', '0']), self.assertRaises(SystemExit) as rejected:
+            main()
+        self.assertEqual(rejected.exception.code, 2)
 
     def login(self,name='manager'):
         r=self.client.post('/v1/login',json={'name':name,'password':'testing-password-2026'})
