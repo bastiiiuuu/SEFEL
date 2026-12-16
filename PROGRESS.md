@@ -1297,3 +1297,5 @@ Requisito 02: se comprobó que un restablecimiento exitoso no elimina `locked_un
 2026-12-16 — Recursos, contactos, partidas y APU agrupan registros activos antes de inactivos y ordenan cada grupo por identificador descendente. La API no entrega fecha de creación para estos catálogos: el identificador es una aproximación, no una marca temporal acreditada. Vitest aprobó 146 pruebas y también aprobaron ESLint y TypeScript; falta homologación nativa del cambio.
 
 Durante el apagado, una interpolación incorrecta expuso una credencial de la instancia MariaDB local sintética en la salida de una herramienta. La instancia escuchaba solo en loopback y fue detenida; no se trataba de una credencial comercial. Antes de reutilizar esa instancia, rotar su contraseña y actualizar sus configuraciones privadas de prueba sin publicar valores.
+
+2026-12-16 — Los selectores de nuevas asociaciones excluyen recursos, APU y partidas inactivos; los registros históricos no se modifican y la validación del servidor permanece vigente. Vitest aprobó 147 pruebas; ESLint y TypeScript aprobaron. Falta comprobar los selectores en el ejecutable nativo y desplegar la versión compatible.

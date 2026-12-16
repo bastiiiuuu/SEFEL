@@ -27,6 +27,7 @@ import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { onlyActive } from '../utils/catalogOrder';
 import { useAuth } from '../hooks/useAuth';
 import { uncertainFinancialResult } from '../services/financialUncertainty';
 import { exportFile } from '../services/fileExport';
@@ -938,7 +939,7 @@ export function BudgetsPage() {
 
   // Items options for GlassSelect
   const itemOptions = useMemo(() => {
-    return (items ?? []).map((i: Item) => ({
+    return onlyActive(items ?? []).map((i: Item) => ({
       value: String(i.id),
       label: `${i.code} · ${i.name}`,
       description: `Unidad: ${i.unit}`,

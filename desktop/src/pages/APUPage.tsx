@@ -1,4 +1,5 @@
 import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { onlyActive } from '../utils/catalogOrder';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
@@ -187,7 +188,7 @@ export function APUPage() {
 
   // Resource options for custom GlassSelect
   const resourceOptions = useMemo(() => {
-    return (resources ?? []).map((r: Resource) => ({
+    return onlyActive(resources ?? []).map((r: Resource) => ({
       value: String(r.id),
       label: `${r.code} · ${r.name}`,
       description: `[${r.category}] ${r.unit} — ${formatResourcePrice(r.price)}`,

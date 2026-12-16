@@ -1,4 +1,5 @@
 import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { onlyActive } from '../utils/catalogOrder';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
@@ -64,7 +65,7 @@ export function ItemsPage() {
 
   // APU select options
   const apuOptions = useMemo(() => {
-    return (allApus ?? []).map((a: APU) => ({
+    return onlyActive(allApus ?? []).map((a: APU) => ({
       value: String(a.id),
       label: `${a.code} · ${a.name}`,
       description: `Unidad: ${a.unit}`,
