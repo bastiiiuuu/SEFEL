@@ -1315,3 +1315,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-16 — La ejecución aislada de migración, comprobación de restauración nativa y concurrencia reunió 31 pruebas: 30 aprobaron y una falló inicialmente porque faltaba el esquema sintético de destino. Tras crearlo vacío, la prueba de migración, respaldo e inmutabilidad se repitió y aprobó. MariaDB quedó detenida. No equivale a restaurar ni validar el respaldo comercial.
 
 2026-12-16 — Inspección del NSIS generado para `b97c0b8`: incluye `WebView2Loader.dll`, comprueba WebView2 y utiliza el instalador bootstrapper descargado cuando falta; conserva el nombre SEFEL y la identidad `cl.sefel.desktop`. El ejecutable no está firmado. La inspección del script no sustituye una instalación limpia o actualización en otro Windows.
+
+2026-12-16 — Se ejecutaron 27 pruebas de precisión de precios y concurrencia con configuración MariaDB 11.4 aislada: resultado OK. Las trazas de fallos de PDF corresponden a fallos de almacenamiento simulados por la suite. La instancia temporal se detuvo; esta ejecución no acredita dos clientes nativos ni producción.
