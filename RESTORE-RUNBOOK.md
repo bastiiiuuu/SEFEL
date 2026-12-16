@@ -1,5 +1,15 @@
 # Respaldo y restauración
 
+## Disparadores con referencias explícitas al esquema
+
+Un volcado MariaDB puede conservar el nombre original del esquema dentro de `CREATE TRIGGER`. Importarlo seleccionando otro esquema en la misma instancia no garantiza aislamiento: el disparador puede apuntar al origen o fallar con error 1359 por un nombre ya existente. Inspeccionar las definiciones, referencias entre esquemas y atributos `DEFINER` antes de importar; no sustituir texto ciegamente ni eliminar disparadores.
+
+Para el ensayo preferir una **instancia MariaDB independiente**, limitada a loopback, sin conexión a producción, y restaurar allí un esquema vacío con el mismo nombre del origen cuando las definiciones lo requieran. Confirmar inequívocamente host, puerto, instancia y destino antes de crear o importar. Preparar en esa instancia los definidores y permisos mínimos que hagan falta; no reutilizar credenciales comerciales ni conceder acceso externo. No sobrescribir, borrar ni alterar el esquema comercial para realizar el ensayo.
+
+Después de importar, comparar tablas, conteos, índices, claves, restricciones, vistas, rutinas, eventos, definiciones y cantidad de disparadores con el origen; comprobar integridad referencial y ejecutar operaciones que activen cada regla pertinente. Verificar también autenticación, presupuestos históricos y bytes de PDF y adjuntos. Registrar huella y resultado sin publicar los datos. Si falta una dependencia o un definidor, detener el ensayo y corregirlo en la instancia aislada, manteniendo el origen intacto.
+
+El 16-12-2026 se probó con MariaDB 11.4 y datos sintéticos un disparador con esquema calificado: restaurar bajo otro nombre en la misma instancia produjo error 1359; restaurar el mismo nombre en otra instancia aislada conservó bytes del documento y permitió ejecutar el disparador. El ensayo también excluyó datos de códigos temporales mediante `--ignore-table-data`, opción presente en MariaDB 11.4.14. Es una demostración del mecanismo, no una restauración del respaldo comercial ni una garantía para sus `DEFINER`, permisos u otros objetos.
+
 ## Lista para una futura intervención autorizada de A
 
 - Identificar commit/backend real, Python, dependencias resueltas, MariaDB, esquema, proxy, servicio y configuración sanitizada; conservar artefacto y configuración anteriores.
