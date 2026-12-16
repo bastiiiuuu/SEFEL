@@ -822,9 +822,9 @@ export function ProjectsPage() {
               )}
             </div>
 
-            {activeTab === 'progress' && <ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
+            {activeTab === 'progress' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
-            {activeTab === 'log' && <ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
+            {activeTab === 'log' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
             {owner && activeTab === 'assignments' && (
               <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
