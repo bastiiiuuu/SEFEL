@@ -288,6 +288,44 @@ class BudgetConcurrencyCases:
         self.assertEqual(repeated.headers['X-SEFEL-Revision'], current_revision)
         self.assertEqual(self.read(0, 'projects').json(), refreshed.json())
 
+    def test_send_base_with_an_additional_revision_in_the_same_project(self):
+        def write(method, **kwargs):
+            result = self.write_current(method, **kwargs)
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()
+
+        project_id = write('create_project', name='Obra con revisión')
+        write('assign_project_budget', pid=project_id, bid=self.bid)
+        resource = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.49')
+        item = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
+        write('set_component', iid=item, rid=resource, consumption='1')
+        write('add_line', bid=self.bid, iid=item, quantity='2')
+        write('issue', bid=self.bid)
+        pdf = write('document_bytes', bid=self.bid)
+        revision_id = write('create_budget_revision', source_bid=self.bid, date='2026-11-29')
+        write('issue', bid=revision_id)
+        write('document_bytes', bid=revision_id)
+        self.assertEqual(
+            write('link_project_budget', pid=project_id, bid=revision_id),
+            {'linked': True, 'financial_effect': False},
+        )
+
+        before = self.read(0, 'projects')
+        self.assertEqual(before.json()[0]['state'], 'En elaboración')
+        sent = self.rpc(0, 'mark_sent', [self.bid], before.headers['X-SEFEL-Revision'])
+        self.assertEqual(sent.status_code, 200, sent.text)
+        after = self.read(0, 'projects')
+        project, = after.json()
+        self.assertEqual((project['id'], project['budget_id'], project['state']),
+                         (project_id, self.bid, 'Enviado a cliente'))
+        current_revision = after.headers['X-SEFEL-Revision']
+        retry = self.rpc(1, 'mark_sent', [self.bid], current_revision)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.headers['X-SEFEL-Revision'], current_revision)
+        self.assertEqual(self.rpc(1, 'mark_sent', [revision_id], current_revision).status_code, 422)
+        self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], '0').json(), pdf)
+        self.assertEqual(self.read(0, 'projects').json(), after.json())
+
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
