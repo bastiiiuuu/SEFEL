@@ -44,6 +44,69 @@ const topics: Record<string, { title: string; text: string }> = {
   },
 };
 
+const instructions: Record<string, string[]> = {
+  '/dashboard': [
+    'Revisa los indicadores y abre el módulo correspondiente para consultar sus registros.',
+  ],
+  '/contacts': [
+    'Abre Contactos y selecciona el tipo de registro.',
+    'Completa los datos solicitados y guarda. Para cambiar un registro, selecciónalo y revisa sus datos antes de guardar.',
+  ],
+  '/resources': [
+    'En Recursos, selecciona Nuevo Recurso y completa nombre, categoría, unidad y precio.',
+    'Guarda y verifica el registro en la lista. Para modificarlo, selecciónalo y usa la opción de edición.',
+  ],
+  '/apu': [
+    'Abre un análisis y selecciona los recursos que lo componen.',
+    'Indica cantidades y revisa el costo calculado antes de usar el análisis.',
+  ],
+  '/items': [
+    'En Partidas, crea o selecciona una partida y verifica su unidad.',
+    'Revisa sus componentes y costo antes de agregarla a un presupuesto.',
+  ],
+  '/budgets': [
+    'Selecciona Nuevo Presupuesto, completa los datos y guarda el borrador.',
+    'Abre el borrador, agrega partidas y cantidades, y comprueba el total.',
+    'Cuando esté listo, emítelo y revisa el documento. Registra el envío al cliente para continuar con el proyecto. Un documento emitido conserva sus valores.',
+  ],
+  '/projects': [
+    'Abre Proyectos y selecciona una obra de la lista; también puedes crear un proyecto si tu perfil lo permite.',
+    'Consulta o asocia el presupuesto correspondiente y revisa el estado de la obra.',
+    'En los paneles disponibles, registra y revisa asignaciones, gastos, compromisos, bitácora o avance según tus permisos.',
+  ],
+  '/reports': [
+    'Abre Reportes, elige el informe y ajusta los filtros disponibles.',
+    'Comprueba el resultado antes de exportarlo.',
+  ],
+  '/admin': [
+    'En Administración revisa las cuentas y solicitudes que tu perfil puede gestionar.',
+    'Comprueba la identidad y los permisos antes de autorizar una cuenta o cambiar su acceso.',
+  ],
+  '/settings': [
+    'Abre Configuración y ajusta las preferencias disponibles.',
+    'Comprueba la apariencia seleccionada en los módulos que utilizas.',
+  ],
+};
+
+const profiles = [
+  {
+    title: 'Propietario',
+    text: 'Administra la instalación y las cuentas autorizadas. Puede acceder a las funciones comerciales y gestionar los permisos que le corresponden.',
+  },
+  {
+    title: 'Administrador técnico',
+    text: 'Gestiona las opciones de administración y seguridad que su cuenta tenga autorizadas. Las operaciones comerciales dependen de sus permisos.',
+  },
+  {
+    title: 'Cargo Mayor',
+    text: 'Trabaja con catálogos, presupuestos y proyectos según sus permisos; revisa los movimientos pendientes antes de aprobarlos.',
+  },
+  {
+    title: 'Jefe de Terreno',
+    text: 'Consulta los proyectos asignados y registra la información de obra autorizada. Los gastos que registre quedan pendientes de revisión.',
+  },
+];
+
 export function ContextHelp({ pathname }: { pathname: string }) {
   const topic = topics[pathname] ?? topics['/dashboard'];
   return (
@@ -80,6 +143,20 @@ export function ContextHelp({ pathname }: { pathname: string }) {
               >
                 <summary className="cursor-pointer font-medium">{entry.title}</summary>
                 <p className="mt-2">{entry.text}</p>
+                <ol className="mt-2 list-decimal space-y-1 pl-5">
+                  {instructions[path].map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </details>
+            ))}
+            {profiles.map((profile) => (
+              <details
+                key={profile.title}
+                className="rounded border border-slate-300 p-3 text-sm dark:border-slate-600"
+              >
+                <summary className="cursor-pointer font-medium">Perfil: {profile.title}</summary>
+                <p className="mt-2">{profile.text}</p>
               </details>
             ))}
             <details className="rounded border border-slate-300 p-3 text-sm dark:border-slate-600">
