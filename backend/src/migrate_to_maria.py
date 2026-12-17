@@ -182,6 +182,7 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
         source = resources.enter_context(closing(sqlite3.connect(sqlite_path.resolve().as_uri() + '?mode=ro', uri=True)))
         source.row_factory = sqlite3.Row
         source.execute('BEGIN')  # One consistent read snapshot for backup, copy and hashes.
+        original_snapshot = source
         if source.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or source.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('El origen no supera la comprobación de integridad.')
         if source.execute('PRAGMA user_version').fetchone()[0]!=6:raise ValueError('Migra primero el origen al esquema 6 con SEFEL 1.8.0.')
@@ -197,7 +198,6 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
                 source.backup(staged)
             with closing(Store(staged_path)):
                 pass
-            source.close()
             source = resources.enter_context(closing(sqlite3.connect(staged_path.resolve().as_uri() + '?mode=ro', uri=True)))
             source.row_factory = sqlite3.Row
             source.execute('BEGIN')
@@ -219,13 +219,13 @@ def import_snapshot(source_path, config, report_file, *, target=None, create_des
             target = resources.enter_context(locked_restore_destination(config))
         _check_pdf_packet_sizes(source, target)
         if create_destination is not None:
-            backup_source(source, source_path)
+            backup_source(original_snapshot, source_path)
             create_destination()
         target.raw.select_db(config['database'])
         if target.execute('SHOW TABLES').fetchall():
             raise ValueError('La base de destino debe estar vacía. No se sobrescriben datos.')
         if create_destination is None:
-            backup_source(source, source_path)
+            backup_source(original_snapshot, source_path)
         for statement in table_definitions:target.execute(statement)
         report={'captured_utc':datetime.now(timezone.utc).isoformat(),'target_database':config['database'],'schema':6,'tables':{}}
         with target:
