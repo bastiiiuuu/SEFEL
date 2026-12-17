@@ -37,7 +37,9 @@ export function ReferenceRegistration({ account, resourceId, refresh }: { accoun
       await recordPriceReference([resourceId, form.source, form.product, form.sku, form.url, form.quantity, form.unit, price], revision);
       localStorage.removeItem(marker);
       if (localStorage.getItem(marker) !== null) throw new Error();
-      setRevision(null); setForm(blank); setMessage('Referencia registrada.'); await refresh();
+      setRevision(null); setForm(blank);
+      const refreshed = await refresh().catch(() => false);
+      setMessage(refreshed ? 'Referencia registrada.' : 'Referencia registrada, pero no se pudo actualizar el historial. Recárguelo antes de registrar otra.');
     } catch (error) {
       if (error instanceof APIError && !uncertainFinancialResult(error)) {
         try { localStorage.removeItem(marker); if (localStorage.getItem(marker) !== null) throw new Error(); }

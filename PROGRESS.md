@@ -1367,3 +1367,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-17 — A: recuperadas de login-intentos tres regresiones locales de privacidad, bloqueo tras reinicio y limitación del segundo factor. Las tres aprobaron sobre SQLite aislada. No se cambió el comportamiento ni se acreditó el contador solicitado; coordinación en #187. Rama fix/entrega-local-21d, base 6124b30.
 
 2026-12-17 — A: MariaDB 11.4.14 sintética en 127.0.0.1: reproducido error 1142 de un definidor bloqueado sin privilegios; concedidos SELECT y TRIGGER por tabla únicamente en el esquema efímero, el borrador se editó y el emitido rechazó cambios. Sin cambios de privilegios comerciales. 	est_native_restore_check pasó; no demuestra recuperación del respaldo comercial.
+
+2026-12-17 — A: al registrar una referencia externa, la confirmación ya distingue guardado exitoso de fallo al actualizar el historial; una excepción de lectura posterior no se interpreta como resultado de escritura incierto. Seis pruebas del componente, ESLint y TypeScript aprobaron. Sin cambio de contrato ni esquema.

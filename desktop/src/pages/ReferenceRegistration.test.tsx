@@ -19,6 +19,15 @@ it('usa la revisión explícita y actualiza la lista al guardar', async () => {
   expect(recordPriceReference).toHaveBeenCalledWith([8, 'Proveedor', '123', '456', 'https://www.sodimac.cl/producto', '25', 'kg', 2590], 42);
   expect(refresh).toHaveBeenCalledOnce();
 });
+it.each(['false', 'error'])('confirma el registro y advierte si falla la actualización del historial: %s', async mode => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  const refresh = mode === 'false' ? vi.fn().mockResolvedValue(false) : vi.fn().mockRejectedValue(new Error('conexión'));
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Referencia registrada, pero no se pudo actualizar el historial');
+  expect(screen.queryByText(/No se pudo confirmar el resultado/)).not.toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
 it('bloquea el reintento tras respuesta incierta hasta consultar y revisar el historial', async () => {
   vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockRejectedValue(new Error('conexión'));
   const refresh = vi.fn().mockResolvedValue(true); const view = render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
