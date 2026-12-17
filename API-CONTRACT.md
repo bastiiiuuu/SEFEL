@@ -603,3 +603,7 @@ Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteri
 ## Búsqueda global · candidato local
 
 `global_search(term)` requiere sesión y permiso empresarial; acepta 2–100 caracteres imprimibles, devuelve como máximo 20 identificadores, códigos y nombres y utiliza coincidencia literal parametrizada. Administrador técnico no consulta el catálogo; Terreno recibe únicamente proyectos asignados y catálogos autorizados, sin presupuestos ni contactos comerciales. La búsqueda no devuelve importes ni conteos de registros no autorizados. El cliente navega al módulo filtrado por código.
+
+### Identificador de diagnóstico HTTP
+
+El servidor asigna `X-SEFEL-Request-ID` a las respuestas HTTP. En respuestas de error, el mismo identificador aparece en un registro técnico con la ruta parametrizada, hora, estado, duración y categoría. El identificador asignado por el servidor permite correlacionar el incidente sin registrar el cuerpo, las credenciales, los parámetros de URL ni el detalle de la excepción.
