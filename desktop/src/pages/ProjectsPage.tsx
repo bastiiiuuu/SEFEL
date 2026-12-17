@@ -1,8 +1,12 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useLocation } from 'react-router-dom';
 import { ProjectProgressPanel } from './ProjectProgressPanel';
 import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
+import { ProjectBudgetLinks } from './ProjectBudgetLinks';
+import { NewProjectForm } from './NewProjectForm';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney } from '../utils/money';
 import {
@@ -22,6 +26,7 @@ import { Decimal } from 'decimal.js';
 import type { EChartsOption } from 'echarts';
 import {
   useProjects,
+  useContacts,
   useCostSummary,
   useExpenses,
   useCommitments,
@@ -46,6 +51,8 @@ import { clearFinancialAttempt, financialMarkerKey, newFinancialAttempt, uncerta
 
 const projectStateOptions = [
   { value: 'Todos', label: 'Todos los estados' },
+  { value: 'Sin presupuesto', label: 'Sin presupuesto' },
+  { value: 'En elaboración', label: 'Presupuesto en elaboración' },
   { value: 'Enviado a cliente', label: 'Enviado a cliente' },
   { value: 'Proyecto Aprobado', label: 'Proyecto Aprobado' },
   { value: 'Proyecto en Ejecución', label: 'Proyecto en Ejecución' },
@@ -64,6 +71,9 @@ const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 export function ProjectsPage() {
   const user = useAuth().user;
   const owner = user?.role === 'Administrador principal';
+  const queryClient = useQueryClient();
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const { data: projectClients } = useContacts('Cliente');
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -562,7 +572,16 @@ export function ProjectsPage() {
             Control de presupuestos asignados, gastos reales imputados y compromisos vigentes
           </p>
         </div>
+        <RefreshCatalogButton queryKey="projects" />
+        {(owner || user?.role === 'Cargo Mayor') && <button type="button" onClick={() => setNewProjectOpen(true)} className="rounded bg-red-700 px-4 py-2 text-white">Nuevo proyecto</button>}
       </div>
+      <Modal isOpen={newProjectOpen} onClose={() => setNewProjectOpen(false)} title="Nuevo proyecto">
+        <NewProjectForm clients={projectClients ?? []} onCancel={() => setNewProjectOpen(false)} onCreate={async (name, clientId) => {
+          await api.createProject(name, clientId, await api.getRevision());
+          await queryClient.invalidateQueries({ queryKey: ['projects'] });
+          setNewProjectOpen(false);
+        }} />
+      </Modal>
 
       {projectError && (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
@@ -618,8 +637,9 @@ export function ProjectsPage() {
               ) : projectList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-400">
-                    No hay proyectos registrados. Los proyectos se crean al registrar el envío de un
-                    presupuesto emitido.
+                    {search.trim() || stateFilter !== 'Todos'
+                      ? 'No hay proyectos que coincidan con los filtros.'
+                      : 'No hay proyectos registrados. Cree uno con «Nuevo proyecto» o registre el envío de un presupuesto emitido.'}
                   </td>
                 </tr>
               ) : (
@@ -707,13 +727,14 @@ export function ProjectsPage() {
                 <p className="mt-1 text-xs text-gray-400">
                   Cliente:{' '}
                   <span className="font-semibold text-gray-200">{selectedProject.client}</span> ·
-                  Presupuesto ID: #{selectedProject.budget_id}
+                  {selectedProject.budget_id === null ? 'Sin presupuesto base' : `Presupuesto ID: #${selectedProject.budget_id}`}
                 </p>
+                {(owner || user?.role === 'Cargo Mayor') && selectedProject.budget_id !== null && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
               </div>
 
               <div className="flex items-center gap-2">
                 <ProjectAttachments projectId={selectedProject.id} readOnly={selectedProject.state === 'Proyecto Finalizado'} />
-                {selectedProject.state !== 'Proyecto Finalizado' && (
+                {['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
                   <button
                     onClick={() => {
                       void handleAdvanceState();
@@ -738,6 +759,7 @@ export function ProjectsPage() {
             </div>
 
             {/* Notification messages */}
+            {(selectedProject.state === 'Sin presupuesto' || selectedProject.state === 'En elaboración') && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">{selectedProject.budget_id === null ? 'Crea un presupuesto y selecciona este proyecto para asignarlo como base.' : 'El presupuesto base está en elaboración. Emítelo y registra su envío para habilitar el control financiero.'}</div>}
             {actionError && (
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -800,16 +822,17 @@ export function ProjectsPage() {
               )}
             </div>
 
-            {activeTab === 'progress' && <ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
+            {activeTab === 'progress' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
-            {activeTab === 'log' && <ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} />}
+            {activeTab === 'log' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
             {owner && activeTab === 'assignments' && (
               <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
             )}
 
             {/* Tab 1: Cost Control Matrix & Chart */}
-            {activeTab === 'costs' && (
+            {activeTab === 'costs' && selectedProject.budget_id === null && <p className="mt-4 text-sm text-[var(--cx-muted)]">El control de costos estará disponible cuando el proyecto tenga un presupuesto base.</p>}
+            {activeTab === 'costs' && selectedProject.budget_id !== null && (
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-hidden">
                 <div className="flex flex-shrink-0 items-center justify-between">
                   <p className="text-xs text-gray-400">

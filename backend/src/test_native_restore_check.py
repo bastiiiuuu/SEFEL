@@ -37,8 +37,9 @@ class NativeRestoreCheckTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'source.sqlite3'
-            with closing(Store(source)):
-                pass
+            with closing(Store(source)) as store, store.db:
+                store.db.execute("INSERT INTO budgets(code,date,project,client,status) VALUES(?,?,?,?,?)",
+                                 ('PRE-TRIGGER', '2026-12-17', 'Proyecto sintético', '', 'En elaboración'))
             migrate(source, config, Path(directory) / 'import.json')
 
         with closing(Connection(config)) as db:
@@ -60,9 +61,42 @@ class NativeRestoreCheckTests(unittest.TestCase):
                 self.assertFalse(denied['passed'])
                 tables = {definition.split()[6] for definition in definitions}
                 self.assertEqual(len(denied['missing_direct_grants']), 2 * len(tables))
+                with self.assertRaises(pymysql.err.OperationalError) as missing_trigger:
+                    db.execute("UPDATE budgets SET project='Cambio' WHERE code='PRE-TRIGGER'")
+                self.assertEqual(missing_trigger.exception.args[0], 1142)
                 for table in sorted(tables):
                     db.execute(f"GRANT SELECT, TRIGGER ON `{config['database']}`.`{table}` TO {account}")
                 self.assertTrue(check_restore(config, user, host)['passed'])
+                db.execute("UPDATE budgets SET project='Cambio' WHERE code='PRE-TRIGGER'")
+                self.assertEqual(db.execute("SELECT project FROM budgets WHERE code='PRE-TRIGGER'").fetchone()['project'],
+                                 'Cambio')
+                db.execute("UPDATE budgets SET status='Emitido' WHERE code='PRE-TRIGGER'")
+                with self.assertRaisesRegex(ValueError, 'Documento emitido protegido'):
+                    db.execute("UPDATE budgets SET project='Alteración' WHERE code='PRE-TRIGGER'")
+                self.assertEqual(db.execute("SELECT project FROM budgets WHERE code='PRE-TRIGGER'").fetchone()['project'],
+                                 'Cambio')
+
+                missing = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(missing['worker_password_resets'], 'missing')
+                self.assertFalse(missing['passed'])
+                reset_migration = Path(__file__).resolve().parents[2] / 'database' / '013_worker_password_resets.sql'
+                db.execute(reset_migration.read_text(encoding='utf-8'))
+                empty = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(empty['worker_password_resets'], 'empty')
+                self.assertTrue(empty['passed'])
+
+                with db:
+                    worker = db.execute(
+                        'INSERT INTO worker_enrollment(rut,state,expires,authorized_by,created_at) VALUES(?,?,?,?,?)',
+                        ('12345678-5', 'authorized', 0, 'fixture', '2026-12-01'),
+                    ).lastrowid
+                    db.execute('INSERT INTO worker_password_resets VALUES(?,?,?,?)',
+                               (worker, secrets.token_bytes(32), 2, 1))
+                populated = check_restore(config, user, host, require_empty_worker_resets=True)
+                self.assertEqual(populated['worker_password_resets'], 'populated')
+                self.assertFalse(populated['passed'])
+                self.assertTrue(check_restore(config, user, host)['passed'])
+                self.assertEqual(db.execute('SELECT COUNT(*) AS n FROM worker_password_resets').fetchone()['n'], 1)
 
                 progress_migration = Path(__file__).resolve().parents[2] / 'database' / '015_project_progress.sql'
                 progress_triggers = [sql.strip() for sql in progress_migration.read_text(encoding='utf-8').split(';')

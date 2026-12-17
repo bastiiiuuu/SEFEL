@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BudgetsPage } from '../pages/BudgetsPage';
+import { useToastStore } from '../hooks/useToast';
 import * as api from '../services/api';
 import { Decimal } from 'decimal.js';
 import type { Budget, BudgetLine, BudgetSummary } from '../types/api';
@@ -20,6 +21,11 @@ vi.mock('../services/api', async () => {
     getTotalSnapshot: vi.fn(),
     getContacts: vi.fn(),
     getItems: vi.fn(),
+    getProjects: vi.fn(),
+    getBudgetProject: vi.fn(),
+    getRevision: vi.fn(),
+    linkProjectBudget: vi.fn(),
+    assignProjectBudget: vi.fn(),
     saveBudget: vi.fn(),
     addLine: vi.fn(),
     removeLine: vi.fn(),
@@ -67,6 +73,11 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
   };
 
   beforeEach(() => {
+    const values = new Map<string, string>();
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => values.get(key) ?? null);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => { values.set(key, value); });
+    vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => { values.delete(key); });
+    useToastStore.setState({ toasts: [] });
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: 0 },
@@ -87,6 +98,8 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
     vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('500000.00'), revision: 'rev-budget-10-alpha' });
     vi.mocked(api.getContacts).mockResolvedValue([]);
+    vi.mocked(api.getProjects).mockResolvedValue([]);
+    vi.mocked(api.getBudgetProject).mockResolvedValue(null);
     vi.mocked(api.getItems).mockResolvedValue([
       { id: 50, code: 'PAR-001', name: 'Hormigón H25', description: 'Hormigón H25', unit: 'm3', active: 1, apu_id: null, apu_count: 0 },
       { id: 51, code: 'PAR-002', name: 'Enfierradura', description: 'Enfierradura', unit: 'kg', active: 1, apu_id: null, apu_count: 0 },
@@ -439,5 +452,113 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /editar borrador/i })).toBeDisabled();
     });
+  });
+  it('crea un presupuesto y lo vincula a un proyecto elegido sin cambiar su base', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    vi.mocked(api.linkProjectBudget).mockResolvedValue({ linked: true });
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(api.linkProjectBudget).toHaveBeenCalledWith(4, 11, 8));
+  });
+  it('asigna el primer presupuesto como base de un proyecto sin presupuesto', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: null, code: '', project: 'Obra nueva', client: '', state: 'Sin presupuesto', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    vi.mocked(api.assignProjectBudget).mockResolvedValue({ assigned: true });
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /OBR-000004/ });
+    fireEvent.change(selector, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(api.assignProjectBudget).toHaveBeenCalledWith(4, 11, 8));
+    expect(api.linkProjectBudget).not.toHaveBeenCalled();
+  });
+  it('ofrece navegación al proyecto vinculado desde el presupuesto', async () => {
+    vi.mocked(api.getBudgetProject).mockResolvedValue({ id: 4, project_code: 'OBR-000004' });
+    renderComponent();
+    await openBudget10();
+    expect(await screen.findByRole('link', { name: 'Ver proyecto OBR-000004' })).toHaveAttribute('href', '/projects');
+  });
+  it('avisa que el borrador existe si falla la asociación y evita crearlo dos veces', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    vi.mocked(api.linkProjectBudget).mockRejectedValue(new Error('Conexión interrumpida'));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('no lo crees nuevamente'))).toBe(true));
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
+  });
+  it('impide crear otro borrador mientras se asocia el primero', async () => {
+    vi.mocked(api.getProjects).mockResolvedValue([{ id: 4, budget_id: 3, code: 'PRE-3', project: 'Obra existente', client: 'Cliente', state: 'Proyecto Aprobado', project_code: 'OBR-000004', updated_at: '' }]);
+    vi.mocked(api.saveBudget).mockResolvedValue(11);
+    vi.mocked(api.getRevision).mockResolvedValue(8);
+    let resolveLink: (value: unknown) => void = () => {};
+    vi.mocked(api.linkProjectBudget).mockImplementation(() => new Promise((resolve) => { resolveLink = resolve; }));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const selector = await screen.findByLabelText(/proyecto existente/i);
+    await screen.findByRole('option', { name: /obra existente/i });
+    fireEvent.change(selector, { target: { value: '4' } });
+    const create = screen.getByRole('button', { name: /crear presupuesto/i });
+    const form = create.closest('form');
+    expect(form).not.toBeNull();
+    fireEvent.click(create);
+    await waitFor(() => expect(api.linkProjectBudget).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form);
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
+    resolveLink({ linked: true });
+    await waitFor(() => expect(useToastStore.getState().toasts.some((item) => item.message.includes('creado y asociado'))).toBe(true));
+  });
+  it('exige revisar presupuestos tras una respuesta incierta incluso al reabrir la pantalla', async () => {
+    vi.mocked(api.saveBudget).mockRejectedValue(new Error('Conexión interrumpida'));
+    const view = renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText(/el presupuesto podría existir/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
+    view.unmount();
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
+    vi.mocked(api.getBudgetSummaries).mockResolvedValue([mockSummary, { ...mockSummary, id: 11, code: 'PRE-2026-002', project: 'Obra nueva' }]);
+    fireEvent.click(screen.getByRole('button', { name: /consultar presupuestos nuevos/i }));
+    expect((await screen.findAllByText(/PRE-2026-002/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /ya revisé la lista/i }));
+    fireEvent.click(screen.getByRole('button', { name: /nuevo presupuesto/i }));
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+    expect(api.saveBudget).toHaveBeenCalledTimes(1);
+  });
+  it('no envía la creación si no puede preparar la lista de conciliación', async () => {
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    vi.mocked(api.getBudgetSummaries).mockRejectedValue(new Error('Sin conexión'));
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    expect(api.saveBudget).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+  });
+  it('permite corregir y reintentar si el servidor rechaza la creación sin efectuarla', async () => {
+    vi.mocked(api.saveBudget).mockRejectedValueOnce(new api.APIError(422, 'Datos inválidos'));
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText('Datos inválidos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /consultar presupuestos nuevos/i })).not.toBeInTheDocument();
   });
 });

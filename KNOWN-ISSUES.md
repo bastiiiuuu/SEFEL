@@ -1,6 +1,6 @@
 ## A-002 · Recuperación y continuidad del respaldo comercial
 
-El respaldo nativo diario produjo una copia y la restauración aislada verificó tablas, disparadores, integridad y bloqueo de cambios de un presupuesto emitido. No se acreditó la recuperación de PDF históricos ni el inicio de sesión en el servidor restaurado. No hay copia externa ni retención automática; la alerta ante fallos aún no está acreditada. La cuenta de respaldo tiene privilegios TRIGGER y EVENT sobre el esquema comercial: revisar una alternativa con menor privilegio sin perder objetos recuperables. El certificado vigente requiere comprobar su renovación real.
+En el ensayo del 14-12-2026 el respaldo nativo diario produjo una copia y la restauración aislada verificó tablas, disparadores, integridad y bloqueo de cambios de un presupuesto emitido. No se acreditó la recuperación de PDF históricos ni el inicio de sesión en el servidor restaurado. En esa fecha no había copia externa ni retención automática; la alerta ante fallos aún no estaba acreditada. La cuenta de respaldo tenía privilegios TRIGGER y EVENT sobre el esquema comercial: revisar una alternativa con menor privilegio sin perder objetos recuperables. Comprobar la renovación real del certificado.
 
 ## Ensayo local de recuperación nativa · 2026-12-13
 
