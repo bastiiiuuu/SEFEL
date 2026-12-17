@@ -86,9 +86,14 @@ class ScheduledNativeBackupTests(unittest.TestCase):
             '@echo off\nif exist "%~dp0queried" (echo 1 0 5) else (type nul > "%~dp0queried" & echo 100)\n',
             encoding='ascii')
         dump = self.root / 'dump.cmd'
-        dump.write_text('@echo off\nfor %%F in ("%~dp0*.sql.partial") do >"%%~F" echo synthetic-sql\n', encoding='ascii')
+        dump.write_text(
+            '@echo off\necho %* > "%~dp0dump-args.txt"\n'
+            'for %%F in ("%~dp0*.sql.partial") do >"%%~F" echo synthetic-sql\n',
+            encoding='ascii')
         result = self.run_backup(dump=dump)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        arguments = (self.root / 'dump-args.txt').read_text(encoding='ascii')
+        self.assertIn('--ignore-table-data=sefel_test_fixture.worker_password_resets', arguments)
         sql = list(self.root.glob('*.sql'))
         markers = list(self.root.glob('*.sha256'))
         self.assertEqual((len(sql), len(markers)), (1, 1))

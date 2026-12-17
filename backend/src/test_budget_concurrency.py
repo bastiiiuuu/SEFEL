@@ -425,16 +425,36 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
             return response.json()
 
         rid = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.0049')
+        equipment = write('save_resource', code=None, name='Mezcladora', category='Equipo', unit='h', price='25')
         iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         aid = self.read(0, 'apus').json()[0]['id']
         write('set_apu_component', aid=aid, rid=rid, consumption='1.000001')
         write('link_apu', iid=iid, aid=aid, factor='1.000001')
         write('add_line', bid=self.bid, iid=iid, quantity='100')
-        line = self.rpc(1, 'lines', [self.bid], '0').json()[0]
+
+        resources = self.read(0, 'resources').json()
+        self.assertEqual({row['id'] for row in resources}, {rid, equipment})
+        filtered = self.rpc(0, 'resources', ['acero', 'Material'], '0')
+        self.assertEqual(filtered.status_code, 200, filtered.text)
+        steel, = filtered.json()
+        self.assertEqual((steel['id'], steel['unit'], steel['price']), (rid, 'kg', '0.0049'))
+        item, = self.read(0, 'items').json()
+        self.assertEqual((item['id'], item['unit'], item['apu_id'], item['apu_count']), (iid, 'm²', aid, 1))
+        breakdown = self.rpc(0, 'apu_breakdown', [aid], '0')
+        self.assertEqual(breakdown.status_code, 200, breakdown.text)
+        component, = breakdown.json()
+        self.assertEqual((component['id'], component['consumption'], component['partial']),
+                         (rid, '1.000001', '0.0049000049'))
+
+        detailed = self.rpc(1, 'lines', [self.bid], '0')
+        self.assertEqual(detailed.status_code, 200, detailed.text)
+        line, = detailed.json()
+        self.assertEqual(line['quantity'], '100')
         self.assertEqual(line['unit_price'], '0.0049000098000049')
         self.assertEqual(line['subtotal'], '0.49')
         write('issue', bid=self.bid)
-        self.assertEqual(self.read(1, 'budget_summaries').json()[0]['total'], '0.49')
+        summary, = self.read(1, 'budget_summaries').json()
+        self.assertEqual((summary['id'], summary['client'], summary['total']), (self.bid, 'Cliente ficticio', '0.49'))
 
         document = self.rpc(0, 'document_bytes', [self.bid], '0')
         self.assertEqual(document.status_code, 200, document.text)
@@ -443,8 +463,7 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertIn('$ 0,0049000098000049', text)
         self.assertIn('$ 0,49', text)
 
-        resource = self.read(0, 'resources').json()[0]
-        write('save_resource', code=resource['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
+        write('save_resource', code=steel['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
         self.assertEqual(self.rpc(1, 'lines', [self.bid], '0').json()[0], line)
         self.assertEqual(decode(self.rpc(1, 'document_bytes', [self.bid], '0').json()), pdf)
 

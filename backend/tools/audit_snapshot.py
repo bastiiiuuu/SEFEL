@@ -15,7 +15,11 @@ from attachment_integrity import verify_stored_attachment
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from expense_review_integrity import expense_review_problems
 from financial_idempotency import financial_confirmation_checks
-from issued_snapshot_validation import quote_validity_problems
+from issued_snapshot_validation import (
+    budget_revision_integrity_counts,
+    project_budget_association_counts,
+    quote_validity_problems,
+)
 from project_log_integrity import project_log_problems
 from supplier_price_integrity import supplier_price_change_mismatches
 from project_progress import progress_snapshot_problems
@@ -127,12 +131,7 @@ def _check_optional_domains(db, groups, errors, observations):
         observations['expenses_awaiting_review'] = db.execute('''SELECT COUNT(*) FROM expense_reviews r
             JOIN project_expenses e ON e.id=r.expense_id WHERE r.status='pendiente' AND e.void_reason IS NULL''').fetchone()[0]
     if 'budget_revisions' in groups:
-        errors['budget_revision_lineage'] = db.execute('''SELECT COUNT(*) FROM budget_revisions r
-            JOIN budgets b ON b.id=r.parent_id LEFT JOIN budget_revisions parent ON parent.budget_id=r.parent_id
-            WHERE b.status<>'Emitido' OR r.root_id<>COALESCE(parent.root_id,r.parent_id)''').fetchone()[0]
-        errors['multiple_projects_in_budget_family'] = db.execute('''SELECT COUNT(*) FROM (
-            SELECT COALESCE(r.root_id,p.budget_id) AS root FROM projects p
-            LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id GROUP BY root HAVING COUNT(*)>1)''').fetchone()[0]
+        errors.update(budget_revision_integrity_counts(db))
     if 'supplier_pricing' in groups:
         errors['supplier_price_change_mismatch'] = sum(1 for _ in supplier_price_change_mismatches(db))
     if 'quote_validity' in groups:
@@ -160,6 +159,7 @@ def audit(path):
         errors['foreign_key'] = sum(1 for _ in db.execute('PRAGMA foreign_key_check'))
         for name, sql in ERROR_COUNTS.items():
             errors[name] = db.execute(sql).fetchone()[0]
+        errors.update(project_budget_association_counts(db))
         for table in ('resources', 'items', 'apu_catalog', 'budgets', 'contacts'):
             kind = 'kind,' if table == 'contacts' else ''
             query = f'SELECT COUNT(*) FROM (SELECT {kind}upper(code) FROM {table} GROUP BY {kind}upper(code) HAVING COUNT(*)>1)'
