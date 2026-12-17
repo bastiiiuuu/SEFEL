@@ -18,3 +18,22 @@ Antes de crear tablas en MariaDB, `migrate` comprueba que los emitidos tengan pa
 Antes de crear la copia previa y las tablas de destino, la restauración lógica verifica que cada abono corresponda al mismo proyecto y categoría que su compromiso. La suma exacta de los pagos contabilizables se compara con el importe del compromiso. Los gastos anulados quedan fuera de la suma. Una inconsistencia se informa antes de copiar las filas.
 
 upgrade es la transición original 5 -> 6, no una migración del rediseño RC5. Su rollback valida huellas originales y rechaza cambios posteriores incompatibles; no es restauración universal ni debe forzarse. Las migraciones experimentales deben versionarse aparte y ensayarse en una instancia desechable. Este paquete no autoriza cambios en producción ni ejecuta servicios remotos.
+
+## Propuesta de continuidad para homologación
+
+El propietario debe acordar los objetivos tras una restauración con un volumen representativo. La siguiente propuesta da criterios medibles para ese ensayo.
+
+| Control | Propuesta inicial |
+|---|---|
+| RPO, pérdida de datos tolerable | Hasta 24 horas desde la última copia recuperable. Verificar el punto de recuperación con el último movimiento confirmado presente en el destino. |
+| RTO, tiempo objetivo de recuperación | Hasta 60 minutos desde la declaración del incidente hasta recuperar el acceso autenticado, comprobar un PDF archivado y conciliar un saldo. Medir también por separado el tiempo hasta validar los datos restaurados. |
+| Frecuencia | Un respaldo programado cada 12 horas y una copia previa a cambios de esquema autorizados. Comprobar la edad de la última copia verificada. |
+| Ubicación y retención | Copia de trabajo en un volumen privado y copia independiente fuera del servidor. Conservar siete días de copias programadas y cuatro copias semanales. |
+| Cifrado y accesos | Cifrar las copias en tránsito y en reposo. Guardar las claves por separado y reservar el acceso a la cuenta de respaldo y los operadores de recuperación autorizados. |
+| Responsables | A coordina infraestructura, horarios, alertas y homologación comercial. B prepara el ensayo aislado, comprueba la integridad y registra los resultados. El propietario aprueba los objetivos y cualquier intervención comercial. |
+
+Mantén al menos una copia cifrada fuera de línea y ensaya su restauración periódicamente. [Guía de continuidad de CISA](https://www.cisa.gov/sites/default/files/2025-03/StopRansomware-Guide%20508.pdf#page=5)
+
+Registra la hora del último movimiento confirmado que se espera recuperar, la hora del incidente simulado y el tiempo hasta validar los datos. Después, inicia la aplicación contra el destino aislado y confirma una lectura autenticada antes de cerrar la medición del servicio. Una conexión al puerto o una respuesta de `/health` solo confirma que el proceso responde.
+
+En el ensayo local `7b9c216` con MariaDB 11.4.13, el movimiento confirmado antes del volcado se recuperó. Un segundo movimiento confirmado después del volcado quedó fuera. El último movimiento recuperable tenía 1,08 s de antigüedad al simular el incidente. Se verificaron los datos en 5,80 s y el acceso autenticado al PDF y al tablero en 7,58 s. La copia era sintética y mide el procedimiento de laboratorio. Los objetivos comerciales se validan en la homologación de A-002.
