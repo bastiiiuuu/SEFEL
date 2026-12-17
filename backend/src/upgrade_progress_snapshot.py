@@ -58,7 +58,8 @@ def prepare(source, destination, expected_sha256):
                         raise ValueError('La copia ya contiene la tabla de avance físico.')
                     for definition in definitions:
                         db.execute(definition[0])
-                    validate_source_schema(db)
+                    project_columns = {column[1] for column in db.execute('PRAGMA table_info(projects)')}
+                    validate_source_schema(db, legacy_projects='project_name' not in project_columns)
                     validate_snapshot_domain(db)
             finally:
                 reference.close()
