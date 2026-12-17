@@ -121,7 +121,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
 | `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
 | `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
-| `mark_sent` | `[bid]` | — | `business` | Registra el envío y crea el proyecto. Un reintento del mismo presupuesto con `If-Match` vigente confirma el envío sin agregar otro evento. |
+| `mark_sent` | `[bid]` | — | comercial | Registra el envío del presupuesto base y actualiza su proyecto existente o crea uno. Un reintento con `If-Match` vigente confirma el envío sin agregar otro evento. |
 | `advance_project` | `[pid, new_state]` | — | `business` | Avanzar estado proyecto |
 | `set_allocations` | `[pid, values: {category: amount}]` | — | `catalog` | Definir presupuesto interno |
 | `add_expense` | `[pid, category, date, description, value, reference?, commitment_id?]` | — | `business` | Registrar gasto. Las solicitudes de Terreno quedan pendientes |
@@ -562,9 +562,23 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 
 Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una fotografía transaccional de cabecera y líneas; el total se calcula desde esas líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.
 
-## Proyecto previo al presupuesto · candidato local
+## Proyectos y presupuestos asociados
 
-`create_project(name, client_id=null)` crea un proyecto en estado `Sin presupuesto` y devuelve su identificador. `projects()` incluye `budget_id=null`, `project` y `client`; el cliente es opcional. `assign_project_budget(pid,bid)` vincula un presupuesto base existente y coloca el proyecto en `En elaboración`; devuelve `{assigned:true}` y es idempotente para la misma pareja. Rechaza presupuestos ya vinculados o pertenecientes a una familia con otro proyecto. El presupuesto conserva su revisión, valores y documento. Al emitirlo y registrar su envío, el proyecto pasa a `Enviado a cliente`. Los gastos, compromisos y avances siguen bloqueados antes de ese paso. Presupuestos adicionales se asocian separadamente y no modifican el cálculo del presupuesto base. Ambas operaciones requieren perfil comercial y revisión global `If-Match`.
+| Método | Argumentos | Respuesta | Alcance |
+|---|---|---|---|
+| `create_project` | `[name, client_id?]` | Identificador del proyecto | Escritura comercial |
+| `assign_project_budget` | `[pid, bid]` | `{"assigned":true}` | Escritura comercial |
+| `link_project_budget` | `[pid, bid]` | `{"linked":true,"financial_effect":false}` | Escritura comercial |
+| `project_budget_links` | `[pid]` | Lista de presupuestos adicionales con `id`, `code`, `project` y `status` | Lectura del proyecto autorizado |
+| `budget_project` | `[bid]` | `{"id":42,"project_code":"OBR-000042"}` o `null` | Lectura del proyecto autorizado |
+
+Los identificadores de proyecto y presupuesto son enteros positivos. El cliente de `create_project` es opcional y puede ser `null`. El nuevo proyecto parte en `Sin presupuesto` y `projects()` devuelve `budget_id: null`, junto con su nombre y cliente.
+
+Las escrituras exigen perfil comercial y el `If-Match` global vigente. Una revisión obsoleta devuelve 409. Terreno puede consultar las asociaciones de los proyectos que tiene asignados. `project_budget_links` devuelve 403 al consultar un proyecto ajeno y ordena los resultados por ID descendente. `budget_project` resuelve presupuestos base y adicionales y devuelve `null` cuando no encuentra una asociación accesible.
+
+Asignar la base coloca el proyecto en `En elaboración` y conserva la revisión, los valores y el PDF del presupuesto. El envío requiere una base emitida con PDF y mueve el proyecto a `Enviado a cliente`. Antes de ese paso siguen bloqueados los gastos, los compromisos y los avances.
+
+El vínculo adicional requiere una base y un proyecto abierto. Es informativo y conserva el cálculo financiero del presupuesto base. La misma familia puede vincularse al mismo proyecto y se rechaza una asociación que la reparta entre proyectos. Repetir la misma asignación de base o el mismo vínculo adicional es idempotente. Una revisión adicional de la misma familia permite enviar la base del proyecto. El presupuesto adicional no puede enviarse para crear otro proyecto.
 
 ## Avance físico por partida · candidato local
 
