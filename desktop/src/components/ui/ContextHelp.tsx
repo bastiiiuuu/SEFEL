@@ -51,6 +51,7 @@ const topics: Record<string, { title: string; text: string }> = {
 const instructions: Record<string, string[]> = {
   '/login': [
     'Ingresa tu usuario y contraseña; si corresponde, escribe también tu código de autenticación.',
+    'Si necesitas una cuenta, selecciona Solicitar acceso y espera la revisión de un administrador.',
     'Para recuperar el acceso, utiliza Restablecer contraseña y sigue las indicaciones del administrador.',
   ],
   '/dashboard': [
@@ -59,6 +60,7 @@ const instructions: Record<string, string[]> = {
   '/contacts': [
     'Abre Contactos y selecciona el tipo de registro.',
     'Completa los datos solicitados y guarda. Para cambiar un registro, selecciónalo y revisa sus datos antes de guardar.',
+    'Comprueba si el contacto está activo antes de seleccionarlo para un nuevo documento.',
   ],
   '/resources': [
     'En Recursos, selecciona Nuevo Recurso y completa nombre, categoría, unidad y precio.',
@@ -75,12 +77,14 @@ const instructions: Record<string, string[]> = {
   '/budgets': [
     'Selecciona Nuevo Presupuesto, completa los datos y guarda el borrador.',
     'Abre el borrador, agrega partidas y cantidades, y comprueba el total.',
+    'Para modificar datos de un borrador existente, selecciónalo y utiliza la opción Editar. Si la información cambió en otra sesión, recarga antes de guardar.',
     'Cuando esté listo, emítelo y revisa el documento. Registra el envío al cliente para continuar con el proyecto. Un documento emitido conserva sus valores.',
   ],
   '/projects': [
     'Abre Proyectos y selecciona una obra de la lista; también puedes crear un proyecto si tu perfil lo permite.',
-    'Consulta o asocia el presupuesto correspondiente y revisa el estado de la obra.',
+    'Consulta o asigna el presupuesto base y revisa el estado de la obra. Los presupuestos adicionales asociados no modifican el cálculo de la base.',
     'En los paneles disponibles, registra y revisa asignaciones, gastos, compromisos, bitácora o avance según tus permisos.',
+    'Si una respuesta no confirma un gasto o compromiso, consulta los movimientos antes de repetir la operación.',
   ],
   '/reports': [
     'Abre Reportes, elige el informe y ajusta los filtros disponibles.',
