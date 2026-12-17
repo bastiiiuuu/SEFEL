@@ -1379,3 +1379,5 @@ La reversión del esquema se ensayó en otra instancia local descartable: despu�
 
 El binario local identificado como `Comercial-31e8705` respondió HTTP 200 en `/health` sobre el respaldo restaurado, tanto antes del ensayo de 003–017 como después de restituir ese respaldo en una instancia local aislada. SHA-256 del ejecutable: `3e626247deceaf896711be7f773d401d7e78ddf287b8e8e66103f3762ac606e5`. Se utilizó una cuenta de MariaDB sintética; esto no acredita inicio de sesión, TOTP, permisos reales, ni que el binario VPS tenga ese mismo hash. La continuidad y la política para escrituras posteriores al respaldo siguen pendientes.
 
+En una restauración migrada aislada se creó una identidad sintética con `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre el esquema, equivalentes a la última auditoría documentada del servicio. Pudo insertar una entrada de bitácora; los disparadores rechazaron su modificación y eliminación y la modificación de un PDF. El definidor original se recreó bloqueado y los disparadores nuevos los definió el administrador del laboratorio. No se verificó la identidad real ni el definidor que se utilizaría en la VPS.
+
