@@ -1375,3 +1375,5 @@ En MariaDB 11.4.14 local, sin red TCP, se restauró nuevamente el volcado comerc
 
 Un segundo ensayo aislado aplicó 003–017 y cotejó conteos: las 24 tablas originales conservaron sus registros y el esquema resultante tuvo 40 tablas y 24 disparadores. Los ocho PDF mantuvieron sus bytes según SHA-256 y los hashes almacenados coincidieron; un intento de modificar un PDF fue rechazado por el disparador. Se recreó el definidor anterior bloqueado con sus concesiones para realizar la prueba. Se utilizó una cuenta administrativa de laboratorio: siguen pendientes la comprobación con los permisos reales de servicio y el rollback completo.
 
+La reversión del esquema se ensayó en otra instancia local descartable: después de migrar, se restauró el respaldo anterior y coincidieron los conteos de las 24 tablas originales, las huellas de los PDF y los nombres de los disparadores. Esta prueba no valida el arranque del backend anterior ni la continuidad de servicio; restaurar el respaldo también perdería cualquier escritura posterior a él. Una reversión comercial requiere detener escrituras y definir el tratamiento de datos nuevos antes de intervenir.
+
