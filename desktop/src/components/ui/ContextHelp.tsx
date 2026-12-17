@@ -120,7 +120,8 @@ const profiles = [
 ];
 
 export function ContextHelp({ pathname }: { pathname: string }) {
-  const topic = topics[pathname] ?? topics['/dashboard'];
+  const currentPath = topics[pathname] ? pathname : '/dashboard';
+  const topic = topics[currentPath];
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
@@ -157,6 +158,14 @@ export function ContextHelp({ pathname }: { pathname: string }) {
             orientación.
           </p>
           <div className="mt-3 space-y-2">
+            <details open className="rounded border border-[var(--cx-line)] p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Pasos de esta pantalla</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5">
+                {instructions[currentPath].map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </details>
             {Object.entries(topics).map(([path, entry]) => (
               <details
                 key={path}

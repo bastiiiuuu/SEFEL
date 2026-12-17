@@ -9,6 +9,8 @@ it('abre la ayuda contextual y permite consultar el manual sin salir del módulo
   fireEvent.click(screen.getByRole('button', { name: 'Ayuda de esta pantalla' }));
   expect(screen.getByRole('dialog', { name: 'Ayuda · Presupuestos' })).toBeInTheDocument();
   expect(screen.getByText('Manual de usuario')).toBeInTheDocument();
+  expect(screen.getByText('Pasos de esta pantalla')).toBeVisible();
+  expect(screen.getAllByText(/Selecciona Nuevo Presupuesto/)[0]).toBeVisible();
   for (const profile of [
     'Propietario',
     'Administrador técnico',
