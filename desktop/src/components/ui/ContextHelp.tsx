@@ -120,7 +120,12 @@ export function ContextHelp({ pathname }: { pathname: string }) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <button type="button" aria-label="Ayuda de esta pantalla" title="Ayuda de esta pantalla">
+        <button
+          type="button"
+          aria-label="Ayuda de esta pantalla"
+          title="Ayuda de esta pantalla"
+          className="rounded-lg p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+        >
           <CircleHelp size={18} aria-hidden="true" />
         </button>
       </Dialog.Trigger>
@@ -133,7 +138,11 @@ export function ContextHelp({ pathname }: { pathname: string }) {
               <Dialog.Description className="mt-2 text-sm">{topic.text}</Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <button type="button" aria-label="Cerrar ayuda">
+              <button
+                type="button"
+                aria-label="Cerrar ayuda"
+                className="rounded-lg p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
                 <X size={20} aria-hidden="true" />
               </button>
             </Dialog.Close>
