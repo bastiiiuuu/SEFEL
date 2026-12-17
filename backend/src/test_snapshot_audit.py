@@ -1,6 +1,7 @@
 import hashlib
 import io
 import secrets
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from core import Store
+from migrate_to_maria import validate_snapshot_domain
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from audit_snapshot import audit
@@ -17,6 +19,47 @@ from staging_backend import seed
 
 
 class SnapshotAuditTests(unittest.TestCase):
+    def test_project_budget_findings_match_restore_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / 'projects.sqlite3'
+            with closing(Store(path)) as store:
+                original, project = self._project_fixture(store)
+                additional = store.create_budget_revision(original, '2026-12-06')
+                store.link_project_budget(project, additional)
+                other_budget = store.save_budget(None, '2026-12-06', 'Otro presupuesto')
+                other = store.create_project('Obra en elaboración')
+                store.assign_project_budget(other, other_budget)
+                unlinked = store.save_budget(None, '2026-12-06', 'Presupuesto sin asociar')
+                empty = store.create_project('Proyecto sin presupuesto')
+                store.create_project('Segundo proyecto sin presupuesto')
+            self.assertEqual(audit(path)['errors'], {})
+            with closing(sqlite3.connect(path)) as source:
+                validate_snapshot_domain(source)
+
+            changes = (
+                ('multiple_projects_in_budget_family', 'más de un proyecto',
+                 'UPDATE project_budget_links SET project_id=? WHERE budget_id=?', (other, additional)),
+                ('project_budget_state_mismatch', 'estado .*presupuesto base',
+                 "UPDATE projects SET state='Enviado a cliente' WHERE id=?", (empty,)),
+                ('additional_budget_without_base', 'adicional .*sin presupuesto base',
+                 'INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (empty, unlinked)),
+                ('budget_assigned_as_base_and_additional', 'base y adicional',
+                 'INSERT INTO project_budget_links(project_id,budget_id) VALUES(?,?)', (project, original)),
+            )
+            for code, message, statement, values in changes:
+                with self.subTest(code=code):
+                    invalid = root / f'{code}.sqlite3'
+                    invalid.write_bytes(path.read_bytes())
+                    with closing(sqlite3.connect(invalid)) as source, source:
+                        source.execute(statement, values)
+                    before = invalid.read_bytes()
+                    self.assertEqual(audit(invalid)['errors'], {code: 1})
+                    with closing(sqlite3.connect(invalid.as_uri() + '?mode=ro', uri=True)) as source:
+                        with self.assertRaisesRegex(ValueError, message):
+                            validate_snapshot_domain(source)
+                    self.assertEqual(invalid.read_bytes(), before)
+
     def test_read_only_audit_separates_corruption_from_permitted_states(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'snapshot.sqlite3'
