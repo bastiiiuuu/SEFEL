@@ -12,16 +12,58 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from threading import Event
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pymysql
 from PIL import Image
 
 from core import Store
 from maria_store import Connection, MariaStore
-from migrate_to_maria import migrate
+from migrate_to_maria import import_snapshot, migrate
 from provision_maria import provision
 from test_database_cleanup import drop_created_database, provision_test_database
+
+
+class LegacyMigrationBackupTests(unittest.TestCase):
+    def test_import_keeps_an_unmodified_copy_of_the_legacy_schema(self):
+        class StopAtDestinationDDL(Exception):
+            pass
+
+        for provisioning in (False, True):
+            with self.subTest(provisioning=provisioning), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / 'antiguo.sqlite3'
+                with closing(Store(source)) as store, store.db:
+                    store.db.execute("INSERT INTO company(id,name) VALUES(1,'Empresa original')")
+                with closing(sqlite3.connect(source)) as db:
+                    db.executescript("""
+                        DROP TABLE project_budget_links;
+                        DROP TABLE projects;
+                        CREATE TABLE projects(
+                            id INTEGER PRIMARY KEY, budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+                            state TEXT NOT NULL CHECK(state IN ('Enviado a cliente','Proyecto Aprobado',
+                                'Proyecto en Ejecución','Proyecto Finalizado')), updated_at TEXT NOT NULL);
+                    """)
+                    expected = list(db.iterdump())
+                original_bytes = source.read_bytes()
+
+                target = Mock()
+
+                def execute(statement):
+                    if statement == 'SHOW TABLES':
+                        return Mock(fetchall=Mock(return_value=[]))
+                    raise StopAtDestinationDDL
+
+                target.execute.side_effect = execute
+                create_destination = Mock() if provisioning else None
+                with patch('migrate_to_maria._check_pdf_packet_sizes'), self.assertRaises(StopAtDestinationDDL):
+                    import_snapshot(source, {'database': 'sefel_test_legacy_backup'}, io.StringIO(),
+                                    target=target, create_destination=create_destination)
+
+                backup, = root.glob('antiguo-antes-mariadb-*.sqlite3')
+                with closing(sqlite3.connect(backup.as_uri() + '?mode=ro', uri=True)) as copy:
+                    self.assertEqual(list(copy.iterdump()), expected)
+                self.assertEqual(source.read_bytes(), original_bytes)
 
 
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
