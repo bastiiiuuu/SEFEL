@@ -1383,3 +1383,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 
 2026-12-17 — A: incidencia #124, rama fix/restablecer-conexion-124 desde 45fc412. Restablecer comprueba la dirección predeterminada sin volver a guardar la preferencia y queda deshabilitado durante una comprobación. Prueba de interfaz con almacenamiento y transporte simulados: cambio personalizado, prueba, restablecimiento y nueva apertura; TypeScript sin errores. Pendiente CI, revisión cruzada y validación nativa; no modifica el servidor ni producción.
 2026-12-17 — A: suite completa Vitest de la rama fix/restablecer-conexion-124: 28 archivos y 152 pruebas aprobados; ESLint de ambos archivos modificados y TypeScript aprobados. Ensayo jsdom, no sustituye WebView2 ni CI.
+
+2026-12-17 — A: PR #192, auditoría visual detectó una consulta de resumen tras abandonar Dashboard durante la transición. El panel detiene el sondeo al iniciar su salida. TypeScript, ESLint, 152 pruebas Vitest y auditoría completa Chrome con API simulada aprobaron localmente. Pendiente CI del nuevo commit y validación nativa.
