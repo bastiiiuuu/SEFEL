@@ -19,7 +19,7 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/GlassCard';
 import { GlassChart } from '../components/charts/GlassChart';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
-import { useThemeStore } from '../stores/themeStore';
+import { useDarkTheme } from '../stores/themeStore';
 
 const reportOptions = [
   {
@@ -115,8 +115,7 @@ export function ReportsPage() {
   }, [apus]);
 
   // Chart options depending on active report
-  const theme = useThemeStore((state) => state.theme);
-  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const isDark = useDarkTheme();
   const chartText = isDark ? '#c1c5cc' : '#48515d';
   const reportChartOption = useMemo<EChartsOption>(() => {
     if (selectedReport === 'resources') {

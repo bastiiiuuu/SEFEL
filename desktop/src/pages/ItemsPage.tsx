@@ -1,9 +1,11 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { onlyActive } from '../utils/catalogOrder';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
 import { useAuth } from '../hooks/useAuth';
 import { formatMoney, formatFactor } from '../utils/money';
 import { Plus, Edit2, AlertCircle, CheckCircle2, X, Link as LinkIcon, Trash2 } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import {
   useItems,
   useSaveItem,
@@ -17,8 +19,11 @@ import type { Item, APU } from '../types/api';
 import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
+import { useToast } from '../hooks/useToast';
 
 export function ItemsPage() {
+  const toast = useToast();
+  const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
   const searchLocation = useLocation();
@@ -60,7 +65,7 @@ export function ItemsPage() {
 
   // APU select options
   const apuOptions = useMemo(() => {
-    return (allApus ?? []).map((a: APU) => ({
+    return onlyActive(allApus ?? []).map((a: APU) => ({
       value: String(a.id),
       label: `${a.code} · ${a.name}`,
       description: `Unidad: ${a.unit}`,
@@ -101,7 +106,7 @@ export function ItemsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || submittingRef.current) return;
     setFormError('');
     setFormSuccess('');
 
@@ -118,6 +123,7 @@ export function ItemsPage() {
       return;
     }
 
+    submittingRef.current = true;
     try {
       await saveMutation.mutateAsync({
         code: editingItem ? formData.code.trim() : '',
@@ -130,11 +136,12 @@ export function ItemsPage() {
       });
 
       setFormSuccess(editingItem ? 'Partida actualizada con éxito.' : 'Partida creada con éxito.');
-      setTimeout(() => {
-        setIsModalOpen(false);
-      }, 700);
+      toast.success(editingItem ? 'Partida actualizada.' : 'Partida creada. Se muestra primero cuando coincide con la búsqueda.', 'Partidas');
+      setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar la partida.');
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -198,6 +205,7 @@ export function ItemsPage() {
             Catálogo de actividades de obra, unidades de cubicación y enlace a rendimientos APU
           </p>
         </div>
+        <RefreshCatalogButton queryKey={['items', 'item_apus', 'item_cost']} />
         {canEdit && <CatalogImport catalog="partidas" />}
         <button
           onClick={handleOpenCreate}

@@ -377,6 +377,9 @@ class APITests(unittest.TestCase):
         root = f'/v1/projects/{pid}/expenses/{expense}/receipts'
         revision = self.call('role', headers=owner).headers['X-SEFEL-Revision']
         headers = {**owner, 'If-Match':revision, 'X-SEFEL-Filename':'boleta.png'}
+        import base64
+        corrupt = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a6QAAAAASUVORK5CYII=')
+        self.assertEqual(self.client.post(root, headers=headers, content=corrupt).status_code, 422)
         uploaded = self.client.post(root, headers=headers, content=content)
         self.assertEqual(uploaded.status_code, 200, uploaded.text)
         identifier = uploaded.json()['id']
@@ -501,6 +504,33 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.post('/v1/logout',headers=tokens[5]).status_code,200)
         self.assertEqual(self.call('role',headers=tokens[5]).status_code,401)
         self.assertEqual(self.call('role',headers=tokens[4]).status_code,200)
+
+
+    def test_login_failure_does_not_disclose_account_existence_or_lockout(self):
+        for _ in range(4):
+            known = self.client.post('/v1/login', json={'name': 'manager', 'password': 'incorrecta'})
+            unknown = self.client.post('/v1/login', json={'name': 'cuenta-inexistente', 'password': 'incorrecta'})
+            self.assertEqual(known.status_code, 401)
+            self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
+
+    def test_account_lock_survives_api_restart(self):
+        for _ in range(3):
+            self.client.post('/v1/login', json={'name': 'manager', 'password': 'incorrecta'})
+        self.client.close()
+        self.client = TestClient(create_app(self.path, self.state, trusted_hosts=('testserver',),
+                                            clock=lambda: self.clock[0]), client=('192.0.2.10', 50000))
+        response = self.client.post('/v1/login', json={'name': 'manager', 'password': 'testing-password-2026'})
+        self.assertEqual(response.status_code, 401)
+
+    def test_second_factor_attempt_limit_resets_in_next_window(self):
+        from admin_totp import allow_factor_attempt
+        for _ in range(5):
+            with state_connection(self.state) as db:
+                self.assertTrue(allow_factor_attempt(db, 'admin', 100))
+        with state_connection(self.state) as db:
+            self.assertFalse(allow_factor_attempt(db, 'admin', 100))
+        with state_connection(self.state) as db:
+            self.assertTrue(allow_factor_attempt(db, 'admin', 120))
 
 
 if __name__=='__main__':unittest.main()

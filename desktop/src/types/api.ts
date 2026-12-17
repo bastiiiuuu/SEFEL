@@ -150,12 +150,12 @@ export interface BudgetLine {
 
 export interface Project {
   id: number;
-  budget_id: number;
+  budget_id: number | null;
   code: string;
   project: string;
   client: string;
   state:
-    'Enviado a cliente' | 'Proyecto Aprobado' | 'Proyecto en Ejecución' | 'Proyecto Finalizado';
+    'Sin presupuesto' | 'En elaboración' | 'Enviado a cliente' | 'Proyecto Aprobado' | 'Proyecto en Ejecución' | 'Proyecto Finalizado';
   project_code: string;
   updated_at: string;
 }
