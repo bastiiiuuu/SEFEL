@@ -52,7 +52,7 @@ const instructions: Record<string, string[]> = {
   '/login': [
     'Ingresa tu usuario y contraseña; si corresponde, escribe también tu código de autenticación.',
     'Si necesitas una cuenta, selecciona Solicitar acceso y espera la revisión de un administrador.',
-    'Para recuperar el acceso, utiliza Restablecer contraseña y sigue las indicaciones del administrador.',
+    'Para recuperar el acceso, solicita un código al administrador y utiliza Restablecer contraseña para introducirlo.',
   ],
   '/dashboard': [
     'Revisa los indicadores y abre el módulo correspondiente para consultar sus registros.',
@@ -193,7 +193,8 @@ export function ContextHelp({ pathname }: { pathname: string }) {
               <summary className="cursor-pointer font-medium">Conexión y acceso</summary>
               <p className="mt-2">
                 Si se pierde la conexión, espera a que se restablezca y vuelve a consultar antes de
-                repetir una operación. Si no puedes ingresar, solicita asistencia al administrador.
+                repetir una operación. Si un guardado no se confirma, revisa su resultado antes de
+                intentarlo otra vez. Si no puedes ingresar, solicita asistencia al administrador.
               </p>
             </details>
           </div>
