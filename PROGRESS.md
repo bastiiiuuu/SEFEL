@@ -1385,3 +1385,5 @@ El exportador lógico del código integrado generó un respaldo desde la copia c
 
 Un nuevo ensayo restauró el respaldo lógico generado desde la copia migrada en un esquema MariaDB aislado y vacío. El importador comparó satisfactoriamente las huellas de 38 tablas; se recuperaron 13 presupuestos, ocho PDF con hashes correctos y 24 disparadores. Se usó una cuenta administradora sintética, sin acreditar definidores restringidos, autenticación ni el binario empaquetado. Se detuvo y eliminó la instancia temporal.
 
+Inventario local del 17-12-2026: Windows registra SEFEL, SEFEL Presentación y SEFEL Staging como tres instalaciones de versión 2.0.0. La configuración comercial integrada declara producto SEFEL, identificador `cl.sefel.desktop` e instalador NSIS por máquina; el ejecutable instalado informa versión 2.0.0. La coincidencia de nombre y versión no acredita que el candidato actualice la instalación anterior ni que su URL y CSP compiladas sean correctas. No se ejecutó el instalador ni se retiraron aplicaciones; falta homologar actualización y preservación de configuración antes de limpiar.
+
