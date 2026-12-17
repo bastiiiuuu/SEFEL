@@ -82,7 +82,8 @@ try {
     $reservation.Dispose()
     $arguments = @('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', "--port=$($config.port)",
         "--user=$($config.user)", '--single-transaction', '--skip-lock-tables', '--no-tablespaces',
-        '--hex-blob', '--triggers', '--routines', '--events', "--result-file=$partial", $ExpectedSchema)
+        '--hex-blob', '--triggers', '--routines', '--events',
+        "--ignore-table-data=$ExpectedSchema.worker_password_resets", "--result-file=$partial", $ExpectedSchema)
     $ErrorActionPreference = 'Continue'
     & $DumpExecutable @arguments 2>$null | Out-Null
     $result = $LASTEXITCODE
