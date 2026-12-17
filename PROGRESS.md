@@ -1389,3 +1389,5 @@ Inventario local del 17-12-2026: Windows registra SEFEL, SEFEL Presentación y S
 
 En este equipo Windows 11 Home Single Language no se encontró Windows Sandbox ni un ejecutable de VirtualBox o VMware en el PATH; la comprobación de características opcionales no pudo obtener su estado. Por tanto, todavía no hay una máquina Windows aislada disponible acreditada para ensayar la instalación y actualización sin tocar SEFEL instalada. Se requiere otro entorno aislado o un segundo PC antes de acreditar ese recorrido.
 
+El archivo no rastreado `login-intentos/SEFEL/backend/src/test_login_privacy.py` fue revisado sin modificarlo. Sus tres pruebas específicas de respuesta indistinguible para cuentas conocidas o desconocidas, bloqueo tras reinicio y limitación del segundo factor aprobaron contra el código actual con TestClient y SQLite; no acreditan MariaDB ni cliente nativo. Se guardó una copia local recuperable y se cotejó su SHA-256. Antes de integrarlo corresponde revisar que heredar `APITests` no duplique innecesariamente la suite y coordinarlo con B; no se eliminó el original.
+
