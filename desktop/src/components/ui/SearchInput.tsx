@@ -38,7 +38,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     return (
       <div className="relative flex w-full items-center">
         {/* Left search icon - pointer-events-none and absolute */}
-        <div className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-gray-400 dark:text-gray-400">
+        <div className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-gray-700 dark:text-gray-300">
           {isLoading ? (
             <svg className="h-4 w-4 animate-spin text-red-500" viewBox="0 0 24 24">
               <circle
@@ -73,7 +73,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           className={cn(
             'w-full rounded-lg py-2 text-sm transition-all duration-200',
             'border border-gray-300 bg-white dark:border-white/10 dark:bg-slate-900/70',
-            'text-gray-900 placeholder-gray-400 dark:text-gray-100 dark:placeholder-gray-400',
+            'text-gray-900 placeholder-gray-600 dark:text-gray-100 dark:placeholder-gray-400',
             'shadow-sm backdrop-blur-md',
             'focus:border-red-500/80 focus:outline-none focus:ring-2 focus:ring-red-500/50',
             'disabled:cursor-not-allowed disabled:opacity-50',
@@ -87,7 +87,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-white/10 hover:text-gray-200"
+            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full p-1 text-gray-700 transition-colors hover:bg-black/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white"
             aria-label="Limpiar búsqueda"
           >
             <X className="h-3.5 w-3.5" />

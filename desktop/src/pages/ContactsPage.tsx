@@ -1,3 +1,4 @@
+import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
 import { useLocation } from 'react-router-dom';
 import { useState, useMemo } from 'react';
 import { Plus, Building2, Truck, Mail, Phone, MapPin, Edit2, ShieldAlert, X } from 'lucide-react';
@@ -133,6 +134,7 @@ export function ContactsPage() {
             Registro corporativo de contratantes y proveedores con validación de RUT chileno
           </p>
         </div>
+        <RefreshCatalogButton queryKey="contacts" />
         <button
           onClick={handleOpenCreate}
           className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-red-950/40 transition-all hover:from-red-600 hover:to-red-500"
