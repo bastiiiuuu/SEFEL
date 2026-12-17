@@ -10,16 +10,47 @@ class IssuedSnapshotError(ValueError):
     """An issued record makes an otherwise readable snapshot unsafe to import."""
 
 
+def _has_project_budget_links(source):
+    return source.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_budget_links'"
+    ).fetchone() is not None
+
+
+def project_budget_association_counts(source):
+    counts = {
+        'project_budget_state_mismatch': source.execute("""SELECT COUNT(*) FROM projects
+            WHERE (state='Sin presupuesto' AND budget_id IS NOT NULL)
+               OR (state<>'Sin presupuesto' AND budget_id IS NULL)""").fetchone()[0],
+    }
+    if _has_project_budget_links(source):
+        counts['additional_budget_without_base'] = source.execute("""SELECT COUNT(*) FROM project_budget_links l
+            JOIN projects p ON p.id=l.project_id WHERE p.budget_id IS NULL""").fetchone()[0]
+        counts['budget_assigned_as_base_and_additional'] = source.execute("""SELECT COUNT(*) FROM project_budget_links l
+            JOIN projects p ON p.budget_id=l.budget_id""").fetchone()[0]
+    return counts
+
+
+PROJECT_BUDGET_ERRORS = {
+    'project_budget_state_mismatch': 'El origen contiene un estado de proyecto incompatible con su presupuesto base.',
+    'additional_budget_without_base': 'El origen contiene un presupuesto adicional en un proyecto sin presupuesto base.',
+    'budget_assigned_as_base_and_additional': 'El origen contiene un presupuesto vinculado como base y adicional.',
+}
+
+
 def budget_revision_integrity_counts(source):
     """Count invalid revision links and families with more than one project."""
     invalid_lineage = source.execute('''SELECT COUNT(*) FROM budget_revisions r
         JOIN budgets b ON b.id=r.parent_id
         LEFT JOIN budget_revisions parent ON parent.budget_id=r.parent_id
         WHERE b.status<>'Emitido' OR r.root_id<>COALESCE(parent.root_id,r.parent_id)''').fetchone()[0]
+    associations = '''SELECT p.id AS project_id, p.budget_id AS budget_id
+                      FROM projects p WHERE p.budget_id IS NOT NULL'''
+    if _has_project_budget_links(source):
+        associations += ' UNION ALL SELECT project_id, budget_id FROM project_budget_links'
     duplicate_families = source.execute('''SELECT COUNT(*) FROM (
-        SELECT COALESCE(r.root_id,p.budget_id) AS root
-        FROM projects p LEFT JOIN budget_revisions r ON r.budget_id=p.budget_id
-        GROUP BY root HAVING COUNT(*)>1)''').fetchone()[0]
+        SELECT COALESCE(r.root_id,a.budget_id) AS root
+        FROM (''' + associations + ''') a LEFT JOIN budget_revisions r ON r.budget_id=a.budget_id
+        GROUP BY root HAVING COUNT(DISTINCT a.project_id)>1)''').fetchone()[0]
     return {'budget_revision_lineage': invalid_lineage, 'multiple_projects_in_budget_family': duplicate_families}
 
 
@@ -70,6 +101,10 @@ def validate_issued_records(source):
 
     if source.execute(f'SELECT 1 {DRAFT_PROJECTS} LIMIT 1').fetchone() is not None:
         raise IssuedSnapshotError('El origen contiene un proyecto asociado a un borrador.')
+
+    for problem, count in project_budget_association_counts(source).items():
+        if count:
+            raise IssuedSnapshotError(PROJECT_BUDGET_ERRORS[problem])
 
     with closing(archived_pdf_rows(source)) as documents:
         for status, content, expected in documents:

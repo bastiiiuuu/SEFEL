@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { APIError, getCostSummary } from '../services/api';
-import { useThemeStore } from '../stores/themeStore';
+import { useDarkTheme } from '../stores/themeStore';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import Decimal from 'decimal.js';
@@ -31,12 +31,7 @@ export function DashboardPage() {
     }
     return [...months.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [rows]);
-  const theme = useThemeStore((state) => state.theme);
-  const axisColor =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-      ? '#c5b3c6'
-      : '#625668';
+  const axisColor = useDarkTheme() ? '#c5b3c6' : '#374151';
   const legacySummary = finances.error instanceof APIError && finances.error.status === 404;
   const active = (projects.data ?? []).filter(
     (project) => project.state === 'Proyecto Aprobado' || project.state === 'Proyecto en Ejecución'

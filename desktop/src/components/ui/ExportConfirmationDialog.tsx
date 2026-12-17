@@ -30,10 +30,10 @@ export function ExportConfirmationDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl backdrop-blur-xl">
+      <div className="relative w-full max-w-lg rounded-2xl border p-6 [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] shadow-2xl backdrop-blur-xl">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
+          className="absolute right-4 top-4 rounded-lg p-1 text-gray-700 hover:bg-black/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white"
           title="Cerrar"
         >
           <X className="h-4 w-4" />
@@ -44,8 +44,8 @@ export function ExportConfirmationDialog({
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white">{title}</h3>
-            <p className="text-xs text-gray-400">
+            <h3 className="text-base font-bold [color:var(--color-text)]">{title}</h3>
+            <p className="text-xs [color:var(--color-text-secondary)]">
               {result.isNative
                 ? 'El archivo ha sido guardado de forma nativa en su equipo.'
                 : 'La descarga ha sido iniciada a través de su navegador.'}
@@ -53,46 +53,46 @@ export function ExportConfirmationDialog({
           </div>
         </div>
 
-        <div className="mt-5 space-y-3 rounded-xl border border-white/5 bg-slate-950/60 p-4 text-xs">
+        <div className="mt-5 space-y-3 rounded-xl border p-4 [border-color:var(--color-border)] [background:var(--color-bg-secondary)] text-xs">
           <div>
-            <span className="block font-semibold uppercase tracking-wider text-gray-400 text-[10px]">
+            <span className="block font-semibold uppercase tracking-wider [color:var(--color-text-secondary)] text-[10px]">
               Nombre de Archivo
             </span>
-            <span className="mt-0.5 block font-mono font-medium text-white break-all">
+            <span className="mt-0.5 block font-mono font-medium [color:var(--color-text)] break-all">
               {result.filename}
             </span>
           </div>
 
           <div>
-            <span className="block font-semibold uppercase tracking-wider text-gray-400 text-[10px]">
+            <span className="block font-semibold uppercase tracking-wider [color:var(--color-text-secondary)] text-[10px]">
               Ruta en Disco
             </span>
-            <span className="mt-0.5 block font-mono text-gray-300 break-all">
+            <span className="mt-0.5 block font-mono [color:var(--color-text)] break-all">
               {result.path}
             </span>
           </div>
 
           <div>
             <div className="flex items-center justify-between">
-              <span className="font-semibold uppercase tracking-wider text-gray-400 text-[10px]">
+              <span className="font-semibold uppercase tracking-wider [color:var(--color-text-secondary)] text-[10px]">
                 Huella Criptográfica (SHA-256)
               </span>
               <button
                 onClick={handleCopySha}
-                className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-white"
+                className="flex items-center gap-1 text-[11px] [color:var(--color-text-secondary)] hover:[color:var(--color-text)]"
                 title="Copiar SHA-256"
               >
                 {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? 'Copiado' : 'Copiar'}</span>
               </button>
             </div>
-            <div className="mt-1 rounded border border-white/10 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-red-300 break-all select-all">
+            <div className="mt-1 rounded border px-2 py-1.5 font-mono text-[11px] [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] break-all select-all">
               {result.sha256}
             </div>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4 [border-color:var(--color-border)]">
           <div className="flex items-center gap-2">
             {result.isNative && (
               <>
@@ -101,7 +101,7 @@ export function ExportConfirmationDialog({
                   onClick={() => {
                     void openExportedFile(result.path);
                   }}
-                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] hover:[background:var(--color-surface-hover)]"
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-blue-400" />
                   <span>Abrir Archivo</span>
@@ -111,7 +111,7 @@ export function ExportConfirmationDialog({
                   onClick={() => {
                     void showExportedFileInFolder(result.path);
                   }}
-                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] hover:[background:var(--color-surface-hover)]"
                 >
                   <FolderOpen className="h-3.5 w-3.5 text-amber-400" />
                   <span>Mostrar en Carpeta</span>

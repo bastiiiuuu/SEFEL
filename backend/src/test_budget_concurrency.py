@@ -288,6 +288,44 @@ class BudgetConcurrencyCases:
         self.assertEqual(repeated.headers['X-SEFEL-Revision'], current_revision)
         self.assertEqual(self.read(0, 'projects').json(), refreshed.json())
 
+    def test_send_base_with_an_additional_revision_in_the_same_project(self):
+        def write(method, **kwargs):
+            result = self.write_current(method, **kwargs)
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()
+
+        project_id = write('create_project', name='Obra con revisión')
+        write('assign_project_budget', pid=project_id, bid=self.bid)
+        resource = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.49')
+        item = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
+        write('set_component', iid=item, rid=resource, consumption='1')
+        write('add_line', bid=self.bid, iid=item, quantity='2')
+        write('issue', bid=self.bid)
+        pdf = write('document_bytes', bid=self.bid)
+        revision_id = write('create_budget_revision', source_bid=self.bid, date='2026-11-29')
+        write('issue', bid=revision_id)
+        write('document_bytes', bid=revision_id)
+        self.assertEqual(
+            write('link_project_budget', pid=project_id, bid=revision_id),
+            {'linked': True, 'financial_effect': False},
+        )
+
+        before = self.read(0, 'projects')
+        self.assertEqual(before.json()[0]['state'], 'En elaboración')
+        sent = self.rpc(0, 'mark_sent', [self.bid], before.headers['X-SEFEL-Revision'])
+        self.assertEqual(sent.status_code, 200, sent.text)
+        after = self.read(0, 'projects')
+        project, = after.json()
+        self.assertEqual((project['id'], project['budget_id'], project['state']),
+                         (project_id, self.bid, 'Enviado a cliente'))
+        current_revision = after.headers['X-SEFEL-Revision']
+        retry = self.rpc(1, 'mark_sent', [self.bid], current_revision)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.headers['X-SEFEL-Revision'], current_revision)
+        self.assertEqual(self.rpc(1, 'mark_sent', [revision_id], current_revision).status_code, 422)
+        self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], '0').json(), pdf)
+        self.assertEqual(self.read(0, 'projects').json(), after.json())
+
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
@@ -387,16 +425,36 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
             return response.json()
 
         rid = write('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.0049')
+        equipment = write('save_resource', code=None, name='Mezcladora', category='Equipo', unit='h', price='25')
         iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         aid = self.read(0, 'apus').json()[0]['id']
         write('set_apu_component', aid=aid, rid=rid, consumption='1.000001')
         write('link_apu', iid=iid, aid=aid, factor='1.000001')
         write('add_line', bid=self.bid, iid=iid, quantity='100')
-        line = self.rpc(1, 'lines', [self.bid], '0').json()[0]
+
+        resources = self.read(0, 'resources').json()
+        self.assertEqual({row['id'] for row in resources}, {rid, equipment})
+        filtered = self.rpc(0, 'resources', ['acero', 'Material'], '0')
+        self.assertEqual(filtered.status_code, 200, filtered.text)
+        steel, = filtered.json()
+        self.assertEqual((steel['id'], steel['unit'], steel['price']), (rid, 'kg', '0.0049'))
+        item, = self.read(0, 'items').json()
+        self.assertEqual((item['id'], item['unit'], item['apu_id'], item['apu_count']), (iid, 'm²', aid, 1))
+        breakdown = self.rpc(0, 'apu_breakdown', [aid], '0')
+        self.assertEqual(breakdown.status_code, 200, breakdown.text)
+        component, = breakdown.json()
+        self.assertEqual((component['id'], component['consumption'], component['partial']),
+                         (rid, '1.000001', '0.0049000049'))
+
+        detailed = self.rpc(1, 'lines', [self.bid], '0')
+        self.assertEqual(detailed.status_code, 200, detailed.text)
+        line, = detailed.json()
+        self.assertEqual(line['quantity'], '100')
         self.assertEqual(line['unit_price'], '0.0049000098000049')
         self.assertEqual(line['subtotal'], '0.49')
         write('issue', bid=self.bid)
-        self.assertEqual(self.read(1, 'budget_summaries').json()[0]['total'], '0.49')
+        summary, = self.read(1, 'budget_summaries').json()
+        self.assertEqual((summary['id'], summary['client'], summary['total']), (self.bid, 'Cliente ficticio', '0.49'))
 
         document = self.rpc(0, 'document_bytes', [self.bid], '0')
         self.assertEqual(document.status_code, 200, document.text)
@@ -405,8 +463,7 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertIn('$ 0,0049000098000049', text)
         self.assertIn('$ 0,49', text)
 
-        resource = self.read(0, 'resources').json()[0]
-        write('save_resource', code=resource['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
+        write('save_resource', code=steel['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
         self.assertEqual(self.rpc(1, 'lines', [self.bid], '0').json()[0], line)
         self.assertEqual(decode(self.rpc(1, 'document_bytes', [self.bid], '0').json()), pdf)
 
