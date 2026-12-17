@@ -172,6 +172,30 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         response.headers['X-Content-Type-Options']='nosniff'
         return response
 
+    @app.middleware('http')
+    async def correlate_request(request, call_next):
+        request_id = secrets.token_hex(16)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            from starlette.responses import JSONResponse
+            request.state.failure_category = 'unhandled_exception'
+            response = JSONResponse({'detail': 'No se pudo completar la operación.'}, status_code=500)
+        response.headers['X-SEFEL-Request-ID'] = request_id
+        if response.status_code >= 400:
+            route = getattr(request.scope.get('route'), 'path', None) or 'unmatched'
+            category = getattr(request.state, 'failure_category',
+                               'server_error' if response.status_code >= 500 else 'request_rejected')
+            level = logging.ERROR if response.status_code >= 500 else logging.INFO
+            logging.getLogger('sefel.request').log(level, json.dumps({
+                'time': now(), 'level': logging.getLevelName(level), 'request_id': request_id,
+                'route': route, 'operation': getattr(request.state, 'rpc_operation', None),
+                'status': response.status_code, 'category': category,
+                'duration_ms': round((time.perf_counter() - started) * 1000, 2),
+            }))
+        return response
+
     def current_idle_seconds(db):
         row = db.execute('SELECT idle_seconds FROM session_settings WHERE id=1').fetchone()
         return int(row[0]) if row else DEFAULT_IDLE_SECONDS
@@ -285,7 +309,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from None
             except Exception:
-                logging.exception('SEFEL password reset failed')
+                request.state.failure_category = 'password_reset_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -391,7 +415,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except HTTPException:
                 raise
             except Exception:
-                logging.exception('SEFEL catalog import failed: %s', operation)
+                request.state.failure_category = 'catalog_import_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -445,7 +469,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except HTTPException:
                 raise
             except Exception:
-                logging.exception('SEFEL attachment operation failed')
+                request.state.failure_category = 'attachment_failure'
                 raise HTTPException(500, 'No se pudo completar la operación.') from None
             finally:
                 store.close()
@@ -455,6 +479,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         with lock:
             digest,account,auth_epoch,second_factor=session(request)
             if data.method not in ALLOWED|EXTRA:raise HTTPException(404,'Operación no disponible.')
+            request.state.rpc_operation = data.method
             store=prepare_store(request);store.actor=account
             def budget_revision(bid):
                 snapshot = [store.budget(bid), store.lines(bid)]
@@ -654,13 +679,13 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             except PermissionError as exc:raise HTTPException(403,str(exc)) from None
             except FinancialKeyConflict as exc:raise HTTPException(409,str(exc)) from None
             except FinancialConfirmationError:
-                logging.error('SEFEL financial confirmation integrity check failed')
+                request.state.failure_category = 'financial_confirmation_integrity'
                 raise HTTPException(500, 'No se pudo verificar la operación financiera.') from None
             except ValueError as exc:raise HTTPException(422,str(exc)) from None
             except sqlite3.IntegrityError:raise HTTPException(409,'Registro duplicado o documento protegido.') from None
             except HTTPException:raise
             except Exception:
-                logging.exception('SEFEL API operation failed: %s',data.method)
+                request.state.failure_category = 'rpc_failure'
                 raise HTTPException(500,'No se pudo completar la operación.') from None
             finally:store.close()
 
@@ -676,7 +701,13 @@ def main():
                         help='Requiere códigos automáticos en las altas por RPC.')
     parser.add_argument('--admin-totp-key', type=Path,
                         help='Archivo privado de la clave de cifrado del segundo factor administrativo.')
+    parser.add_argument('--log-max-bytes', type=int, default=2_000_000,
+                        help='Tamaño máximo del registro técnico antes de rotarlo.')
+    parser.add_argument('--log-backup-count', type=int, default=3,
+                        help='Número de archivos técnicos rotados que se conservan.')
     args=parser.parse_args()
+    if args.log_max_bytes < 1 or args.log_backup_count < 1:
+        parser.error('El tamaño y la cantidad de archivos rotados deben ser positivos.')
     cipher = None
     if args.admin_totp_key:
         from cryptography.fernet import Fernet
@@ -698,7 +729,10 @@ def main():
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')
     import uvicorn
     args.state.parent.mkdir(parents=True,exist_ok=True)
-    logging.basicConfig(level=logging.INFO,handlers=[RotatingFileHandler(args.state.parent/'server.log',maxBytes=2_000_000,backupCount=3,encoding='utf-8')])
+    logging.basicConfig(level=logging.INFO, handlers=[RotatingFileHandler(
+        args.state.parent / 'server.log', maxBytes=args.log_max_bytes,
+        backupCount=args.log_backup_count, encoding='utf-8',
+    )])
     uvicorn.run(create_app(args.data,args.state,store_factory=factory,trusted_hosts=(args.public_host,'127.0.0.1','localhost'),
                            automatic_codes=args.automatic_codes,totp_cipher=cipher),
                 host='127.0.0.1',port=args.port,proxy_headers=True,forwarded_allow_ips='127.0.0.1',access_log=False,limit_concurrency=20,log_config=None)
