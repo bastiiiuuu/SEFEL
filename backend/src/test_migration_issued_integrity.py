@@ -67,6 +67,8 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
                 ('duplicate-project', 'más de un proyecto',
                  'INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',
                  (revised, 'Enviado a cliente', '2026-12-04')),
+                ('incompatible-project-state', 'estado .*presupuesto base',
+                 "UPDATE projects SET state='Sin presupuesto' WHERE budget_id=?", (original,)),
             )
             for name, pattern, statement, values in cases:
                 with self.subTest(case=name):

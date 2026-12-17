@@ -67,7 +67,7 @@ export const GlassSelect = forwardRef<HTMLButtonElement, GlassSelectProps>(
           >
             <SelectPrimitive.Value placeholder={placeholder} />
             <SelectPrimitive.Icon asChild>
-              <ChevronDown className="ml-2 h-4 w-4 text-gray-400 opacity-60 dark:text-gray-400" />
+              <ChevronDown className="ml-2 h-4 w-4 text-gray-700 dark:text-gray-300" />
             </SelectPrimitive.Icon>
           </SelectPrimitive.Trigger>
 
@@ -81,7 +81,7 @@ export const GlassSelect = forwardRef<HTMLButtonElement, GlassSelectProps>(
                 'text-gray-900 backdrop-blur-xl dark:text-gray-100'
               )}
             >
-              <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center bg-transparent text-gray-400">
+              <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center bg-transparent text-gray-700 dark:text-gray-300">
                 <ChevronUp className="h-4 w-4" />
               </SelectPrimitive.ScrollUpButton>
 
@@ -94,15 +94,15 @@ export const GlassSelect = forwardRef<HTMLButtonElement, GlassSelectProps>(
                     className={cn(
                       'relative flex cursor-pointer select-none items-center justify-between rounded-md px-3 py-2 text-sm outline-none transition-colors',
                       'text-gray-800 dark:text-gray-200',
-                      'focus:bg-red-600/15 focus:text-red-600 dark:focus:text-red-400',
-                      'data-[highlighted]:bg-red-600/15 data-[highlighted]:text-red-600 dark:data-[highlighted]:text-red-400',
+                      'focus:bg-red-600/15 focus:text-red-800 dark:focus:text-red-300',
+                      'data-[highlighted]:bg-red-600/15 data-[highlighted]:text-red-800 dark:data-[highlighted]:text-red-300',
                       'data-[disabled]:pointer-events-none data-[disabled]:opacity-40'
                     )}
                   >
                     <div className="flex flex-col">
                       <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
                       {opt.description && (
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                        <span className="text-xs text-gray-700 dark:text-gray-300">
                           {opt.description}
                         </span>
                       )}
@@ -114,7 +114,7 @@ export const GlassSelect = forwardRef<HTMLButtonElement, GlassSelectProps>(
                 ))}
               </SelectPrimitive.Viewport>
 
-              <SelectPrimitive.ScrollDownButton className="flex h-6 items-center justify-center bg-transparent text-gray-400">
+              <SelectPrimitive.ScrollDownButton className="flex h-6 items-center justify-center bg-transparent text-gray-700 dark:text-gray-300">
                 <ChevronDown className="h-4 w-4" />
               </SelectPrimitive.ScrollDownButton>
             </SelectPrimitive.Content>
