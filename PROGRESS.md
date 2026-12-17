@@ -1377,3 +1377,5 @@ Un segundo ensayo aislado aplicó 003–017 y cotejó conteos: las 24 tablas ori
 
 La reversión del esquema se ensayó en otra instancia local descartable: después de migrar, se restauró el respaldo anterior y coincidieron los conteos de las 24 tablas originales, las huellas de los PDF y los nombres de los disparadores. Esta prueba no valida el arranque del backend anterior ni la continuidad de servicio; restaurar el respaldo también perdería cualquier escritura posterior a él. Una reversión comercial requiere detener escrituras y definir el tratamiento de datos nuevos antes de intervenir.
 
+El binario local identificado como `Comercial-31e8705` respondió HTTP 200 en `/health` sobre el respaldo restaurado, tanto antes del ensayo de 003–017 como después de restituir ese respaldo en una instancia local aislada. SHA-256 del ejecutable: `3e626247deceaf896711be7f773d401d7e78ddf287b8e8e66103f3762ac606e5`. Se utilizó una cuenta de MariaDB sintética; esto no acredita inicio de sesión, TOTP, permisos reales, ni que el binario VPS tenga ese mismo hash. La continuidad y la política para escrituras posteriores al respaldo siguen pendientes.
+
