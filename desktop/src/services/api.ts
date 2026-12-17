@@ -288,7 +288,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       }
       throw new APIError(
         401,
-        detail || 'Usuario o contraseña incorrectos. Verifique sus credenciales.',
+        detail || 'No se pudo iniciar sesión. Revise sus datos y el segundo factor si corresponde.',
         options.method,
         'UNAUTHORIZED'
       );
@@ -714,6 +714,23 @@ export async function getSecurityEvents() {
 export async function getRevision() {
   const { data } = await call<number>('revision', []);
   return data;
+}
+
+export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function createProject(name: string, clientId: number | null, revision: number) {
+  return (await mutate<number>('create_project', [name, clientId], {}, { ifMatch: revision })).data;
+}
+export async function assignProjectBudget(pid: number, bid: number, revision: number) {
+  return (await mutate<{ assigned: boolean }>('assign_project_budget', [pid, bid], {}, { ifMatch: revision })).data;
+}
+export async function getBudgetProject(bid: number) {
+  return (await call<{ id: number; project_code: string } | null>('budget_project', [bid])).data;
+}
+export async function getProjectBudgetLinks(pid: number) {
+  return (await call<ProjectBudgetLink[]>('project_budget_links', [pid])).data;
+}
+export async function linkProjectBudget(pid: number, bid: number, revision: number) {
+  return (await mutate<unknown>('link_project_budget', [pid, bid], {}, { ifMatch: revision })).data;
 }
 
 export async function getDocumentBytes(bid: number): Promise<Uint8Array> {
