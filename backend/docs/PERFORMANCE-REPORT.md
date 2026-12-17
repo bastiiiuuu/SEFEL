@@ -43,3 +43,16 @@ La semilla 42 generó 60 recursos, 35 partidas con APU, 25 presupuestos, 10 proy
 | 50 | 435.32 | 2063.99 |
 
 Las comparaciones sirven como línea base local. El volumen es menor que la línea base SQLite anterior y cada nivel usa una sola cuenta y un cliente dentro del proceso.
+
+## Carga mixta con cuentas distintas
+
+Genera por lo menos un borrador por cuenta comercial. Con 50 cuentas comerciales y un administrador de fixture, el total de cuentas es 51. Usa un esquema MariaDB desechable y vacío por corrida.
+
+```powershell
+python backend/tools/generate_staging_snapshot.py RUTA_PRIVADA_NUEVA --confirm-isolated-staging --users 51 --commercial-users
+python backend/tools/measure_staging_reads.py RUTA_PRIVADA_NUEVA --maria-config RUTA_PRIVADA_CONFIG --mixed --sessions 50 --repetitions 12 > resultado-mixto.json
+```
+
+Cada participante autentica su propia cuenta y edita un borrador sintético distinto. Una vuelta lista las partidas, lee la revisión del borrador y guarda un nombre de ensayo con `If-Match`. El informe separa cada RPC e indica las sesiones por nivel y los conflictos HTTP 409. La autenticación de preparación respeta los límites vigentes de intentos. Las medidas siguen siendo locales y no pasan por el proxy.
+
+En el ensayo local con MariaDB 11.4.13 y dos repeticiones por cuenta, se obtuvieron 516 respuestas HTTP 200 en los niveles de 1, 5, 10, 20 y 50 cuentas. El fixture tenía 60 recursos, 35 partidas, 60 presupuestos y 10 proyectos activos. Hubo 172 guardados de borradores y ningún conflicto 409. SQLite aprobó 36 solicitudes en una comprobación de 1 y 5 cuentas con el mismo fixture.
