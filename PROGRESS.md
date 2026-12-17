@@ -1387,3 +1387,5 @@ Un nuevo ensayo restauró el respaldo lógico generado desde la copia migrada en
 
 Inventario local del 17-12-2026: Windows registra SEFEL, SEFEL Presentación y SEFEL Staging como tres instalaciones de versión 2.0.0. La configuración comercial integrada declara producto SEFEL, identificador `cl.sefel.desktop` e instalador NSIS por máquina; el ejecutable instalado informa versión 2.0.0. La coincidencia de nombre y versión no acredita que el candidato actualice la instalación anterior ni que su URL y CSP compiladas sean correctas. No se ejecutó el instalador ni se retiraron aplicaciones; falta homologar actualización y preservación de configuración antes de limpiar.
 
+En este equipo Windows 11 Home Single Language no se encontró Windows Sandbox ni un ejecutable de VirtualBox o VMware en el PATH; la comprobación de características opcionales no pudo obtener su estado. Por tanto, todavía no hay una máquina Windows aislada disponible acreditada para ensayar la instalación y actualización sin tocar SEFEL instalada. Se requiere otro entorno aislado o un segundo PC antes de acreditar ese recorrido.
+
