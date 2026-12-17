@@ -10,13 +10,13 @@
 
 :root {
   /* Light Mode — Frosted Pearl */
-  --color-bg: #f1f2f4;
-  --color-bg-secondary: #e7e9ec;
+  --color-bg: #f1f2f5;
+  --color-bg-secondary: #e9ebf0;
   --color-surface: rgba(255, 255, 255, 0.75);
   --color-surface-hover: rgba(245, 247, 250, 0.9);
   --color-surface-opaque: #ffffff;
   --color-surface-elevated: #ffffff;
-  --color-border: #d6d9dd;
+  --color-border: #dde0e5;
   --color-border-hover: #b8bcc2;
   --color-border-active: rgba(166, 37, 45, 0.5);
 
@@ -26,9 +26,9 @@
   --color-red-light: rgba(166, 37, 45, 0.1);
   --color-red-glow: rgba(166, 37, 45, 0.2);
 
-  --color-text: #292d32;
-  --color-text-secondary: #707780;
-  --color-text-muted: #9aa0a6;
+  --color-text: #111111;
+  --color-text-secondary: #374151;
+  --color-text-muted: #4b5563;
 
   --color-success: #739889;
   --color-warning: #b6a078;
@@ -57,13 +57,13 @@
 
 /* Dark Mode — Executive Glass */
 .dark {
-  --color-bg: #121416;
-  --color-bg-secondary: #191c1f;
-  --color-surface: rgba(36, 39, 43, 0.65);
-  --color-surface-hover: rgba(46, 51, 57, 0.75);
-  --color-surface-opaque: #202428;
-  --color-surface-elevated: #282c30;
-  --color-border: rgba(255, 255, 255, 0.1);
+  --color-bg: #17141e;
+  --color-bg-secondary: #292432;
+  --color-surface: rgba(33, 29, 43, 0.96);
+  --color-surface-hover: rgba(41, 36, 50, 0.98);
+  --color-surface-opaque: #211d2b;
+  --color-surface-elevated: #292432;
+  --color-border: #393343;
   --color-border-hover: rgba(255, 255, 255, 0.2);
   --color-border-active: rgba(166, 37, 45, 0.5);
 
@@ -73,9 +73,9 @@
   --color-red-light: rgba(166, 37, 45, 0.15);
   --color-red-glow: rgba(166, 37, 45, 0.35);
 
-  --color-text: #e6e8eb;
-  --color-text-secondary: #a1a6ad;
-  --color-text-muted: #707780;
+  --color-text: #f5f5f5;
+  --color-text-secondary: #c5c5c5;
+  --color-text-muted: #aeb6c4;
 
   --color-success: #739889;
   --color-warning: #b6a078;
@@ -316,11 +316,11 @@ body {
 }
 
 .input::placeholder {
-  color: #94a3b8;
+  color: #4b5563;
 }
 
 .dark .input::placeholder {
-  color: #64748b;
+  color: #9ca3af;
 }
 
 .input:focus {
@@ -370,11 +370,11 @@ body {
   letter-spacing: 0.05em;
   color: var(--color-text-secondary);
   border-bottom: 1px solid var(--color-border);
-  background: rgba(0, 0, 0, 0.02);
+  background: #e9ebf0;
 }
 
 .dark .table th {
-  background: rgba(255, 255, 255, 0.02);
+  background: #292432;
 }
 
 .table td {

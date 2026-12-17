@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useSyncExternalStore } from 'react';
 
 interface ThemeState {
   theme: 'light' | 'dark' | 'system';
@@ -71,3 +72,27 @@ export const useThemeStore = create<ThemeState>()(
     }
   )
 );
+
+function subscribeSystemTheme(notify: () => void) {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
+export function useDarkTheme() {
+  const theme = useThemeStore((state) => state.theme);
+  const systemDark = useSyncExternalStore(
+    subscribeSystemTheme,
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
+    () => false
+  );
+  return theme === 'dark' || (theme === 'system' && systemDark);
+}
+
+if (typeof window !== 'undefined') {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+    if (useThemeStore.getState().theme === 'system') {
+      document.documentElement.classList.toggle('dark', event.matches);
+    }
+  });
+}
