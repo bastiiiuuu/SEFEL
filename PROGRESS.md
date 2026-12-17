@@ -1386,3 +1386,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-17 — A: la guía integrada incorpora pasos por módulo y secciones para los cuatro perfiles del requisito 85. Vitest dirigido, TypeScript y ESLint aprobados. Sigue pendiente comprobar el contenido completo y la interacción nativa en WebView2; no se declara homologación.
 
 2026-12-17 — A: sobre main 86fbfad se verificó la suite del cliente (152 pruebas), TypeScript y ESLint. La ayuda incorpora cierre con Escape y retorno de foco probado en jsdom; sigue pendiente la validación visual y nativa.
+
+2026-12-17 — A: ayuda y manual también accesibles desde la pantalla de ingreso. Tres pruebas dirigidas, TypeScript y ESLint aprobados; validación visual y WebView2 pendientes.

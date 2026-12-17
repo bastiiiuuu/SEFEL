@@ -33,3 +33,9 @@ it('devuelve el foco al cerrar con Escape', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await waitFor(() => expect(trigger).toHaveFocus());
 });
+
+it('ofrece ayuda de acceso antes de iniciar sesión', () => {
+  render(<ContextHelp pathname="/login" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ayuda de esta pantalla' }));
+  expect(screen.getByRole('dialog', { name: 'Ayuda · Ingreso' })).toBeInTheDocument();
+});

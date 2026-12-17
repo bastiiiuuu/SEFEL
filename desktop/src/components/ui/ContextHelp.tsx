@@ -2,6 +2,10 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { CircleHelp, X } from 'lucide-react';
 
 const topics: Record<string, { title: string; text: string }> = {
+  '/login': {
+    title: 'Ingreso',
+    text: 'Ingresa con tu cuenta autorizada. Si no puedes acceder, solicita asistencia al administrador.',
+  },
   '/dashboard': {
     title: 'Vista general',
     text: 'Consulta los indicadores disponibles para tu perfil. Abre los módulos del menú para revisar el detalle.',
@@ -45,6 +49,10 @@ const topics: Record<string, { title: string; text: string }> = {
 };
 
 const instructions: Record<string, string[]> = {
+  '/login': [
+    'Ingresa tu usuario y contraseña; si corresponde, escribe también tu código de autenticación.',
+    'Para recuperar el acceso, utiliza Restablecer contraseña y sigue las indicaciones del administrador.',
+  ],
   '/dashboard': [
     'Revisa los indicadores y abre el módulo correspondiente para consultar sus registros.',
   ],

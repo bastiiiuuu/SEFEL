@@ -1,4 +1,5 @@
 import { PasswordResetForm } from './PasswordResetForm';
+import { ContextHelp } from '../components/ui/ContextHelp';
 import { RegistrationForm } from './RegistrationForm';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useDarkTheme, useThemeStore } from '../stores/themeStore';
@@ -215,6 +216,9 @@ export function LoginPage() {
 
       {/* Central Glassmorphism Login Container */}
       <div className="relative z-10 mx-4 w-full max-w-[400px] py-4">
+        <div className="mb-2 flex justify-end text-slate-700 dark:text-slate-200">
+          <ContextHelp pathname="/login" />
+        </div>
         <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-6 shadow-2xl backdrop-blur-2xl transition-all dark:border-white/10 dark:bg-[#191C1F]/85 sm:p-7">
           {/* Official SEFEL Logo & Header */}
           <div className="mb-5 flex flex-col items-center text-center">
