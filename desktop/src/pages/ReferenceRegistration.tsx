@@ -33,8 +33,10 @@ export function ReferenceRegistration({ account, resourceId, refresh }: { accoun
       setBlocked(true); setMessage('No se pudo proteger el registro. No se envió la operación.');
       setBusy(false); inFlight.current = false; return;
     }
+    let saved = false;
     try {
       await recordPriceReference([resourceId, form.source, form.product, form.sku, form.url, form.quantity, form.unit, price], revision);
+      saved = true;
       setRevision(null); setForm(blank);
       const refreshed = await refresh().catch(() => false);
       if (!refreshed) {
@@ -46,6 +48,11 @@ export function ReferenceRegistration({ account, resourceId, refresh }: { accoun
       if (localStorage.getItem(marker) !== null) throw new Error();
       setMessage('Referencia registrada.');
     } catch (error) {
+      if (saved) {
+        setBlocked(true); setReviewed(false);
+        setMessage('Referencia registrada, pero no se pudo cerrar la protección local. Consulte el historial antes de continuar.');
+        return;
+      }
       if (error instanceof APIError && !uncertainFinancialResult(error)) {
         try { localStorage.removeItem(marker); if (localStorage.getItem(marker) !== null) throw new Error(); }
         catch { setBlocked(true); setMessage('Revise el historial antes de continuar.'); return; }

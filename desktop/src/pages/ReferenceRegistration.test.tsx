@@ -45,6 +45,16 @@ it('bloquea el reintento tras respuesta incierta hasta consultar y revisar el hi
   expect(screen.getByRole('button', { name: 'Registrar referencia' })).toBeInTheDocument();
   expect(recordPriceReference).toHaveBeenCalledOnce();
 });
+it('mantiene la confirmación del guardado si falla la limpieza local', async () => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  vi.spyOn(localStorage, 'removeItem').mockImplementation(() => { throw new Error('almacenamiento'); });
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={vi.fn().mockResolvedValue(true)} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Referencia registrada, pero no se pudo cerrar la protección local');
+  expect(screen.queryByText(/No se pudo confirmar el resultado/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Registrar referencia' })).not.toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
 
 it('rechaza un conflicto de revisión y exige comenzar de nuevo', async () => {
   vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockRejectedValue(new APIError(409, 'conflicto'));
