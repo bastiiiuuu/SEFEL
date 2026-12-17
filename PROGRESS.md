@@ -1391,3 +1391,5 @@ En este equipo Windows 11 Home Single Language no se encontró Windows Sandbox n
 
 El archivo no rastreado `login-intentos/SEFEL/backend/src/test_login_privacy.py` fue revisado sin modificarlo. Sus tres pruebas específicas de respuesta indistinguible para cuentas conocidas o desconocidas, bloqueo tras reinicio y limitación del segundo factor aprobaron contra el código actual con TestClient y SQLite; no acreditan MariaDB ni cliente nativo. Se guardó una copia local recuperable y se cotejó su SHA-256. Antes de integrarlo corresponde revisar que heredar `APITests` no duplique innecesariamente la suite y coordinarlo con B; no se eliminó el original.
 
+Los cuatro archivos de backend modificados en la carpeta principal siguen preservados. El cotejo identifica que `project_assignment_ids` ya está implementado y probado en `main`; también existe una implementación y pruebas de expiración por inactividad y límite absoluto, con una estructura diferente de la copia local. No se aplicó el parche sobre el código integrado ni se descartaron los archivos; cualquier diferencia residual de comportamiento requiere revisión de B antes de consolidarla.
+
