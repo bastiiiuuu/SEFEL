@@ -19,6 +19,19 @@ it('usa la revisión explícita y actualiza la lista al guardar', async () => {
   expect(recordPriceReference).toHaveBeenCalledWith([8, 'Proveedor', '123', '456', 'https://www.sodimac.cl/producto', '25', 'kg', 2590], 42);
   expect(refresh).toHaveBeenCalledOnce();
 });
+it.each(['false', 'error'])('confirma el registro y advierte si falla la actualización del historial: %s', async mode => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  const refresh = mode === 'false' ? vi.fn().mockResolvedValue(false) : vi.fn().mockRejectedValue(new Error('conexión'));
+  const view = render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Referencia registrada, pero no se pudo actualizar el historial');
+  expect(screen.queryByText(/No se pudo confirmar el resultado/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Registrar referencia' })).not.toBeInTheDocument();
+  view.unmount();
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
+  expect(screen.queryByRole('button', { name: 'Registrar referencia' })).not.toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
 it('bloquea el reintento tras respuesta incierta hasta consultar y revisar el historial', async () => {
   vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockRejectedValue(new Error('conexión'));
   const refresh = vi.fn().mockResolvedValue(true); const view = render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
@@ -29,6 +42,27 @@ it('bloquea el reintento tras respuesta incierta hasta consultar y revisar el hi
   fireEvent.click(screen.getByRole('button', { name: 'Consultar historial nuevamente' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmo que revisé el historial' })).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Confirmo que revisé el historial' }));
+  expect(screen.getByRole('button', { name: 'Registrar referencia' })).toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
+it('mantiene la confirmación del guardado si falla la limpieza local', async () => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  vi.spyOn(localStorage, 'removeItem').mockImplementation(() => { throw new Error('almacenamiento'); });
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={vi.fn().mockResolvedValue(true)} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Referencia registrada, pero no se pudo cerrar la protección local');
+  expect(screen.queryByText(/No se pudo confirmar el resultado/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Registrar referencia' })).not.toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
+it('permite continuar tras recuperar y confirmar el historial de un registro ya confirmado', async () => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  const refresh = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Referencia registrada');
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar historial nuevamente' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmo que revisé el historial' }));
   expect(screen.getByRole('button', { name: 'Registrar referencia' })).toBeInTheDocument();
   expect(recordPriceReference).toHaveBeenCalledOnce();
 });

@@ -33,12 +33,26 @@ export function ReferenceRegistration({ account, resourceId, refresh }: { accoun
       setBlocked(true); setMessage('No se pudo proteger el registro. No se envió la operación.');
       setBusy(false); inFlight.current = false; return;
     }
+    let saved = false;
     try {
       await recordPriceReference([resourceId, form.source, form.product, form.sku, form.url, form.quantity, form.unit, price], revision);
+      saved = true;
+      setRevision(null); setForm(blank);
+      const refreshed = await refresh().catch(() => false);
+      if (!refreshed) {
+        setBlocked(true); setReviewed(false);
+        setMessage('Referencia registrada, pero no se pudo actualizar el historial. Recárguelo antes de registrar otra.');
+        return;
+      }
       localStorage.removeItem(marker);
       if (localStorage.getItem(marker) !== null) throw new Error();
-      setRevision(null); setForm(blank); setMessage('Referencia registrada.'); await refresh();
+      setMessage('Referencia registrada.');
     } catch (error) {
+      if (saved) {
+        setBlocked(true); setReviewed(false);
+        setMessage('Referencia registrada, pero no se pudo cerrar la protección local. Consulte el historial antes de continuar.');
+        return;
+      }
       if (error instanceof APIError && !uncertainFinancialResult(error)) {
         try { localStorage.removeItem(marker); if (localStorage.getItem(marker) !== null) throw new Error(); }
         catch { setBlocked(true); setMessage('Revise el historial antes de continuar.'); return; }
@@ -51,7 +65,7 @@ export function ReferenceRegistration({ account, resourceId, refresh }: { accoun
   };
   return <section className="space-y-2 border-t border-[var(--cx-line)] pt-3">
     {blocked ? <div role="alert"><p>{message || 'Hay un registro pendiente de revisión.'}</p>
-      <button type="button" disabled={busy} onClick={() => { void refresh().then(ok => { setReviewed(ok); if (!ok) setMessage('No se pudo actualizar el historial.'); }); }}>Consultar historial nuevamente</button>
+      <button type="button" disabled={busy} onClick={() => { void refresh().catch(() => false).then(ok => { setReviewed(ok); if (!ok) setMessage('No se pudo actualizar el historial.'); }); }}>Consultar historial nuevamente</button>
       {reviewed && <button type="button" onClick={() => { try { localStorage.removeItem(marker); if (localStorage.getItem(marker) !== null) throw new Error(); setBlocked(false); setRevision(null); setMessage(''); } catch { setMessage('No se pudo cerrar la revisión.'); } }}>Confirmo que revisé el historial</button>}
     </div> : revision === null ? <button type="button" onClick={() => { void begin(); }}>Registrar referencia</button> : <form onSubmit={event => { void submit(event); }} className="grid gap-2 sm:grid-cols-2">
       {([['source','Fuente'],['product','Identificador del producto'],['sku','SKU'],['url','URL de Sodimac'],['quantity','Cantidad de presentación'],['unit','Unidad de presentación'],['price','Precio CLP']] as const).map(([key,label]) => <label key={key}>{label}<input className="block w-full rounded border border-[var(--cx-line)] bg-transparent p-2" type={key === 'url' ? 'url' : 'text'} required value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}
