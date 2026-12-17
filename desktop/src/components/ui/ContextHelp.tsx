@@ -103,11 +103,11 @@ const instructions: Record<string, string[]> = {
 const profiles = [
   {
     title: 'Propietario',
-    text: 'Administra la instalación y las cuentas autorizadas. Puede acceder a las funciones comerciales y gestionar los permisos que le corresponden.',
+    text: 'La cuenta propietaria aparece como Administrador principal. Administra la instalación y las cuentas autorizadas y puede acceder a las funciones comerciales.',
   },
   {
     title: 'Administrador técnico',
-    text: 'Gestiona las opciones de administración y seguridad que su cuenta tenga autorizadas. Las operaciones comerciales dependen de sus permisos.',
+    text: 'El perfil Administrador gestiona las opciones de administración y seguridad autorizadas. No dispone de acceso comercial por defecto.',
   },
   {
     title: 'Cargo Mayor',
