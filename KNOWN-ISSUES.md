@@ -321,3 +321,7 @@ La regresión reproduce una confirmación XLSX después de cambiar el precio del
 ## Recuperación y bloqueo de cuenta
 
 Un cambio de contraseña mediante código no elimina un bloqueo vigente; el mismo campo representa bloqueos por intentos y administrativos. Si el bloqueo persiste, Administración debe revisarlo y desbloquearlo cuando corresponda. Diferenciar ambos tipos requiere una migración segura.
+# Esquema comercial incompleto puede superar el control inicial del backend
+
+El candidato integrado comprueba al iniciar la versión de esquema, identidad y asignaciones, pero esa comprobación no acredita la tabla `budget_revisions`. En una copia comercial aislada el proceso arrancó y `/health` respondió 200 sin esa tabla; asociar un presupuesto devolvió 500. Tras aplicar la migración 006 en la copia, la asociación y edición ensayadas funcionaron. La salud HTTP no es evidencia de que las migraciones requeridas estén completas. Antes de un cambio comercial, verificar individualmente las migraciones y los permisos; coordinar con B una validación de preparación del esquema al inicio y pruebas de ausencia y presencia de migraciones. No modificar el contrato de `/health` ni las reglas de negocio sin acordarlo. Evidencia y límites en [PROGRESS.md](PROGRESS.md).
+
