@@ -1384,3 +1384,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-17 — A, requisito 51: rama feat/ayuda-contextual desde 7df8797. Ayuda accesible por módulo y guía integrada al cliente, sin servicio externo; prueba de apertura, consulta y cierre con API de interfaz simulada. Pendientes contraste en ambos temas, teclado y WebView2 nativo, y ampliar el manual según flujos reales antes de declarar el requisito completo.
 
 2026-12-17 — A: la guía integrada incorpora pasos por módulo y secciones para los cuatro perfiles del requisito 85. Vitest dirigido, TypeScript y ESLint aprobados. Sigue pendiente comprobar el contenido completo y la interacción nativa en WebView2; no se declara homologación.
+
+2026-12-17 — A: sobre main 86fbfad se verificó la suite del cliente (152 pruebas), TypeScript y ESLint. La ayuda incorpora cierre con Escape y retorno de foco probado en jsdom; sigue pendiente la validación visual y nativa.
