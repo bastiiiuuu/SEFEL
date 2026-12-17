@@ -2,6 +2,15 @@
 
 Rama `fix/legibilidad-temas`. El panel APU emplea superficie semántica y presenta subtotales de costo unitario sin redondear a centavos. El gráfico muestra categorías y total con Decimal. Los tokens Atelier reutilizan el sistema global y las gráficas responden al cambio del tema del sistema. TypeScript y ESLint aprobados. Vitest: 127 pruebas aprobadas. En WebView2 conectado a MariaDB aislada se observó el valor $ 0,0049000049 en ambos temas a 1366 × 768 y 1920 × 1080. Las capturas privadas están en `%LOCALAPPDATA%/SEFEL/evidencia-legibilidad`. La compilación y las capturas preceden el último ajuste de texto auxiliar en APU. Pendiente: nueva compilación y verificación visual, contraste integral, portales, escalado Windows 100/125 %, tablas y módulos restantes, regresión y revisión de integración. No se acredita WCAG AA global.
 
+## B-073 · Consulta de pagos por compromiso · 2026-12-13
+
+El listado carga los pagos de todos los compromisos de una obra en una consulta y conserva el cálculo decimal y las reglas de reconocimiento vigentes. La prueba comprueba la suma, el aislamiento entre proyectos y el número de consultas. Pasaron 59 pruebas de gastos, idempotencia financiera, costos y concurrencia de presupuestos con MariaDB 11.4.13 aislada. Pendientes CI y revisión técnica.
+
+En `26d4f1a`, sobre `main` en `411ac16` con la migración 015, se compararon 120 compromisos y 360 pagos sintéticos con la implementación anterior. Los resultados completos coincidieron y las consultas de pagos bajaron de 120 a una. En 12 recorridos alternados sobre MariaDB 11.4.13 local, la mediana pasó de 64,7 a 10,8 ms.
+Al integrar `main` en `d460190`, pasaron 27 pruebas de revisión de gastos, pagos e idempotencia financiera en `e41e8b1` con SQLite y MariaDB 11.4.13 aislada. Incluyen la lectura agrupada, los saldos exactos y el aislamiento por obra.
+
+La simulación de B-073 en `1d1ea4f` con el candidato de catálogos en `296e01f` detectó un cruce de seguimiento en PROGRESS.md. El árbol combinado `cc1ee7a` aprobó nueve pruebas de pagos, catálogos, adjuntos, historiales y ofertas con MariaDB 11.4.13 y SQLite. Se verificaron el total exacto de compromisos, el aislamiento entre obras y una sola consulta de pagos. Al preparar la integración se volverá a comprobar el SHA vigente.
+
 ## A-002 · CI del monitoreo nativo · 2026-12-14
 
 El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
