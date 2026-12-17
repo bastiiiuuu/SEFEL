@@ -1373,3 +1373,5 @@ El inventario del volcado muestra 24 tablas y ausencia de las tablas nuevas decl
 
 En MariaDB 11.4.14 local, sin red TCP, se restauró nuevamente el volcado comercial y los scripts 003 a 017 terminaron sin error en orden numérico. Esta ejecución prueba únicamente la aplicación del SQL: no verifica aún que el usuario de servicio pueda activar los disparadores, que los datos y documentos se conserven tras la secuencia, ni el funcionamiento y rollback completos. La instancia y sus datos temporales se eliminaron; el resultado sin información privada quedó junto al respaldo protegido. Producción no se modificó.
 
+Un segundo ensayo aislado aplicó 003–017 y cotejó conteos: las 24 tablas originales conservaron sus registros y el esquema resultante tuvo 40 tablas y 24 disparadores. Los ocho PDF mantuvieron sus bytes según SHA-256 y los hashes almacenados coincidieron; un intento de modificar un PDF fue rechazado por el disparador. Se recreó el definidor anterior bloqueado con sus concesiones para realizar la prueba. Se utilizó una cuenta administrativa de laboratorio: siguen pendientes la comprobación con los permisos reales de servicio y el rollback completo.
+
