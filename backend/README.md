@@ -46,3 +46,7 @@ Sin configuración MariaDB, la prueba de integración real se omite y se informa
 
 ## Entrega
 docs/ contiene arquitectura, contrato generado desde las firmas reales y pruebas. schema/ contiene DDL sin datos y triggers separados. evidence/ contiene resultados de esta preparación. MANIFEST-SHA256.json permite verificar cada archivo. El hash del ZIP se entrega en SEFEL-Backend-RC5.zip.sha256 fuera del ZIP.
+
+### Rotación del registro técnico
+
+La API escribe el registro operativo y de errores en `server.log` junto al archivo privado indicado por `--state`. En el arranque se pueden ajustar `--log-max-bytes` y `--log-backup-count`. Los valores iniciales son 2 000 000 bytes y tres archivos rotados. La configuración exige valores positivos. La auditoría de operaciones de negocio se guarda en la base y conserva sus propios controles de acceso y retención.
