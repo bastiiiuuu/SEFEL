@@ -1381,3 +1381,5 @@ El binario local identificado como `Comercial-31e8705` respondió HTTP 200 en `/
 
 En una restauración migrada aislada se creó una identidad sintética con `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre el esquema, equivalentes a la última auditoría documentada del servicio. Pudo insertar una entrada de bitácora; los disparadores rechazaron su modificación y eliminación y la modificación de un PDF. El definidor original se recreó bloqueado y los disparadores nuevos los definió el administrador del laboratorio. No se verificó la identidad real ni el definidor que se utilizaría en la VPS.
 
+El exportador lógico del código integrado generó un respaldo desde la copia comercial restaurada y migrada 003–017, con permisos sintéticos de servicio. El archivo pasó `PRAGMA integrity_check` y contenía 13 presupuestos y ocho PDF. Se eliminó la copia temporal. Esta prueba no incluye restaurar ese nuevo respaldo, ejecutar el binario empaquetado ni validar los permisos reales en la VPS; el respaldo nativo anterior se conserva por separado.
+
