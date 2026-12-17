@@ -397,13 +397,14 @@ export function useIssueBudget() {
   });
 }
 
-export function useActiveProjectFinancials() {
+export function useActiveProjectFinancials(enabled = true) {
   return useQuery({
     queryKey: ['active_project_financials'],
     queryFn: () => api.getActiveProjectFinancials(),
+    enabled,
     staleTime: 30000,
     refetchInterval: (query) =>
-      query.state.error instanceof api.APIError && [401, 403, 404].includes(query.state.error.status)
+      !enabled || (query.state.error instanceof api.APIError && [401, 403, 404].includes(query.state.error.status))
         ? false
         : 5_000,
   });

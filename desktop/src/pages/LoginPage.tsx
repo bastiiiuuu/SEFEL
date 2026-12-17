@@ -107,12 +107,12 @@ export function LoginPage() {
     };
   }, []);
 
-  const handleTestConnection = async (url = apiUrl) => {
+  const handleTestConnection = async (url = apiUrl, persist = true) => {
     setIsTesting(true);
     setTestResult(null);
     try {
       const normalized = api.normalizeApiUrl(url);
-      api.setApiBaseUrl(normalized);
+      if (persist) api.setApiBaseUrl(normalized);
       setApiUrl(normalized);
       const health = await api.healthCheck();
       setHealthStatus(health);
@@ -144,7 +144,7 @@ export function LoginPage() {
     api.setApiBaseUrl(null);
     const def = api.getApiBaseUrl();
     setApiUrl(def);
-    void handleTestConnection(def);
+    void handleTestConnection(def, false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -451,6 +451,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={handleResetDefaultUrl}
+                    disabled={isTesting}
                     className="text-[11px] text-red-600 hover:underline dark:text-red-400"
                   >
                     Restablecer
