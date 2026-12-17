@@ -328,8 +328,18 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
 
         legacy = self.root / 'legacy.sqlite3'
         legacy.write_bytes(backup.read_bytes())
-        with closing(sqlite3.connect(legacy)) as db, db:
-            db.execute('DROP TABLE project_progress_entries')
+        with closing(sqlite3.connect(legacy)) as db:
+            db.executescript("""
+                DROP TABLE project_progress_entries;
+                DROP TABLE project_budget_links;
+                CREATE TABLE projects_old(
+                    id INTEGER PRIMARY KEY, budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+                    state TEXT NOT NULL CHECK(state IN ('Enviado a cliente','Proyecto Aprobado',
+                        'Proyecto en Ejecución','Proyecto Finalizado')), updated_at TEXT NOT NULL);
+                INSERT INTO projects_old SELECT id,budget_id,state,updated_at FROM projects;
+                DROP TABLE projects;
+                ALTER TABLE projects_old RENAME TO projects;
+            """)
         legacy_target = self.new_database()
         with self.assertRaisesRegex(ValueError, 'estructura de origen'):
             migrate(legacy, legacy_target, self.root / 'legacy.json')
@@ -345,6 +355,10 @@ class MariaProjectProgressTests(ProjectProgressCases, unittest.TestCase):
         self.assertEqual(hashlib.sha256(legacy.read_bytes()).hexdigest(), source_hash)
         self.assertEqual(hashlib.sha256(upgraded.read_bytes()).hexdigest(), output_hash)
         self.assertEqual(upgraded.with_suffix('.sha256').read_text(encoding='ascii'), output_hash)
+        with closing(sqlite3.connect(upgraded)) as db:
+            self.assertEqual([column[1] for column in db.execute('PRAGMA table_info(projects)')],
+                             ['id', 'budget_id', 'state', 'updated_at'])
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM project_progress_entries').fetchone()[0], 0)
         with self.assertRaises(FileExistsError):
             prepare(legacy, upgraded, source_hash)
         incomplete = self.root / 'incomplete.sqlite3'
