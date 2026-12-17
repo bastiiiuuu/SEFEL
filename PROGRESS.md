@@ -1383,3 +1383,5 @@ En una restauración migrada aislada se creó una identidad sintética con `SELE
 
 El exportador lógico del código integrado generó un respaldo desde la copia comercial restaurada y migrada 003–017, con permisos sintéticos de servicio. El archivo pasó `PRAGMA integrity_check` y contenía 13 presupuestos y ocho PDF. Se eliminó la copia temporal. Esta prueba no incluye restaurar ese nuevo respaldo, ejecutar el binario empaquetado ni validar los permisos reales en la VPS; el respaldo nativo anterior se conserva por separado.
 
+Un nuevo ensayo restauró el respaldo lógico generado desde la copia migrada en un esquema MariaDB aislado y vacío. El importador comparó satisfactoriamente las huellas de 38 tablas; se recuperaron 13 presupuestos, ocho PDF con hashes correctos y 24 disparadores. Se usó una cuenta administradora sintética, sin acreditar definidores restringidos, autenticación ni el binario empaquetado. Se detuvo y eliminó la instancia temporal.
+
