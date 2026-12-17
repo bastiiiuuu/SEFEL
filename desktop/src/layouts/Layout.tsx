@@ -231,7 +231,7 @@ export function Layout() {
             </strong>
           </div>
           <div className="codex-utilities">
-            <ContextHelp pathname={location.pathname} />
+            <ContextHelp pathname={location.pathname === '/' && user?.role === 'Administrador' ? '/admin' : location.pathname} />
             {permissions.business && <GlobalSearch key={user?.name} />}
             <span className="codex-top-user">{user?.name}</span>
             <span role="status" className={`codex-connection ${isConnected ? 'connected' : ''}`}>
