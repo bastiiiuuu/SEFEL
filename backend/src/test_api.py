@@ -506,4 +506,31 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call('role',headers=tokens[4]).status_code,200)
 
 
+    def test_login_failure_does_not_disclose_account_existence_or_lockout(self):
+        for _ in range(4):
+            known = self.client.post('/v1/login', json={'name': 'manager', 'password': 'incorrecta'})
+            unknown = self.client.post('/v1/login', json={'name': 'cuenta-inexistente', 'password': 'incorrecta'})
+            self.assertEqual(known.status_code, 401)
+            self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
+
+    def test_account_lock_survives_api_restart(self):
+        for _ in range(3):
+            self.client.post('/v1/login', json={'name': 'manager', 'password': 'incorrecta'})
+        self.client.close()
+        self.client = TestClient(create_app(self.path, self.state, trusted_hosts=('testserver',),
+                                            clock=lambda: self.clock[0]), client=('192.0.2.10', 50000))
+        response = self.client.post('/v1/login', json={'name': 'manager', 'password': 'testing-password-2026'})
+        self.assertEqual(response.status_code, 401)
+
+    def test_second_factor_attempt_limit_resets_in_next_window(self):
+        from admin_totp import allow_factor_attempt
+        for _ in range(5):
+            with state_connection(self.state) as db:
+                self.assertTrue(allow_factor_attempt(db, 'admin', 100))
+        with state_connection(self.state) as db:
+            self.assertFalse(allow_factor_attempt(db, 'admin', 100))
+        with state_connection(self.state) as db:
+            self.assertTrue(allow_factor_attempt(db, 'admin', 120))
+
+
 if __name__=='__main__':unittest.main()
