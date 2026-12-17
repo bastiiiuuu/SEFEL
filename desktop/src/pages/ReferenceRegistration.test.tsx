@@ -55,6 +55,17 @@ it('mantiene la confirmación del guardado si falla la limpieza local', async ()
   expect(screen.queryByRole('button', { name: 'Registrar referencia' })).not.toBeInTheDocument();
   expect(recordPriceReference).toHaveBeenCalledOnce();
 });
+it('permite continuar tras recuperar y confirmar el historial de un registro ya confirmado', async () => {
+  vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockResolvedValue({ id: 5 });
+  const refresh = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  render(<ReferenceRegistration account="manager" resourceId={8} refresh={refresh} />);
+  await fill(); fireEvent.click(screen.getByRole('button', { name: 'Guardar referencia' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Referencia registrada');
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar historial nuevamente' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmo que revisé el historial' }));
+  expect(screen.getByRole('button', { name: 'Registrar referencia' })).toBeInTheDocument();
+  expect(recordPriceReference).toHaveBeenCalledOnce();
+});
 
 it('rechaza un conflicto de revisión y exige comenzar de nuevo', async () => {
   vi.mocked(getRevision).mockResolvedValue(42); vi.mocked(recordPriceReference).mockRejectedValue(new APIError(409, 'conflicto'));
