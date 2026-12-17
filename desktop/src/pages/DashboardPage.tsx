@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useIsPresent } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
 import { APIError, getCostSummary } from '../services/api';
 import { useDarkTheme } from '../stores/themeStore';
@@ -11,9 +12,10 @@ import type { CostSummaryRow } from '../types/api';
 import { formatMoney } from '../utils/money';
 
 export function DashboardPage() {
+  const isPresent = useIsPresent();
   const budgets = useBudgetSummaries();
   const projects = useProjects();
-  const finances = useActiveProjectFinancials();
+  const finances = useActiveProjectFinancials(isPresent);
   const rows = useMemo(
     () => [...(budgets.data ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
     [budgets.data]
@@ -39,9 +41,9 @@ export function DashboardPage() {
   const projectIds = active.map((project) => project.id).sort((a, b) => a - b);
   const perProject = useQuery({
     queryKey: ['atelier', 'cost-summary', projectIds],
-    enabled: legacySummary && projects.isSuccess,
+    enabled: isPresent && legacySummary && projects.isSuccess,
     refetchInterval: (query) =>
-      query.state.error instanceof APIError && [401, 403].includes(query.state.error.status)
+      !isPresent || (query.state.error instanceof APIError && [401, 403].includes(query.state.error.status))
         ? false
         : 5_000,
     refetchIntervalInBackground: false,
