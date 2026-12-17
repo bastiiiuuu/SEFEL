@@ -2,10 +2,12 @@ import tempfile
 import hashlib
 import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
 from core import Store
+from project_draft_schema import upgrade_project_drafts
 
 
 class ProjectDraftTests(unittest.TestCase):
@@ -137,3 +139,45 @@ class ProjectDraftTests(unittest.TestCase):
         self.store.actor = 'owner'
         self.assertEqual(self.store.document_bytes(base), b'%PDF-historico')
         self.assertFalse(self.store.db.execute('PRAGMA foreign_key_check').fetchall())
+
+
+class ProjectDraftMigrationTests(unittest.TestCase):
+    def test_waiting_migration_preserves_projects_written_by_the_first_connection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'legacy.sqlite'
+
+            class WaitingConnection(sqlite3.Connection):
+                def execute(self, sql, parameters=()):
+                    if sql == 'BEGIN IMMEDIATE':
+                        with closing(sqlite3.connect(path)) as first:
+                            first.execute('PRAGMA foreign_keys=ON')
+                            upgrade_project_drafts(first)
+                            with first:
+                                first.execute(
+                                    "INSERT INTO projects(id,state,updated_at,project_name,project_client,project_client_id) "
+                                    "VALUES(2,'Sin presupuesto','2026-12-16','Obra nueva','Cliente nuevo',1)"
+                                )
+                    return super().execute(sql, parameters)
+
+            with closing(sqlite3.connect(path, factory=WaitingConnection)) as waiting:
+                waiting.executescript("""
+                    PRAGMA foreign_keys=ON;
+                    CREATE TABLE budgets(id INTEGER PRIMARY KEY);
+                    CREATE TABLE contacts(id INTEGER PRIMARY KEY);
+                    CREATE TABLE projects(
+                        id INTEGER PRIMARY KEY, budget_id INTEGER NOT NULL UNIQUE REFERENCES budgets(id),
+                        state TEXT NOT NULL, updated_at TEXT NOT NULL);
+                    INSERT INTO budgets VALUES(1);
+                    INSERT INTO contacts VALUES(1);
+                    INSERT INTO projects VALUES(1,1,'Enviado a cliente','2026-12-15');
+                """)
+                upgrade_project_drafts(waiting)
+                projects = waiting.execute(
+                    'SELECT id,budget_id,state,project_name,project_client,project_client_id FROM projects ORDER BY id'
+                ).fetchall()
+                self.assertEqual(projects, [
+                    (1, 1, 'Enviado a cliente', '', '', None),
+                    (2, None, 'Sin presupuesto', 'Obra nueva', 'Cliente nuevo', 1),
+                ])
+                self.assertFalse(waiting.execute('PRAGMA foreign_key_check').fetchall())
+                self.assertEqual(waiting.execute('PRAGMA foreign_keys').fetchone(), (1,))
