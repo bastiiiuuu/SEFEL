@@ -390,6 +390,18 @@ El código se muestra una vez al administrador autorizado y vence en 15 minutos.
 {"service": "SEFEL", "version": "1.8.0-rc5"}
 ```
 
+Este endpoint público confirma que el proceso HTTP responde. Para verificar disponibilidad funcional durante la aceptación, comprueba una operación autorizada que lea MariaDB y valídala junto con las migraciones requeridas. En el ensayo local, `GET /health` devolvió 200 tanto con MariaDB activa como detenida. La consulta autenticada `active_project_financials` pasó de 200 a 500 con un error genérico y un identificador de diagnóstico.
+
+La versión pública puede permanecer igual entre compilaciones. En el manifiesto de entrega, registra la versión, el commit Git, la fecha UTC de compilación o de preparación, la versión del esquema, las migraciones comprobadas y un identificador del entorno. Añade el SHA-256 del binario al generarlo. Conserva la evidencia de diagnóstico detallada en el registro de homologación autorizado. A coordina los campos de la pantalla Acerca de SEFEL.
+
+| Campo | Ensayo del backend en laboratorio |
+|---|---|
+| Versión publicada | `1.8.0-rc5` |
+| Fuente ensayada | Candidato local `747ddc7`, árbol `7b9c216` |
+| Preparación de la evidencia | `2026-12-17T14:04:06Z` |
+| Datos | MariaDB `11.4.13`, esquema `6`, estructuras de `016` y `017` comprobadas |
+| Entorno | `laboratorio-mariadb-loopback`, ejecución desde la fuente |
+
 ---
 
 ## Notas de Implementación para Frontend
