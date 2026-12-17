@@ -189,26 +189,35 @@ class AcademicFeatures:
 
     def commitments(self, pid):
         self.cost_project(pid)
-        rows = self.rows('SELECT * FROM project_commitments WHERE project_id=? ORDER BY id', (pid,))
+        return self._commitments_for_projects((pid,))
+
+    def _commitments_for_projects(self, project_ids):
+        placeholders = ','.join('?' for _ in project_ids)
+        rows = self.rows(f'SELECT * FROM project_commitments WHERE project_id IN ({placeholders}) ORDER BY id',
+                         project_ids)
         if not rows:
             return rows
-        with closing(self.db.execute("""
+        with closing(self.db.execute(f"""
             SELECT l.commitment_id, e.amount
             FROM project_commitments c
             JOIN expense_commitments l ON l.commitment_id=c.id
             JOIN project_expenses e ON e.id=l.expense_id
             LEFT JOIN expense_reviews r ON r.expense_id=e.id
-            WHERE c.project_id=? AND e.void_reason IS NULL
+            WHERE c.project_id IN ({placeholders}) AND e.void_reason IS NULL
               AND (r.expense_id IS NULL OR r.status='aprobado')
             ORDER BY l.commitment_id
-        """, (pid,))) as payments:
+        """, project_ids)) as payments:
             totals = {
                 commitment_id: decimal_sum(expense['amount'] for expense in group)
                 for commitment_id, group in groupby(payments, key=lambda expense: expense['commitment_id'])
             }
         for row in rows:
             row['paid'] = totals.get(row['id'], Decimal(0))
-            row['outstanding'] = max(Decimal(0), Decimal(row['amount']) - row['paid']) if row['closed_reason'] is None else Decimal(0)
+            if row['closed_reason'] is None:
+                remaining = decimal_sum((row['amount'], row['paid'].copy_negate()))
+                row['outstanding'] = max(Decimal(0), remaining)
+            else:
+                row['outstanding'] = Decimal(0)
         return rows
 
     def add_commitment(self, pid, category, description, value):
