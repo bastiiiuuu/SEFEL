@@ -57,6 +57,21 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       await context.close();
     }
   }
+  await run('Ayuda conserva fondo opaco y foco en ambos temas', async (page) => {
+    const trigger = page.getByRole('button', { name: 'Ayuda de esta pantalla' });
+    for (const dark of [false, true]) {
+      await page.evaluate((enabled) => document.documentElement.classList.toggle('dark', enabled), dark);
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Ayuda · Vista general' });
+      await dialog.waitFor({ state: 'visible' });
+      const background = await dialog.evaluate((element) => getComputedStyle(element).backgroundColor);
+      assert.match(background, /^rgb\(/, `El fondo de ayuda debe ser opaco: ${background}`);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Ayuda de esta pantalla');
+      assert(await trigger.evaluate((element) => document.activeElement === element), 'El foco no volvió a ayuda');
+    }
+  });
   await run('Dashboard actualiza el resumen alternativo y detiene consultas al salir', async (page, calls) => {
     await page.waitForFunction(() => document.body.textContent.includes('Control de obras'));
     await page.waitForTimeout(1000);
