@@ -600,9 +600,11 @@ El historial acepta `before_id` nulo o un entero positivo de 64 bits con signo. 
 
 Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.
 
-## Búsqueda global · candidato local
+## Búsqueda global
 
-`global_search(term)` requiere sesión y permiso empresarial; acepta 2–100 caracteres imprimibles, devuelve como máximo 20 identificadores, códigos y nombres y utiliza coincidencia literal parametrizada. Administrador técnico no consulta el catálogo; Terreno recibe únicamente proyectos asignados y catálogos autorizados, sin presupuestos ni contactos comerciales. La búsqueda no devuelve importes ni conteos de registros no autorizados. El cliente navega al módulo filtrado por código.
+`global_search(term)` requiere sesión y permiso empresarial. Acepta 2–100 caracteres imprimibles y devuelve hasta 20 coincidencias literales, alternando entre categorías autorizadas cuando hay coincidencias en varias. Los resultados incluyen tipo, identificador, código y nombre. Los contactos incluyen además su clase de cliente o proveedor.
+
+Terreno consulta los catálogos y los proyectos asignados. La búsqueda exacta por código de obra conserva el mismo alcance. El Administrador técnico recibe `403`. Los perfiles comerciales pueden consultar además presupuestos y contactos. La búsqueda omite montos y conteos de registros no autorizados. El cliente abre el módulo correspondiente con el filtro por código.
 
 ### Identificador de diagnóstico HTTP
 
