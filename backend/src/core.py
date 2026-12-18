@@ -25,6 +25,10 @@ ROLES = ('Administrador','Cargo Mayor','Jefe de Terreno')
 PROJECT_STATES=('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado')
 
 
+class StoreBusyError(ValueError):
+    """The store could not start an operation within its lock wait budget."""
+
+
 @dataclass(frozen=True)
 class AttachmentScope:
     table: str

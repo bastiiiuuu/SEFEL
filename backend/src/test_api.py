@@ -7,7 +7,7 @@ from decimal import Decimal
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from api_server import create_app,state_connection,WRITES
-from core import Store
+from core import Store, StoreBusyError
 from wire import encode,decode
 
 
@@ -65,6 +65,39 @@ class APITests(unittest.TestCase):
         self.login()
 
     def tearDown(self):self.client.close();self.tmp.cleanup()
+
+    def test_busy_store_returns_503_before_login_or_rpc_dispatch(self):
+        import json
+
+        marker = 'detalle-privado-sintetico'
+        busy = False
+
+        def open_store():
+            if busy:
+                raise StoreBusyError(marker)
+            return Store(self.path)
+
+        app = create_app(self.path, self.state, store_factory=open_store,
+                         trusted_hosts=('testserver',), clock=lambda: self.clock[0])
+        with TestClient(app) as client:
+            busy = True
+            for path, body, headers in (
+                ('/v1/login', {'name': 'manager', 'password': 'testing-password-2026'}, {}),
+                ('/v1/call', {'method': 'resources'}, self.headers),
+            ):
+                with self.subTest(path=path), self.assertLogs('sefel.request', 'ERROR') as captured:
+                    response = client.post(path, json=body, headers=headers)
+                    event = json.loads(captured.records[0].getMessage())
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(response.json(), {'detail': 'Servidor ocupado. Intenta nuevamente.'})
+                    self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                    self.assertEqual(event['request_id'], response.headers['X-SEFEL-Request-ID'])
+                    self.assertEqual((event['status'], event['category']), (503, 'store_busy'))
+                    self.assertNotIn(marker, captured.records[0].getMessage())
+
+            busy = False
+            self.assertEqual(client.post('/v1/call', json={'method': 'resources'},
+                                         headers=self.headers).status_code, 200)
 
     def test_request_id_correlates_failures_without_logging_request_or_exception_values(self):
         import json

@@ -369,6 +369,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | 422 | Argumentos inválidos / validación fallida |
 | 429 | Rate limit (login) |
 | 500 | Error interno servidor |
+| 503 | MariaDB agotó la espera del bloqueo antes de iniciar la operación |
 
 ---
 
