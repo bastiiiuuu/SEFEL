@@ -904,6 +904,12 @@ html:not(.dark) .text-white:not(button):not(a):not([class*='bg-red']):not([class
     min-width: 44px;
     min-height: 44px;
   }
+
+  .codex-workspace input:not([type='checkbox']):not([type='radio']),
+  .codex-workspace select,
+  .cx-login input:not([type='checkbox']):not([type='radio']) {
+    min-height: 44px;
+  }
 }
 
 .atelier-apu {
