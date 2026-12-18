@@ -15,11 +15,16 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
   const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
   const [reviewed, setReviewed] = useState(false);
   const [message, setMessage] = useState('');
+  const [search, setSearch] = useState('');
   const [impact, setImpact] = useState<{ offer: api.SupplierOffer; value: api.SupplierOfferImpact; revision: string } | null>(null);
   const lock = useRef(false);
   const cache = useQueryClient();
   const offers = useQuery({ queryKey: ['supplier-offers', account, resource.id], queryFn: () => api.getSupplierOffers(resource.id), enabled: open, retry: false });
   const history = useQuery({ queryKey: ['supplier-price-changes', account, resource.id], queryFn: () => api.getSupplierPriceChanges(resource.id), enabled: open, retry: false });
+  const term = search.trim().toLocaleLowerCase('es');
+  const visibleOffers = [...(offers.data?.rows ?? [])]
+    .filter(offer => `${offer.supplier_name} ${offer.sku} ${offer.source}`.toLocaleLowerCase('es').includes(term))
+    .sort((a, b) => b.observed_on.localeCompare(a.observed_on) || b.id - a.id);
   const field = (key: keyof typeof initial, value: string) => setForm(previous => ({ ...previous, [key]: value }));
   async function refresh() { await Promise.all([offers.refetch(), history.refetch(), cache.invalidateQueries({ queryKey: ['resources'] })]); }
   async function record(event: FormEvent) {
@@ -48,12 +53,24 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
     finally { setBusy(false); lock.current = false; }
   }
   async function review() { setBusy(true); setMessage(''); try { const [a,b] = await Promise.all([offers.refetch(),history.refetch()]); if (a.isError || b.isError) throw new Error(); await cache.invalidateQueries({ queryKey:['resources'] }); setReviewed(true); setMessage('Revisa las ofertas, el historial y el precio actual antes de confirmar la revisión.'); } catch { setMessage('No se pudo actualizar la información.'); } finally { setBusy(false); } }
+  async function refreshList() {
+    setMessage('');
+    const [a, b] = await Promise.all([offers.refetch(), history.refetch()]);
+    setMessage(a.isError || b.isError ? 'No se pudo actualizar la lista de ofertas.' : 'Lista de ofertas guardadas actualizada.');
+  }
   return <><button type="button" onClick={() => setOpen(true)} className="mr-2 underline">Ofertas</button><Modal isOpen={open} onClose={() => { if (!busy) { setOpen(false); setImpact(null); } }} title={`Ofertas de ${resource.name}`} size="xl" closeOnEscape={!busy} closeOnOverlayClick={!busy}>
     <div className="space-y-5 text-sm">
       <p>Las ofertas son referencias declaradas. Solo se comparan precios con la misma moneda, base y unidad. Los presupuestos emitidos conservan sus valores.</p>
+      <p className="text-[var(--cx-muted)]">Actualizar la lista consulta los registros guardados; no consulta precios en vivo a los proveedores.</p>
+      <div className="flex flex-wrap gap-2">
+        <label>Buscar proveedor o SKU <input value={search} onChange={event => setSearch(event.target.value)} className="ml-2 rounded border border-[var(--cx-line)] bg-transparent px-2 py-1" /></label>
+        <button type="button" disabled={busy || offers.isFetching || history.isFetching} onClick={() => { void refreshList(); }} className="rounded border border-[var(--cx-line)] px-3 py-1 disabled:opacity-50">Actualizar lista</button>
+      </div>
+      {(offers.isLoading || history.isLoading) && <p role="status">Cargando ofertas e historial…</p>}
       {offers.isError || history.isError ? <p role="alert">No se pudieron consultar ofertas o historial. Verifica la compatibilidad del servidor.</p> : <>
-        <ul className="space-y-2">{offers.data?.rows.map(offer => <li key={offer.id} className="rounded border border-[var(--cx-line)] p-3"><strong>{offer.supplier_name} · {offer.sku}</strong><p>{offer.observed_on} · {offer.published_price} {offer.currency} / {offer.package_quantity} {offer.package_unit} · base: {offer.price_basis}</p><p>Fuente: {offer.source} · Estado: {offer.status} · Precio por {offer.target_unit}: {offer.normalized_price ?? 'No comparable'}</p><p>Condiciones: {offer.terms?.trim() || 'No declaradas'}</p>{offer.catalog_price && <button type="button" disabled={busy || uncertain} className="underline" onClick={() => { void inspect(offer); }}>Revisar impacto</button>}</li>)}</ul>
+        <ul className="space-y-2">{visibleOffers.map(offer => <li key={offer.id} className="rounded border border-[var(--cx-line)] p-3"><strong>{offer.supplier_name} · {offer.sku}</strong><p>{offer.observed_on} · {offer.published_price} {offer.currency} / {offer.package_quantity} {offer.package_unit} · base: {offer.price_basis}</p><p>Fuente: {offer.source} · Estado: {offer.status} · Precio por {offer.target_unit}: {offer.normalized_price ?? 'No comparable'}</p><p>Condiciones: {offer.terms?.trim() || 'No declaradas'}</p>{offer.catalog_price && <button type="button" disabled={busy || uncertain} className="underline" onClick={() => { void inspect(offer); }}>Revisar impacto</button>}</li>)}</ul>
         {offers.data?.rows.length === 0 && <p>No hay ofertas registradas.</p>}
+        {offers.data && offers.data.rows.length > 0 && visibleOffers.length === 0 && <p>No hay ofertas que coincidan con la búsqueda.</p>}
         <details><summary>Historial de precios</summary><ul>{history.data?.map(row => <li key={row.id}>{row.changed_at} · {row.old_price} {row.old_unit} → {row.new_price} {row.new_unit} · {row.changed_by} · {row.source}</li>)}</ul></details>
       </>}
       {impact && <section className="rounded border border-red-700 p-3" aria-label="Impacto de la oferta"><h3 className="font-semibold">Confirmar selección</h3><p>Precio actual: {String(impact.value.current_master_price)} · propuesto: {String(impact.value.candidate_unit_price)} · diferencia: {String(impact.value.delta)}</p><p>APU afectados: {impact.value.affected_apus.length} · presupuestos en elaboración relacionados: {impact.value.affected_draft_budgets.length}. Los documentos emitidos no se modifican.</p><p>Base declarada: {impact.offer.price_basis}. Verifica que sea apropiada para tus costos.</p><button type="button" disabled={busy || uncertain} onClick={() => { void apply(); }} className="rounded bg-red-700 px-3 py-2 text-white">Aplicar precio al catálogo</button><button type="button" onClick={() => setImpact(null)} className="ml-3 underline">Cancelar</button></section>}
