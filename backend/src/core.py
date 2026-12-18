@@ -844,6 +844,23 @@ class Store(AcademicFeatures, Workers):
             }
             referenced = any(self.db.execute(f'SELECT 1 FROM {table} WHERE {column}=? LIMIT 1',
                                              (record_id,)).fetchone() for table, column in dependencies[catalog])
+            # Budget snapshots can outlive catalog links. Older APU snapshots do not
+            # contain a stable APU id, so their dependencies cannot be ruled out.
+            if not referenced and catalog == 'apu_catalog':
+                referenced = bool(self.db.execute('SELECT 1 FROM budget_lines LIMIT 1').fetchone())
+            if not referenced and catalog == 'resources':
+                for row in self.db.execute('SELECT breakdown FROM budget_lines').fetchall():
+                    try:
+                        parts = json.loads(row['breakdown'])
+                        if not isinstance(parts, list) or any(not isinstance(part, dict) or
+                                type(part.get('id')) is not int or part['id'] <= 0 for part in parts):
+                            referenced = True
+                        else:
+                            referenced = any(part['id'] == record_id for part in parts)
+                    except (TypeError, ValueError):
+                        referenced = True
+                    if referenced:
+                        break
             if not referenced:
                 try:
                     self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))

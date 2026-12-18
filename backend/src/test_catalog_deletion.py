@@ -76,6 +76,35 @@ class CatalogDeletionTests(unittest.TestCase):
         finally:
             self.store.db.execute('PRAGMA foreign_keys=ON')
 
+    def test_detached_historical_snapshot_is_preserved(self):
+        resource = self.store.save_resource('R1', 'Recurso', 'Material', 'kg', '10')
+        item = self.store.save_item('I1', 'Partida', 'Descripción', 'm')
+        apu = self.store.item_apus(item)[0]['id']
+        self.store.set_component(item, resource, '2')
+        budget = self.store.save_budget('B1', '2026-12-18', 'Proyecto', 'Cliente')
+        self.store.add_line(budget, item, '3')
+        self.store.issue(budget)
+        pdf = self.store.document_bytes(budget, b'%PDF-synthetic')
+        self.store.remove_apu_component(apu, resource)
+        self.store.unlink_apu(item, apu)
+        self.assertFalse(self.store.remove_catalog_record('resources', resource)['deleted'])
+        self.assertFalse(self.store.remove_catalog_record('apu_catalog', apu)['deleted'])
+        self.assertEqual(self.store.document_bytes(budget), pdf)
+        self.assertEqual(self.store.total(budget), 60)
+
+    def test_uncertain_historical_identity_fails_closed(self):
+        used = self.store.save_resource('R1', 'Recurso', 'Material', 'kg', '10')
+        other = self.store.save_resource('R2', 'Otro', 'Material', 'kg', '1')
+        item = self.store.save_item('I1', 'Partida', 'Descripción', 'm')
+        self.store.set_component(item, used, '2')
+        budget = self.store.save_budget('B1', '2026-12-18', 'Proyecto', 'Cliente')
+        self.store.add_line(budget, item, '3')
+        with self.store.db:
+            self.store.db.execute('UPDATE budget_lines SET breakdown=? WHERE budget_id=?', ('[{}]', budget))
+        self.assertFalse(self.store.remove_catalog_record('resources', other)['deleted'])
+        unlinked = self.store.save_apu('A2', 'APU sin vínculos', 'm')
+        self.assertFalse(self.store.remove_catalog_record('apu_catalog', unlinked)['deleted'])
+
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MariaCatalogDeletionTests(CatalogDeletionTests):
     def setUp(self):

@@ -19,7 +19,7 @@ export function RemoveCatalogButton({ catalog, id, name, disabled }: {
     running.current = true;
     try {
       const result = await mutation.mutateAsync();
-      toast.success(result.deleted ? 'Registro eliminado.' : 'El registro tiene dependencias y quedó inactivo.');
+      toast.success(result.deleted ? 'Registro eliminado.' : 'No se pudieron descartar dependencias; el registro quedó inactivo.');
       setOpen(false);
     } catch (error) {
       toast.error(`${error instanceof Error ? error.message : 'No se pudo confirmar la operación.'} Actualiza el listado antes de reintentar.`);
@@ -37,7 +37,7 @@ export function RemoveCatalogButton({ catalog, id, name, disabled }: {
       className="rounded-lg p-1 text-gray-500 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10"
       onClick={() => setOpen(true)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
     <Modal isOpen={open} onClose={() => { if (!mutation.isPending) setOpen(false); }} title="Eliminar registro"
-      description={`El registro ${name} se eliminará si no tiene dependencias; si las tiene, quedará inactivo.`}
+      description={`El registro ${name} se eliminará si no tiene dependencias; si las tiene o no pueden descartarse, quedará inactivo.`}
       closeOnEscape={!mutation.isPending} closeOnOverlayClick={!mutation.isPending} showCloseButton={!mutation.isPending}>
       <p className="text-sm">Esta operación puede eliminar el registro de forma definitiva.</p>
       <div className="mt-4 flex justify-end gap-2">
