@@ -113,6 +113,10 @@ Se cerraron los criterios técnicos de B-010, B-031, B-035, B-037, B-038, B-042 
 
 En `ce8c84e` aprobaron las regresiones de backend para inventario de sesiones, duplicación, ofertas manuales, reintentos financieros, monitoreo, confirmación de importación y búsqueda entre categorías. B-011 y B-019 completaron su criterio técnico; sus recorridos comerciales siguen en A-009 y A-010. El tablero registra la evidencia y el criterio pendiente de A en B-009, B-016, B-024, B-066 y B-070. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
 
+## Trazabilidad y costo unitario exacto · 2026-12-18
+
+Se actualizó la trazabilidad de los requisitos 02, 07, 17, 18 y 35 (B-034) con los ensayos de dominio y de API integrados y los pendientes de A y B. Para B-025, la regresión de MariaDB confirmó el costo unitario exacto tras la migración 012, y el PDF y los importes se conservaron al restaurar. [Backend CI de `ce8c84e`](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
 ## Respaldo y restauración · cierre técnico en MariaDB · 2026-12-18
 
 El CI de `ce8c84e` acreditó B-026, B-027, B-039, B-041, B-046, B-048 y B-050. Se comprobó la conservación de copias e informes previos, la validación de adjuntos y emitidos antes de DDL, la lectura incremental, el bloqueo de publicación ante tablas desconocidas y el reintento tras un origen rechazado. Los commits históricos están integrados en `main` y la homologación comercial sigue a cargo de A en A-002. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
