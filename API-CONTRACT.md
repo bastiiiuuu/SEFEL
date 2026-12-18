@@ -8,14 +8,14 @@
 
 Ejemplo de datos sintéticos: `{"method":"duplicate_budget","args":[17,"2026-12-03"]}`. Si se pierde la respuesta, el cliente conserva en el equipo un marcador por servidor, cuenta y presupuesto de origen; bloquea el reintento y solicita revisar los registros nuevos, incluso después de volver a abrir la aplicación. Esta conciliación manual no garantiza idempotencia entre cuentas o dispositivos ni cuando se pierde el almacenamiento local. La versión comunicada por `/health` no identifica el commit: no distribuir este cliente hasta verificar que el backend desplegado admite el método.
 
-## Historial de revisiones · candidato local
+## Creación e historial de revisiones de presupuestos
 
-El requisito 18 dispone de servicio de dominio. El contrato sigue en revisión en el issue #51 antes de habilitar el RPC.
+La creación y la consulta del historial del requisito 18 están habilitadas en `POST /v1/call`. Ambas requieren permiso comercial.
 
-- `create_budget_revision(source_bid, date)` devuelve el ID del borrador asociado a un emitido. Usa `YYYY-MM-DD`, el permiso comercial y un código institucional único. Copia cantidades, unidades, precios y composiciones del emitido.
-- `budget_revision_history(bid)` devuelve la familia ordenada por ID. Cada registro incluye el ID, código, fecha, estado, fecha de emisión, padre inmediato, fecha de creación de la revisión y autor. La entrada original tiene padre nulo.
-- `update_revision_quantity(bid, line_id, quantity)` cambia la cantidad de una línea del borrador de revisión usando el precio unitario guardado. El RPC existente `add_line` también conserva precio y composición al cambiar una partida ya incluida en una revisión. Al agregar una partida nueva toma los datos vigentes del catálogo. La creación requiere `If-Match` con la revisión global y el cliente exige reconciliación manual ante una respuesta incierta. Respuestas `403` sin permiso, `409` por revisión obsoleta y `422` para un origen o una línea incompatibles.
-- La emisión de una corrección sigue el flujo habitual y genera un PDF propio. Mientras se define el traspaso a una obra ya creada, el registro de un envío adicional falla cuando otro documento de la familia tiene proyecto. La estructura admite ramas concurrentes y conserva el padre de cada revisión. Quedan por acordar los borradores paralelos, el código comercial visible y la aplicación de la revisión a una obra vinculada.
+- `create_budget_revision(source_bid, date)` exige `If-Match` con la revisión global y una fecha `YYYY-MM-DD`. Devuelve el ID del borrador, con código institucional único y cantidades, unidades, precios y composiciones copiados del emitido. El cliente exige reconciliación manual ante una respuesta incierta.
+- `budget_revision_history(bid)` devuelve la familia ordenada por ID, con los campos `id`, `code`, `date`, `status`, `issued_at`, `parent_id`, `created_at` y `created_by`. La entrada original tiene `parent_id: null`.
+- `add_line` conserva el precio unitario y la composición guardados al editar una partida incluida en un borrador de revisión. Una partida nueva usa el catálogo vigente. `update_revision_quantity` es una operación interna de dominio. Las operaciones rechazadas devuelven `403` por falta de permiso, `409` por revisión obsoleta o `422` por argumentos o estado incompatibles.
+- La emisión de una corrección genera su propio PDF. El vínculo adicional documentado en [Proyectos y presupuestos asociados](#proyectos-y-presupuestos-asociados) permite mostrar otra revisión en la misma obra sin cambiar la base de cálculo. El servidor rechaza enviar un presupuesto adicional para crear otra obra. Los borradores paralelos, el código comercial que se muestra y la sustitución de la base requieren acuerdo en [#51](https://github.com/bastiiiuuu/SEFEL/issues/51).
 
 > Contrato compartido. El código en `backend/src/api_server.py` y las pruebas enlazadas acreditan el comportamiento del commit seleccionado.
 > Base URL: `https://<dominio>/v1` (ej. `https://sefel.duckdns.org/v1`)
@@ -573,7 +573,7 @@ El requisito 09 incorpora plantillas, vista previa y confirmación de Recursos, 
 
 `project_log(pid, before_id=null, limit=50)` devuelve las observaciones más recientes, con un máximo de 100 por página. El cursor `before_id` es nulo o un entero positivo de 64 bits con signo. El servidor devuelve `422` si el cursor es inválido. `add_project_log_entry(pid, body)` exige `If-Match` con la revisión global vigente; el servidor valida la sesión y el alcance actual de la obra. El texto admite entre 1 y 1000 caracteres imprimibles y saltos de línea. Las entradas conservan autor y fecha y son inmutables. Las obras finalizadas son de solo lectura. Ante una respuesta incierta, el cliente solicita actualizar y revisar antes de permitir otro envío; no reintenta automáticamente. La homologación comercial y la compatibilidad con el servidor desplegado siguen pendientes.
 
-## Coherencia de totales de presupuesto · candidato local
+## Coherencia de totales de presupuesto
 
 Los RPC `budget`, `lines` y `total` devuelven `X-SEFEL-Budget-Revision` para una fotografía transaccional de cabecera y líneas; el total se calcula desde esas líneas. El cliente bloquea escrituras si el total carece de revisión o difiere de la revisión de la cabecera y líneas; las recargas deben obtener las tres respuestas coherentes. El cliente actualizado requiere un backend que incluya esta cabecera en `total`; validar compatibilidad antes de distribuirlo o desplegarlo.
 
@@ -603,9 +603,11 @@ El historial acepta `before_id` nulo o un entero positivo de 64 bits con signo. 
 
 Requiere migración 015 y cliente/API compatibles. Los respaldos lógicos anteriores a la tabla se rechazan por defecto; existe preparación aislada con SHA-256 verificado independientemente, todavía sin homologación comercial; no se ha autorizado despliegue ni aceptado la ponderación comercial.
 
-## Búsqueda global · candidato local
+## Búsqueda global
 
-`global_search(term)` requiere sesión y permiso empresarial; acepta 2–100 caracteres imprimibles, devuelve como máximo 20 identificadores, códigos y nombres y utiliza coincidencia literal parametrizada. Administrador técnico no consulta el catálogo; Terreno recibe únicamente proyectos asignados y catálogos autorizados, sin presupuestos ni contactos comerciales. La búsqueda no devuelve importes ni conteos de registros no autorizados. El cliente navega al módulo filtrado por código.
+`global_search(term)` requiere sesión y permiso empresarial. Acepta 2–100 caracteres imprimibles y devuelve hasta 20 coincidencias literales, alternando entre categorías autorizadas cuando hay coincidencias en varias. Los resultados incluyen tipo, identificador, código y nombre. Los contactos incluyen además su clase de cliente o proveedor.
+
+Terreno consulta los catálogos y los proyectos asignados. La búsqueda exacta por código de obra conserva el mismo alcance. El Administrador técnico recibe `403`. Los perfiles comerciales pueden consultar además presupuestos y contactos. La búsqueda omite montos y conteos de registros no autorizados. El cliente abre el módulo correspondiente con el filtro por código.
 
 ### Identificador de diagnóstico HTTP
 

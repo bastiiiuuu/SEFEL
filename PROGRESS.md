@@ -15,6 +15,8 @@ Al integrar `main` en `d460190`, pasaron 27 pruebas de revisión de gastos, pago
 
 La simulación de B-073 en `1d1ea4f` con el candidato de catálogos en `296e01f` detectó un cruce de seguimiento en PROGRESS.md. El árbol combinado `cc1ee7a` aprobó nueve pruebas de pagos, catálogos, adjuntos, historiales y ofertas con MariaDB 11.4.13 y SQLite. Se verificaron el total exacto de compromisos, el aislamiento entre obras y una sola consulta de pagos. Al preparar la integración se volverá a comprobar el SHA vigente.
 
+B-073 se integró en [#177](https://github.com/bastiiiuuu/SEFEL/pull/177). En `main` (`ce8c84e`) el CI con MariaDB comprobó una sola consulta de pagos por proyecto y saldos exactos para compromisos abiertos y cerrados, con pagos pendientes, rechazados, anulados y de otras obras excluidos. También aprobó la igualdad entre el panel agrupado y los importes de cada obra autorizada. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
 ## A-002 · CI del monitoreo nativo · 2026-12-14
 
 El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
@@ -100,6 +102,24 @@ La regresión de respaldo programado restaura el mismo proyecto en otra base Mar
 Los ensayos de restauración, revocación de sesiones y actualización histórica registran la limpieza inmediatamente después de crear cada esquema local. Se usa el control de nombre exacto del verificador existente. Pasaron 16 pruebas con MariaDB 11.4.13 aislada. El inventario final tenía cero esquemas creados directamente por estas familias de pruebas.
 
 Los ensayos de provisión registran la limpieza después de crear el destino y retiran las cuentas de ejecución derivadas de ese esquema. Una interrupción de la importación comprobó que se retira el destino parcial y se conserva otro esquema de ensayo. Pasaron 17 pruebas con MariaDB 11.4.13 aislada. El inventario final confirmó cero esquemas y cero cuentas de ejecución de los ensayos cubiertos.
+
+En `a309adc`, se ejecutaron 446 pruebas de backend con MariaDB 11.4.13 aislada. En Windows aprobaron 445 y se omitió por permisos el caso de enlaces simbólicos que aprobó en Linux. Coincidieron los inventarios de esquemas y cuentas antes y después. Se conservó el esquema de control con su fila y la regresión comprobó que una importación interrumpida limpia su esquema parcial. [Evidencia](https://github.com/bastiiiuuu/SEFEL/pull/173#issuecomment-7828892597) · [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50121504570).
+
+## Regresiones de backend integradas · 2026-12-18
+
+Se cerraron los criterios técnicos de B-010, B-031, B-035, B-037, B-038, B-042 y B-045 en `ce8c84e`. Los siete commits históricos son ancestros del candidato validado. El CI confirmó la migración de sesiones y, en MariaDB, el rechazo de entradas numéricas inválidas, el diagnóstico de importaciones, el precio histórico al editar revisiones y la confirmación del envío sin duplicar la obra. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
+## Dependencias de homologación del cliente · 2026-12-18
+
+En `ce8c84e` aprobaron las regresiones de backend para inventario de sesiones, duplicación, ofertas manuales, reintentos financieros, monitoreo, confirmación de importación y búsqueda entre categorías. B-011 y B-019 completaron su criterio técnico; sus recorridos comerciales siguen en A-009 y A-010. El tablero registra la evidencia y el criterio pendiente de A en B-009, B-016, B-024, B-066 y B-070. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
+## Trazabilidad y costo unitario exacto · 2026-12-18
+
+Se actualizó la trazabilidad de los requisitos 02, 07, 17, 18 y 35 (B-034) con los ensayos de dominio y de API integrados y los pendientes de A y B. Para B-025, la regresión de MariaDB confirmó el costo unitario exacto tras la migración 012, y el PDF y los importes se conservaron al restaurar. [Backend CI de `ce8c84e`](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
+## Respaldo y restauración · cierre técnico en MariaDB · 2026-12-18
+
+El CI de `ce8c84e` acreditó B-026, B-027, B-039, B-041, B-046, B-048 y B-050. Se comprobó la conservación de copias e informes previos, la validación de adjuntos y emitidos antes de DDL, la lectura incremental, el bloqueo de publicación ante tablas desconocidas y el reintento tras un origen rechazado. Los commits históricos están integrados en `main` y la homologación comercial sigue a cargo de A en A-002. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
 
 ## Respaldo y avance físico · 2026-12-13
 
@@ -198,6 +218,8 @@ El cliente permite a perfiles con permiso de catálogo registrar referencias med
 ## B-072 · Consulta de referencias · 2026-12-13
 
 Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.
+
+En `main` (`ce8c84e`), con [#152](https://github.com/bastiiiuuu/SEFEL/pull/152) integrado, aprobaron tres casos de `PriceReferences.test.tsx` y las regresiones de API, normalización, historial e impacto sobre MariaDB. B validó el contrato técnico del historial. A mantiene la homologación comercial. La consulta en vivo de Sodimac y sus condiciones se acuerdan en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54). [Frontend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964639) · [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
 
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
