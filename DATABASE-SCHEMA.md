@@ -165,7 +165,7 @@ CREATE TABLE `budgets` (
 CREATE INDEX `idx_budgets_status_date` ON `budgets` (`status`, `date`);
 ```
 
-La migración 018 añade los tres campos de venta. El bruto y los gastos generales son cadenas decimales; la fotografía JSON contiene los importes definitivos del emitido. La protección de presupuestos emitidos cubre estos campos. Una fotografía nula en un emitido identifica el formato histórico.
+La migración 018 añade los tres campos de venta. El bruto y los gastos generales son cadenas decimales. La fotografía JSON contiene los importes definitivos del emitido. La protección de presupuestos emitidos cubre estos campos. Una fotografía nula en un emitido identifica el formato histórico.
 
 ---
 
