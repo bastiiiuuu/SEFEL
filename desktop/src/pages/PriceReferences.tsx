@@ -37,7 +37,7 @@ export function PriceReferences({ resource, canEdit, onClose }: { resource: Reso
       {!references.isLoading && !references.isError && references.data?.length === 0 && <p>No hay referencias registradas para este recurso.</p>}
       {!references.isLoading && !references.isError && references.data?.length !== 0 && visible.length === 0 && <p>No hay referencias que coincidan con la búsqueda.</p>}
       {!references.isError && <ul className="space-y-2">{visible.map(reference => <li key={reference.id} className="rounded-lg border border-[var(--cx-line)] p-3 text-sm">
-        <p><strong>{reference.source}</strong> · SKU {reference.sku_id} · {reference.observed_at}</p>
+        <p><strong>{reference.source}</strong> · SKU {reference.sku_id} · Observado: {reference.observed_at}</p>
         <p>{formatMoney(reference.price_clp)} CLP por {reference.package_quantity} {reference.package_unit}</p>
         <p>Referencia por {reference.target_unit}: {formatResourcePrice(reference.normalized_unit_price)} CLP</p>
         <p className="break-all">Fuente: {reference.url}</p>
