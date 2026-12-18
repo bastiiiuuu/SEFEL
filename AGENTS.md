@@ -43,6 +43,8 @@ Los ensayos de backend y restauración usan entornos aislados y datos sintético
 ## Reglas técnicas
 
 - Un único producto SEFEL. Cliente Windows React/TypeScript/Tauri/Rust/WebView2 hacia API FastAPI por HTTPS y proxy inverso, con MariaDB privada. Desarrollo y staging aislados pertenecen al mismo producto. Conserva identidad de instalación comercial.
+- La distribución oficial mantiene una sola release pública vigente, llamada SEFEL, y un solo instalador para usuarios: SEFEL-Setup.exe. Publicar únicamente después de verificar cliente, backend, instalación, actualización y reversión; conservar en privado los artefactos necesarios para recuperar la versión anterior. Preservar etiquetas e historial Git.
+- Mantener una sola instalación operativa, un backend SEFEL activo, una base central y un endpoint HTTPS oficial. Los entornos aislados son temporales y se usan solo para pruebas. Retirar versiones, accesos y servicios redundantes solo después de comprobar su sustitución, dependencias y recuperación; conservar datos, propietario, respaldos y servicios ajenos.
 - TypeScript estricto, lint y formato de los archivos tocados. Conserva foco, teclado, movimiento reducido, ambos temas y contraste WCAG AA. Evita rediseños amplios sin justificación.
 - La autorización vive en el servidor. Conserva TLS, CSP y capacidades Tauri mínimas. No registres secretos ni datos empresariales en Git, fixtures, logs o evidencias públicas. Consulta [SECURITY.md](SECURITY.md).
 - Conserva D-01, H09 y los importes y bytes históricos de documentos emitidos. Usa Decimal y representaciones exactas, escalas aprobadas y ROUND_HALF_UP. No inventes tasas ni redondees costos intermedios.
