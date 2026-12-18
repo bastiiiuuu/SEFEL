@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from attachment_integrity import verify_stored_attachment
+from budget_sale_pricing import SALE_COLUMNS, calculate_sale_pricing, sale_amount
 from customer_pdf_integrity import BOUNDED_PDF_CONTENT, matches_customer_pdf_hash, valid_customer_pdf
 
 VERSION = '1.8.0-rc5'
@@ -123,7 +124,8 @@ class Store(AcademicFeatures, Workers):
           project TEXT NOT NULL, client TEXT NOT NULL,
           status TEXT NOT NULL CHECK(status IN ('En elaboración','Emitido')),
           issued_at TEXT, client_id INTEGER REFERENCES contacts(id),
-          client_snapshot TEXT NOT NULL DEFAULT '{}');
+          client_snapshot TEXT NOT NULL DEFAULT '{}',
+          sale_gross_override TEXT, sale_overhead TEXT, sale_pricing_snapshot TEXT);
         CREATE TABLE IF NOT EXISTS budget_lines(
           id INTEGER PRIMARY KEY, budget_id INTEGER NOT NULL REFERENCES budgets(id),
           item_id INTEGER NOT NULL REFERENCES items(id), code TEXT NOT NULL,
@@ -392,6 +394,9 @@ class Store(AcademicFeatures, Workers):
                     columns={r[1] for r in self.db.execute('PRAGMA table_info(budgets)')}
                     if 'client_id' not in columns:self.db.execute('ALTER TABLE budgets ADD COLUMN client_id INTEGER REFERENCES contacts(id)')
                     if 'client_snapshot' not in columns:self.db.execute("ALTER TABLE budgets ADD COLUMN client_snapshot TEXT NOT NULL DEFAULT '{}'")
+                    for column in SALE_COLUMNS:
+                        if column not in columns:
+                            self.db.execute(f'ALTER TABLE budgets ADD COLUMN {column} TEXT')
                     columns={r[1] for r in self.db.execute('PRAGMA table_info(resources)')}
                     if 'supplier_id' not in columns:self.db.execute('ALTER TABLE resources ADD COLUMN supplier_id INTEGER REFERENCES contacts(id)')
                 if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='users'").fetchone():
@@ -676,6 +681,19 @@ class Store(AcademicFeatures, Workers):
             'SELECT * FROM price_reference_history WHERE resource_id=? ORDER BY observed_at DESC, id DESC',
             (resource_id,),
         )
+
+    def search_sodimac_references(self, query, limit=30):
+        self.guard('business')
+        query = required(query, 'SKU o identificador de producto', 60)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('El límite debe estar entre 1 y 100.')
+        matches = self.rows('''SELECT h.id,h.resource_id,r.code AS resource_code,r.name AS resource_name,
+            h.source,h.product_id,h.sku_id,h.url,h.package_quantity,h.package_unit,h.target_unit,
+            h.price_clp,h.normalized_unit_price,h.observed_at
+            FROM price_reference_history h JOIN resources r ON r.id=h.resource_id
+            WHERE h.sku_id=? OR h.product_id=? ORDER BY h.observed_at DESC,h.id DESC LIMIT ?''',
+                            (query, query, limit))
+        return {'mode': 'manual', 'live_status': 'not_configured', 'references': matches}
 
     def record_price_reference(self, resource_id, source, product_id, sku_id, url,
                                package_quantity, package_unit, price_clp):
@@ -1144,6 +1162,8 @@ class Store(AcademicFeatures, Workers):
 
     def budget(self, bid):
         self.guard_commercial()
+        if type(bid) is not int or not 1 <= bid < 2**63:
+            raise ValueError('Presupuesto inválido.')
         row=self.db.execute('SELECT * FROM budgets WHERE id=?',(bid,)).fetchone()
         if not row:
             raise ValueError('Presupuesto no encontrado.')
@@ -1162,6 +1182,25 @@ class Store(AcademicFeatures, Workers):
 
     def total(self, bid):
         return decimal_sum(x['subtotal'] for x in self.lines(bid))
+
+    def budget_sale_pricing(self, bid):
+        budget = self.budget(bid)
+        if budget['status'] == 'Emitido':
+            snapshot = budget['sale_pricing_snapshot']
+            return json.loads(snapshot) if snapshot is not None else None
+        return calculate_sale_pricing(self.total(bid), budget['sale_overhead'], budget['sale_gross_override'])
+
+    def set_budget_sale_pricing(self, bid, gross_total, overhead):
+        self.guard_commercial()
+        gross = sale_amount(gross_total) if gross_total is not None else None
+        overhead = sale_amount(overhead)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.editable(bid)
+            self.db.execute('UPDATE budgets SET sale_gross_override=?,sale_overhead=? WHERE id=?',
+                            (gross, overhead, bid))
+            self.event('editar precio de venta del presupuesto', detail=bid)
+            return self.budget_sale_pricing(bid)
 
     def editable(self, bid):
         if self.budget(bid)['status']!='En elaboración':
@@ -1215,8 +1254,8 @@ class Store(AcademicFeatures, Workers):
             root = self._budget_family_root(source_bid)
             code = self.validated_code(None, 'budgets', 'PRE')
             bid = self.db.execute(
-                "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot) "
-                "SELECT ?,?,project,client,'En elaboración',client_id,client_snapshot FROM budgets WHERE id=?",
+                "INSERT INTO budgets(code,date,project,client,status,client_id,client_snapshot,sale_gross_override,sale_overhead) "
+                "SELECT ?,?,project,client,'En elaboración',client_id,client_snapshot,sale_gross_override,sale_overhead FROM budgets WHERE id=?",
                 (code, date, source_bid),
             ).lastrowid
             self.db.execute(
@@ -1343,7 +1382,12 @@ class Store(AcademicFeatures, Workers):
             if not contact:raise ValueError('El cliente está inactivo. Revisa el borrador antes de emitir.')
             snapshot=dict(contact)
         snapshot['_issuer']=self.company()
-        self.db.execute("UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=? WHERE id=?",(now(),snapshot.get('name',budget['client']),json.dumps(snapshot,ensure_ascii=False),bid))
+        snapshot['_issuer'].update(name='SEFEL LTDA.', email='sefel.ltda@gmail.com')
+        pricing = self.budget_sale_pricing(bid)
+        self.db.execute(
+            "UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=?,sale_pricing_snapshot=? WHERE id=?",
+            (now(), snapshot.get('name',budget['client']), json.dumps(snapshot,ensure_ascii=False), json.dumps(pricing), bid),
+        )
         self.event('emitir presupuesto',detail=bid)
 
     def quote_validity_days(self):
@@ -1412,6 +1456,8 @@ class Store(AcademicFeatures, Workers):
           'issued_at':b['issued_at'],'total':str(self.total(bid)),
           'company':client.get('_issuer',{'name':'SEFEL Ingeniería & Construcción'}),
           'lines':[{key:r[key] for key in ('code','name','unit','quantity','unit_price','subtotal')} for r in self.lines(bid)]}
+        if b['sale_pricing_snapshot'] is not None:
+            document['sale_pricing'] = json.loads(b['sale_pricing_snapshot'])
         validity = self._recorded_quote_validity(bid)
         if validity is not None:
             document['validity'] = dict(validity)
@@ -1465,6 +1511,23 @@ class Store(AcademicFeatures, Workers):
         self.cost_project(pid)
         return self.rows('SELECT b.id,b.code,b.project,b.status FROM project_budget_links l '
                          'JOIN budgets b ON b.id=l.budget_id WHERE l.project_id=? ORDER BY b.id DESC', (pid,))
+
+    def project_budget_items(self, pid, bid):
+        if type(pid) is not int or not 1 <= pid < 2**63:
+            raise ValueError('Proyecto inválido.')
+        project = self.cost_project(pid)
+        if type(bid) is not int or not 1 <= bid < 2**63:
+            raise ValueError('Presupuesto inválido.')
+        budget = self.db.execute('''SELECT b.id,b.code,b.project,b.status FROM budgets b
+            WHERE b.id=? AND b.status='Emitido' AND (b.id=? OR EXISTS (
+                SELECT 1 FROM project_budget_links l WHERE l.project_id=? AND l.budget_id=b.id))''',
+                                 (bid, project['budget_id'], pid)).fetchone()
+        if budget is None:
+            raise PermissionError('Presupuesto no disponible para este proyecto.')
+        return {**dict(budget), 'lines': self.rows(
+            'SELECT id AS line_id,code,name,unit,quantity FROM budget_lines WHERE budget_id=? ORDER BY id',
+            (bid,),
+        )}
 
     def budget_project(self, bid):
         self.guard()

@@ -10,6 +10,7 @@ from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime,timezone
 from itertools import chain
 from pathlib import Path
+from budget_sale_pricing import SALE_COLUMNS
 from maria_store import Connection,schema_from_sqlite,protection_triggers
 from core import Store
 from expense_review_integrity import ExpenseReviewSnapshotError, validate_expense_reviews
@@ -54,6 +55,10 @@ def validate_source_schema(source, *, legacy_projects=False):
                 return {name:{r[1]:(r[2],r[5]) for r in db.execute('PRAGMA table_info('+name+')')} for name in tables}
             expected_shape=shape(reference.db)
             source_shape = shape(source)
+            budget_shape = source_shape.get('budgets', {})
+            if 'budgets' in source_shape and not budget_shape.keys() & set(SALE_COLUMNS):
+                for column in SALE_COLUMNS:
+                    budget_shape[column] = expected_shape['budgets'][column]
             if legacy_projects:
                 for name in ('project_name', 'project_client', 'project_client_id'):
                     expected_shape['projects'].pop(name)
@@ -120,14 +125,15 @@ def _check_pdf_packet_sizes(source, target):
 def _insert_source_rows(source, target, table):
     with closing(source.execute(f'SELECT * FROM {table}')) as rows:
         columns = [column[0] for column in rows.description]
-        legacy_log = table == 'project_log_entries' and 'author_account' not in columns
-        if legacy_log:
-            columns.append('author_account')
+        legacy_columns = ()
+        if table == 'project_log_entries' and 'author_account' not in columns:
+            legacy_columns = ('author_account',)
+        if table == 'budgets' and not set(columns).intersection(SALE_COLUMNS):
+            legacy_columns = SALE_COLUMNS
+        columns.extend(legacy_columns)
         insert = _insert_statement(table, columns)
         for row in rows:
-            values = tuple(row)
-            if legacy_log:
-                values += (None,)
+            values = tuple(row) + (None,) * len(legacy_columns)
             target.execute(insert, values).close()
             yield dict(zip(columns, values))
 
