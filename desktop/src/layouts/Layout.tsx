@@ -1,4 +1,5 @@
 import { GlobalSearch } from '../components/ui/GlobalSearch';
+import { ContextHelp } from '../components/ui/ContextHelp';
 import { useOutlet, NavLink, useLocation } from 'react-router-dom';
 import {
   Building2,
@@ -230,6 +231,7 @@ export function Layout() {
             </strong>
           </div>
           <div className="codex-utilities">
+            <ContextHelp pathname={location.pathname === '/' && user?.role === 'Administrador' ? '/admin' : location.pathname} />
             {permissions.business && <GlobalSearch key={user?.name} />}
             <span className="codex-top-user">{user?.name}</span>
             <span role="status" className={`codex-connection ${isConnected ? 'connected' : ''}`}>
