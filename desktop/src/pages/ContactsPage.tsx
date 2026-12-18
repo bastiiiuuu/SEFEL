@@ -16,6 +16,7 @@ export function ContactsPage() {
   const currentFilter = filter.location === searchLocation.key ? filter : { location: searchLocation.key, kind: initial?.contactKind ?? 'Cliente', term: initial?.search ?? '' };
   const kind = currentFilter.kind;
   const searchTerm = currentFilter.term;
+  const [showActive, setShowActive] = useState(true);
   const setKind = (value: 'Cliente' | 'Proveedor') => setFilter({ ...currentFilter, kind: value });
   const setSearchTerm = (value: string) => setFilter({ ...currentFilter, term: value });
 
@@ -94,6 +95,8 @@ export function ContactsPage() {
         cid: editingContact ? editingContact.id : undefined,
       });
       setIsModalOpen(false);
+      setShowActive(formData.active);
+      toast.success(`Contacto ${editingContact ? 'actualizado' : 'creado'} correctamente.`, 'Directorio');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el contacto.');
     }
@@ -119,15 +122,15 @@ export function ContactsPage() {
   };
 
   const filteredContacts = useMemo(() => {
-    return contacts;
-  }, [contacts]);
+    return contacts.filter((contact) => Boolean(contact.active) === showActive).sort((a, b) => b.id - a.id);
+  }, [contacts, showActive]);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-[var(--cx-ink)]">
             Directorio de Clientes y Proveedores
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
@@ -191,15 +194,29 @@ export function ContactsPage() {
         </div>
       </GlassCard>
 
+      <div className="flex gap-2" role="group" aria-label="Estado de contactos">
+        {[true, false].map((active) => (
+          <button
+            key={String(active)}
+            type="button"
+            aria-pressed={showActive === active}
+            onClick={() => setShowActive(active)}
+            className={`rounded-lg border px-4 py-2 text-sm ${showActive === active ? 'border-red-500 text-[var(--cx-ink)]' : 'border-[var(--cx-line)] text-[var(--cx-muted)]'}`}
+          >
+            {active ? 'Activos' : 'Inactivos'} ({contacts.filter((contact) => Boolean(contact.active) === active).length})
+          </button>
+        ))}
+      </div>
+
       {/* Contacts Cards Grid */}
       <div className="atelier-directory">
         {isLoading ? (
           <div className="col-span-full py-16 text-center text-sm text-gray-400">
             Cargando {kind.toLowerCase()}s...
           </div>
-        ) : filteredContacts.length === 0 ? (
+        ) : error ? null : filteredContacts.length === 0 ? (
           <div className="col-span-full py-16 text-center text-sm text-gray-400">
-            No se encontraron {kind.toLowerCase()}s registrados.
+            No se encontraron {kind.toLowerCase()}s {showActive ? 'activos' : 'inactivos'}.
           </div>
         ) : (
           filteredContacts.map((c) => (
@@ -210,7 +227,7 @@ export function ContactsPage() {
                     <span className="rounded border border-red-500/20 bg-red-600/15 px-2 py-0.5 font-mono text-xs font-bold text-red-400">
                       {c.code}
                     </span>
-                    <h3 className="mt-2 truncate text-base font-bold text-white" title={c.name}>
+                    <h3 className="mt-2 truncate text-base font-bold text-[var(--cx-ink)]" title={c.name}>
                       {c.name}
                     </h3>
                   </div>

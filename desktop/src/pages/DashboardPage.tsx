@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { APIError, getCostSummary } from '../services/api';
 import { useDarkTheme } from '../stores/themeStore';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, RefreshCw } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { useActiveProjectFinancials, useBudgetSummaries, useProjects } from '../hooks/useQueries';
 import { GlassChart } from '../components/charts/GlassChart';
@@ -113,6 +113,7 @@ export function DashboardPage() {
         (finances.isError && !legacySummary) ||
         perProject.isError) && (
         <p role="status" className="atelier-warning">
+          <AlertCircle size={16} aria-hidden="true" />
           Hay consultas pendientes de actualizar. Revisa la conexión e intenta actualizar.
         </p>
       )}

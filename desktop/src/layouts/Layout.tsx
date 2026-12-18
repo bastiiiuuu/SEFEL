@@ -58,12 +58,12 @@ interface NavItem {
 }
 
 const navigation: NavItem[] = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'business' },
+  { name: 'Vista general', href: '/dashboard', icon: LayoutDashboard, permission: 'business' },
+  { name: 'Presupuestos', href: '/budgets', icon: FileText, permission: 'business' },
   { name: 'Contactos', href: '/contacts', icon: Users, permission: 'business' },
   { name: 'Recursos', href: '/resources', icon: Box, permission: 'business' },
   { name: 'APU', href: '/apu', icon: Calculator, permission: 'business' },
   { name: 'Partidas', href: '/items', icon: Hammer, permission: 'business' },
-  { name: 'Presupuestos', href: '/budgets', icon: FileText, permission: 'business' },
   { name: 'Proyectos', href: '/projects', icon: Building2, permission: 'business' },
   { name: 'Reportes', href: '/reports', icon: BarChart3, permission: 'business' },
   { name: 'Administración', href: '/admin', icon: Shield, permission: 'security' },

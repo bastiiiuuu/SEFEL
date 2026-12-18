@@ -785,6 +785,16 @@ html:not(.dark) .text-white:not(button):not(a):not([class*='bg-red']):not([class
   color: var(--cx-muted);
   padding: 8px;
 }
+.atelier-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.atelier-warning svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
 .codex-workspace table thead {
   background: var(--cx-panel) !important;
 }
@@ -876,6 +886,23 @@ html:not(.dark) .text-white:not(button):not(a):not([class*='bg-red']):not([class
   }
   .codex-workspace:not(.is-compact) {
     --rail: 172px;
+  }
+}
+
+@media (pointer: coarse) {
+  .codex-nav-link {
+    min-height: 44px;
+  }
+
+  .codex-collapse {
+    width: 44px;
+    height: 44px;
+    right: -22px;
+  }
+
+  .codex-utilities button {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

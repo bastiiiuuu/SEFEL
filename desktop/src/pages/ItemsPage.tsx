@@ -27,6 +27,7 @@ export function ItemsPage() {
   const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
+  const [showActive, setShowActive] = useState(true);
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -138,6 +139,7 @@ export function ItemsPage() {
 
       setFormSuccess(editingItem ? 'Partida actualizada con éxito.' : 'Partida creada con éxito.');
       toast.success(editingItem ? 'Partida actualizada.' : 'Partida creada. Se muestra primero cuando coincide con la búsqueda.', 'Partidas');
+      setShowActive(formData.active);
       setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar la partida.');
@@ -186,20 +188,20 @@ export function ItemsPage() {
   const filteredItems = useMemo(() => {
     return (items ?? []).filter((i: Item) => {
       const term = search.toLowerCase();
-      return (
+      return Boolean(i.active) === showActive && (
         i.code.toLowerCase().includes(term) ||
         i.name.toLowerCase().includes(term) ||
         i.description.toLowerCase().includes(term)
       );
-    });
-  }, [items, search]);
+    }).sort((a, b) => b.id - a.id);
+  }, [items, search, showActive]);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-[var(--cx-ink)]">
             Partidas Constructivas
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
@@ -237,6 +239,16 @@ export function ItemsPage() {
         </div>
       </GlassCard>
 
+      <div className="flex gap-2" role="group" aria-label="Estado de partidas">
+        {[true, false].map((active) => (
+          <button key={String(active)} type="button" aria-pressed={showActive === active}
+            onClick={() => setShowActive(active)}
+            className={`rounded-lg border px-4 py-2 text-sm ${showActive === active ? 'border-red-500 text-[var(--cx-ink)]' : 'border-[var(--cx-line)] text-[var(--cx-muted)]'}`}>
+            {active ? 'Activas' : 'Inactivas'}
+          </button>
+        ))}
+      </div>
+
       {/* Items Table */}
       <GlassCard className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -259,10 +271,10 @@ export function ItemsPage() {
                     Cargando partidas...
                   </td>
                 </tr>
-              ) : filteredItems.length === 0 ? (
+              ) : error ? null : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-400">
-                    No se encontraron partidas registradas.
+                    No se encontraron partidas {showActive ? 'activas' : 'inactivas'}.
                   </td>
                 </tr>
               ) : (
