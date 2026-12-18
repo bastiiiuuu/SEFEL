@@ -1,4 +1,5 @@
 import { QuoteValidityDialog } from './QuoteValidityDialog';
+import { DeleteDraftBudgetButton } from '../components/ui/DeleteDraftBudgetButton';
 import { ExpiringQuotes } from './ExpiringQuotes';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1145,6 +1146,7 @@ export function BudgetsPage() {
                         <Eye className="h-3.5 w-3.5" />
                         <span>Abrir</span>
                       </button>
+                      {b.status === 'En elaboración' && <DeleteDraftBudgetButton id={b.id} />}
                     </td>
                   </tr>
                 ))

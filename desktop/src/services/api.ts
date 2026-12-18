@@ -642,6 +642,17 @@ export async function getBudget(bid: number): Promise<BudgetDetailResult> {
   };
 }
 
+export async function getDraftDeletionPreview(bid: number) {
+  const result = await call<Budget>('budget', [bid]);
+  const revision = result.headers.get('X-SEFEL-Revision');
+  if (!revision || !/^\d+$/.test(revision)) throw new Error('No se recibió la revisión del servidor.');
+  return { budget: result.data, revision };
+}
+
+export async function deleteDraftBudget(bid: number, revision: string) {
+  return (await mutate<{ deleted: boolean }>('delete_draft_budget', [bid], {}, { ifMatch: revision })).data;
+}
+
 export async function getLines(bid: number): Promise<BudgetLinesResult> {
   const { data, budgetRevision } = await call<BudgetLine[]>('lines', [bid]);
   return {

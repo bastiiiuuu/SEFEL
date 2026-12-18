@@ -525,6 +525,20 @@ class APITests(unittest.TestCase):
         self.assertEqual(decode(self.call('document_bytes',bid).json()),original)
         self.assertEqual(self.call('save_budget','NEW','2026-11-24','Changed','Client',bid).status_code,422)
 
+    def test_draft_deletion_requires_commercial_permission_and_current_revision(self):
+        created = self.call('save_budget', 'DEL-B', '2026-12-18', 'Proyecto', 'Cliente')
+        self.assertEqual(created.status_code, 200, created.text)
+        bid = created.json()
+        stale = self.call('role').headers['X-SEFEL-Revision']
+        self.call('save_budget', 'OTHER', '2026-12-18', 'Otro', 'Cliente')
+        response = self.client.post('/v1/call', json={'method': 'delete_draft_budget', 'args': [bid]},
+                                    headers={**self.headers, 'If-Match': stale})
+        self.assertEqual(response.status_code, 409)
+        self.login('admin')
+        self.assertEqual(self.call('delete_draft_budget', bid).status_code, 403)
+        self.login('manager')
+        self.assertEqual(self.call('delete_draft_budget', bid).json(), {'deleted': True})
+
     def test_input_host_and_wire(self):
         self.assertEqual(decode(encode({'money':Decimal('0.50'),'pdf':b'%PDF'})),{'money':Decimal('0.50'),'pdf':b'%PDF'})
         self.assertEqual(self.call('resources','',category='missing',unexpected=True).status_code,422)
