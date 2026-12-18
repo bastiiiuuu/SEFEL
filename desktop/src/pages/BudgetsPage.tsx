@@ -1234,7 +1234,7 @@ export function BudgetsPage() {
                 }
                 readOnly
                 disabled
-                className="w-full rounded-lg border border-[var(--cx-line)] bg-slate-900/60 px-3 py-2 font-mono text-sm text-[var(--cx-muted)] focus:outline-none cursor-not-allowed opacity-80"
+                className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-[var(--cx-muted)] focus:outline-none cursor-not-allowed opacity-80"
               />
             </div>
             <div>
@@ -1339,7 +1339,7 @@ export function BudgetsPage() {
       {/* Modal Detalle Completo de Presupuesto (Líneas, Emisión, PDF, Envío) */}
       {selectedBudgetId && budgetDetail && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             {/* Header */}
             <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -1427,12 +1427,12 @@ export function BudgetsPage() {
             )}
 
             {/* Total Display & Actions Bar */}
-            <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-slate-950/60 p-4">
+            <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4">
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400">
                   Monto Total del Presupuesto
                 </span>
-                <p className="font-mono text-2xl font-bold tabular-nums text-white">
+                <p className="font-mono text-2xl font-bold tabular-nums text-[var(--cx-ink)]">
                   {formatMoney(totalAmount)}
                 </p>
               </div>
@@ -1447,7 +1447,7 @@ export function BudgetsPage() {
                     <button
                       onClick={handleOpenEditBudget}
                       disabled={isWriteBlocked}
-                      className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-1.5 text-xs font-medium text-[var(--cx-ink)] transition-colors hover:bg-[var(--cx-glow)] disabled:opacity-50"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
                       <span>Editar Borrador</span>
@@ -1503,7 +1503,7 @@ export function BudgetsPage() {
                 onSubmit={(e) => {
                   void handleAddLine(e);
                 }}
-                className="mt-4 flex flex-shrink-0 flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-slate-900/60 p-4"
+                className="mt-4 flex flex-shrink-0 flex-wrap items-end gap-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4"
               >
                 <div className="min-w-[240px] flex-1">
                   <GlassSelect
@@ -1517,7 +1517,7 @@ export function BudgetsPage() {
                 <div className="w-28">
                   <label
                     htmlFor="budget-line-quantity"
-                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                   >
                     Cubicación
                   </label>
@@ -1528,7 +1528,7 @@ export function BudgetsPage() {
                     min="0.0001"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                     required
                   />
                 </div>
@@ -1667,7 +1667,7 @@ export function BudgetsPage() {
               <button
                 type="button"
                 onClick={() => handleSelectBudget(null)}
-                className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
+                className="rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-4 py-2 text-xs font-medium text-[var(--cx-ink)] hover:bg-[var(--cx-glow)]"
               >
                 Cerrar
               </button>
