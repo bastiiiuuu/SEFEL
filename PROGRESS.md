@@ -15,6 +15,8 @@ Al integrar `main` en `d460190`, pasaron 27 pruebas de revisión de gastos, pago
 
 La simulación de B-073 en `1d1ea4f` con el candidato de catálogos en `296e01f` detectó un cruce de seguimiento en PROGRESS.md. El árbol combinado `cc1ee7a` aprobó nueve pruebas de pagos, catálogos, adjuntos, historiales y ofertas con MariaDB 11.4.13 y SQLite. Se verificaron el total exacto de compromisos, el aislamiento entre obras y una sola consulta de pagos. Al preparar la integración se volverá a comprobar el SHA vigente.
 
+B-073 se integró en [#177](https://github.com/bastiiiuuu/SEFEL/pull/177). En `main` (`ce8c84e`) el CI con MariaDB comprobó una sola consulta de pagos por proyecto y saldos exactos para compromisos abiertos y cerrados, con pagos pendientes, rechazados, anulados y de otras obras excluidos. También aprobó la igualdad entre el panel agrupado y los importes de cada obra autorizada. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
 ## A-002 · CI del monitoreo nativo · 2026-12-14
 
 El workflow Backend CI manual para `df7952d` terminó correctamente con MariaDB 11.4 en GitHub Actions (ejecución 49429964524). La comprobación de enlaces simbólicos de volcado y marca también pasó en Linux aislado. Falta integrar la rama y homologar en el servidor; no se ha desplegado.
