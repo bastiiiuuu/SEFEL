@@ -722,8 +722,10 @@ def main():
             checked.has_installation_owner()
             checked.worker_epoch('')
             checked.db.execute('SELECT project_id, account FROM project_assignments LIMIT 0')
+            checked.db.execute('SELECT project_id, budget_id FROM project_budget_links LIMIT 0')
+            checked.db.execute('SELECT project_name, project_client, project_client_id FROM projects LIMIT 0')
         except Exception:
-            raise SystemExit('MariaDB requiere las migraciones de identidad y asignaciones antes de iniciar.') from None
+            raise SystemExit('MariaDB requiere las migraciones de identidad, asignaciones y proyectos (016 y 017) antes de iniciar.') from None
         finally:
             checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')

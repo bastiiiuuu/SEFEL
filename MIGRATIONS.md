@@ -104,6 +104,8 @@ Aplicar `database/016_project_budget_links.sql` después de las migraciones ante
 
 ## 017 · Proyecto sin presupuesto
 
+El servidor en modo MariaDB comprueba las estructuras de proyectos de 016 y 017 antes de abrir HTTP. Aplica ambas migraciones en orden antes de iniciar este candidato.
+
 Aplicar `database/017_projects_without_budget.sql` tras 016 y después de verificar un respaldo recuperable. El presupuesto base puede ser nulo y se conservan el nombre y cliente opcional; un proyecto nuevo queda en `Sin presupuesto`. La asignación explícita de un presupuesto cambia el estado a `En elaboración`, sin modificar el presupuesto ni documentos. El estado comercial solo avanza al registrar el envío de un presupuesto emitido. La restauración de snapshots SQLite históricos valida primero el esquema y referencias, migra una copia temporal y conserva intacto el archivo de origen. Para rollback restaurar el respaldo previo y la aplicación anterior; la versión antigua no entiende los proyectos sin presupuesto ni los nuevos estados y se perderían cambios posteriores a ese respaldo. MariaDB confirma DDL implícitamente: comprobar cada etapa y restaurar en un entorno aislado si falla.
 
 ## 013 · Códigos de restablecimiento de trabajadores
