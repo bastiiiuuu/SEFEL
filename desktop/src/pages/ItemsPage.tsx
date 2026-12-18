@@ -1,4 +1,5 @@
 import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 import { onlyActive } from '../utils/catalogOrder';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
@@ -313,6 +314,7 @@ export function ItemsPage() {
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
+                        <RemoveCatalogButton catalog="items" id={item.id} name={item.name} disabled={!canEdit} />
                       </div>
                     </td>
                   </tr>

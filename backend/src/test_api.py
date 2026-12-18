@@ -158,6 +158,20 @@ class APITests(unittest.TestCase):
             if revision is not None:selected['If-Match']=revision
         return self.client.post('/v1/call',json=encode({'method':method,'args':args,'kwargs':kwargs}),headers=selected)
 
+    def test_catalog_removal_requires_permission_and_current_revision(self):
+        resource = self.call('save_resource', 'DEL-1', 'Recurso de prueba', 'Material', 'kg', '1').json()
+        revision = self.call('role').headers['X-SEFEL-Revision']
+        self.call('save_resource', 'DEL-2', 'Otro recurso', 'Material', 'kg', '1')
+        stale = self.client.post('/v1/call', json={'method': 'remove_catalog_record', 'args': ['resources', resource]},
+                                 headers={**self.headers, 'If-Match': revision})
+        self.assertEqual(stale.status_code, 409)
+        self.login('admin')
+        self.assertEqual(self.call('remove_catalog_record', 'resources', resource).status_code, 403)
+        self.login('manager')
+        result = self.call('remove_catalog_record', 'resources', resource)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json(), {'deleted': True, 'deactivated': False})
+
     def test_supplier_offers_require_catalog_permission_and_current_revision(self):
         store = Store(self.path)
         try:
