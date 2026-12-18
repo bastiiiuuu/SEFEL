@@ -111,6 +111,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | Método | Args | Kwargs | Permiso | Descripción |
 |--------|------|--------|---------|-------------|
 | `save_resource` | `[code, name, category, unit, price, active?, rid?, supplier_id?]` | — | `catalog` | Crear/editar recurso |
+| `remove_catalog_record` | `["resources", "items" o "apu_catalog", id]` | — | `catalog` | Elimina sin dependencias o desactiva si las restricciones impiden el borrado; devuelve `deleted` y `deactivated` |
 | `save_item` | `[code, name, description, unit, active?, iid?, create_apu?]` | — | `catalog` | Crear/editar partida |
 | `set_apu_component` | `[aid, rid, consumption]` | — | `catalog` | Agregar/editar recurso en APU |
 | `remove_apu_component` | `[aid, rid]` | — | `catalog` | Quitar recurso de APU |

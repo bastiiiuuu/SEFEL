@@ -828,16 +828,28 @@ class Store(AcademicFeatures, Workers):
     def remove_catalog_record(self, catalog, record_id):
         """Remove an unused record; preserve and deactivate records referenced elsewhere."""
         self.guard('catalog')
-        if catalog not in ('resources', 'items') or type(record_id) is not int or record_id <= 0:
+        if catalog not in ('resources', 'items', 'apu_catalog') or type(record_id) is not int or record_id <= 0:
             raise ValueError('Registro de catálogo inválido.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             lock = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
             if not self.db.execute(f'SELECT id FROM {catalog} WHERE id=?' + lock, (record_id,)).fetchone():
                 raise ValueError('El registro de catálogo no existe.')
-            try:
-                self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))
-            except sqlite3.IntegrityError:
+            dependencies = {
+                'resources': (('components', 'resource_id'), ('apu_components', 'resource_id'),
+                              ('supplier_price_offers', 'resource_id'), ('resource_price_changes', 'resource_id'),
+                              ('price_reference_history', 'resource_id')),
+                'items': (('apus', 'item_id'), ('item_apus', 'item_id'), ('budget_lines', 'item_id')),
+                'apu_catalog': (('apu_components', 'apu_id'), ('item_apus', 'apu_id')),
+            }
+            referenced = any(self.db.execute(f'SELECT 1 FROM {table} WHERE {column}=? LIMIT 1',
+                                             (record_id,)).fetchone() for table, column in dependencies[catalog])
+            if not referenced:
+                try:
+                    self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))
+                except sqlite3.IntegrityError:
+                    referenced = True
+            if referenced:
                 self.db.execute(f'UPDATE {catalog} SET active=0 WHERE id=?', (record_id,))
                 self.event('desactivar registro con dependencias', detail=f'{catalog}:{record_id}')
                 return {'deleted': False, 'deactivated': True}

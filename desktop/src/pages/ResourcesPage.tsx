@@ -1,4 +1,5 @@
 import { SupplierOffers } from './SupplierOffers';
+import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 
 import { PriceReferences } from './PriceReferences';
 import { useLocation } from 'react-router-dom';
@@ -308,6 +309,7 @@ export function ResourcesPage() {
                         <Edit2 className="h-3.5 w-3.5" />
                         <span>Editar</span>
                       </button>
+                      <RemoveCatalogButton catalog="resources" id={r.id} name={r.name} disabled={!canEdit} />
                     </td>
                   </tr>
                 ))

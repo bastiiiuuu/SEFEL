@@ -1,4 +1,5 @@
 import { RefreshCatalogButton } from '../components/ui/RefreshCatalogButton';
+import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 import { onlyActive } from '../utils/catalogOrder';
 import { useLocation } from 'react-router-dom';
 import { CatalogImport } from '../components/ui/CatalogImport';
@@ -375,6 +376,7 @@ export function APUPage() {
                       <Edit2 className="h-3.5 w-3.5" />
                       <span>Editar</span>
                     </button>
+                    <RemoveCatalogButton catalog="apu_catalog" id={activeApu.id} name={activeApu.name} disabled={!canEdit} />
 
                     {/* Prominent Unit Cost */}
                     <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-red-100/50 to-white px-4 py-2 text-right shadow-lg shadow-red-950/10 dark:from-red-950/40 dark:to-slate-900 dark:shadow-red-950/20">
