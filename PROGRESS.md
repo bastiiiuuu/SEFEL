@@ -1392,3 +1392,5 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 2026-12-17 — A: suite completa Vitest de la rama fix/restablecer-conexion-124: 28 archivos y 152 pruebas aprobados; ESLint de ambos archivos modificados y TypeScript aprobados. Ensayo jsdom, no sustituye WebView2 ni CI.
 
 2026-12-17 — A: PR #192, auditoría visual detectó una consulta de resumen tras abandonar Dashboard durante la transición. El panel detiene el sondeo al iniciar su salida. TypeScript, ESLint, 152 pruebas Vitest y auditoría completa Chrome con API simulada aprobaron localmente. Pendiente CI del nuevo commit y validación nativa.
+
+2026-12-18 — A: en la rama feat/ayuda-contextual, sobre main da17bfd, la compilación nativa de prueba sin instalador terminó con éxito; aprobaron 155 pruebas Vitest, TypeScript y ESLint. La ayuda usa fondo opaco corregido en c7796fd. La compilación no acredita su funcionamiento en WebView2 ni la compatibilidad con el backend comercial; la rama sigue sin integrar. La regresión de #124 pasó con almacenamiento y transporte simulados; su validación nativa continúa pendiente.
