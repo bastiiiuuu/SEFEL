@@ -68,6 +68,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
       assert.match(background, /^rgb\(/, `El fondo de ayuda debe ser opaco: ${background}`);
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Ayuda de esta pantalla');
       assert(await trigger.evaluate((element) => document.activeElement === element), 'El foco no volvió a ayuda');
     }
   });
