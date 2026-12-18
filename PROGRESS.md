@@ -201,6 +201,8 @@ El cliente permite a perfiles con permiso de catálogo registrar referencias med
 
 Recursos muestra observaciones externas autorizadas por recurso, con fuente, fecha, presentación y precio normalizado, sin modificar precios aprobados. Pasaron dos pruebas de interfaz, TypeScript, ESLint y 14 pruebas de backend SQLite/MariaDB aislada. Falta comprobar WebView2 y completar registro y trazabilidad del historial comercial.
 
+En `main` (`ce8c84e`), con [#152](https://github.com/bastiiiuuu/SEFEL/pull/152) integrado, aprobaron tres casos de `PriceReferences.test.tsx` y las regresiones de API, normalización, historial e impacto sobre MariaDB. B validó el contrato técnico del historial. A mantiene la homologación comercial. La consulta en vivo de Sodimac y sus condiciones se acuerdan en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54). [Frontend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964639) · [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
 ## H09 · Cabecera y huella concurrentes · 2026-12-12
 
 Una segunda prueba MariaDB modifica externamente la cabecera durante la lectura y verifica que respuesta y huella pertenecen a la misma instantánea; una consulta posterior refleja el cambio. Pasaron 19 pruebas de revisiones en SQLite y MariaDB aislada. Pendientes CI e integración.
