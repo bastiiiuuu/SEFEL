@@ -1385,7 +1385,17 @@ Durante el apagado, una interpolación incorrecta expuso una credencial de la in
 
 2026-12-17 — A: tras reinicio de la VPS, el proxy respondió 502 y la tarea comercial terminó con código 1 mientras MariaDB aún no escuchaba en loopback. El propietario inició la tarea existente una vez; HTTPS volvió a responder. Se preparó wait-for-mariadb.ps1 en esta rama: espera el puerto de loopback antes de lanzar el ejecutable indicado, sin modificar la tarea ni credenciales. Dos pruebas sintéticas aprobaron. Pendiente revisión, despliegue autorizado, comprobación de argumentos y reinicio real; la causa exacta del código 1 no está demostrada.
 
+2026-12-17 — A, requisito 51: rama feat/ayuda-contextual desde 7df8797. Ayuda accesible por módulo y guía integrada al cliente, sin servicio externo; prueba de apertura, consulta y cierre con API de interfaz simulada. Pendientes contraste en ambos temas, teclado y WebView2 nativo, y ampliar el manual según flujos reales antes de declarar el requisito completo.
+
+2026-12-17 — A: la guía integrada incorpora pasos por módulo y secciones para los cuatro perfiles del requisito 85. Vitest dirigido, TypeScript y ESLint aprobados. Sigue pendiente comprobar el contenido completo y la interacción nativa en WebView2; no se declara homologación.
+
+2026-12-17 — A: sobre main 86fbfad se verificó la suite del cliente (152 pruebas), TypeScript y ESLint. La ayuda incorpora cierre con Escape y retorno de foco probado en jsdom; sigue pendiente la validación visual y nativa.
+
+2026-12-17 — A: ayuda y manual también accesibles desde la pantalla de ingreso. Tres pruebas dirigidas, TypeScript y ESLint aprobados; validación visual y WebView2 pendientes.
 2026-12-17 — A: incidencia #124, rama fix/restablecer-conexion-124 desde 45fc412. Restablecer comprueba la dirección predeterminada sin volver a guardar la preferencia y queda deshabilitado durante una comprobación. Prueba de interfaz con almacenamiento y transporte simulados: cambio personalizado, prueba, restablecimiento y nueva apertura; TypeScript sin errores. Pendiente CI, revisión cruzada y validación nativa; no modifica el servidor ni producción.
 2026-12-17 — A: suite completa Vitest de la rama fix/restablecer-conexion-124: 28 archivos y 152 pruebas aprobados; ESLint de ambos archivos modificados y TypeScript aprobados. Ensayo jsdom, no sustituye WebView2 ni CI.
 
 2026-12-17 — A: PR #192, auditoría visual detectó una consulta de resumen tras abandonar Dashboard durante la transición. El panel detiene el sondeo al iniciar su salida. TypeScript, ESLint, 152 pruebas Vitest y auditoría completa Chrome con API simulada aprobaron localmente. Pendiente CI del nuevo commit y validación nativa.
+
+2026-12-18 — A: en la rama feat/ayuda-contextual, sobre main da17bfd, la compilación nativa de prueba sin instalador terminó con éxito; aprobaron 155 pruebas Vitest, TypeScript y ESLint. La ayuda usa fondo opaco corregido en c7796fd. La compilación no acredita su funcionamiento en WebView2 ni la compatibilidad con el backend comercial; la rama sigue sin integrar. La regresión de #124 pasó con almacenamiento y transporte simulados; su validación nativa continúa pendiente.
+2026-12-18 — A: la regresión visual del cliente en feat/ayuda-contextual (c9d451a) terminó con código 0 mediante npm run test:regression, usando Chrome sin interfaz y API simulada. Compila la interfaz y verifica los flujos cubiertos por desktop/tests/regression/audit.cjs; no sustituye la comprobación de ayuda en WebView2 ni la homologación con el backend comercial.
