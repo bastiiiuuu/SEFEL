@@ -85,6 +85,9 @@ class BudgetConcurrencyCases:
         self.assertEqual(first.status_code, 200, first.text)
         revision = first.headers['X-SEFEL-Budget-Revision']
         self.assertEqual(revision, second.headers['X-SEFEL-Budget-Revision'])
+        for invalid in (True, 0, 2**63):
+            self.assertEqual(call(0, 'budget_sale_pricing', [invalid]).status_code, 422)
+            self.assertEqual(call(0, 'set_budget_sale_pricing', [invalid, None, '20.00'], revision).status_code, 409)
         self.assertEqual(call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'],
                               first.headers['X-SEFEL-Revision']).status_code, 409)
         saved = call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'], revision)

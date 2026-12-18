@@ -649,7 +649,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 except (ValueError,TypeError):raise HTTPException(422,'Argumentos inválidos.') from None
                 if scoped:
                     bid = arguments.get('bid')
-                    if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
+                    if type(bid) is not int or not 1 <= bid < 2**63 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
                 if data.method in ('budget', 'lines', 'total', 'budget_sale_pricing'):
                     # Bind data and revision to one database snapshot, including across processes.

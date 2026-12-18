@@ -43,6 +43,8 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
         self.assertEqual(self.call('project_budget_items', pid, draft, headers=terrain).status_code, 403)
         self.assertEqual(self.call('project_budget_items', pid, private, headers=terrain).status_code, 403)
         self.assertEqual(self.call('project_budget_items', private_pid, private, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('project_budget_items', 2**63, bid, headers=terrain).status_code, 422)
+        self.assertEqual(self.call('project_budget_items', pid, True, headers=terrain).status_code, 422)
         self.assertEqual(self.call('budget_sale_pricing', bid, headers=terrain).status_code, 403)
 
     def test_link_draft_to_project_with_draft_base_preserves_financial_block(self):

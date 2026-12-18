@@ -1162,6 +1162,8 @@ class Store(AcademicFeatures, Workers):
 
     def budget(self, bid):
         self.guard_commercial()
+        if type(bid) is not int or not 1 <= bid < 2**63:
+            raise ValueError('Presupuesto inválido.')
         row=self.db.execute('SELECT * FROM budgets WHERE id=?',(bid,)).fetchone()
         if not row:
             raise ValueError('Presupuesto no encontrado.')
@@ -1511,6 +1513,8 @@ class Store(AcademicFeatures, Workers):
                          'JOIN budgets b ON b.id=l.budget_id WHERE l.project_id=? ORDER BY b.id DESC', (pid,))
 
     def project_budget_items(self, pid, bid):
+        if type(pid) is not int or not 1 <= pid < 2**63:
+            raise ValueError('Proyecto inválido.')
         project = self.cost_project(pid)
         if type(bid) is not int or not 1 <= bid < 2**63:
             raise ValueError('Presupuesto inválido.')
