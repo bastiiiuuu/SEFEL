@@ -102,6 +102,10 @@ class CatalogDeletionTests(unittest.TestCase):
         with self.store.db:
             self.store.db.execute('UPDATE budget_lines SET breakdown=? WHERE budget_id=?', ('[{}]', budget))
         self.assertFalse(self.store.remove_catalog_record('resources', other)['deleted'])
+        empty = self.store.save_resource('R3', 'Recurso sin referencias', 'Material', 'kg', '1')
+        with self.store.db:
+            self.store.db.execute('UPDATE budget_lines SET breakdown=? WHERE budget_id=?', ('[]', budget))
+        self.assertFalse(self.store.remove_catalog_record('resources', empty)['deleted'])
         unlinked = self.store.save_apu('A2', 'APU sin vínculos', 'm')
         self.assertFalse(self.store.remove_catalog_record('apu_catalog', unlinked)['deleted'])
 

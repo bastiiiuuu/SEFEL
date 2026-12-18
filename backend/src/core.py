@@ -859,7 +859,7 @@ class Store(AcademicFeatures, Workers):
                         last_line = row['id']
                         try:
                             parts = json.loads(row['breakdown'])
-                            if not isinstance(parts, list) or any(not isinstance(part, dict) or
+                            if not isinstance(parts, list) or not parts or any(not isinstance(part, dict) or
                                     type(part.get('id')) is not int or part['id'] <= 0 for part in parts):
                                 referenced = True
                             else:
