@@ -30,7 +30,7 @@ export function PriceReferences({ resource, canEdit, onClose }: { resource: Reso
       <p className="text-sm text-[var(--cx-muted)]">Actualizar la lista consulta las referencias guardadas; no consulta precios en vivo a los proveedores.</p>
       <div className="flex flex-wrap gap-2">
         <label className="text-sm">Buscar por proveedor o SKU <input value={search} onChange={(event) => setSearch(event.target.value)} className="ml-2 rounded border border-[var(--cx-line)] bg-transparent px-2 py-1" /></label>
-        <button type="button" disabled={references.isFetching} onClick={() => { void references.refetch(); }} className="rounded border border-[var(--cx-line)] px-3 py-1 text-sm disabled:opacity-50">{references.isFetching ? 'Actualizando…' : 'Actualizar lista'}</button>
+        <button type="button" disabled={references.isFetching} onClick={() => { setSelected(null); void references.refetch(); }} className="rounded border border-[var(--cx-line)] px-3 py-1 text-sm disabled:opacity-50">{references.isFetching ? 'Actualizando…' : 'Actualizar lista'}</button>
       </div>
       {references.isLoading && <p role="status">Cargando referencias…</p>}
       {references.isError && <div role="alert">No se pudieron consultar las referencias. <button type="button" onClick={() => { void references.refetch(); }}>Reintentar</button></div>}
@@ -43,7 +43,7 @@ export function PriceReferences({ resource, canEdit, onClose }: { resource: Reso
         <p className="break-all">Fuente: {reference.url}</p>
         <button type="button" onClick={() => setSelected(reference)}>Consultar impacto</button>
       </li>)}</ul>}
-      {selected && <ReferenceImpact key={selected.id} account={user?.name} reference={selected} />}
+      {selected && !references.isError && <ReferenceImpact key={selected.id} account={user?.name} reference={selected} />}
       {canEdit && user && <ReferenceRegistration account={user.name} resourceId={resource.id} refresh={async () => !(await references.refetch()).isError} />}
     </div>
   </Modal>;
