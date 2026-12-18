@@ -1,3 +1,7 @@
+## A-002 · Recuperación y continuidad del respaldo comercial
+
+En el ensayo del 14-12-2026 el respaldo nativo diario produjo una copia y la restauración aislada verificó tablas, disparadores, integridad y bloqueo de cambios de un presupuesto emitido. No se acreditó la recuperación de PDF históricos ni el inicio de sesión en el servidor restaurado. En esa fecha no había copia externa ni retención automática; la alerta ante fallos aún no estaba acreditada. La cuenta de respaldo tenía privilegios TRIGGER y EVENT sobre el esquema comercial: revisar una alternativa con menor privilegio sin perder objetos recuperables. Comprobar la renovación real del certificado.
+
 ## Ensayo local de recuperación nativa · 2026-12-13
 
 En la instancia MariaDB aislada con 596 esquemas acumulados, la lectura de `information_schema.TRIGGERS` excedió el tiempo configurado en `test_native_restore_check.py`. Las otras 23 pruebas de respaldo y restauración aprobaron. La misma prueba aprobó en una instancia MariaDB aislada nueva. La relación causal con el número de esquemas no está demostrada; la limpieza de tres familias de ensayos está preparada localmente; otras familias siguen acumulando esquemas. Falta homologar la recuperación comercial en A-002.
