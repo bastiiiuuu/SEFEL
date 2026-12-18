@@ -747,6 +747,11 @@ export async function getCustomerDocument(bid: number) {
 // WRITE Methods
 // ============================================
 
+export async function removeCatalogRecord(catalog: 'resources' | 'items' | 'apu_catalog', id: number) {
+  const { data } = await mutate<{ deleted: boolean; deactivated: boolean }>('remove_catalog_record', [catalog, id]);
+  return data;
+}
+
 export async function saveResource(
   code: string,
   name: string,

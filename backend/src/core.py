@@ -25,6 +25,10 @@ ROLES = ('Administrador','Cargo Mayor','Jefe de Terreno')
 PROJECT_STATES=('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución','Proyecto Finalizado')
 
 
+class StoreBusyError(ValueError):
+    """The store could not start an operation within its lock wait budget."""
+
+
 @dataclass(frozen=True)
 class AttachmentScope:
     table: str
@@ -824,6 +828,61 @@ class Store(AcademicFeatures, Workers):
             )
             self.event('seleccionar precio de proveedor', detail=f'{resource_id}: {change}')
         return change
+
+    def remove_catalog_record(self, catalog, record_id):
+        """Remove an unused record; preserve and deactivate records referenced elsewhere."""
+        self.guard('catalog')
+        if catalog not in ('resources', 'items', 'apu_catalog') or type(record_id) is not int or record_id <= 0:
+            raise ValueError('Registro de catálogo inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            lock = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
+            if not self.db.execute(f'SELECT id FROM {catalog} WHERE id=?' + lock, (record_id,)).fetchone():
+                raise ValueError('El registro de catálogo no existe.')
+            dependencies = {
+                'resources': (('components', 'resource_id'), ('apu_components', 'resource_id'),
+                              ('supplier_price_offers', 'resource_id'), ('resource_price_changes', 'resource_id'),
+                              ('price_reference_history', 'resource_id')),
+                'items': (('apus', 'item_id'), ('item_apus', 'item_id'), ('budget_lines', 'item_id')),
+                'apu_catalog': (('apu_components', 'apu_id'), ('item_apus', 'apu_id')),
+            }
+            referenced = any(self.db.execute(f'SELECT 1 FROM {table} WHERE {column}=? LIMIT 1',
+                                             (record_id,)).fetchone() for table, column in dependencies[catalog])
+            # Budget snapshots can outlive catalog links. Older APU snapshots do not
+            # contain a stable APU id, so their dependencies cannot be ruled out.
+            if not referenced and catalog == 'apu_catalog':
+                referenced = bool(self.db.execute('SELECT 1 FROM budget_lines LIMIT 1').fetchone())
+            if not referenced and catalog == 'resources':
+                last_line = 0
+                while not referenced:
+                    rows = self.db.execute('SELECT id,breakdown FROM budget_lines WHERE id>? ORDER BY id LIMIT 128',
+                                           (last_line,)).fetchall()
+                    if not rows:
+                        break
+                    for row in rows:
+                        last_line = row['id']
+                        try:
+                            parts = json.loads(row['breakdown'])
+                            if not isinstance(parts, list) or not parts or any(not isinstance(part, dict) or
+                                    type(part.get('id')) is not int or part['id'] <= 0 for part in parts):
+                                referenced = True
+                            else:
+                                referenced = any(part['id'] == record_id for part in parts)
+                        except (TypeError, ValueError):
+                            referenced = True
+                        if referenced:
+                            break
+            if not referenced:
+                try:
+                    self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))
+                except sqlite3.IntegrityError:
+                    referenced = True
+            if referenced:
+                self.db.execute(f'UPDATE {catalog} SET active=0 WHERE id=?', (record_id,))
+                self.event('desactivar registro con dependencias', detail=f'{catalog}:{record_id}')
+                return {'deleted': False, 'deactivated': True}
+            self.event('eliminar registro de catálogo', detail=f'{catalog}:{record_id}')
+            return {'deleted': True, 'deactivated': False}
 
     def save_resource(self, code, name, category, unit, price, active=True, rid=None, supplier_id=None):
         self.guard('catalog')

@@ -11,7 +11,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 import pymysql
-from core import Store
+from core import Store, StoreBusyError
 
 
 def mysql_sql(query):
@@ -105,11 +105,13 @@ class MariaStore(Store):
         try:
             version=self.db.execute('SELECT schema_version FROM sefel_metadata').fetchone()['schema_version']
             if version!=6 and not (allow_legacy_export and version==5):raise ValueError('Esquema central no compatible.')
+            locked = self.db.execute('SELECT GET_LOCK(?,10) AS acquired', (self.lock_name,)).fetchone()['acquired']
+            if locked == 0:
+                raise StoreBusyError('Servidor ocupado. Intenta nuevamente.')
+            if locked != 1:
+                raise ValueError('No se pudo comprobar el bloqueo de MariaDB.')
         except Exception:
             self.db.close();raise
-        locked=self.db.execute('SELECT GET_LOCK(?,10) AS acquired',(self.lock_name,)).fetchone()['acquired']
-        if locked!=1:
-            self.db.close();raise ValueError('Servidor ocupado. Intenta nuevamente.')
 
     def backup(self,path):
         self.guard('backup')
