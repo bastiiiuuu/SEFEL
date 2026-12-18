@@ -25,7 +25,7 @@ from fastapi import FastAPI,Request,Response,HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel,Field,ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from core import Store,LOCKOUT_SECONDS,VERSION,now
+from core import Store, StoreBusyError, LOCKOUT_SECONDS, VERSION, now
 from wire import encode,decode
 from admin_totp import ADMIN_ROLES, SCHEMA as TOTP_SCHEMA, allow_factor_attempt, consume_factor
 from backup_monitoring import backup_metric
@@ -143,7 +143,11 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
         except (ValueError,AttributeError):return 'unknown'
 
     def prepare_store(request):
-        store=open_store()
+        try:
+            store = open_store()
+        except StoreBusyError:
+            request.state.failure_category = 'store_busy'
+            raise HTTPException(503, 'Servidor ocupado. Intenta nuevamente.') from None
         def event(event,result='correcto',detail='',account=None):
             store.db.execute('INSERT INTO audit(at,account,device,origin,app,event,result,detail) VALUES(?,?,?,?,?,?,?,?)',
                 (now(),account or store.actor or 'sin sesión',store.device,peer(request),'SEFEL API '+VERSION,event,result,str(detail)[:300]))
