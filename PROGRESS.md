@@ -101,6 +101,8 @@ Los ensayos de restauración, revocación de sesiones y actualización históric
 
 Los ensayos de provisión registran la limpieza después de crear el destino y retiran las cuentas de ejecución derivadas de ese esquema. Una interrupción de la importación comprobó que se retira el destino parcial y se conserva otro esquema de ensayo. Pasaron 17 pruebas con MariaDB 11.4.13 aislada. El inventario final confirmó cero esquemas y cero cuentas de ejecución de los ensayos cubiertos.
 
+En `a309adc`, se ejecutaron 446 pruebas de backend con MariaDB 11.4.13 aislada. En Windows aprobaron 445 y se omitió por permisos el caso de enlaces simbólicos que aprobó en Linux. Coincidieron los inventarios de esquemas y cuentas antes y después. Se conservó el esquema de control con su fila y la regresión comprobó que una importación interrumpida limpia su esquema parcial. [Evidencia](https://github.com/bastiiiuuu/SEFEL/pull/173#issuecomment-7828892597) · [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50121504570).
+
 ## Respaldo y avance físico · 2026-12-13
 
 Se sincronizó `develop/backend-backup-integrity` con `main` en `411ac16`, que incorpora [#158](https://github.com/bastiiiuuu/SEFEL/pull/158) y la migración 015. La preparación de copias anteriores a 015, la publicación programada y la restauración comparten la validación de dominio. Pasaron 14 pruebas dirigidas en `8b75d9d` con MariaDB 11.4.13 aislada, incluidas la conservación de la última copia ante un avance inválido y la restauración de la migración 013 sin códigos pendientes. La homologación comercial sigue a cargo de A.
