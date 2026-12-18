@@ -825,6 +825,25 @@ class Store(AcademicFeatures, Workers):
             self.event('seleccionar precio de proveedor', detail=f'{resource_id}: {change}')
         return change
 
+    def remove_catalog_record(self, catalog, record_id):
+        """Remove an unused record; preserve and deactivate records referenced elsewhere."""
+        self.guard('catalog')
+        if catalog not in ('resources', 'items') or type(record_id) is not int or record_id <= 0:
+            raise ValueError('Registro de catálogo inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            lock = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
+            if not self.db.execute(f'SELECT id FROM {catalog} WHERE id=?' + lock, (record_id,)).fetchone():
+                raise ValueError('El registro de catálogo no existe.')
+            try:
+                self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))
+            except sqlite3.IntegrityError:
+                self.db.execute(f'UPDATE {catalog} SET active=0 WHERE id=?', (record_id,))
+                self.event('desactivar registro con dependencias', detail=f'{catalog}:{record_id}')
+                return {'deleted': False, 'deactivated': True}
+            self.event('eliminar registro de catálogo', detail=f'{catalog}:{record_id}')
+            return {'deleted': True, 'deactivated': False}
+
     def save_resource(self, code, name, category, unit, price, active=True, rid=None, supplier_id=None):
         self.guard('catalog')
         name,unit = required(name,'Nombre'),required(unit,'Unidad',20)
