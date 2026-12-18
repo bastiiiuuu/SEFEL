@@ -1,5 +1,34 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
+## Precio comercial y cotización
+
+Windows y Android usan el mismo `POST /v1/call` con `Authorization: Bearer <token>`. Consultar `client_capabilities()` antes de habilitar funciones nuevas. Este bloque declara `budget-sale-pricing-v1`, `project-budget-items-v1` y `sodimac-manual-v1`.
+
+| Método | `args` | Resultado y permiso |
+| --- | --- | --- |
+| `budget_sale_pricing` | `[bid]` | Desglose del borrador o fotografía de la emisión. Perfiles comerciales. Devuelve `null` para una emisión anterior a la migración 018. |
+| `set_budget_sale_pricing` | `[bid, gross_total, overhead]` | Guarda el total con IVA y los gastos generales del borrador. Exige perfil comercial e `If-Match` con `X-SEFEL-Budget-Revision` de la lectura. |
+| `document_bytes` | `[bid]` | PDF emitido, con bytes inmutables. En emisiones nuevas, desglose de venta con IVA, emisor SEFEL LTDA. y `sefel.ltda@gmail.com`. |
+
+Ejemplo sintético de escritura: `{"method":"set_budget_sale_pricing","args":[17,"300000.01","12000.00"]}`. Enviar importes en CLP como cadenas con punto y hasta dos decimales. `gross_total: null` restablece el precio automático a costo directo más gastos generales, con IVA. `gross_override` devuelve la cadena normalizada o `null`. El resto de los campos (`direct_cost`, `overhead`, `profit`, `net`, `vat`, `gross_total`, `vat_rate`) son cadenas decimales. Para total manual, `net = redondear(gross_total / 1.19, 2)`, `vat = gross_total - net` y `profit = net - direct_cost - overhead`. La utilidad puede ser negativa. Editar partidas conserva el total manual y recalcula la utilidad. La emisión congela el desglose y la revisión de un emitido copia los ajustes a su nuevo borrador. [Tasa general de IVA según el SII](https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_0572.htm).
+
+`total` y `customer_document.total` conservan el costo directo D-01. El precio final figura en `budget_sale_pricing.gross_total` y, cuando existe, en `customer_document.sale_pricing.gross_total`. El cliente conserva la revisión junto con el formulario y recarga `budget`, `lines`, `total` y `budget_sale_pricing` tras escribir o recibir `409`. Las cuatro lecturas deben coincidir en `X-SEFEL-Budget-Revision`. `403` indica falta de permiso y `422` indica argumentos o estado del presupuesto no válidos.
+
+## Contrato operativo para Android
+
+Usar la misma base y el mismo HTTPS de Windows. `POST /v1/login` emite el token y comunica expiración por inactividad y absoluta. `POST /v1/logout` revoca la sesión. Ante `401`, solicitar autenticación. Ante `429`, respetar `Retry-After` si está presente. El servidor bloquea la cuenta al tercer fallo y el perfil autorizado puede consultar `failures` y `locked_until` en `accounts`. La respuesta pública evita distinguir cuentas inexistentes, bloqueadas o con clave errónea.
+
+- `projects()` limita Terreno a sus asignaciones vigentes. `project_budget_links(pid)` enumera adicionales. `project_budget_items(pid,bid)` entrega cabecera y partidas (`line_id`, `code`, `name`, `unit`, `quantity`) de un presupuesto emitido asociado a esa obra, base o adicional. Responde `403` si falta la asignación o el presupuesto emitido pertenece a otra obra. El detalle comercial y el PDF conservan sus permisos.
+- `project_progress`, `project_progress_history`, `add_project_progress`, `project_log`, `add_project_log_entry`, `expenses`, `add_expense` y `resources` usan los contratos vigentes. El avance se mide sobre las partidas de la base. Terreno registra avances, bitácora, gastos y adjuntos en sus obras autorizadas y consulta catálogo según su perfil.
+- Adjuntos: `GET/POST /v1/projects/{pid}/documents` y `GET/POST /v1/projects/{pid}/expenses/{expense_id}/receipts`. La carga envía bytes, `X-SEFEL-Filename` con nombre codificado, `Content-Type` acorde al archivo y `If-Match` global. Descarga añadiendo `/{attachment_id}`. Límite de carga por solicitud de 10.000.000 bytes.
+- Sincronización: recargar lecturas autorizadas al recuperar conectividad y después de `409`. Guardar cada cambio junto a la revisión de la lectura. Para gastos con confirmación incierta, conservar la misma `Idempotency-Key` y los mismos argumentos al reconciliar. El servidor rechaza claves reutilizadas con otro contenido. Avance, bitácora y adjuntos requieren revisar historial o listado antes de repetir un envío incierto.
+
+## Sodimac · consulta y registro manual
+
+`search_sodimac_references(query, limit=30)` busca por SKU o identificador de producto exacto en las referencias guardadas. Acepta entre 1 y 100 resultados y devuelve `{mode:"manual", live_status:"not_configured", references:[...]}`. Cada coincidencia incluye recurso, origen, URL, presentación, precio informado, conversión y fecha de registro. Una lista vacía indica ausencia de referencias guardadas. [Sodimac Empresas](https://empresas.sodimac.cl/sodimac-cl/myaccount/content/termsandconditions/) permite buscar y cotizar manualmente. [Seller Center](https://developers.falabella.com/docs/getting-started) documenta la API del catálogo de vendedores. La consulta automatizada de precios de venta requiere una fuente autorizada aún sin configurar.
+
+Para actualizar bajo demanda, el usuario consulta el precio publicado y registra una nueva observación con `record_price_reference`. Para comparar y aplicar un costo, registrar la oferta con `record_supplier_offer`, origen y fecha de consulta real, presentación y base tributaria. Usar `supplier_offers` y `supplier_offer_impact` antes de confirmar `apply_supplier_offer` con permiso de catálogo y revisión global. El historial y los emitidos conservan sus importes. Validación fallida devuelve `422`; una revisión obsoleta devuelve `409`. El cliente muestra el fallo de consulta del proveedor o la falta de un valor verificable sin guardar un supuesto precio.
+
 ## Contrato coordinado A/B · Duplicación de presupuestos
 
 - `duplicate_budget(source_bid: int, date: string)` es un método de `POST /v1/call`. Requiere sesión de Propietario o Cargo Mayor y `If-Match` con la revisión global capturada al abrir el diálogo. La fecha nueva es explícita y usa `YYYY-MM-DD`. Respuesta 200 con el ID entero del borrador.

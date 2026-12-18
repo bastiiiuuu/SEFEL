@@ -80,6 +80,25 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError),self.s.db:
             self.s.db.execute('DELETE FROM customer_documents')
 
+    def test_pdf_uses_sale_amounts_frozen_at_issue(self):
+        from pypdf import PdfReader
+
+        self.s.set_budget_sale_pricing(self.bid, '300000.01', '12000')
+        self.s.add_line(self.bid, self.iid, '8')
+        pricing = self.s.budget_sale_pricing(self.bid)
+        self.assertEqual(pricing, {'direct_cost': '176000.00', 'overhead': '12000.00', 'profit': '64100.85',
+                                   'net': '252100.85', 'vat': '47899.16', 'gross_total': '300000.01',
+                                   'vat_rate': '0.19', 'gross_override': '300000.01'})
+        self.s.issue(self.bid)
+        self.assertEqual(self.s.budget_sale_pricing(self.bid), pricing)
+        with self.assertRaises(ValueError):
+            self.s.set_budget_sale_pricing(self.bid, None, '0')
+        path = customer_pdf(self.s, self.bid, self.root / 'commercial.pdf')
+        text = ''.join(page.extract_text() for page in PdfReader(path).pages)
+        for value in ('SEFEL LTDA.', 'sefel.ltda@gmail.com', '176.000,00', '12.000,00',
+                      '64.100,85', '252.100,85', '47.899,16', '300.000,01', 'Firma del Cliente'):
+            self.assertIn(value, text)
+
     def test_no_project_until_delivery_is_recorded(self):
         with self.assertRaises(ValueError):self.s.mark_sent(self.bid)
         self.s.issue(self.bid)

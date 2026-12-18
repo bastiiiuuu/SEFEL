@@ -35,7 +35,8 @@ ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitm
 ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
 ALLOWED=frozenset('allowed role budget_summaries resources save_resource items save_item breakdown apu_cost set_component remove_component budgets budget lines total save_budget add_line remove_line issue customer_document document_bytes projects mark_sent advance_project cost_summary set_allocations expenses add_expense void_expense contacts save_contact set_supplier company save_company accounts create_account block_account unblock_account security_events'.split())
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
-BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue'))
+BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue', 'set_budget_sale_pricing'))
+ALLOWED = ALLOWED | {'budget_sale_pricing', 'set_budget_sale_pricing'}
 ALLOWED = ALLOWED | {'quote_validity_days', 'quote_validity', 'expiring_quotes'}
 ALLOWED = ALLOWED | {'global_search', 'active_project_financials', 'project_log', 'add_project_log_entry', 'project_progress', 'project_progress_history', 'add_project_progress'}
 ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense', 'client_capabilities', 'create_budget_revision', 'budget_revision_history'}
@@ -55,6 +56,8 @@ ALLOWED = ALLOWED | {'delete_draft_budget'}
 WRITES = WRITES | {'delete_draft_budget'}
 ALLOWED = ALLOWED | {'remove_catalog_record'}
 WRITES = WRITES | {'remove_catalog_record'}
+WRITES = WRITES | {'set_budget_sale_pricing'}
+ALLOWED = ALLOWED | {'search_sodimac_references', 'project_budget_items'}
 BODY_LIMIT=65_536
 DEFAULT_IDLE_SECONDS = 900
 MIN_IDLE_SECONDS = 300
@@ -509,6 +512,10 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
                 expected = request.headers.get('if-match', '')
                 scoped = data.method in BUDGET_WRITES and expected.startswith('budget-')
+                if data.method == 'set_budget_sale_pricing':
+                    store.guard_commercial()
+                    if not scoped:
+                        raise HTTPException(409, 'Recarga la revisión del presupuesto antes de guardar el precio.')
                 idempotency = request.headers.get('idempotency-key')
                 if idempotency is not None and data.method not in ('add_expense', 'add_commitment'):
                     raise ValueError('La clave de idempotencia no corresponde a esta operación.')
@@ -626,7 +633,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         raise HTTPException(422, 'Argumentos inválidos.')
                     store.guard()
                     store.db.execute('SELECT account,operation,key_sha256,request_sha256,project_id,result_id FROM financial_idempotency WHERE 1=0').fetchall()
-                    return finish(['financial-idempotency-v1'])
+                    return finish(['financial-idempotency-v1', 'budget-sale-pricing-v1',
+                                   'project-budget-items-v1', 'sodimac-manual-v1'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
                 method=getattr(store,data.method)
@@ -643,7 +651,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     bid = arguments.get('bid')
                     if type(bid) is not int or bid <= 0 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
-                if data.method in ('budget', 'lines', 'total'):
+                if data.method in ('budget', 'lines', 'total', 'budget_sale_pricing'):
                     # Bind data and revision to one database snapshot, including across processes.
                     from business_rules import decimal_sum
                     @contextmanager
@@ -663,7 +671,12 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         snapshot = [header, lines]
                         payload = json.dumps(encode(snapshot), sort_keys=True, ensure_ascii=False, separators=(',', ':'))
                         response.headers['X-SEFEL-Budget-Revision'] = 'budget-' + hashlib.sha256(payload.encode('utf-8')).hexdigest()
-                        result = header if data.method == 'budget' else lines if data.method == 'lines' else decimal_sum(row['subtotal'] for row in lines)
+                        if data.method == 'budget_sale_pricing':
+                            result = method(*args, **kwargs)
+                        elif data.method == 'total':
+                            result = decimal_sum(row['subtotal'] for row in lines)
+                        else:
+                            result = header if data.method == 'budget' else lines
                     return finish(result)
                 # Generate the canonical customer PDF at the trusted server.
                 if data.method=='document_bytes':
@@ -734,6 +747,11 @@ def main():
             checked.db.execute('SELECT project_name, project_client, project_client_id FROM projects LIMIT 0')
         except Exception:
             raise SystemExit('MariaDB requiere las migraciones de identidad, asignaciones y proyectos (016 y 017) antes de iniciar.') from None
+        else:
+            try:
+                checked.db.execute('SELECT sale_gross_override, sale_overhead, sale_pricing_snapshot FROM budgets LIMIT 0')
+            except Exception:
+                raise SystemExit('MariaDB requiere la migración de precio de venta (018) antes de iniciar.') from None
         finally:
             checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')

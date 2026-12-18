@@ -156,11 +156,16 @@ CREATE TABLE `budgets` (
   `issued_at` VARCHAR(60),
   `client_id` BIGINT,
   `client_snapshot` LONGTEXT NOT NULL DEFAULT '{}',
+  `sale_gross_override` VARCHAR(1000),
+  `sale_overhead` VARCHAR(1000),
+  `sale_pricing_snapshot` VARCHAR(1000),
   FOREIGN KEY (`client_id`) REFERENCES `contacts`(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE INDEX `idx_budgets_status_date` ON `budgets` (`status`, `date`);
 ```
+
+La migración 018 añade los tres campos de venta. El bruto y los gastos generales son cadenas decimales; la fotografía JSON contiene los importes definitivos del emitido. La protección de presupuestos emitidos cubre estos campos. Una fotografía nula en un emitido identifica el formato histórico.
 
 ---
 

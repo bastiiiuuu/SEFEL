@@ -614,3 +614,6 @@ El resumen de la vista previa incorpora los precios y componentes de los registr
 ## Actualización organizativa · 2026-12-12
 
 La organización histórica A/B queda sustituida por un único responsable de todas las áreas. Se mantienen las atribuciones y evidencias anteriores, la protección de ramas, la revisión técnica verificable y las autorizaciones específicas para producción.
+## Precio de venta con IVA y PDF comercial
+
+El total comercial de un borrador se persiste como importe bruto opcional y gastos generales. Si el bruto es manual, la utilidad se obtiene del neto menos costo directo y gastos generales. El presupuesto emitido conserva el desglose exacto junto a su cabecera y los subtotales D-01 siguen congelados por partida. El PDF de nueva emisión usa el desglose congelado. El PDF histórico sigue el mismo mecanismo de almacenamiento y huella.

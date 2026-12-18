@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pymysql
 
+from budget_sale_pricing import SALE_COLUMNS
 from core import Store
 from documents import build_pdf
 from maria_store import Connection, MariaStore
@@ -33,6 +34,51 @@ class MigrationIssuedIntegrityTests(unittest.TestCase):
         self.addCleanup(drop_created_database, config.copy(), 'issued_restore', token)
 
         return config
+
+    def test_sale_migration_is_additive_and_restores_archived_bytes_and_new_prices(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        source = root / 'legacy.sqlite3'
+        with closing(Store(source)) as store:
+            store.initialize_owner('fixture_owner', secrets.token_urlsafe(20))
+            store.actor = 'fixture_owner'
+            store.seed_demo()
+            archived = store.save_budget(None, '2026-12-20', 'Cerrado', 'Cliente sintético')
+            store.add_line(archived, store.items()[0]['id'], '1')
+            store.issue(archived)
+            original_pdf = store.document_bytes(archived, b'%PDF-emision-historica-sintetica')
+            with store.db:
+                for column in SALE_COLUMNS:
+                    store.db.execute(f'ALTER TABLE budgets DROP COLUMN {column}')
+
+        config = self.empty_database()
+        migrate(source, config, root / 'legacy-restore.json')
+        sql = Path(__file__).resolve().parents[2] / 'database' / '018_budget_sale_pricing.sql'
+        with closing(Connection(config)) as db:
+            for column in SALE_COLUMNS:
+                db.execute(f'ALTER TABLE budgets DROP COLUMN {column}').close()
+            for _ in range(2):
+                db.execute(sql.read_text(encoding='utf-8')).close()
+            self.assertEqual(db.execute("SELECT COUNT(*) AS total FROM information_schema.TRIGGERS WHERE "
+                                        "TRIGGER_SCHEMA=DATABASE() AND TRIGGER_NAME='protect_budgets_update'").fetchone()['total'], 1)
+
+        upgraded_snapshot = root / 'upgraded.sqlite3'
+        with closing(MariaStore(config, root / 'cache')) as store:
+            store.actor = 'fixture_owner'
+            self.assertIsNone(store.budget_sale_pricing(archived))
+            self.assertEqual(store.document_bytes(archived), original_pdf)
+            new = store.save_budget(None, '2026-12-20', 'Nueva cotización', 'Cliente sintético')
+            store.add_line(new, store.items()[0]['id'], '1')
+            pricing = store.set_budget_sale_pricing(new, '30000.01', '1000.25')
+            store.issue(new)
+            self.assertEqual(store.budget_sale_pricing(new), pricing)
+            store._export_snapshot(upgraded_snapshot)
+
+        restored = self.empty_database()
+        migrate(upgraded_snapshot, restored, root / 'upgraded-restore.json')
+        with closing(MariaStore(restored, root / 'cache')) as store:
+            store.actor = 'fixture_owner'
+            self.assertEqual(store.document_bytes(archived), original_pdf)
+            self.assertEqual(store.budget_sale_pricing(new), pricing)
 
     def test_restore_checks_budget_families_before_creating_target_tables(self):
         with tempfile.TemporaryDirectory() as directory:

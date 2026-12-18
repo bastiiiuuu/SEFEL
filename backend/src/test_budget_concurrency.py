@@ -74,6 +74,30 @@ class BudgetConcurrencyCases:
     def save(self, index, data, revision):
         return self.clients[index].post('/v1/call', headers={**self.headers[index], 'If-Match': revision}, json={'method': 'save_budget', 'args': [data['code'], data['date'], data['project'], data['client'], self.bid]})
 
+    def test_sale_pricing_rejects_cross_client_stale_writes(self):
+        def call(index, method, args, revision=None):
+            headers = self.headers[index].copy()
+            if revision is not None:
+                headers['If-Match'] = revision
+            return self.clients[index].post('/v1/call', headers=headers, json={'method': method, 'args': args})
+
+        first, second = [call(index, 'budget_sale_pricing', [self.bid]) for index in (0, 1)]
+        self.assertEqual(first.status_code, 200, first.text)
+        revision = first.headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(revision, second.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'],
+                              first.headers['X-SEFEL-Revision']).status_code, 409)
+        saved = call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'], revision)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json(), {'direct_cost': '0.00', 'overhead': '20.00', 'profit': '80.00',
+                                        'net': '100.00', 'vat': '19.00', 'gross_total': '119.00',
+                                        'vat_rate': '0.19', 'gross_override': '119.00'})
+        self.assertEqual(call(1, 'set_budget_sale_pricing', [self.bid, None, '20.00'], revision).status_code, 409)
+        fresh = call(1, 'budget_sale_pricing', [self.bid])
+        reset = call(1, 'set_budget_sale_pricing', [self.bid, None, '20.00'], fresh.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(reset.status_code, 200, reset.text)
+        self.assertEqual((reset.json()['gross_override'], reset.json()['gross_total']), (None, '23.80'))
+
     def test_unrelated_read_does_not_authorize_stale_form(self):
         opened = self.read(1)
         first = self.read(0)
