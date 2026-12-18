@@ -4,6 +4,8 @@
 
 El remoto oficial es https://github.com/bastiiiuuu/SEFEL. El responsable único publica versiones oficiales tras la homologación autorizada. Usar el commit integrado aprobado, un único identificador comercial, manifiesto SHA-256 y evidencia de instalación nativa. Vincular la versión del cliente con el binario del backend, la API y las migraciones aplicadas. No usar la etiqueta de versión del endpoint como prueba de identidad del binario.
 
+La distribución vigente contiene una sola release pública llamada SEFEL y un único instalador para usuarios, SEFEL-Setup.exe. Antes de sustituirla, comprobar el cliente, el backend, la instalación, la actualización y la recuperación; conservar los artefactos necesarios para revertir en almacenamiento privado. Mantener el historial y las etiquetas Git. Los entornos de prueba son temporales; no retirar instalaciones o servicios anteriores hasta verificar su reemplazo y sus dependencias. Preservar la base central, el propietario, los respaldos y los servicios ajenos.
+
 ## Sustitución de la base
 
 1. Inventariar el host autorizado y su sistema operativo. Identificar el servicio SEFEL, el proxy, MariaDB, la ruta privada de configuración y el esquema exacto. Usar el nombre encontrado en el servicio, no una suposición.
