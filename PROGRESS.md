@@ -109,6 +109,10 @@ En `a309adc`, se ejecutaron 446 pruebas de backend con MariaDB 11.4.13 aislada. 
 
 Se cerraron los criterios técnicos de B-010, B-031, B-035, B-037, B-038, B-042 y B-045 en `ce8c84e`. Los siete commits históricos son ancestros del candidato validado. El CI confirmó la migración de sesiones y, en MariaDB, el rechazo de entradas numéricas inválidas, el diagnóstico de importaciones, el precio histórico al editar revisiones y la confirmación del envío sin duplicar la obra. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
 
+## Dependencias de homologación del cliente · 2026-12-18
+
+En `ce8c84e` aprobaron las regresiones de backend para inventario de sesiones, duplicación, ofertas manuales, reintentos financieros, monitoreo, confirmación de importación y búsqueda entre categorías. B-011 y B-019 completaron su criterio técnico; sus recorridos comerciales siguen en A-009 y A-010. El tablero registra la evidencia y el criterio pendiente de A en B-009, B-016, B-024, B-066 y B-070. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
+
 ## Respaldo y restauración · cierre técnico en MariaDB · 2026-12-18
 
 El CI de `ce8c84e` acreditó B-026, B-027, B-039, B-041, B-046, B-048 y B-050. Se comprobó la conservación de copias e informes previos, la validación de adjuntos y emitidos antes de DDL, la lectura incremental, el bloqueo de publicación ante tablas desconocidas y el reintento tras un origen rechazado. Los commits históricos están integrados en `main` y la homologación comercial sigue a cargo de A en A-002. [Backend CI](https://github.com/bastiiiuuu/SEFEL/actions/runs/50224964633).
