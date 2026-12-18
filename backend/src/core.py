@@ -1116,6 +1116,32 @@ class Store(AcademicFeatures, Workers):
         for budget in budgets:budget['total']=str(totals[budget['id']])
         return budgets
 
+    def delete_draft_budget(self, bid):
+        self.guard_commercial()
+        if type(bid) is not int or bid <= 0:
+            raise ValueError('Presupuesto inválido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            lock = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
+            row = self.db.execute('SELECT status FROM budgets WHERE id=?' + lock, (bid,)).fetchone()
+            if not row:
+                raise ValueError('Presupuesto no encontrado.')
+            if row['status'] != 'En elaboración':
+                raise ValueError('Solo se pueden eliminar borradores.')
+            dependencies = (('budget_lines', 'budget_id'), ('projects', 'budget_id'),
+                            ('project_budget_links', 'budget_id'), ('customer_documents', 'budget_id'),
+                            ('budget_quote_validity', 'budget_id'), ('budget_revisions', 'budget_id'),
+                            ('budget_revisions', 'parent_id'), ('budget_revisions', 'root_id'))
+            if any(self.db.execute(f'SELECT 1 FROM {table} WHERE {column}=? LIMIT 1', (bid,)).fetchone()
+                   for table, column in dependencies):
+                raise ValueError('El borrador tiene dependencias y no puede eliminarse.')
+            try:
+                self.db.execute('DELETE FROM budgets WHERE id=?', (bid,))
+            except sqlite3.IntegrityError:
+                raise ValueError('El borrador tiene dependencias y no puede eliminarse.') from None
+            self.event('eliminar borrador de presupuesto', detail=bid)
+        return {'deleted': True}
+
     def budget(self, bid):
         self.guard_commercial()
         row=self.db.execute('SELECT * FROM budgets WHERE id=?',(bid,)).fetchone()

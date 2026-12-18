@@ -119,6 +119,7 @@ Todas las operaciones de negocio usan este endpoint único.
 | `link_apu` | `[iid, aid, factor?]` | — | `catalog` | Asociar APU a partida |
 | `unlink_apu` | `[iid, aid]` | — | `catalog` | Desasociar APU de partida |
 | `save_budget` | `[code, date, project, client, bid?, client_id?]` | — | `business` | Crear/editar presupuesto borrador |
+| `delete_draft_budget` | `[bid]` | — | comercial | Elimina un borrador sin partidas ni otras dependencias; requiere revisión global y conserva emitidos y documentos |
 | `add_line` | `[bid, iid, quantity]` | — | `business` | Agregar/actualizar línea presupuesto |
 | `remove_line` | `[bid, lid]` | — | `business` | Quitar línea presupuesto |
 | `issue` | `[bid]` | — | `business` | Emitir presupuesto (congela precios) |
