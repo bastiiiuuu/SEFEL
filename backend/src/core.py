@@ -849,18 +849,25 @@ class Store(AcademicFeatures, Workers):
             if not referenced and catalog == 'apu_catalog':
                 referenced = bool(self.db.execute('SELECT 1 FROM budget_lines LIMIT 1').fetchone())
             if not referenced and catalog == 'resources':
-                for row in self.db.execute('SELECT breakdown FROM budget_lines').fetchall():
-                    try:
-                        parts = json.loads(row['breakdown'])
-                        if not isinstance(parts, list) or any(not isinstance(part, dict) or
-                                type(part.get('id')) is not int or part['id'] <= 0 for part in parts):
-                            referenced = True
-                        else:
-                            referenced = any(part['id'] == record_id for part in parts)
-                    except (TypeError, ValueError):
-                        referenced = True
-                    if referenced:
+                last_line = 0
+                while not referenced:
+                    rows = self.db.execute('SELECT id,breakdown FROM budget_lines WHERE id>? ORDER BY id LIMIT 128',
+                                           (last_line,)).fetchall()
+                    if not rows:
                         break
+                    for row in rows:
+                        last_line = row['id']
+                        try:
+                            parts = json.loads(row['breakdown'])
+                            if not isinstance(parts, list) or any(not isinstance(part, dict) or
+                                    type(part.get('id')) is not int or part['id'] <= 0 for part in parts):
+                                referenced = True
+                            else:
+                                referenced = any(part['id'] == record_id for part in parts)
+                        except (TypeError, ValueError):
+                            referenced = True
+                        if referenced:
+                            break
             if not referenced:
                 try:
                     self.db.execute(f'DELETE FROM {catalog} WHERE id=?', (record_id,))

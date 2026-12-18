@@ -105,6 +105,22 @@ class CatalogDeletionTests(unittest.TestCase):
         unlinked = self.store.save_apu('A2', 'APU sin vínculos', 'm')
         self.assertFalse(self.store.remove_catalog_record('apu_catalog', unlinked)['deleted'])
 
+    def test_finds_snapshot_reference_after_first_page(self):
+        target = self.store.save_resource('R1', 'Objetivo', 'Material', 'kg', '1')
+        other = self.store.save_resource('R2', 'Otro', 'Material', 'kg', '1')
+        budget = self.store.save_budget('B1', '2026-12-18', 'Proyecto', 'Cliente')
+        with self.store.db:
+            for index in range(129):
+                item = self.store.db.execute(
+                    'INSERT INTO items(code,name,description,unit,active) VALUES(?,?,?,?,?)',
+                    (f'I-{index}', 'Partida', 'Descripción', 'm', 1)).lastrowid
+                snapshot = json.dumps([{'id': target if index == 128 else other}])
+                self.store.db.execute(
+                    'INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown) '
+                    'VALUES(?,?,?,?,?,?,?,?)', (budget, item, f'I-{index}', 'Partida', 'm', '1', '1', snapshot))
+        self.assertEqual(self.store.remove_catalog_record('resources', target),
+                         {'deleted': False, 'deactivated': True})
+
 @unittest.skipUnless(os.environ.get('SEFEL_MARIA_TEST_CONFIG'), 'MariaDB aislada no configurada')
 class MariaCatalogDeletionTests(CatalogDeletionTests):
     def setUp(self):
