@@ -1,0 +1,42 @@
+param(
+    [Parameter(Mandatory)][string]$Origin,
+    [switch]$DebugBuild
+)
+$ErrorActionPreference = 'Stop'
+$uri = $null
+if (-not [Uri]::TryCreate($Origin, [UriKind]::Absolute, [ref]$uri) -or
+    $uri.Scheme -ne 'https' -or $uri.IsLoopback -or $uri.UserInfo -or
+    $uri.AbsolutePath -ne '/' -or $uri.Query -or $uri.Fragment -or
+    $uri.Host -like '*.invalid') {
+    throw 'Indica el origen HTTPS central aprobado, sin ruta, consulta ni credenciales.'
+}
+$server = $uri.GetLeftPart([UriPartial]::Authority)
+$oldApi = $env:VITE_API_BASE_URL
+$oldProfile = $env:VITE_BUILD_PROFILE
+$config = Join-Path ([IO.Path]::GetTempPath()) ("sefel-android-" + [Guid]::NewGuid() + '.json')
+$desktop = Split-Path $PSScriptRoot -Parent
+Push-Location $desktop
+try {
+    $env:VITE_API_BASE_URL = "$server/v1"
+    $env:VITE_BUILD_PROFILE = 'production'
+    $json = (Get-Content 'src-tauri/tauri.conf.json' -Raw).Replace('https://sefel.example.invalid', $server)
+    $overlay = $json | ConvertFrom-Json -AsHashtable
+    $overlay.app.security.capabilities = @(@{
+        identifier = 'central-production'
+        windows = @('main')
+        permissions = @('core:default', @{
+            identifier = 'http:default'
+            allow = @(@{url = $server}, @{url = "$server/*"})
+        })
+    })
+    $overlay | ConvertTo-Json -Depth 30 | Set-Content $config -Encoding utf8
+    $buildArgs = @('tauri', 'android', 'build', '--target', 'aarch64', '--apk', '--ci', '--config', $config)
+    if ($DebugBuild) { $buildArgs += '--debug' }
+    & npx @buildArgs
+    if ($LASTEXITCODE -ne 0) { throw "Compilación Android fallida ($LASTEXITCODE)." }
+} finally {
+    Pop-Location
+    Remove-Item -LiteralPath $config -ErrorAction SilentlyContinue
+    $env:VITE_API_BASE_URL = $oldApi
+    $env:VITE_BUILD_PROFILE = $oldProfile
+}
