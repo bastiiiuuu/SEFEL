@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><DeleteDraftBudgetButton id={4} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><DeleteDraftBudgetButton id={4} code="P-4" /></QueryClientProvider>);
 }
 
 it('captura la revisión al mostrar el presupuesto y solo elimina al confirmar', async () => {
@@ -21,7 +21,7 @@ it('captura la revisión al mostrar el presupuesto y solo elimina al confirmar',
   });
   vi.mocked(api.deleteDraftBudget).mockResolvedValue({ deleted: true });
   show();
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar borrador' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar borrador P-4' }));
   expect(await screen.findByText('P-4 · Obra')).toBeVisible();
   expect(api.deleteDraftBudget).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
@@ -35,7 +35,7 @@ it('no ofrece confirmación si el presupuesto fue emitido mientras se actualizab
       status: 'Emitido', issued_at: '2026-12-18', client_id: null, client_snapshot: {} }, revision: '13',
   });
   show();
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar borrador' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar borrador P-4' }));
   await waitFor(() => expect(api.getDraftDeletionPreview).toHaveBeenCalledWith(4));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(api.deleteDraftBudget).not.toHaveBeenCalled();

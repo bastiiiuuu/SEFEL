@@ -6,7 +6,7 @@ import { useToast } from '../../hooks/useToast';
 import type { Budget } from '../../types/api';
 import { Modal } from './Modal';
 
-export function DeleteDraftBudgetButton({ id }: { id: number }) {
+export function DeleteDraftBudgetButton({ id, code }: { id: number; code: string }) {
   const [preview, setPreview] = useState<{ budget: Budget; revision: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -45,7 +45,7 @@ export function DeleteDraftBudgetButton({ id }: { id: number }) {
   }
 
   return <>
-    <button type="button" aria-label="Eliminar borrador" title="Eliminar borrador" disabled={busy}
+    <button type="button" aria-label={`Eliminar borrador ${code}`} title={`Eliminar borrador ${code}`} disabled={busy}
       className="rounded-lg p-1 text-gray-500 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10"
       onClick={() => { void open(); }}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
     <Modal isOpen={preview !== null} onClose={() => { if (!busy) setPreview(null); }} title="Eliminar borrador"

@@ -1146,7 +1146,7 @@ export function BudgetsPage() {
                         <Eye className="h-3.5 w-3.5" />
                         <span>Abrir</span>
                       </button>
-                      {b.status === 'En elaboración' && <DeleteDraftBudgetButton id={b.id} />}
+                      {b.status === 'En elaboración' && <DeleteDraftBudgetButton id={b.id} code={b.code} />}
                     </td>
                   </tr>
                 ))

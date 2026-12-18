@@ -30,6 +30,9 @@ class BudgetDeletionTests(unittest.TestCase):
         self.assertEqual(self.store.delete_draft_budget(bid), {'deleted': True})
         with self.assertRaises(ValueError):
             self.store.budget(bid)
+        event = self.store.db.execute('SELECT account,detail FROM audit WHERE event=? ORDER BY id DESC LIMIT 1',
+                                      ('eliminar borrador de presupuesto',)).fetchone()
+        self.assertEqual((event['account'], event['detail']), ('editor', str(bid)))
 
     def test_drafts_with_lines_or_project_are_preserved(self):
         lines = self.budget('B-LINEAS')
