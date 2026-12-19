@@ -167,3 +167,15 @@ it('muestra datos reales y bloquea la edición en proyectos finalizados', async 
   expect(await screen.findByText('37,13 %')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Registrar avance/ })).not.toBeInTheDocument();
 });
+
+it('oculta el avance anterior cuando falla la consulta y permite recuperarlo', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValueOnce(result).mockRejectedValueOnce(new Error('sin conexión')).mockResolvedValueOnce(result);
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  const retry = await screen.findByRole('button', { name: 'Reintentar avance' });
+  expect(screen.queryByText('P-1 · Excavación')).not.toBeInTheDocument();
+  fireEvent.click(retry);
+  expect(await screen.findByText('P-1 · Excavación')).toBeInTheDocument();
+});
