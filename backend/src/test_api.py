@@ -149,6 +149,25 @@ class APITests(unittest.TestCase):
                 checked.close.assert_called_once_with()
                 serve.assert_not_called()
 
+    def test_cli_rejects_missing_resource_tax_schema_before_starting_http(self):
+        from api_server import main
+        from pymysql.err import ProgrammingError
+        config = self.path.with_name('maria.json')
+        config.write_text('{}', encoding='utf-8')
+        args = ['sefel', '--data', str(self.path), '--state', str(self.state),
+                '--public-host', 'testserver', '--maria-config', str(config)]
+        with patch('sys.argv', args), patch('maria_store.MariaStore') as maria, \
+                patch('uvicorn.run') as serve, patch('api_server.RotatingFileHandler'):
+            checked = maria.return_value
+            def execute(statement):
+                if 'tax_treatment, cost_category' in statement:
+                    raise ProgrammingError(1054, 'Columna ausente')
+            checked.db.execute.side_effect = execute
+            with self.assertRaisesRegex(SystemExit, '019'):
+                main()
+            checked.close.assert_called_once_with()
+            serve.assert_not_called()
+
     def test_cli_rotates_technical_logs_and_keeps_business_audit(self):
         import logging
         from api_server import main

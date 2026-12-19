@@ -762,6 +762,10 @@ def main():
                 checked.db.execute('SELECT sale_gross_override, sale_overhead, sale_pricing_snapshot FROM budgets LIMIT 0')
             except Exception:
                 raise SystemExit('MariaDB requiere la migración de precio de venta (018) antes de iniciar.') from None
+            try:
+                checked.db.execute('SELECT tax_treatment, cost_category FROM resources LIMIT 0')
+            except Exception:
+                raise SystemExit('MariaDB requiere la migración de preferencias de recursos (019) antes de iniciar.') from None
         finally:
             checked.close()
     elif not args.data.is_file():raise SystemExit('Importa y verifica primero la base. No se crea una base vacía por red.')

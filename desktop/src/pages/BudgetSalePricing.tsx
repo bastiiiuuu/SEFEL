@@ -102,13 +102,12 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   if (pricing.isError) return <p role="alert">No se pudo consultar el precio de venta. <button type="button" onClick={() => { void pricing.refetch(); }} className="underline">Reintentar</button></p>;
   if (!pricing.data) return <p role="status">Cargando precio de venta…</p>;
   if (!pricing.data.pricing) return <>
-    <p role="status">{readOnly ? 'Esta cotización histórica no tiene desglose de venta registrado.' : 'Revisa el tratamiento de IVA de todos los costos para calcular el precio de venta.'}</p>
+    <p role="status" className="mt-4 text-sm text-[var(--cx-muted)]">{readOnly ? 'Esta cotización histórica no tiene desglose de venta registrado.' : 'Para calcular el precio, revisa los costos pendientes.'}</p>
     {!readOnly && capabilities.data?.includes('budget-tax-components-v1') && <BudgetTaxComponents budgetId={budgetId} account={account} revision={revision} readOnly={readOnly} blocked={blocked} reload={reload} onLockChange={setTaxLocked} />}
   </>;
   const value = pricing.data.pricing;
   return <section aria-label="Precio de venta" className="mt-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4 text-sm text-[var(--cx-ink)]">
     <h4 className="font-semibold">Precio de venta con IVA incluido</h4>
-    {capabilities.data?.includes('budget-tax-components-v1') && <BudgetTaxComponents budgetId={budgetId} account={account} revision={revision} readOnly={readOnly} blocked={blocked || busy || editing || uncertain} reload={reload} onLockChange={setTaxLocked} />}
     {!coherent && <p role="alert">Los importes corresponden a otra revisión. Actualiza el presupuesto antes de continuar.</p>}
     {coherent && <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {([['Costo directo', value.direct_cost], ['Gastos generales', value.overhead], ['Utilidad', value.profit], ['Neto', value.net], ['IVA incluido', value.vat], ['Total a cobrar', value.gross_total]] as const).map(([label, number]) => <div key={label}><dt className="text-[var(--cx-muted)]">{label}</dt><dd className="font-semibold">{formatMoney(number)}</dd></div>)}
@@ -130,5 +129,6 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
     </div>}
     {uncertain && <div className="mt-3"><p role="alert">Hay un cambio de precio sin confirmar. Revisa el presupuesto antes de volver a guardar.</p><button type="button" disabled={busy} onClick={() => { void review(); }} className="mr-3 underline">Actualizar importes</button><button type="button" disabled={!reviewed || busy} onClick={confirmReview} className="underline">Ya revisé los importes</button>{storageError && <p role="alert">No se pudo registrar la revisión en este dispositivo. El bloqueo permanece activo.</p>}</div>}
     {message && <p role="status" className="mt-2">{message}</p>}
+    {capabilities.data?.includes('budget-tax-components-v1') && <BudgetTaxComponents budgetId={budgetId} account={account} revision={revision} readOnly={readOnly} blocked={blocked || busy || editing || uncertain} reload={reload} onLockChange={setTaxLocked} />}
   </section>;
 }

@@ -141,3 +141,9 @@ Abrir una base SQLite anterior añade la columna. La restauración lógica admit
 ## Candidato 015 · Avance físico
 
 `database/015_project_progress.sql` agrega historial de mediciones y disparadores inmutables. Solo ensayado localmente: antes de producción requiere respaldo restaurado, compatibilidad cliente/API, permisos, verificación de disparadores y procedimiento de reversión. La tabla debe existir antes de iniciar el backend candidato. Las copias lógicas previas sin la tabla no se aceptan automáticamente. `backend/src/upgrade_progress_snapshot.py` prepara una copia nueva únicamente con una huella SHA-256 verificada independientemente, sin modificar ni sobrescribir el origen; valida el esquema completo y la integridad. El procedimiento se ensayó con datos sintéticos, pero requiere homologación con una copia real y almacenamiento protegido. No eliminar entradas ni la tabla para revertir un despliegue con datos.
+
+## 019 · Tratamiento recordado de recursos
+
+Aplicar `database/019_resource_tax_preferences.sql` después de 018, solo tras validar una restauración aislada y el respaldo anterior al cambio. Añade dos columnas opcionales a `resources`; NULL significa que no existe una decisión guardada y no implica que el IVA sea recuperable. No modifica partidas ni cotizaciones existentes. El servidor comprueba las columnas antes de abrir HTTP; las nuevas partidas guardan una copia del tratamiento disponible en ese momento. Al cambiar una clasificación se recuerda para futuras partidas, sin modificar documentos emitidos ni otros borradores existentes.
+
+Antes de desplegar, ensayar la migración y su repetición en una restauración aislada de MariaDB, verificar datos y respaldos, probar recursos con y sin tratamiento, recalcular cotizaciones y comparar PDF emitidos. Conservar el binario previo y un respaldo externo restaurable. La reversión del ejecutable no revierte DDL ni escrituras posteriores; evaluar la recuperación de datos antes de intervenir.

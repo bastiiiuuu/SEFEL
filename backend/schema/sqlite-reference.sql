@@ -84,7 +84,9 @@ CREATE TABLE resources(
           category TEXT NOT NULL CHECK(category IN ('Material','Mano de obra','Equipo','Herramienta')),
           unit TEXT NOT NULL, price TEXT NOT NULL CHECK(CAST(price AS REAL)>=0),
           active INTEGER NOT NULL CHECK(active IN (0,1)),
-          supplier_id INTEGER REFERENCES contacts(id));
+          supplier_id INTEGER REFERENCES contacts(id),
+          tax_treatment TEXT CHECK(tax_treatment IN ('creditable_included','full_cost')),
+          cost_category TEXT CHECK(cost_category IN ('Mano de obra','Ingeniería')));
 CREATE TABLE users(
           name TEXT PRIMARY KEY, salt BLOB NOT NULL, digest BLOB NOT NULL,
           iterations INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0,
