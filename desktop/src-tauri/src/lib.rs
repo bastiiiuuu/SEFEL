@@ -849,6 +849,11 @@ pub fn run() {
             keyboard_locks
         ])
         .setup(|app| {
+            #[cfg(target_os = "android")]
+            {
+                app.handle().plugin(tauri_plugin_fs::init())?;
+                app.handle().plugin(tauri_plugin_dialog::init())?;
+            }
             #[cfg(feature = "staging-updater")]
             if matches!(
                 app.config().identifier.as_str(),

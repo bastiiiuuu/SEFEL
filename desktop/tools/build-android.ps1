@@ -21,14 +21,22 @@ try {
     $env:VITE_BUILD_PROFILE = 'production'
     $json = (Get-Content 'src-tauri/tauri.conf.json' -Raw).Replace('https://sefel.example.invalid', $server)
     $overlay = $json | ConvertFrom-Json -AsHashtable
-    $overlay.app.security.capabilities = @(@{
-        identifier = 'central-production'
-        windows = @('main')
-        permissions = @('core:default', @{
-            identifier = 'http:default'
-            allow = @(@{url = $server}, @{url = "$server/*"})
-        })
-    })
+    $overlay.app.security.capabilities = @(
+        @{
+            identifier = 'central-production'
+            windows = @('main')
+            permissions = @('core:default', @{
+                identifier = 'http:default'
+                allow = @(@{url = $server}, @{url = "$server/*"})
+            })
+        },
+        @{
+            identifier = 'android-document-export'
+            platforms = @('android')
+            windows = @('main')
+            permissions = @('dialog:allow-save', 'fs:allow-write-file', 'fs:allow-read-file')
+        }
+    )
     $overlay | ConvertTo-Json -Depth 30 | Set-Content $config -Encoding utf8
     $buildArgs = @('tauri', 'android', 'build', '--target', 'aarch64', '--apk', '--ci', '--config', $config)
     if ($DebugBuild) { $buildArgs += '--debug' }

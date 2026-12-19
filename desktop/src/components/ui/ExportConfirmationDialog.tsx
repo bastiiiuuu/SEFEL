@@ -94,7 +94,7 @@ export function ExportConfirmationDialog({
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4 [border-color:var(--color-border)]">
           <div className="flex items-center gap-2">
-            {result.isNative && (
+            {result.isNative && !result.path.startsWith('content://') && (
               <>
                 <button
                   type="button"
@@ -118,6 +118,7 @@ export function ExportConfirmationDialog({
                 </button>
               </>
             )}
+            {result.path.startsWith('content://') && <span className="text-xs [color:var(--color-text-secondary)]">Abra el documento desde la aplicación Archivos de Android.</span>}
           </div>
 
           <button

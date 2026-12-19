@@ -18,4 +18,6 @@ El origen se proporciona en el momento de compilar. El script lo valida y limita
 
 La biblioteca Rust para Android ARM64 se compiló localmente. El empaquetado no terminó porque el equipo rechazó la creación de un enlace simbólico. La conexión con el backend, la instalación, la cámara y los recorridos nativos todavía requieren validación. Las pruebas de navegador con datos simulados no sustituyen estas comprobaciones.
 
+La exportación Android está preparada para usar el selector del sistema y verificar por SHA-256 los bytes que se vuelven a leer. La lógica tiene pruebas con componentes simulados, pero todavía no se ha validado en una tablet ni con un proveedor de documentos Android real. Abrir directamente el archivo desde SEFEL también está pendiente; no se debe presentar este recorrido como terminado.
+
 La distribución final también necesita una configuración de firma Android y custodia de la clave que permita actualizar la misma aplicación en el futuro. No se debe distribuir un APK sin validar su firma, conexión y compatibilidad con el backend oficial.
