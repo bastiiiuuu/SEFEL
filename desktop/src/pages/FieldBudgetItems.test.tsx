@@ -28,3 +28,12 @@ it('no consulta partidas cuando el servidor no acredita la capacidad', async () 
   expect(await screen.findByText(/necesita una versión compatible/)).toBeInTheDocument();
   expect(api.getProjectBudgetItems).not.toHaveBeenCalled();
 });
+
+it('permite reintentar la consulta cuando el servidor vuelve a estar disponible', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['project-budget-items-v1']);
+  vi.mocked(api.getProjectBudgetLinks).mockResolvedValue([]);
+  vi.mocked(api.getProjectBudgetItems).mockRejectedValueOnce(new Error('sin conexión')).mockResolvedValueOnce({ id: 7, code: 'PRE-7', project: 'Obra', status: 'Emitido', lines: [{ line_id: 1, code: 'P-1', name: 'Excavación', unit: 'm³', quantity: new Decimal('4.5') }] });
+  render(<QueryClientProvider client={new QueryClient()}><FieldBudgetItems projectId={3} baseBudgetId={7} account="terreno" /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar partidas' }));
+  expect(await screen.findByText('Excavación')).toBeInTheDocument();
+});
