@@ -84,6 +84,23 @@ it('no envía avances si el marcador no queda guardado', async () => {
   expect(addProjectProgress).not.toHaveBeenCalled();
 });
 
+it('mantiene el bloqueo si no puede guardar la confirmación de revisión', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(addProjectProgress).mockRejectedValue(new Error('respuesta perdida'));
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  await screen.findByText(/No se pudo confirmar el registro/);
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar avance' }));
+  const confirm = await screen.findByRole('button', { name: 'Ya revisé la partida' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  vi.spyOn(localStorage, 'removeItem').mockImplementation(() => { throw new Error('sin acceso'); });
+  fireEvent.click(confirm);
+  expect(screen.getByText(/El bloqueo permanece activo/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar avance' })).toBeDisabled();
+});
+
 it('muestra el historial al revisar un envío incierto', async () => {
   vi.mocked(getProjectProgress).mockResolvedValue(result);
   vi.mocked(getProjectProgressHistory).mockResolvedValue([{ id: 4, budget_line_id: 7, code: 'P-1', name: 'Excavación', progress: new Decimal('45'), observation: 'Medición anterior', created_at: '2026-12-13T00:00:00+00:00' }]);
