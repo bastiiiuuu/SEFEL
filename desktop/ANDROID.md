@@ -16,7 +16,7 @@ El origen se proporciona en el momento de compilar. El script lo valida y limita
 
 ## Estado de validación
 
-La biblioteca Rust para Android ARM64 se compiló localmente. El empaquetado no terminó porque el equipo rechazó la creación de un enlace simbólico. La conexión con el backend, la instalación, la cámara y los recorridos nativos todavía requieren validación. Las pruebas de navegador con datos simulados no sustituyen estas comprobaciones.
+Se compiló y empaquetó localmente un APK ARM64 de depuración con la dirección HTTPS del cliente Windows. La firma de depuración se verificó; no es una firma de distribución. Un APK x86_64 de depuración se instaló en el emulador Android y la pantalla de ingreso mostró el servidor central 1.8.0-rc5 como conectado por HTTPS. La autenticación, la instalación física, la cámara y los recorridos nativos todavía requieren validación. Las pruebas de navegador con datos simulados no sustituyen estas comprobaciones.
 
 La exportación Android está preparada para usar el selector del sistema y verificar por SHA-256 los bytes que se vuelven a leer. La lógica tiene pruebas con componentes simulados, pero todavía no se ha validado en una tablet ni con un proveedor de documentos Android real. Abrir directamente el archivo desde SEFEL también está pendiente; no se debe presentar este recorrido como terminado.
 

@@ -1,8 +1,12 @@
 param(
     [Parameter(Mandatory)][string]$Origin,
-    [switch]$DebugBuild
+    [switch]$DebugBuild,
+    [ValidateSet('aarch64', 'x86_64')][string]$Target = 'aarch64'
 )
 $ErrorActionPreference = 'Stop'
+if ($Target -ne 'aarch64' -and -not $DebugBuild) {
+    throw 'El destino de emulador solo se admite para pruebas de depuración.'
+}
 $uri = $null
 if (-not [Uri]::TryCreate($Origin, [UriKind]::Absolute, [ref]$uri) -or
     $uri.Scheme -ne 'https' -or $uri.IsLoopback -or $uri.UserInfo -or
@@ -38,7 +42,7 @@ try {
         }
     )
     $overlay | ConvertTo-Json -Depth 30 | Set-Content $config -Encoding utf8
-    $buildArgs = @('tauri', 'android', 'build', '--target', 'aarch64', '--apk', '--ci', '--config', $config)
+    $buildArgs = @('tauri', 'android', 'build', '--target', $Target, '--apk', '--ci', '--config', $config)
     if ($DebugBuild) { $buildArgs += '--debug' }
     & npx @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "Compilación Android fallida ($LASTEXITCODE)." }
