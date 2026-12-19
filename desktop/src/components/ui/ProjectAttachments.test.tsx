@@ -55,5 +55,15 @@ it('informa cuando se cancela la descarga de un documento', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Documentos de obra' }));
   fireEvent.click(await screen.findByRole('button', { name: 'obra.pdf' }));
   expect(await screen.findByText('Descarga cancelada.')).toBeInTheDocument();
-  expect(screen.queryByText('Archivo descargado y verificado.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Archivo guardado.')).not.toBeInTheDocument();
+});
+
+it('no afirma que el navegador guardó un documento cuando solo inició la descarga', async () => {
+  vi.mocked(listProjectAttachments).mockResolvedValue([{ id: 1, file_name: 'obra.pdf', media_type: 'application/pdf', size_bytes: 10, sha256: 'x', uploader: 'terreno', created_at: '2026-12-18' }]);
+  vi.mocked(downloadProjectAttachment).mockResolvedValue(new Uint8Array([1]));
+  vi.mocked(exportFile).mockResolvedValue({ path: 'Descargas / obra.pdf', filename: 'obra.pdf', sha256: 'x', bytesWritten: 1, isNative: false });
+  render(<QueryClientProvider client={new QueryClient()}><ProjectAttachments projectId={3} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Documentos de obra' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'obra.pdf' }));
+  expect(await screen.findByText('Descarga iniciada.')).toBeInTheDocument();
 });

@@ -40,7 +40,7 @@ export function ProjectAttachments({ projectId, expenseId, readOnly = false }: {
     try {
       const content = await downloadProjectAttachment(projectId, row, expenseId);
       const result = await exportFile(row.file_name, content, row.media_type);
-      setMessage(result.cancelled ? 'Descarga cancelada.' : 'Archivo descargado y verificado.');
+      setMessage(result.cancelled ? 'Descarga cancelada.' : result.isNative ? 'Archivo guardado.' : 'Descarga iniciada.');
     }
     catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo descargar el archivo.'); }
     finally { inFlight.current = false; setBusy(false); }
