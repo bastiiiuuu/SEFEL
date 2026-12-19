@@ -11,7 +11,10 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   onLockChange: (locked: boolean) => void;
 }) {
   const marker = `sefel-sale-pending:${api.getApiBaseUrl()}:${account}:${budgetId}`;
-  const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
+  const [uncertain, setUncertain] = useState(() => {
+    try { return localStorage.getItem(marker) === '1'; }
+    catch { return true; }
+  });
   const [reviewed, setReviewed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [gross, setGross] = useState('');

@@ -82,6 +82,16 @@ it('informa que no se envió el cambio si no se puede guardar el marcador local'
   expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
 });
 
+it('bloquea el precio si no se puede leer el estado de recuperación', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('sin acceso'); });
+  open();
+  expect(await screen.findByText(/Hay un cambio de precio sin confirmar/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Editar precio de venta' })).toBeDisabled();
+  expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
+});
+
 it('bloquea el formulario si cambia la revisión mientras se edita', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
