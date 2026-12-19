@@ -20,6 +20,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   const [busy, setBusy] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const saving = useRef(false);
+  const reviewing = useRef(false);
   useEffect(() => {
     onLockChange(busy || uncertain || editing);
   }, [busy, uncertain, editing, onLockChange]);
@@ -71,10 +72,12 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   }
 
   async function review() {
+    if (reviewing.current || saving.current || busy) return;
+    reviewing.current = true;
     setBusy(true); setMessage(''); setReviewed(false);
     try { await reconcile(); setReviewed(true); setMessage('Revisa los importes y confirma que ya los comprobaste.'); }
     catch { setMessage('No se pudo actualizar una revisión coherente.'); }
-    finally { setBusy(false); }
+    finally { reviewing.current = false; setBusy(false); }
   }
 
   function confirmReview() {

@@ -132,3 +132,18 @@ it('conserva el bloqueo si falla el registro local de la revisión', async () =>
   expect(await screen.findByText(/bloqueo permanece activo/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
 });
+
+it('evita consultas de revisión simultáneas para un cambio incierto', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  vi.mocked(api.setBudgetSalePricing).mockRejectedValue(new Error('sin conexión'));
+  vi.mocked(api.getBudget).mockImplementation(() => new Promise(() => {}));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
+  const retry = await screen.findByRole('button', { name: 'Actualizar importes' });
+  fireEvent.click(retry);
+  fireEvent.click(retry);
+  expect(api.getBudget).toHaveBeenCalledTimes(1);
+  expect(retry).toBeDisabled();
+});
