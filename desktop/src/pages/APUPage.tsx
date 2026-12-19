@@ -41,6 +41,7 @@ export function APUPage() {
   const submittingRef = useRef(false);
   const { permissions } = useAuth();
   const canEdit = permissions.catalog;
+  const [showActive, setShowActive] = useState(true);
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -52,8 +53,15 @@ export function APUPage() {
   const [selectedApuId, setSelectedApuId] = useState<number | null>(null);
   const [editingApu, setEditingApu] = useState<APU | null>(null);
 
+  const filteredApus = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (apus ?? []).filter((apu) => Boolean(apu.active) === showActive &&
+      (!term || apu.code.toLowerCase().includes(term) || apu.name.toLowerCase().includes(term)))
+      .sort((a, b) => b.id - a.id);
+  }, [apus, search, showActive]);
+
   // Computed active APU (fallback to first available)
-  const activeApu = apus?.find((apu) => apu.id === selectedApuId) ?? (apus && apus.length > 0 ? apus[0] : null);
+  const activeApu = filteredApus.find((apu) => apu.id === selectedApuId) ?? filteredApus[0] ?? null;
   const currentApuId = activeApu?.id ?? 0;
   const { data: breakdown, isLoading: loadingBreakdown } = useAPUBreakdown(currentApuId);
   const { data: templateCost } = useAPUTemplateCost(currentApuId);
@@ -133,6 +141,7 @@ export function APUPage() {
 
       setFormSuccess(editingApu ? 'APU modificado exitosamente.' : 'APU creado exitosamente.');
       toast.success(editingApu ? 'APU modificado.' : 'APU creado. Se muestra primero cuando coincide con la búsqueda.', 'APU');
+      setShowActive(formData.active);
       setSelectedApuId(editingApu ? editingApu.id : resAid);
       setIsModalOpen(false);
     } catch (err) {
@@ -178,14 +187,6 @@ export function APUPage() {
       setComponentError(err instanceof Error ? err.message : 'Error al quitar insumo del APU.');
     }
   };
-
-  const filteredApus = useMemo(() => {
-    return (apus ?? []).filter((a) => {
-      if (!search.trim()) return true;
-      const term = search.toLowerCase();
-      return a.code.toLowerCase().includes(term) || a.name.toLowerCase().includes(term);
-    });
-  }, [apus, search]);
 
   // Resource options for custom GlassSelect
   const resourceOptions = useMemo(() => {
@@ -302,6 +303,15 @@ export function APUPage() {
                 onClear={() => setSearch('')}
                 placeholder="Buscar por código o descripción..."
               />
+              <div className="mt-2 flex gap-2" role="group" aria-label="Estado de APU">
+                {[true, false].map((active) => (
+                  <button key={String(active)} type="button" aria-pressed={showActive === active}
+                    onClick={() => setShowActive(active)}
+                    className={`rounded-lg border px-3 py-2 text-xs ${showActive === active ? 'border-red-500 text-[var(--cx-ink)]' : 'border-[var(--cx-line)] text-[var(--cx-muted)]'}`}>
+                    {active ? 'Activos' : 'Inactivos'}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <GlassCardContent className="scrollbar-thin scrollbar-thumb-white/10 flex-1 space-y-1 overflow-y-auto p-2">
@@ -309,7 +319,7 @@ export function APUPage() {
                 <div className="py-12 text-center text-xs text-gray-700 dark:text-gray-300">
                   Cargando catálogo APU...
                 </div>
-              ) : filteredApus.length === 0 ? (
+              ) : apuError ? null : filteredApus.length === 0 ? (
                 <div className="py-12 text-center text-xs text-gray-700 dark:text-gray-300">
                   No se encontraron análisis.
                 </div>

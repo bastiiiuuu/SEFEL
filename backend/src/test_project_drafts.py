@@ -18,6 +18,7 @@ class ProjectDraftTests(unittest.TestCase):
         with patch('core.ITERATIONS', 1000):
             self.store.create_admin('owner', 'test-password-2026')
         self.store.login('owner', 'test-password-2026')
+        with self.store.db:self.store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'owner')")
         self.store.seed_demo()
 
     def tearDown(self):

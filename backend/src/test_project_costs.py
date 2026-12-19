@@ -14,6 +14,7 @@ class ProjectCostTests(unittest.TestCase):
         with self.s.db:
             for name,role in [('owner','Cargo Mayor'),('admin','Administrador'),('site','Jefe de Terreno')]:
                 self.s.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,1000,?)',(name,b'0',b'0',role))
+        with self.s.db:self.s.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'owner')")
         self.s.actor='owner';self.s.seed_demo()
         self.bid=self.s.save_budget('COST-01','2026-11-23','Proyecto','Cliente')
         self.s.add_line(self.bid,self.s.items()[0]['id'],'2');self.s.issue(self.bid)

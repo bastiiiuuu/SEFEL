@@ -34,6 +34,8 @@ def populate(store, options, passwords):
         name = f'fixture_user_{index:02}'
         role = 'Cargo Mayor' if index == 1 or getattr(options, 'commercial_users', False) else 'Jefe de Terreno'
         store.create_account(name, passwords[name], role)
+    with store.db:
+        store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'fixture_user_01')")
     store.login('fixture_user_01', passwords['fixture_user_01'])
     contacts = [store.save_contact('Cliente', f'CLI-{i:06}', f'Cliente ficticio {i}')
                 for i in range(1, options.contacts + 1)]

@@ -33,6 +33,8 @@ class BudgetConcurrencyCases:
             with patch('core.ITERATIONS', 1000):
                 store.create_admin('test_editor', password)
             store.login('test_editor', password)
+            with store.db:
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'test_editor')")
             self.bid = store.save_budget('', '2026-11-28', 'Original', 'Cliente ficticio')
         finally:
             store.close()
@@ -74,6 +76,33 @@ class BudgetConcurrencyCases:
     def save(self, index, data, revision):
         return self.clients[index].post('/v1/call', headers={**self.headers[index], 'If-Match': revision}, json={'method': 'save_budget', 'args': [data['code'], data['date'], data['project'], data['client'], self.bid]})
 
+    def test_sale_pricing_rejects_cross_client_stale_writes(self):
+        def call(index, method, args, revision=None):
+            headers = self.headers[index].copy()
+            if revision is not None:
+                headers['If-Match'] = revision
+            return self.clients[index].post('/v1/call', headers=headers, json={'method': method, 'args': args})
+
+        first, second = [call(index, 'budget_sale_pricing', [self.bid]) for index in (0, 1)]
+        self.assertEqual(first.status_code, 200, first.text)
+        revision = first.headers['X-SEFEL-Budget-Revision']
+        self.assertEqual(revision, second.headers['X-SEFEL-Budget-Revision'])
+        for invalid in (True, 0, 2**63):
+            self.assertEqual(call(0, 'budget_sale_pricing', [invalid]).status_code, 422)
+            self.assertEqual(call(0, 'set_budget_sale_pricing', [invalid, None, '20.00'], revision).status_code, 409)
+        self.assertEqual(call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'],
+                              first.headers['X-SEFEL-Revision']).status_code, 409)
+        saved = call(0, 'set_budget_sale_pricing', [self.bid, '119.00', '20.00'], revision)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json(), {'direct_cost': '0.00', 'overhead': '20.00', 'profit': '80.00',
+                                        'net': '100.00', 'vat': '19.00', 'gross_total': '119.00',
+                                        'vat_rate': '0.19', 'gross_override': '119.00'})
+        self.assertEqual(call(1, 'set_budget_sale_pricing', [self.bid, None, '20.00'], revision).status_code, 409)
+        fresh = call(1, 'budget_sale_pricing', [self.bid])
+        reset = call(1, 'set_budget_sale_pricing', [self.bid, None, '20.00'], fresh.headers['X-SEFEL-Budget-Revision'])
+        self.assertEqual(reset.status_code, 200, reset.text)
+        self.assertEqual((reset.json()['gross_override'], reset.json()['gross_total']), (None, '23.80'))
+
     def test_unrelated_read_does_not_authorize_stale_form(self):
         opened = self.read(1)
         first = self.read(0)
@@ -108,6 +137,15 @@ class BudgetConcurrencyCases:
             headers={**self.headers[0], 'If-Match': revision},
             json={'method': method, 'kwargs': kwargs})
 
+    def classify_budget_costs(self, bid):
+        response = self.rpc(0, 'budget_tax_components', [bid], '0')
+        self.assertEqual(response.status_code, 200, response.text)
+        for component in response.json():
+            current = self.rpc(0, 'budget_tax_components', [bid], '0')
+            revision = current.headers['X-SEFEL-Budget-Revision']
+            result = self.rpc(0, 'set_budget_component_tax', [bid, component['id'], 'full_cost'], revision)
+            self.assertEqual(result.status_code, 200, result.text)
+
     def test_duplicate_budget_reprices_atomically_and_preserves_original(self):
         def write(method, **kwargs):
             response = self.write_current(method, **kwargs)
@@ -123,6 +161,7 @@ class BudgetConcurrencyCases:
 
         rid, _ = create_line('Material de bajo precio', '0.0049', '100')
         _, second = create_line('Segundo material', '1', '1')
+        self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         original = self.read(0)
         revision = original.headers['X-SEFEL-Budget-Revision']
@@ -171,6 +210,7 @@ class BudgetConcurrencyCases:
             iid = write('save_item', code=None, name=label, description='Ensayo', unit='m2')
             write('set_component', iid=iid, rid=rid, consumption='1')
             write('add_line', bid=self.bid, iid=iid, quantity='2')
+        self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         original = self.read(0)
         original_lines = self.rpc(0, 'lines', [self.bid], '0').json()
@@ -238,6 +278,37 @@ class BudgetConcurrencyCases:
                         self.assertEqual(self.write_current(method, code=invalid, **fields_update).status_code, 422)
                     self.assertEqual(self.write_current(method, code='MANUAL', **fields).status_code, 422)
 
+    def test_simultaneous_scoped_issue_checks_revision_inside_transaction(self):
+        rid = self.write_current('save_resource', code=None, name='Acero', category='Material', unit='kg', price='119').json()
+        iid = self.write_current('save_item', code=None, name='Partida', description='Ensayo', unit='m²').json()
+        self.assertEqual(self.write_current('set_component', iid=iid, rid=rid, consumption='1').status_code, 200)
+        self.assertEqual(self.write_current('add_line', bid=self.bid, iid=iid, quantity='1').status_code, 200)
+        self.classify_budget_costs(self.bid)
+        revision = self.read(0).headers['X-SEFEL-Budget-Revision']
+        barrier = Barrier(2, timeout=10)
+        original = Store.issue_classified
+
+        def concurrently(store, bid):
+            barrier.wait()
+            return original(store, bid)
+
+        def submit(index):
+            if self.maria:
+                # MariaStore acquires a database-wide advisory lock on entry.
+                # Synchronizing inside the store would deadlock the test itself.
+                barrier.wait()
+            return self.rpc(index, 'issue', [self.bid], revision)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            if self.maria:
+                responses = list(pool.map(submit, (0, 1)))
+            else:
+                with patch.object(Store, 'issue_classified', concurrently):
+                    responses = list(pool.map(submit, (0, 1)))
+        self.assertEqual(sorted(response.status_code for response in responses), [200, 409],
+                         [response.text for response in responses])
+        self.assertEqual(self.read(0).json()['status'], 'Emitido')
+
     def test_scoped_revision_protects_every_budget_mutation(self):
         rid = self.write_current('save_resource', code=None, name='Acero', category='Material', unit='kg', price='0.49').json()
         iid = self.write_current('save_item', code=None, name='Partida', description='Ensayo', unit='m²').json()
@@ -253,6 +324,7 @@ class BudgetConcurrencyCases:
         self.assertEqual(self.rpc(0, 'remove_line', [self.bid, line], fresh).status_code, 200)
         fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
         self.assertEqual(self.rpc(0, 'add_line', [self.bid, iid, '100'], fresh).status_code, 200)
+        self.classify_budget_costs(self.bid)
         fresh = self.read(0).headers['X-SEFEL-Budget-Revision']
         self.assertEqual(self.rpc(0, 'issue', [self.bid], fresh).status_code, 200)
         self.assertEqual(self.rpc(1, 'issue', [self.bid], fresh).status_code, 409)
@@ -267,6 +339,7 @@ class BudgetConcurrencyCases:
         item = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         write('set_component', iid=item, rid=resource, consumption='1')
         write('add_line', bid=self.bid, iid=item, quantity='2')
+        self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         write('document_bytes', bid=self.bid)
         opened = self.read(1, 'projects')
@@ -300,9 +373,11 @@ class BudgetConcurrencyCases:
         item = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         write('set_component', iid=item, rid=resource, consumption='1')
         write('add_line', bid=self.bid, iid=item, quantity='2')
+        self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         pdf = write('document_bytes', bid=self.bid)
         revision_id = write('create_budget_revision', source_bid=self.bid, date='2026-11-29')
+        self.classify_budget_costs(revision_id)
         write('issue', bid=revision_id)
         write('document_bytes', bid=revision_id)
         self.assertEqual(
@@ -355,6 +430,7 @@ class BudgetConcurrencyCases:
         iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         write('set_component', iid=iid, rid=rid, consumption='1')
         write('add_line', bid=self.bid, iid=iid, quantity='1')
+        self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         write('document_bytes', bid=self.bid)
         write('mark_sent', bid=self.bid)
@@ -452,6 +528,8 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertEqual(line['quantity'], '100')
         self.assertEqual(line['unit_price'], '0.0049000098000049')
         self.assertEqual(line['subtotal'], '0.49')
+        self.classify_budget_costs(self.bid)
+        line, = self.rpc(1, 'lines', [self.bid], '0').json()
         write('issue', bid=self.bid)
         summary, = self.read(1, 'budget_summaries').json()
         self.assertEqual((summary['id'], summary['client'], summary['total']), (self.bid, 'Cliente ficticio', '0.49'))
@@ -460,7 +538,9 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertEqual(document.status_code, 200, document.text)
         pdf = decode(document.json())
         text = '\n'.join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
-        self.assertIn('$ 0,0049000098000049', text)
+        # The customer's unit price reflects the rounded issued line total;
+        # the internal exact catalog price is verified separately above.
+        self.assertIn('$ 0,0049', text)
         self.assertIn('$ 0,49', text)
 
         write('save_resource', code=steel['code'], name='Acero', category='Material', unit='kg', price='3.00', rid=rid)
@@ -517,6 +597,8 @@ class MariaBudgetConcurrencyTests(BudgetConcurrencyCases, unittest.TestCase):
         self.assertEqual(breakdown[0]['consumption'], '1.000001')
         self.assertEqual(breakdown[0]['partial'], '0.49000049')
         self.assertEqual(self.rpc(0, 'remove_line', [self.bid, 99999], revision).status_code, 422)
+        self.classify_budget_costs(self.bid)
+        revision = self.read(0).headers['X-SEFEL-Revision']
         original_execute = Connection.execute
 
         def fail_issue(connection, query, args=()):

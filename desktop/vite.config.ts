@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    server: {
+      watch: { ignored: ['**/src-tauri/target/**', '**/src-tauri/gen/**'] },
+    },
     define: {
       __BUILD_COMMIT__: JSON.stringify(gitCommit + gitDirty),
       __BUILD_DATE__: JSON.stringify(buildDate),

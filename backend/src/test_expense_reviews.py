@@ -29,6 +29,8 @@ class ExpenseReviewCases:
                                       ('technical', 'Administrador')):
                     source.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,?,?)',
                                       (account, b'0', b'0', 1000, role))
+            with source.db:
+                source.db.execute('INSERT INTO installation_owner(id,account) VALUES(1,?)', ('manager',))
             source.actor = 'manager'
             source.seed_demo()
             projects = []

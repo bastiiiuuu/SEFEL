@@ -380,16 +380,10 @@ export function useRemoveLine() {
 export function useIssueBudget() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: number | { bid: number; revision?: string | number | null }) => {
-      const bid = typeof params === 'number' ? params : params.bid;
-      const revision = typeof params === 'number' ? undefined : params.revision;
-      return api.issueBudget(
-        bid,
-        revision !== undefined ? { ifMatch: revision } : undefined
-      );
-    },
+    mutationFn: (params: { bid: number; revision: string; validFrom: string; days: number }) =>
+      api.issueBudgetWithValidity(params.bid, params.validFrom, params.days, params.revision),
     onSuccess: (_, params) => {
-      const bid = typeof params === 'number' ? params : params.bid;
+      const bid = params.bid;
       void queryClient.invalidateQueries({ queryKey: queryKeys.budget(bid) });
       void queryClient.invalidateQueries({ queryKey: ['budgets'] });
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
@@ -459,8 +453,8 @@ export function useCommitments(pid: number) {
 export function useAdvanceProject() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: { pid: number; newState: string }) =>
-      api.advanceProject(params.pid, params.newState),
+    mutationFn: (params: { pid: number; newState: string; reason?: string }) =>
+      api.advanceProject(params.pid, params.newState, params.reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
     },

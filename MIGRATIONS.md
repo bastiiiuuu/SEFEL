@@ -1,5 +1,21 @@
 # Esquema e instalación de RC5
 
+## 018 · Precio de venta con IVA
+
+Para instalaciones de esquema 6, verificar que estén instaladas las migraciones 001–017 aplicables y ejecutar `database/018_budget_sale_pricing.sql` con la cuenta de mantenimiento del esquema SEFEL. El servidor comprueba las tres columnas antes de arrancar. En una instalación vacía, `schema_v6_clean.sql` ya las incluye. La migración es aditiva y puede repetirse. Las cotizaciones anteriores conservan sus importes, validez, estados y PDF. Los tres campos quedan inicialmente nulos.
+
+### Actualización para Codex VPS
+
+1. Verificar el SHA-256 del ZIP, el manifiesto interno y el commit integrado. Confirmar compatibilidad con Python 3.13, dependencias fijadas por `backend/requirements.txt`, MariaDB 11.4 y esquema dedicado 6. Identificar las migraciones ya aplicadas y el servicio, proxy y base centrales vigentes.
+2. Durante la ventana autorizada, bloquear escrituras y conservar el binario, configuración y estado de sesiones previos en almacenamiento privado. Generar respaldo nativo completo de la base con los disparadores, registrar su SHA-256 y verificar una restauración aislada antes de tocar el esquema operativo. Confirmar PDF histórico, definidores, claves foráneas y propietario en el clon.
+3. Aplicar 018 únicamente al esquema SEFEL. Confirmar que las tres columnas `sale_*` son `VARCHAR(1000)` anulables y que las huellas de los PDF anteriores coinciden. Arrancar el nuevo backend con la misma configuración y endpoint HTTPS. Probar `/health`, autenticación, `client_capabilities`, una consulta de presupuesto y los permisos de Terreno. Coordinar la homologación con Windows y Android antes de reabrir escrituras.
+
+### Reversión
+
+Si falla la comprobación, cerrar escrituras y guardar una copia nativa del estado posterior al intento. Antes de habilitar el backend anterior, verificar que todos los presupuestos emitidos con `sale_pricing_snapshot` tengan su PDF en `customer_documents`. Si falta alguno, generarlo con un backend compatible con 018 o mantener el servicio en mantenimiento hasta recuperarlo. El backend anterior puede servir los PDF archivados.
+
+Volver al backend y configuración anteriores, conservar las columnas y dejar la edición comercial nueva deshabilitada hasta restablecer la versión compatible. Durante la reversión, usar respaldos nativos. La exportación lógica de un backend previo puede rechazar el esquema ampliado. Si se necesita recuperar la base, ensayar primero la copia previa en un esquema aislado, comparar el estado posterior y conciliar las escrituras producidas desde el cambio antes de sustituir datos. El retorno a producción requiere la validación del responsable de despliegue.
+
 ## Orden del bloque financiero consolidado
 
 En un esquema 6 existente, aplicar las migraciones pendientes 007, 008 y 011 en ese orden antes de poner en servicio este backend. Las migraciones ya instaladas conservan sus números y datos. Ensayar la actualización y la recuperación antes del cambio de binario.

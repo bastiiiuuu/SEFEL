@@ -40,9 +40,31 @@ export async function exportFile(
   content: Uint8Array | string,
   mimeType: string
 ): Promise<NativeExportResult> {
-  const base64Data = toBase64(content);
-
   if (isTauriEnvironment()) {
+    if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)) {
+      if (typeof crypto === 'undefined' || !crypto.subtle) throw new Error('No está disponible la verificación SHA-256 del documento.');
+      const extension = filename.split('.').pop()?.toLowerCase() ?? '';
+      if (!/^[^\\/:*?"<>|]+$/.test(filename) || [...filename].some((character) => character.charCodeAt(0) < 32) ||
+          !['pdf', 'csv', 'xlsx', 'png', 'jpg', 'jpeg', 'sqlite3', 'txt', 'json'].includes(extension)) {
+        throw new Error('El nombre o formato del archivo no está permitido.');
+      }
+      const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+      if (bytes.byteLength === 0 || bytes.byteLength > 50_000_000) throw new Error('El archivo está vacío o supera el tamaño permitido.');
+      const expectedHash = await computeSha256(bytes);
+      const { save } = await import('@tauri-apps/plugin-dialog');
+      const uri = await save({ defaultPath: filename, filters: [{ name: 'Documento SEFEL', extensions: [extension] }] });
+      if (!uri) return { path: '', filename, sha256: '', bytesWritten: 0, isNative: true, cancelled: true };
+      if (!uri.startsWith('content://')) throw new Error('El selector no devolvió un destino autorizado de Android.');
+      const { readFile, writeFile } = await import('@tauri-apps/plugin-fs');
+      await writeFile(uri, bytes);
+      const saved = await readFile(uri);
+      if (saved.byteLength !== bytes.byteLength || await computeSha256(saved) !== expectedHash) {
+        throw new Error('No se pudo verificar el archivo guardado. Revise el destino antes de volver a intentar.');
+      }
+      return { path: uri, filename, sha256: expectedHash, bytesWritten: saved.byteLength, isNative: true, cancelled: false };
+    }
+
+    const base64Data = toBase64(content);
     const { invoke } = await import('@tauri-apps/api/core');
 
     const ext = filename.split('.').pop()?.toLowerCase() || 'dat';

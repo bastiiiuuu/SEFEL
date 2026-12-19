@@ -325,3 +325,6 @@ La regresión reproduce una confirmación XLSX después de cambiar el precio del
 ## Recuperación y bloqueo de cuenta
 
 Un cambio de contraseña mediante código no elimina un bloqueo vigente; el mismo campo representa bloqueos por intentos y administrativos. Si el bloqueo persiste, Administración debe revisarlo y desbloquearlo cuando corresponda. Diferenciar ambos tipos requiere una migración segura.
+## B-074 · Sodimac en vivo
+
+El portal oficial de [Seller Center](https://developers.falabella.com/docs/getting-started) ofrece integración del catálogo de vendedores. La cotización manual está disponible en [Sodimac Empresas](https://empresas.sodimac.cl/sodimac-cl/myaccount/content/termsandconditions/). Falta una fuente autorizada para consultar en el backend los precios vigentes de venta al público. B documentó el contrato de búsqueda sobre referencias registradas, comparación y aplicación autorizada. SEFEL y Sodimac deben acordar acceso y condiciones antes de habilitar actualización automatizada. Seguimiento en [#54](https://github.com/bastiiiuuu/SEFEL/issues/54).

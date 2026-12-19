@@ -1,4 +1,5 @@
 import unittest
+from contextlib import closing
 
 from core import Store
 import test_api
@@ -9,6 +10,42 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
     tearDown = test_api.APITests.tearDown
     login = test_api.APITests.login
     call = test_api.APITests.call
+
+    def test_terrain_reads_only_issued_items_of_assigned_projects(self):
+        with closing(Store(self.path)) as store:
+            store.actor = 'manager'
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) "
+                                 "SELECT 'terrain',salt,digest,iterations,'Jefe de Terreno' FROM users WHERE name='manager'")
+            iid = store.items()[0]['id']
+            bid = store.save_budget('TERRAIN-API', '2026-12-16', 'Obra asignada', 'Cliente')
+            store.add_line(bid, iid, '2.5')
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-fixture')
+            store.mark_sent(bid)
+            pid = store.budget_project(bid)['id']
+            draft = store.save_budget('TERRAIN-DRAFT', '2026-12-16', 'Adición', 'Cliente')
+            store.link_project_budget(pid, draft)
+            store.add_line(draft, iid, '1')
+            private = store.save_budget('TERRAIN-PRIVATE', '2026-12-16', 'Obra ajena', 'Cliente')
+            store.add_line(private, iid, '1')
+            store.issue(private)
+            store.document_bytes(private, b'%PDF-fixture')
+            store.mark_sent(private)
+            private_pid = store.budget_project(private)['id']
+            with store.db:
+                store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
+        terrain = self.login('terrain').copy()
+        result = self.call('project_budget_items', pid, bid, headers=terrain)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(set(result.json()['lines'][0]), {'line_id', 'code', 'name', 'unit', 'quantity'})
+        self.assertEqual(result.json()['lines'][0]['quantity'], '2.5')
+        self.assertEqual(self.call('project_budget_items', pid, draft, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('project_budget_items', pid, private, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('project_budget_items', private_pid, private, headers=terrain).status_code, 403)
+        self.assertEqual(self.call('project_budget_items', 2**63, bid, headers=terrain).status_code, 422)
+        self.assertEqual(self.call('project_budget_items', pid, True, headers=terrain).status_code, 422)
+        self.assertEqual(self.call('budget_sale_pricing', bid, headers=terrain).status_code, 403)
 
     def test_link_draft_to_project_with_draft_base_preserves_financial_block(self):
         manager = self.headers.copy()
@@ -56,6 +93,12 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
                                  headers={**manager, 'If-Match': revisions[0]})
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(str(self.call('lines', bid, headers=manager).json()[0]['quantity']), '2')
+        tax = self.call('budget_tax_components', bid, headers=manager)
+        for component in tax.json():
+            current = self.call('budget_tax_components', bid, headers=manager)
+            response = self.client.post('/v1/call', headers={**manager, 'If-Match': current.headers['X-SEFEL-Budget-Revision']},
+                json={'method': 'set_budget_component_tax', 'args': [bid, component['id'], 'full_cost']})
+            self.assertEqual(response.status_code, 200, response.text)
         issued = self.call('issue', bid, headers=manager)
         self.assertEqual(issued.status_code, 200, issued.text)
         pdf = self.call('document_bytes', bid, headers=manager)

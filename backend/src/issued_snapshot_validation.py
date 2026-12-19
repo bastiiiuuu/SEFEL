@@ -1,7 +1,11 @@
 """Preflight validation of the issued records in an offline SQLite snapshot."""
+import json
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
+from itertools import groupby
 
+from budget_sale_pricing import SALE_COLUMNS, calculate_classified_sale_pricing, calculate_sale_pricing, sale_amount
+from business_rules import decimal_sum
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from quote_validity import validated_days, validity_dates
 
@@ -99,6 +103,8 @@ def validate_issued_records(source):
         if not amount.is_finite() or amount < 0:
             raise IssuedSnapshotError(error)
 
+    validate_sale_pricing(source)
+
     if source.execute(f'SELECT 1 {DRAFT_PROJECTS} LIMIT 1').fetchone() is not None:
         raise IssuedSnapshotError('El origen contiene un proyecto asociado a un borrador.')
 
@@ -118,3 +124,41 @@ def validate_issued_records(source):
         raise IssuedSnapshotError('El origen contiene una revisión con linaje inválido.')
     if families['multiple_projects_in_budget_family']:
         raise IssuedSnapshotError('El origen contiene más de un proyecto en la misma familia de presupuestos.')
+
+
+def validate_sale_pricing(source):
+    columns = {row[1] for row in source.execute('PRAGMA table_info(budgets)')}
+    if not columns.intersection(SALE_COLUMNS):
+        return
+    error = 'El origen contiene importes de venta incompatibles con el presupuesto.'
+    if not columns.issuperset(SALE_COLUMNS):
+        raise IssuedSnapshotError(error)
+    rows = source.execute('''SELECT b.id,b.status,b.sale_gross_override,b.sale_overhead,b.sale_pricing_snapshot,t.subtotal,l.breakdown,l.quantity,l.unit_price
+        FROM budgets b LEFT JOIN budget_lines l ON l.budget_id=b.id AND b.sale_pricing_snapshot IS NOT NULL
+        LEFT JOIN issued_totals t ON t.line_id=l.id
+        WHERE b.sale_gross_override IS NOT NULL OR b.sale_overhead IS NOT NULL OR b.sale_pricing_snapshot IS NOT NULL
+        ORDER BY b.id''')
+    for (_, status, gross, overhead, snapshot), lines in groupby(rows, key=lambda row: tuple(row)[:5]):
+        try:
+            if any(value is not None and sale_amount(value) != value for value in (gross, overhead)):
+                raise ValueError(error)
+            if status == 'En elaboración' and snapshot is None:
+                continue
+            if status != 'Emitido' or snapshot is None:
+                raise ValueError(error)
+            actual = json.loads(snapshot)
+            lines = list(lines)
+            if isinstance(actual, dict) and actual.get('calculation_version') == 'classified-v1':
+                components = []
+                for row in lines:
+                    parts = json.loads(row[6])
+                    if not isinstance(parts, list) or not parts or decimal_sum(part['partial'] for part in parts) != Decimal(row[8]):
+                        raise ValueError(error)
+                    components.extend({**part, 'quantity': row[7]} for part in parts)
+                expected = calculate_classified_sale_pricing(components, overhead or '0', gross)
+            else:
+                expected = calculate_sale_pricing(decimal_sum(row[5] for row in lines), overhead, gross)
+            if actual != expected:
+                raise ValueError(error)
+        except (ValueError, InvalidOperation, TypeError, KeyError, AttributeError):
+            raise IssuedSnapshotError(error) from None

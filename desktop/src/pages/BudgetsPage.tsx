@@ -22,7 +22,7 @@ import {
   Check,
   AlertTriangle,
 } from 'lucide-react';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
@@ -58,6 +58,8 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
+import { BudgetSalePricing } from './BudgetSalePricing';
+import BudgetPdfPreview from './BudgetPdfPreview';
 
 const statusOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -79,6 +81,8 @@ export function BudgetsPage() {
   const setStatusFilter = (value: string) => setStatusFilterState({ location: searchLocation.key, value });
 
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
+  const capabilities = useQuery({ queryKey: ['client-capabilities', user?.name], queryFn: api.getClientCapabilities, enabled: !!user, retry: false });
+  const [quoteValidityDays, setQuoteValidityDays] = useState('7');
   const { data: clients } = useContacts('Cliente');
   const { data: items } = useItems();
   const { data: projects } = useProjects();
@@ -101,6 +105,12 @@ export function BudgetsPage() {
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const [saleLocked, setSaleLocked] = useState(false);
+  const saleLockedRef = useRef(false);
+  const handleSaleLockChange = useCallback((locked: boolean) => {
+    saleLockedRef.current = locked;
+    setSaleLocked(locked);
+  }, []);
   const linkedProject = useQuery({
     queryKey: ['budget-project', selectedBudgetId],
     queryFn: () => api.getBudgetProject(selectedBudgetId ?? 0),
@@ -176,7 +186,7 @@ export function BudgetsPage() {
   const isTotalDesynced = !!snapshot?.originalRevision && totalSnapshot?.revision !== snapshot.originalRevision;
   const totalRevisionRef = useRef(totalSnapshot?.revision);
   useEffect(() => { totalRevisionRef.current = totalSnapshot?.revision; }, [totalSnapshot?.revision]);
-  const isWriteBlocked =
+  const isBudgetWriteBlocked =
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
     !snapshot.originalRevision ||
@@ -184,8 +194,9 @@ export function BudgetsPage() {
     snapshot.conflictState.hasConflict ||
     !!snapshot.pendingWrite ||
     concurrencyConflict.isOpen;
+  const isWriteBlocked = saleLocked || isBudgetWriteBlocked;
 
-  const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
+  const verifyPostWriteReload = async (budgetId: number, expectedRevision?: string): Promise<boolean> => {
     const selectionEpoch = selectionEpochRef.current;
     try {
       const [resBudget, resLines, resTotal] = await Promise.all([
@@ -209,6 +220,7 @@ export function BudgetsPage() {
         resBudget.data.revision.trim() !== '' &&
         resBudget.data.revision === resLines.data.revision &&
         resTotal.data.revision === resBudget.data.revision &&
+        (!expectedRevision || resBudget.data.revision === expectedRevision) &&
         resTotal.data.total != null;
 
       if (!isCoherent) {
@@ -306,6 +318,7 @@ export function BudgetsPage() {
 
   // Form Agregar Línea
   const [selectedItemId, setSelectedItemId] = useState('');
+  const [itemSearch, setItemSearch] = useState('');
   const [quantity, setQuantity] = useState('1.0');
   const [lineError, setLineError] = useState('');
 
@@ -336,6 +349,7 @@ export function BudgetsPage() {
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [actionSuccess, setActionSuccess] = useState('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [previewBudgetId, setPreviewBudgetId] = useState<number | null>(null);
   const [editingBudgetId, setEditingBudgetId] = useState<number | null>(null);
   const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
   const submittingBudgetRef = useRef(false);
@@ -462,6 +476,10 @@ export function BudgetsPage() {
     }
 
     if (editingBudgetId) {
+      if (saleLockedRef.current) {
+        setCreateError('Termina de revisar el precio de venta antes de guardar el borrador.');
+        return;
+      }
       const writeCheck = concurrencyManager.validateWrite(editingBudgetId);
       if (!writeCheck.canWrite || !snapshot?.originalRevision || isTotalDesynced) {
         const reason =
@@ -580,6 +598,7 @@ export function BudgetsPage() {
 
   const handleAddLine = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId || !selectedItemId) return;
     setLineError('');
     if (isTotalDesynced) {
@@ -612,6 +631,7 @@ export function BudgetsPage() {
         revision: snapshot.originalRevision,
       });
       setSelectedItemId('');
+      setItemSearch('');
       setQuantity('1.0');
       await verifyPostWriteReload(selectedBudgetId);
     } catch (err) {
@@ -639,6 +659,7 @@ export function BudgetsPage() {
   };
 
   const handleRemoveLine = async (lid: number) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -687,6 +708,7 @@ export function BudgetsPage() {
   };
 
   const handleStartEditLine = (line: BudgetLine) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -719,6 +741,7 @@ export function BudgetsPage() {
   };
 
   const handleSaveEditLine = async (line: BudgetLine) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -778,7 +801,18 @@ export function BudgetsPage() {
   };
 
   const handleIssueBudget = () => {
-    if (!selectedBudgetId) return;
+    if (saleLockedRef.current) return;
+    if (!selectedBudgetId || !budgetDetail) return;
+    if (!capabilities.data?.includes('quote-validity-explicit-v1')) {
+      toast.error('El servidor necesita actualizarse para emitir cotizaciones con vigencia y costos verificados.', 'Emisión');
+      return;
+    }
+    const days = Number(quoteValidityDays);
+    if (!/^\d+$/.test(quoteValidityDays) || !Number.isSafeInteger(days) || days < 1 || days > 3650) {
+      toast.error('Indica una vigencia entre 1 y 3650 días.', 'Vigencia');
+      return;
+    }
+    const validFrom = budgetDetail.date;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
       return;
@@ -799,7 +833,7 @@ export function BudgetsPage() {
       isOpen: true,
       title: 'Confirmar Emisión Oficial',
       description:
-        '¿Confirma la emisión del presupuesto? Esta acción congela los precios unitarios, genera el respaldo criptográfico y hace el documento inmutable.',
+        `La cotización será válida por ${days} días desde ${validFrom}. Al emitir se conservan los importes y el documento queda inmutable.`,
       variant: 'primary',
       confirmText: 'Emitir Presupuesto',
       onConfirm: async () => {
@@ -809,7 +843,7 @@ export function BudgetsPage() {
 
         // H09: Verificar contra snapshotRef.current para evitar stale closures
         const currentValidation = concurrencyManager.validateEmission(snapRev, selectedBudgetId);
-        if (!currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
+        if (saleLockedRef.current || !currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
           const reason =
             currentValidation.reason ||
             'El presupuesto fue modificado concurrentemente mientras confirmaba. Operación cancelada por seguridad.';
@@ -824,7 +858,7 @@ export function BudgetsPage() {
 
           await issueMutation.mutateAsync({
             bid: selectedBudgetId,
-            revision: snapRev,
+            revision: snapRev, validFrom, days,
           });
           setActionSuccess(
             'Presupuesto emitido e inmutable. Ya puede descargar el PDF oficial o registrar el envío.'
@@ -940,12 +974,13 @@ export function BudgetsPage() {
 
   // Items options for GlassSelect
   const itemOptions = useMemo(() => {
-    return onlyActive(items ?? []).map((i: Item) => ({
+    const search = itemSearch.trim().toLocaleLowerCase('es-CL');
+    return onlyActive(items ?? []).filter((i: Item) => `${i.code} ${i.name}`.toLocaleLowerCase('es-CL').includes(search)).map((i: Item) => ({
       value: String(i.id),
       label: `${i.code} · ${i.name}`,
       description: `Unidad: ${i.unit}`,
     }));
-  }, [items]);
+  }, [items, itemSearch]);
 
   // Client options for GlassSelect
   const clientOptions = useMemo(() => {
@@ -1234,7 +1269,7 @@ export function BudgetsPage() {
                 }
                 readOnly
                 disabled
-                className="w-full rounded-lg border border-[var(--cx-line)] bg-slate-900/60 px-3 py-2 font-mono text-sm text-[var(--cx-muted)] focus:outline-none cursor-not-allowed opacity-80"
+                className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-[var(--cx-muted)] focus:outline-none cursor-not-allowed opacity-80"
               />
             </div>
             <div>
@@ -1339,7 +1374,7 @@ export function BudgetsPage() {
       {/* Modal Detalle Completo de Presupuesto (Líneas, Emisión, PDF, Envío) */}
       {selectedBudgetId && budgetDetail && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             {/* Header */}
             <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -1427,12 +1462,12 @@ export function BudgetsPage() {
             )}
 
             {/* Total Display & Actions Bar */}
-            <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-slate-950/60 p-4">
+            <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4">
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                  Monto Total del Presupuesto
+                  Suma de precios registrados
                 </span>
-                <p className="font-mono text-2xl font-bold tabular-nums text-white">
+                <p className="font-mono text-2xl font-bold tabular-nums text-[var(--cx-ink)]">
                   {formatMoney(totalAmount)}
                 </p>
               </div>
@@ -1444,10 +1479,15 @@ export function BudgetsPage() {
                 {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>
+                    <label className="text-xs">Vigencia en días
+                      <input aria-label="Vigencia en días" type="number" min="1" max="3650" step="1" value={quoteValidityDays}
+                        onChange={event => setQuoteValidityDays(event.target.value)} disabled={isWriteBlocked}
+                        className="ml-2 w-20 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" />
+                    </label>
                     <button
                       onClick={handleOpenEditBudget}
                       disabled={isWriteBlocked}
-                      className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-1.5 text-xs font-medium text-[var(--cx-ink)] transition-colors hover:bg-[var(--cx-glow)] disabled:opacity-50"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
                       <span>Editar Borrador</span>
@@ -1466,6 +1506,14 @@ export function BudgetsPage() {
                   </>
                 ) : (
                   <>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewBudgetId(selectedBudgetId)}
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cx-ink)] hover:bg-[var(--cx-glow)]"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>Ver PDF</span>
+                    </button>
                     <button
                       onClick={() => {
                         void handleDownloadPdf();
@@ -1497,15 +1545,19 @@ export function BudgetsPage() {
               </div>
             </div>
 
+            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={(expectedRevision) => verifyPostWriteReload(selectedBudgetId, expectedRevision)} onLockChange={handleSaleLockChange} />}
+
             {/* Form Add Line with GlassSelect (Only if not issued) */}
             {!isIssued && (
               <form
                 onSubmit={(e) => {
                   void handleAddLine(e);
                 }}
-                className="mt-4 flex flex-shrink-0 flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-slate-900/60 p-4"
+                className="mt-4 flex flex-shrink-0 flex-wrap items-end gap-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4"
               >
                 <div className="min-w-[240px] flex-1">
+                  <label htmlFor="budget-item-search" className="mb-1 block text-xs font-semibold text-[var(--cx-muted)]">Buscar partida por nombre o código</label>
+                  <input id="budget-item-search" value={itemSearch} onChange={(event) => { setItemSearch(event.target.value); setSelectedItemId(''); }} placeholder="Escribe el nombre o código..." className="mb-2 w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)]" />
                   <GlassSelect
                     label="Agregar Partida Constructiva al Presupuesto"
                     options={itemOptions}
@@ -1513,11 +1565,12 @@ export function BudgetsPage() {
                     onValueChange={setSelectedItemId}
                     placeholder="Seleccionar partida del catálogo..."
                   />
+                  {itemSearch.trim() && itemOptions.length === 0 && <p className="mt-1 text-xs text-[var(--cx-muted)]">No se encontraron partidas activas.</p>}
                 </div>
                 <div className="w-28">
                   <label
                     htmlFor="budget-line-quantity"
-                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                   >
                     Cubicación
                   </label>
@@ -1528,7 +1581,7 @@ export function BudgetsPage() {
                     min="0.0001"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                     required
                   />
                 </div>
@@ -1667,7 +1720,7 @@ export function BudgetsPage() {
               <button
                 type="button"
                 onClick={() => handleSelectBudget(null)}
-                className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
+                className="rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-4 py-2 text-xs font-medium text-[var(--cx-ink)] hover:bg-[var(--cx-glow)]"
               >
                 Cerrar
               </button>
@@ -1688,6 +1741,8 @@ export function BudgetsPage() {
       />
 
       {!isCreateModalOpen && conflictDialog}
+
+      {previewBudgetId !== null && <BudgetPdfPreview budgetId={previewBudgetId} onClose={() => setPreviewBudgetId(null)} />}
 
       {/* Export Confirmation Dialog with SHA-256 */}
       <ExportConfirmationDialog

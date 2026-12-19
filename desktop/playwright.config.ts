@@ -18,6 +18,10 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'chrome-system',
+      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+    },
+    {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
     },

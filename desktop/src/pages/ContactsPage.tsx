@@ -16,6 +16,7 @@ export function ContactsPage() {
   const currentFilter = filter.location === searchLocation.key ? filter : { location: searchLocation.key, kind: initial?.contactKind ?? 'Cliente', term: initial?.search ?? '' };
   const kind = currentFilter.kind;
   const searchTerm = currentFilter.term;
+  const [showActive, setShowActive] = useState(true);
   const setKind = (value: 'Cliente' | 'Proveedor') => setFilter({ ...currentFilter, kind: value });
   const setSearchTerm = (value: string) => setFilter({ ...currentFilter, term: value });
 
@@ -94,6 +95,8 @@ export function ContactsPage() {
         cid: editingContact ? editingContact.id : undefined,
       });
       setIsModalOpen(false);
+      setShowActive(formData.active);
+      toast.success(`Contacto ${editingContact ? 'actualizado' : 'creado'} correctamente.`, 'Directorio');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el contacto.');
     }
@@ -119,15 +122,15 @@ export function ContactsPage() {
   };
 
   const filteredContacts = useMemo(() => {
-    return contacts;
-  }, [contacts]);
+    return contacts.filter((contact) => Boolean(contact.active) === showActive).sort((a, b) => b.id - a.id);
+  }, [contacts, showActive]);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-[var(--cx-ink)]">
             Directorio de Clientes y Proveedores
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
@@ -159,8 +162,8 @@ export function ContactsPage() {
               onClick={() => setKind('Cliente')}
               className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all ${
                 kind === 'Cliente'
-                  ? 'border-red-500/40 bg-gradient-to-r from-red-600/30 to-red-600/10 text-white shadow-sm'
-                  : 'border-white/5 bg-white/5 text-gray-400 hover:text-white'
+                  ? 'border-red-500/40 bg-gradient-to-r from-red-600/30 to-red-600/10 text-[var(--cx-ink)] shadow-sm'
+                  : 'border-[var(--cx-line)] bg-[var(--cx-raised)] text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
               }`}
             >
               <Building2 className="h-4 w-4 text-red-400" />
@@ -171,8 +174,8 @@ export function ContactsPage() {
               onClick={() => setKind('Proveedor')}
               className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all ${
                 kind === 'Proveedor'
-                  ? 'border-red-500/40 bg-gradient-to-r from-red-600/30 to-red-600/10 text-white shadow-sm'
-                  : 'border-white/5 bg-white/5 text-gray-400 hover:text-white'
+                  ? 'border-red-500/40 bg-gradient-to-r from-red-600/30 to-red-600/10 text-[var(--cx-ink)] shadow-sm'
+                  : 'border-[var(--cx-line)] bg-[var(--cx-raised)] text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'
               }`}
             >
               <Truck className="h-4 w-4 text-blue-400" />
@@ -191,15 +194,29 @@ export function ContactsPage() {
         </div>
       </GlassCard>
 
+      <div className="flex gap-2" role="group" aria-label="Estado de contactos">
+        {[true, false].map((active) => (
+          <button
+            key={String(active)}
+            type="button"
+            aria-pressed={showActive === active}
+            onClick={() => setShowActive(active)}
+            className={`rounded-lg border px-4 py-2 text-sm ${showActive === active ? 'border-red-500 text-[var(--cx-ink)]' : 'border-[var(--cx-line)] text-[var(--cx-muted)]'}`}
+          >
+            {active ? 'Activos' : 'Inactivos'} ({contacts.filter((contact) => Boolean(contact.active) === active).length})
+          </button>
+        ))}
+      </div>
+
       {/* Contacts Cards Grid */}
       <div className="atelier-directory">
         {isLoading ? (
           <div className="col-span-full py-16 text-center text-sm text-gray-400">
             Cargando {kind.toLowerCase()}s...
           </div>
-        ) : filteredContacts.length === 0 ? (
+        ) : error ? null : filteredContacts.length === 0 ? (
           <div className="col-span-full py-16 text-center text-sm text-gray-400">
-            No se encontraron {kind.toLowerCase()}s registrados.
+            No se encontraron {kind.toLowerCase()}s {showActive ? 'activos' : 'inactivos'}.
           </div>
         ) : (
           filteredContacts.map((c) => (
@@ -210,7 +227,7 @@ export function ContactsPage() {
                     <span className="rounded border border-red-500/20 bg-red-600/15 px-2 py-0.5 font-mono text-xs font-bold text-red-400">
                       {c.code}
                     </span>
-                    <h3 className="mt-2 truncate text-base font-bold text-white" title={c.name}>
+                    <h3 className="mt-2 truncate text-base font-bold text-[var(--cx-ink)]" title={c.name}>
                       {c.name}
                     </h3>
                   </div>
@@ -278,13 +295,14 @@ export function ContactsPage() {
       {/* Modal Crear / Editar Contacto */}
       {isModalOpen && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card w-full max-w-md rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-4">
               <h3 className="text-base font-bold text-white">
                 {editingContact ? `Editar ${kind}: ${editingContact.code}` : `Nuevo ${kind}`}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Cerrar formulario de contacto"
                 className="rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
@@ -309,7 +327,7 @@ export function ContactsPage() {
                   <div className="mb-1 flex items-center justify-between">
                     <label
                       htmlFor="cnt-code"
-                      className="block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                     >
                       Código
                     </label>
@@ -327,13 +345,13 @@ export function ContactsPage() {
                     }
                     readOnly
                     disabled
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 font-mono text-sm text-gray-300 focus:outline-none cursor-not-allowed opacity-80"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-gray-300 focus:outline-none cursor-not-allowed opacity-80"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="cnt-taxid"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                   >
                     RUT Chileno *
                   </label>
@@ -343,7 +361,7 @@ export function ContactsPage() {
                     value={formData.taxId}
                     onChange={(e) => setFormData({ ...formData, taxId: formatRut(e.target.value) })}
                     placeholder="76.123.456-7"
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   />
                 </div>
               </div>
@@ -351,7 +369,7 @@ export function ContactsPage() {
               <div>
                 <label
                   htmlFor="cnt-name"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                 >
                   Nombre o Razón Social *
                 </label>
@@ -361,7 +379,7 @@ export function ContactsPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="ej. Constructora & Montajes del Sur SpA"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                  className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   required
                 />
               </div>
@@ -369,7 +387,7 @@ export function ContactsPage() {
               <div>
                 <label
                   htmlFor="cnt-email"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                 >
                   Correo Electrónico
                 </label>
@@ -379,7 +397,7 @@ export function ContactsPage() {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="contacto@empresa.cl"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                  className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                 />
               </div>
 
@@ -387,7 +405,7 @@ export function ContactsPage() {
                 <div>
                   <label
                     htmlFor="cnt-phone"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                   >
                     Teléfono de Contacto
                   </label>
@@ -397,13 +415,13 @@ export function ContactsPage() {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+56 9 8765 4321"
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="cnt-address"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                   >
                     Dirección u Obra
                   </label>
@@ -413,7 +431,7 @@ export function ContactsPage() {
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     placeholder="Av. Providencia 1234"
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   />
                 </div>
               </div>
@@ -426,7 +444,7 @@ export function ContactsPage() {
                   onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
                   className="h-4 w-4 rounded border-white/20 bg-slate-900 text-red-600 focus:ring-red-500"
                 />
-                <label htmlFor="cnt-active" className="text-xs text-gray-300">
+                <label htmlFor="cnt-active" className="text-xs text-[var(--cx-muted)]">
                   Contacto activo para presupuestos
                 </label>
               </div>
@@ -435,7 +453,7 @@ export function ContactsPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white"
+                  className="rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-4 py-2 text-xs font-medium text-[var(--cx-ink)] hover:bg-[var(--cx-glow)]"
                 >
                   Cancelar
                 </button>

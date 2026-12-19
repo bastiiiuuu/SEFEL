@@ -132,7 +132,9 @@ class MariaIntegrationTests(unittest.TestCase):
             path=Path(directory)/'source.sqlite3';s=Store(path)
             try:
                 with patch('core.ITERATIONS',1000):s.create_admin('owner','test-password-2026')
-                s.login('owner','test-password-2026');s.seed_demo()
+                s.login('owner','test-password-2026')
+                with s.db:s.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'owner')")
+                s.seed_demo()
                 bid=s.save_budget('M-1','2026-11-24','Trabajo','Cliente');s.add_line(bid,s.items()[0]['id'],'2');s.issue(bid)
                 s.document_bytes(bid,b'%PDF-test-canonical');s.mark_sent(bid)
             finally:s.close()

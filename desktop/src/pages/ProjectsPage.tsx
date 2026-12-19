@@ -5,6 +5,7 @@ import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { ProjectBudgetLinks } from './ProjectBudgetLinks';
+import { FieldBudgetItems } from './FieldBudgetItems';
 import { NewProjectForm } from './NewProjectForm';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
@@ -110,7 +111,7 @@ export function ProjectsPage() {
     panel.addEventListener('keydown', closeOnEscape);
     return () => panel.removeEventListener('keydown', closeOnEscape);
   }, [projectPanelOpen]);
-  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log' | 'progress'>(
+  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log' | 'progress' | 'field-budgets'>(
     'costs'
   );
 
@@ -254,6 +255,8 @@ export function ProjectsPage() {
   // Close Commitment Form
   const [closingCommitmentId, setClosingCommitmentId] = useState<number | null>(null);
   const [closeReason, setCloseReason] = useState('');
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseReason, setReverseReason] = useState('');
 
   const toast = useToast();
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -271,7 +274,7 @@ export function ProjectsPage() {
   });
 
   const handleAdvanceState = () => {
-    if (!selectedProject) return;
+    if (!selectedProject || !owner) return;
     const currentState = selectedProject.state;
     let nextState = '';
     if (currentState === 'Enviado a cliente') nextState = 'Proyecto Aprobado';
@@ -286,6 +289,19 @@ export function ProjectsPage() {
       variant: 'primary',
       confirmText: 'Avanzar Estado',
       onConfirm: async () => {
+        if (nextState === 'Proyecto Finalizado') {
+          setConfirmDialog({
+            isOpen: true, title: 'Confirmar cierre del proyecto', variant: 'warning', confirmText: 'Sí, finalizar proyecto',
+            description: 'El proyecto quedará finalizado y sus registros serán de solo lectura. Confirma que la obra está terminada y que revisaste sus gastos. Si te equivocas, podrás volver al estado anterior indicando el motivo.',
+            onConfirm: async () => { await executeAdvance(); },
+          });
+          return;
+        }
+        await executeAdvance();
+      },
+    });
+    async function executeAdvance() {
+        if (!selectedProject) return;
         setConfirmDialog((p) => ({ ...p, isOpen: false }));
         setActionError('');
         setActionSuccess('');
@@ -299,8 +315,25 @@ export function ProjectsPage() {
           setActionError(msg);
           toast.error(msg, 'Error');
         }
-      },
-    });
+    }
+  };
+
+  const reverseStates: Record<string, string> = {
+    'Proyecto Finalizado': 'Proyecto en Ejecución',
+    'Proyecto en Ejecución': 'Proyecto Aprobado',
+    'Proyecto Aprobado': 'Enviado a cliente',
+  };
+  const handleReverseState = async () => {
+    if (!owner || !selectedProject || !reverseStates[selectedProject.state] || reverseReason.trim().length < 3) return;
+    const previous = reverseStates[selectedProject.state];
+    try {
+      await advanceMutation.mutateAsync({ pid: selectedProject.id, newState: previous, reason: reverseReason.trim() });
+      setSelectedProject({ ...selectedProject, state: previous as Project['state'] });
+      setReverseOpen(false); setReverseReason('');
+      toast.success(`Estado corregido a: ${previous}`, 'Proyecto');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo corregir el estado. Comprueba la conexión e inténtalo de nuevo.', 'Proyecto');
+    }
   };
 
   const handleSaveAllocations = async (e: React.FormEvent) => {
@@ -634,7 +667,7 @@ export function ProjectsPage() {
                     Cargando proyectos...
                   </td>
                 </tr>
-              ) : projectList.length === 0 ? (
+              ) : projectError ? null : projectList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-400">
                     {search.trim() || stateFilter !== 'Todos'
@@ -648,7 +681,7 @@ export function ProjectsPage() {
                     <td className="px-4 py-3 font-mono font-bold text-red-400">
                       {p.project_code || `PRY-${p.id}`}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-gray-200">{p.project}</td>
+                    <td className="px-4 py-3 font-semibold text-[var(--cx-ink)]">{p.project}</td>
                     <td className="px-4 py-3 text-gray-400">{p.client}</td>
                     <td className="px-4 py-3">
                       <span
@@ -677,7 +710,7 @@ export function ProjectsPage() {
                           setActionSuccess('');
                           setActiveTab('costs');
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-1 text-xs font-medium text-[var(--cx-ink)] transition-colors hover:bg-[var(--cx-glow)]"
                       >
                         <Eye className="h-3.5 w-3.5 text-red-400" />
                         <span>Control Financiero</span>
@@ -698,7 +731,7 @@ export function ProjectsPage() {
             role="dialog"
             aria-labelledby="project-financial-title"
             ref={projectPanel}
-            className="glass-card border-white/12 flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border bg-slate-900/95 p-6 shadow-2xl"
+            className="glass-card flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl"
           >
             {/* Header */}
             <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -726,7 +759,7 @@ export function ProjectsPage() {
                 </div>
                 <p className="mt-1 text-xs text-gray-400">
                   Cliente:{' '}
-                  <span className="font-semibold text-gray-200">{selectedProject.client}</span> ·
+                  <span className="font-semibold text-[var(--cx-ink)]">{selectedProject.client}</span> ·
                   {selectedProject.budget_id === null ? 'Sin presupuesto base' : `Presupuesto ID: #${selectedProject.budget_id}`}
                 </p>
                 {(owner || user?.role === 'Cargo Mayor') && selectedProject.budget_id !== null && <ProjectBudgetLinks key={selectedProject.id} projectId={selectedProject.id} baseBudgetId={selectedProject.budget_id} />}
@@ -734,7 +767,7 @@ export function ProjectsPage() {
 
               <div className="flex items-center gap-2">
                 <ProjectAttachments projectId={selectedProject.id} readOnly={selectedProject.state === 'Proyecto Finalizado'} />
-                {['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
+                {owner && ['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
                   <button
                     onClick={() => {
                       void handleAdvanceState();
@@ -746,6 +779,7 @@ export function ProjectsPage() {
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
+                {owner && reverseStates[selectedProject.state] && <button type="button" disabled={advanceMutation.isPending} onClick={() => setReverseOpen(true)} className="rounded-lg border border-[var(--cx-line)] px-3 py-2 text-xs">Corregir estado</button>}
                 <button
                   ref={projectCloseButton}
                   type="button"
@@ -810,6 +844,7 @@ export function ProjectsPage() {
               </button>
               <button type="button" aria-pressed={activeTab === 'progress'} onClick={() => setActiveTab('progress')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'progress' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Avance físico</button>
               <button type="button" aria-pressed={activeTab === 'log'} onClick={() => setActiveTab('log')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'log' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Bitácora</button>
+              {user?.role === 'Jefe de Terreno' && <button type="button" aria-pressed={activeTab === 'field-budgets'} onClick={() => setActiveTab('field-budgets')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'field-budgets' ? 'border-red-500 text-red-400' : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'}`}>Presupuestos autorizados</button>}
               {owner && (
                 <button
                   type="button"
@@ -825,6 +860,7 @@ export function ProjectsPage() {
             {activeTab === 'progress' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
             {activeTab === 'log' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
+            {activeTab === 'field-budgets' && user?.role === 'Jefe de Terreno' && <div className="min-h-0 flex-1 overflow-y-auto"><FieldBudgetItems key={currentPid} projectId={currentPid} baseBudgetId={selectedProject.budget_id} account={user.name} /></div>}
 
             {owner && activeTab === 'assignments' && (
               <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
@@ -1136,7 +1172,7 @@ export function ProjectsPage() {
       {/* Modal Asignar Presupuesto Interno */}
       {isAllocModalOpen && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card w-full max-w-md rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-base font-bold text-white">Definir Presupuesto Interno</h3>
               <button
@@ -1154,7 +1190,7 @@ export function ProjectsPage() {
             >
               {categories.map((cat) => (
                 <div key={cat}>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                     {cat} CLP:
                   </label>
                   <input
@@ -1163,7 +1199,7 @@ export function ProjectsPage() {
                     min="0"
                     value={allocValues[cat] || '0'}
                     onChange={(e) => setAllocValues({ ...allocValues, [cat]: e.target.value })}
-                    className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                     required
                   />
                 </div>
@@ -1318,7 +1354,7 @@ export function ProjectsPage() {
       {/* Modal Anular Gasto */}
       {voidingExpenseId && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-sm rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card w-full max-w-sm rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             <h3 className="mb-2 text-sm font-bold text-red-400">
               Anular Gasto #{voidingExpenseId}
             </h3>
@@ -1335,7 +1371,7 @@ export function ProjectsPage() {
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
                 placeholder="ej. Factura duplicada / error de digitación"
-                className="h-20 w-full resize-none rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                className="h-20 w-full resize-none rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                 required
               />
               <div className="flex justify-end gap-2">
@@ -1362,7 +1398,7 @@ export function ProjectsPage() {
       {/* Modal Registrar Compromiso */}
       {isCommitModalOpen && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card w-full max-w-md rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-base font-bold text-white">Registrar Compromiso de Pago</h3>
               <button
@@ -1383,7 +1419,7 @@ export function ProjectsPage() {
               {uncertainKind === 'commitment' && <FinancialReview busy={financialBusy} rows={reviewedRows} onReview={() => void reviewFinancial('commitment')} onAcknowledge={() => acknowledgeFinancial('commitment')} onRetry={retryAvailable ? () => void retryFinancial('commitment') : undefined} />}
               <fieldset disabled={retryAvailable || financialBusy} className="space-y-4">
               <div>
-                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-300">
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                   Categoría:
                 </span>
                 <GlassSelect
@@ -1395,7 +1431,7 @@ export function ProjectsPage() {
               <div>
                 <label
                   htmlFor="commit-desc"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                 >
                   Descripción / OC:
                 </label>
@@ -1405,14 +1441,14 @@ export function ProjectsPage() {
                   value={commitForm.description}
                   onChange={(e) => setCommitForm({ ...commitForm, description: e.target.value })}
                   placeholder="ej. Orden de compra hormigón H-25 a proveedor X"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                  className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   required
                 />
               </div>
               <div>
                 <label
                   htmlFor="commit-val"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-gray-300"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--cx-muted)]"
                 >
                   Monto Comprometido CLP:
                 </label>
@@ -1424,7 +1460,7 @@ export function ProjectsPage() {
                   value={commitForm.value}
                   onChange={(e) => setCommitForm({ ...commitForm, value: e.target.value })}
                   placeholder="ej. 500000"
-                  className="w-full rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                  className="w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 font-mono text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                   required
                 />
               </div>
@@ -1455,7 +1491,7 @@ export function ProjectsPage() {
       {/* Modal Cerrar Compromiso */}
       {closingCommitmentId && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card border-white/12 w-full max-w-sm rounded-2xl border bg-slate-900/95 p-6 shadow-2xl">
+          <div className="glass-card w-full max-w-sm rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
             <h3 className="mb-2 text-sm font-bold text-white">
               Cerrar Compromiso #{closingCommitmentId}
             </h3>
@@ -1472,7 +1508,7 @@ export function ProjectsPage() {
                 value={closeReason}
                 onChange={(e) => setCloseReason(e.target.value)}
                 placeholder="ej. Orden cumplida en su totalidad / cancelación de pedido"
-                className="h-20 w-full resize-none rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                className="h-20 w-full resize-none rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3 py-2 text-sm text-[var(--cx-ink)] focus:outline-none focus:ring-2 focus:ring-red-500/50"
                 required
               />
               <div className="flex justify-end gap-2">
@@ -1496,6 +1532,11 @@ export function ProjectsPage() {
         </div>
       )}
       {/* Confirmation GlassDialog */}
+      <Modal isOpen={reverseOpen && !!selectedProject} onClose={() => { if (!advanceMutation.isPending) { setReverseOpen(false); setReverseReason(''); } }} title="Corregir estado del proyecto">
+        <p>El proyecto volverá a {selectedProject ? reverseStates[selectedProject.state] : ''}. Los registros existentes se conservan.</p>
+        <label className="mt-3 block">Motivo de la corrección<textarea value={reverseReason} onChange={event => setReverseReason(event.target.value)} maxLength={500} className="mt-1 block w-full rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] p-2" /></label>
+        <button type="button" disabled={advanceMutation.isPending || reverseReason.trim().length < 3} onClick={() => { void handleReverseState(); }} className="mt-3 rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Confirmar corrección</button>
+      </Modal>
       <GlassDialog
         isOpen={confirmDialog.isOpen}
         onClose={() => setConfirmDialog((p) => ({ ...p, isOpen: false }))}

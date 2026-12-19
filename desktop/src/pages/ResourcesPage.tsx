@@ -1,4 +1,5 @@
 import { SupplierOffers } from './SupplierOffers';
+import { SodimacSearch } from './SodimacSearch';
 import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 
 import { PriceReferences } from './PriceReferences';
@@ -37,9 +38,10 @@ const formCategoryOptions = [
 export function ResourcesPage() {
   const toast = useToast();
   const submittingRef = useRef(false);
-  const { permissions } = useAuth();
+  const { permissions, user } = useAuth();
   const canEdit = permissions.catalog;
   const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
+  const [showActive, setShowActive] = useState(true);
   const searchLocation = useLocation();
   const initialSearch = (searchLocation.state as { search?: string } | null)?.search ?? '';
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
@@ -52,6 +54,9 @@ export function ResourcesPage() {
   // Query
   const selectedCategory = category === 'Todas' ? undefined : category;
   const { data: resources, isLoading, error } = useResources(search || undefined, selectedCategory);
+  const visibleResources = useMemo(() => (resources ?? [])
+    .filter((resource) => Boolean(resource.active) === showActive)
+    .sort((a, b) => b.id - a.id), [resources, showActive]);
   const { data: suppliers } = useContacts('Proveedor');
 
   // Modal State
@@ -153,6 +158,7 @@ export function ResourcesPage() {
         editingResource ? 'Recurso modificado exitosamente.' : 'Recurso creado exitosamente.'
       );
       toast.success(editingResource ? 'Recurso modificado.' : 'Recurso creado. Se muestra primero cuando coincide con los filtros.', 'Recursos');
+      setShowActive(formData.active);
       setIsModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al guardar el recurso.');
@@ -166,7 +172,7 @@ export function ResourcesPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-wide text-[var(--cx-ink)]">
             Catálogo de Recursos e Insumos
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
@@ -174,6 +180,7 @@ export function ResourcesPage() {
           </p>
         </div>
         <RefreshCatalogButton queryKey="resources" />
+        {user && <SodimacSearch account={user.name} onResource={(code) => { setSearch(code); setCategory('Todas'); }} />}
         {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}
@@ -215,6 +222,16 @@ export function ResourcesPage() {
         </div>
       </GlassCard>
 
+      <div className="flex gap-2" role="group" aria-label="Estado de recursos">
+        {[true, false].map((active) => (
+          <button key={String(active)} type="button" aria-pressed={showActive === active}
+            onClick={() => setShowActive(active)}
+            className={`rounded-lg border px-4 py-2 text-sm ${showActive === active ? 'border-red-500 text-[var(--cx-ink)]' : 'border-[var(--cx-line)] text-[var(--cx-muted)]'}`}>
+            {active ? 'Activos' : 'Inactivos'} ({(resources ?? []).filter((resource) => Boolean(resource.active) === active).length})
+          </button>
+        ))}
+      </div>
+
       {/* Resources Table */}
       <GlassCard className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -241,17 +258,17 @@ export function ResourcesPage() {
                     Cargando recursos...
                   </td>
                 </tr>
-              ) : !resources || resources.length === 0 ? (
+              ) : error ? null : visibleResources.length === 0 ? (
                 <tr>
                   <td
                     colSpan={8}
                     className="px-4 py-12 text-center text-sm text-gray-500 dark:text-gray-400"
                   >
-                    No se encontraron insumos registrados.
+                    No se encontraron insumos {showActive ? 'activos' : 'inactivos'}.
                   </td>
                 </tr>
               ) : (
-                resources.map((r: Resource) => (
+                visibleResources.map((r: Resource) => (
                   <tr
                     key={r.id}
                     className="transition-colors hover:bg-gray-50/60 dark:hover:bg-white/5"

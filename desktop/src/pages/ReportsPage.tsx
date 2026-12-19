@@ -1,6 +1,7 @@
 import { formatMoney, formatResourcePrice, formatUnitCost, formatCubication } from '../utils/money';
 import { Download, AlertCircle } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { EChartsOption } from 'echarts';
 import { exportFile } from '../services/fileExport';
 import type { NativeExportResult } from '../services/fileExport';
@@ -56,6 +57,7 @@ function escapeCsv(val: unknown): string {
 }
 
 export function ReportsPage() {
+  const queryClient = useQueryClient();
   const [selectedReport, setSelectedReport] = useState('resources');
   const [selectedBudgetId, setSelectedBudgetId] = useState<string>('');
   const [selectedApuId, setSelectedApuId] = useState<string>('');
@@ -384,6 +386,7 @@ export function ReportsPage() {
             datos
           </p>
         </div>
+        <button type="button" onClick={() => { void queryClient.invalidateQueries(); }} className="rounded-lg border border-[var(--cx-line)] px-4 py-2 text-sm">Actualizar datos</button>
         <button
           onClick={() => {
             void handleExportCsv();
