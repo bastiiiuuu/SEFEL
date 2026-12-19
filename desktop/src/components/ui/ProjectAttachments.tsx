@@ -37,7 +37,11 @@ export function ProjectAttachments({ projectId, expenseId, readOnly = false }: {
   async function download(row: ProjectAttachment) {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setMessage('');
-    try { const content = await downloadProjectAttachment(projectId, row, expenseId); await exportFile(row.file_name, content, row.media_type); }
+    try {
+      const content = await downloadProjectAttachment(projectId, row, expenseId);
+      const result = await exportFile(row.file_name, content, row.media_type);
+      setMessage(result.cancelled ? 'Descarga cancelada.' : 'Archivo descargado y verificado.');
+    }
     catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo descargar el archivo.'); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -47,7 +51,7 @@ export function ProjectAttachments({ projectId, expenseId, readOnly = false }: {
       <div className="space-y-3 text-sm">
         <p>Archivos PDF, PNG o JPEG de hasta 10 MB.</p>
         {records.isLoading && <p>Cargando archivos…</p>}
-        {records.isError && <p role="alert">No se pudo consultar la lista de archivos.</p>}
+        {records.isError && <p role="alert">No se pudo consultar la lista de archivos. <button type="button" className="underline" onClick={() => { void records.refetch(); }}>Reintentar</button></p>}
         {!records.isError && records.data && records.data.length === 0 && <p>No hay archivos registrados.</p>}
         {!records.isError && <ul>{records.data?.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] py-2"><button type="button" disabled={busy} onClick={() => { void download(row); }} className="underline">{row.file_name}</button><span className="ml-2 text-xs">{row.size_bytes} bytes · {row.uploader}</span></li>)}</ul>}
         {!readOnly && <>
