@@ -7,6 +7,7 @@ export default function BudgetPdfPreview({ budgetId, onClose }: { budgetId: numb
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [rendering, setRendering] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -27,7 +28,7 @@ export default function BudgetPdfPreview({ budgetId, onClose }: { budgetId: numb
       }
     })();
     return () => { cancelled = true; if (task) void task.destroy(); };
-  }, [budgetId]);
+  }, [budgetId, attempt]);
 
   useEffect(() => {
     if (!document || !canvas.current) return;
@@ -64,7 +65,7 @@ export default function BudgetPdfPreview({ budgetId, onClose }: { budgetId: numb
 
   return <Modal isOpen onClose={onClose} title="Vista previa del PDF" size="full">
     {!document && !error && <p role="status">Cargando documento…</p>}
-    {error && <p role="alert" className="text-red-600 dark:text-red-300">{error}</p>}
+    {error && <div role="alert" className="space-y-2 text-red-600 dark:text-red-300"><p>{error}</p>{!document && <button type="button" onClick={() => { setError(''); setAttempt((value) => value + 1); }} className="rounded border px-3 py-2">Reintentar</button>}</div>}
     {document && <>
       <div className="mb-3 flex items-center justify-center gap-4">
         <button type="button" disabled={page <= 1 || rendering} onClick={() => setPage(page - 1)} className="rounded border px-3 py-2 disabled:opacity-50">Anterior</button>
