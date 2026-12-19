@@ -11,7 +11,7 @@ vi.mock('../../services/api', () => ({
 }));
 afterEach(() => {
   cleanup();
-  vi.resetAllMocks();
+  vi.clearAllMocks();
 });
 
 it('permite seleccionar una fotografía y cargarla en el proyecto indicado', async () => {
@@ -32,4 +32,15 @@ it('permite seleccionar una fotografía y cargarla en el proyecto indicado', asy
   fireEvent.click(screen.getByRole('button', { name: 'Subir archivo' }));
   await waitFor(() => expect(uploadProjectAttachment).toHaveBeenCalledWith(3, photo, undefined));
   expect(await screen.findByText('Archivo guardado.')).toBeInTheDocument();
+});
+
+it('oculta archivos anteriores si falla una nueva consulta de la lista', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.mocked(listProjectAttachments).mockResolvedValueOnce([{ id: 1, file_name: 'obra.pdf', media_type: 'application/pdf', size_bytes: 10, sha256: 'x', uploader: 'terreno', created_at: '2026-12-18' }]).mockRejectedValue(new Error('sin conexión'));
+  render(<QueryClientProvider client={client}><ProjectAttachments projectId={3} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Documentos de obra' }));
+  expect(await screen.findByRole('button', { name: 'obra.pdf' })).toBeInTheDocument();
+  await client.invalidateQueries({ queryKey: ['project-attachments', 3] });
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo consultar');
+  expect(screen.queryByRole('button', { name: 'obra.pdf' })).not.toBeInTheDocument();
 });

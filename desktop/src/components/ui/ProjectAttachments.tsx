@@ -48,8 +48,8 @@ export function ProjectAttachments({ projectId, expenseId, readOnly = false }: {
         <p>Archivos PDF, PNG o JPEG de hasta 10 MB.</p>
         {records.isLoading && <p>Cargando archivos…</p>}
         {records.isError && <p role="alert">No se pudo consultar la lista de archivos.</p>}
-        {records.data && records.data.length === 0 && <p>No hay archivos registrados.</p>}
-        <ul>{records.data?.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] py-2"><button type="button" disabled={busy} onClick={() => { void download(row); }} className="underline">{row.file_name}</button><span className="ml-2 text-xs">{row.size_bytes} bytes · {row.uploader}</span></li>)}</ul>
+        {!records.isError && records.data && records.data.length === 0 && <p>No hay archivos registrados.</p>}
+        {!records.isError && <ul>{records.data?.map(row => <li key={row.id} className="border-b border-[var(--cx-line)] py-2"><button type="button" disabled={busy} onClick={() => { void download(row); }} className="underline">{row.file_name}</button><span className="ml-2 text-xs">{row.size_bytes} bytes · {row.uploader}</span></li>)}</ul>}
         {!readOnly && <>
           <label htmlFor={fileId} className="block">Seleccionar archivo</label>
           <input ref={fileInput} id={fileId} type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy} onChange={event => { if (cameraInput.current) cameraInput.current.value = ''; setFile(event.target.files?.[0] ?? null); }} />
