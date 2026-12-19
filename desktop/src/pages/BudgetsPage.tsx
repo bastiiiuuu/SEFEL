@@ -22,7 +22,7 @@ import {
   Check,
   AlertTriangle,
 } from 'lucide-react';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Decimal } from 'decimal.js';
 import { GlassDialog } from '../components/ui/GlassDialog';
 import { Modal } from '../components/ui/Modal';
@@ -103,6 +103,11 @@ export function BudgetsPage() {
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
   const [saleLocked, setSaleLocked] = useState(false);
+  const saleLockedRef = useRef(false);
+  const handleSaleLockChange = useCallback((locked: boolean) => {
+    saleLockedRef.current = locked;
+    setSaleLocked(locked);
+  }, []);
   const linkedProject = useQuery({
     queryKey: ['budget-project', selectedBudgetId],
     queryFn: () => api.getBudgetProject(selectedBudgetId ?? 0),
@@ -583,6 +588,7 @@ export function BudgetsPage() {
 
   const handleAddLine = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId || !selectedItemId) return;
     setLineError('');
     if (isTotalDesynced) {
@@ -642,6 +648,7 @@ export function BudgetsPage() {
   };
 
   const handleRemoveLine = async (lid: number) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -690,6 +697,7 @@ export function BudgetsPage() {
   };
 
   const handleStartEditLine = (line: BudgetLine) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -722,6 +730,7 @@ export function BudgetsPage() {
   };
 
   const handleSaveEditLine = async (line: BudgetLine) => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -781,6 +790,7 @@ export function BudgetsPage() {
   };
 
   const handleIssueBudget = () => {
+    if (saleLockedRef.current) return;
     if (!selectedBudgetId) return;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
@@ -812,7 +822,7 @@ export function BudgetsPage() {
 
         // H09: Verificar contra snapshotRef.current para evitar stale closures
         const currentValidation = concurrencyManager.validateEmission(snapRev, selectedBudgetId);
-        if (!currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
+        if (saleLockedRef.current || !currentValidation.canWrite || totalRevisionRef.current !== snapRev) {
           const reason =
             currentValidation.reason ||
             'El presupuesto fue modificado concurrentemente mientras confirmaba. Operación cancelada por seguridad.';
@@ -1500,7 +1510,7 @@ export function BudgetsPage() {
               </div>
             </div>
 
-            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={setSaleLocked} />}
+            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={handleSaleLockChange} />}
 
             {/* Form Add Line with GlassSelect (Only if not issued) */}
             {!isIssued && (

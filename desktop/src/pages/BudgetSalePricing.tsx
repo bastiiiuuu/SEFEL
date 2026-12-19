@@ -48,7 +48,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
 
   async function save() {
     if (saving.current || busy || blocked || uncertain || !coherent || !revision || editRevision !== revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))) return;
-    saving.current = true; setBusy(true); setMessage('');
+    saving.current = true; onLockChange(true); setBusy(true); setMessage('');
     try {
       localStorage.setItem(marker, '1');
       if (localStorage.getItem(marker) !== '1') throw new Error('No se pudo proteger la operación.');
@@ -84,7 +84,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
     {coherent && <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {([['Costo directo', value.direct_cost], ['Gastos generales', value.overhead], ['Utilidad', value.profit], ['Neto', value.net], ['IVA incluido', value.vat], ['Total a cobrar', value.gross_total]] as const).map(([label, number]) => <div key={label}><dt className="text-[var(--cx-muted)]">{label}</dt><dd className="font-semibold">{formatMoney(number)}</dd></div>)}
     </dl>}
-    {!readOnly && !editing && <button type="button" disabled={blocked || !coherent || uncertain} onClick={() => { setGross(value.gross_override ?? ''); setOverhead(value.overhead); setEditRevision(revision); setEditing(true); }} className="mt-3 rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Editar precio de venta</button>}
+    {!readOnly && !editing && <button type="button" disabled={blocked || !coherent || uncertain} onClick={() => { onLockChange(true); setGross(value.gross_override ?? ''); setOverhead(value.overhead); setEditRevision(revision); setEditing(true); }} className="mt-3 rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Editar precio de venta</button>}
     {!readOnly && editing && <div className="mt-3 space-y-2">
       <label className="block">Total a cobrar con IVA incluido <input aria-label="Total a cobrar con IVA incluido" value={gross} onChange={event => setGross(event.target.value)} inputMode="decimal" placeholder="Automático según costos" className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>
       <label className="block">Gastos generales <input aria-label="Gastos generales" value={overhead} onChange={event => setOverhead(event.target.value)} inputMode="decimal" className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>
