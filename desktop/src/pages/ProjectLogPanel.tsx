@@ -11,7 +11,10 @@ export function ProjectLogPanel({ projectId, readOnly }: { projectId: number; re
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
+  const [uncertain, setUncertain] = useState(() => {
+    try { return localStorage.getItem(marker) === '1'; }
+    catch { return true; }
+  });
   const [message, setMessage] = useState('');
   const lock = useRef(false);
   const entries = useQuery({ queryKey: ['project-log', account, projectId], queryFn: () => getProjectLog(projectId), retry: false });

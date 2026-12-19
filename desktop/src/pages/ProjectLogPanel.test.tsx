@@ -42,6 +42,14 @@ it('no envía si no puede conservar el marcador de recuperación', async () => {
   expect(addProjectLogEntry).not.toHaveBeenCalled();
 });
 
+it('mantiene la bitácora bloqueada si no puede leer el estado de recuperación', async () => {
+  vi.mocked(getProjectLog).mockResolvedValue({ rows: [], revision: '1' });
+  vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('sin acceso'); });
+  open();
+  expect(await screen.findByText(/Hay un envío sin confirmar/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Registrar observación' })).toBeDisabled();
+});
+
 it('conserva el bloqueo si la actualización no contiene la observación confirmada', async () => {
   vi.mocked(getProjectLog).mockResolvedValue({ rows: [], revision: '1' });
   vi.mocked(addProjectLogEntry).mockResolvedValueOnce(7);

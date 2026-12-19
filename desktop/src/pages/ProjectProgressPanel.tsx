@@ -18,7 +18,10 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const [value, setValue] = useState('');
   const [observation, setObservation] = useState('');
   const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
+  const [uncertain, setUncertain] = useState(() => {
+    try { return localStorage.getItem(marker) === '1'; }
+    catch { return true; }
+  });
   const [reviewed, setReviewed] = useState(false);
   const [message, setMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);

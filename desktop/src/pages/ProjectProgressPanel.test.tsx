@@ -84,6 +84,14 @@ it('no envía avances si el marcador no queda guardado', async () => {
   expect(addProjectProgress).not.toHaveBeenCalled();
 });
 
+it('bloquea el registro si no puede leer el estado de recuperación', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('sin acceso'); });
+  openPanel();
+  expect(await screen.findByText(/Hay un envío sin confirmar/)).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Registrar avance de Excavación' })).toBeDisabled();
+});
+
 it('mantiene el bloqueo si no puede guardar la confirmación de revisión', async () => {
   vi.mocked(getProjectProgress).mockResolvedValue(result);
   vi.mocked(addProjectProgress).mockRejectedValue(new Error('respuesta perdida'));
