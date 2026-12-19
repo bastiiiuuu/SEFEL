@@ -74,7 +74,7 @@ it('no habilita el editor si la base tributaria todavía no está confirmada', a
 it('informa que no se envió el cambio si no se puede guardar el marcador local', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
-  vi.mocked(localStorage.setItem).mockImplementation(() => { throw new Error('almacenamiento no disponible'); });
+  vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('almacenamiento no disponible'); });
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
   fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
@@ -127,7 +127,7 @@ it('conserva el bloqueo si falla el registro local de la revisión', async () =>
   await screen.findByText(/Hay un cambio de precio sin confirmar/);
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar importes' }));
   await screen.findByText(/Revisa los importes y confirma/);
-  vi.mocked(localStorage.removeItem).mockImplementation(() => { throw new Error('sin acceso'); });
+  vi.spyOn(localStorage, 'removeItem').mockImplementation(() => { throw new Error('sin acceso'); });
   fireEvent.click(screen.getByRole('button', { name: 'Ya revisé los importes' }));
   expect(await screen.findByText(/bloqueo permanece activo/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
