@@ -52,17 +52,20 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   async function save() {
     if (saving.current || busy || blocked || uncertain || !coherent || !revision || editRevision !== revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))) return;
     saving.current = true; onLockChange(true); setBusy(true); setMessage('');
+    let writeAttempted = false;
     try {
       localStorage.setItem(marker, '1');
       if (localStorage.getItem(marker) !== '1') throw new Error('No se pudo proteger la operación.');
       setUncertain(true);
+      writeAttempted = true;
       await api.setBudgetSalePricing(budgetId, gross === '' ? null : gross.replace(',', '.'), overhead.replace(',', '.'), revision);
       await reconcile();
       localStorage.removeItem(marker);
       if (localStorage.getItem(marker) !== null) throw new Error('No se pudo confirmar la operación.');
       setUncertain(false); setEditing(false); setMessage('Precio de venta guardado.');
     } catch {
-      setMessage('No se pudo confirmar el resultado. Actualiza y revisa los importes antes de volver a guardar.');
+      if (!writeAttempted) setMessage('No se pudo proteger la operación en este dispositivo. No se envió el cambio.');
+      else setMessage('No se pudo confirmar el resultado. Actualiza y revisa los importes antes de volver a guardar.');
     } finally { saving.current = false; setBusy(false); }
   }
 

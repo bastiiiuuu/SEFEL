@@ -71,6 +71,17 @@ it('no habilita el editor si la base tributaria todavía no está confirmada', a
   expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
 });
 
+it('informa que no se envió el cambio si no se puede guardar el marcador local', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  vi.mocked(localStorage.setItem).mockImplementation(() => { throw new Error('almacenamiento no disponible'); });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
+  expect(await screen.findByText(/No se envió el cambio/)).toBeInTheDocument();
+  expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
+});
+
 it('bloquea el formulario si cambia la revisión mientras se edita', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
