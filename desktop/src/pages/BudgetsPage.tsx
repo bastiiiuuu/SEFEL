@@ -59,6 +59,7 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
 import { BudgetSalePricing } from './BudgetSalePricing';
+import BudgetPdfPreview from './BudgetPdfPreview';
 
 const statusOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -345,6 +346,7 @@ export function BudgetsPage() {
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [actionSuccess, setActionSuccess] = useState('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [previewBudgetId, setPreviewBudgetId] = useState<number | null>(null);
   const [editingBudgetId, setEditingBudgetId] = useState<number | null>(null);
   const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
   const submittingBudgetRef = useRef(false);
@@ -1485,6 +1487,14 @@ export function BudgetsPage() {
                 ) : (
                   <>
                     <button
+                      type="button"
+                      onClick={() => setPreviewBudgetId(selectedBudgetId)}
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--cx-line)] bg-[var(--cx-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cx-ink)] hover:bg-[var(--cx-glow)]"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>Ver PDF</span>
+                    </button>
+                    <button
                       onClick={() => {
                         void handleDownloadPdf();
                       }}
@@ -1708,6 +1718,8 @@ export function BudgetsPage() {
       />
 
       {!isCreateModalOpen && conflictDialog}
+
+      {previewBudgetId !== null && <BudgetPdfPreview budgetId={previewBudgetId} onClose={() => setPreviewBudgetId(null)} />}
 
       {/* Export Confirmation Dialog with SHA-256 */}
       <ExportConfirmationDialog
