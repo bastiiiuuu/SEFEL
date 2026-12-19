@@ -728,6 +728,20 @@ export async function getRevision() {
 }
 
 export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function getClientCapabilities(): Promise<string[]> {
+  const { data } = await call<unknown>('client_capabilities');
+  if (!Array.isArray(data) || !data.every((value) => typeof value === 'string')) {
+    throw new APIError(0, 'El servidor no confirmó sus capacidades.', 'GET', 'INCOMPATIBLE');
+  }
+  return data;
+}
+export interface ProjectBudgetItems {
+  id: number; code: string; project: string; status: string;
+  lines: { line_id: number; code: string; name: string; unit: string; quantity: Decimal }[];
+}
+export async function getProjectBudgetItems(projectId: number, budgetId: number) {
+  return (await call<ProjectBudgetItems>('project_budget_items', [projectId, budgetId])).data;
+}
 export async function createProject(name: string, clientId: number | null, revision: number) {
   return (await mutate<number>('create_project', [name, clientId], {}, { ifMatch: revision })).data;
 }

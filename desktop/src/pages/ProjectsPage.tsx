@@ -5,6 +5,7 @@ import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { ProjectBudgetLinks } from './ProjectBudgetLinks';
+import { FieldBudgetItems } from './FieldBudgetItems';
 import { NewProjectForm } from './NewProjectForm';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
@@ -110,7 +111,7 @@ export function ProjectsPage() {
     panel.addEventListener('keydown', closeOnEscape);
     return () => panel.removeEventListener('keydown', closeOnEscape);
   }, [projectPanelOpen]);
-  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log' | 'progress'>(
+  const [activeTab, setActiveTab] = useState<'costs' | 'expenses' | 'commitments' | 'assignments' | 'log' | 'progress' | 'field-budgets'>(
     'costs'
   );
 
@@ -810,6 +811,7 @@ export function ProjectsPage() {
               </button>
               <button type="button" aria-pressed={activeTab === 'progress'} onClick={() => setActiveTab('progress')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'progress' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Avance físico</button>
               <button type="button" aria-pressed={activeTab === 'log'} onClick={() => setActiveTab('log')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'log' ? 'border-red-500 text-red-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>Bitácora</button>
+              {user?.role === 'Jefe de Terreno' && <button type="button" aria-pressed={activeTab === 'field-budgets'} onClick={() => setActiveTab('field-budgets')} className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${activeTab === 'field-budgets' ? 'border-red-500 text-red-400' : 'border-transparent text-[var(--cx-muted)] hover:text-[var(--cx-ink)]'}`}>Presupuestos autorizados</button>}
               {owner && (
                 <button
                   type="button"
@@ -825,6 +827,7 @@ export function ProjectsPage() {
             {activeTab === 'progress' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectProgressPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
 
             {activeTab === 'log' && <div className="min-h-0 flex-1 overflow-y-auto"><ProjectLogPanel key={currentPid} projectId={currentPid} readOnly={selectedProject?.state === 'Proyecto Finalizado'} /></div>}
+            {activeTab === 'field-budgets' && user?.role === 'Jefe de Terreno' && <div className="min-h-0 flex-1 overflow-y-auto"><FieldBudgetItems key={currentPid} projectId={currentPid} baseBudgetId={selectedProject.budget_id} account={user.name} /></div>}
 
             {owner && activeTab === 'assignments' && (
               <ProjectAssignmentsPanel key={currentPid} projectId={currentPid} />
