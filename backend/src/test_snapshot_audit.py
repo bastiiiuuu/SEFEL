@@ -124,6 +124,8 @@ class SnapshotAuditTests(unittest.TestCase):
     def _project_fixture(self, store):
         accounts = {name: secrets.token_urlsafe(22) for name in ('staging_admin', 'staging_owner', 'staging_site')}
         original = seed(store, accounts)['budget_id']
+        with store.db:
+            store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'staging_owner')")
         store.issue(original)
         store.document_bytes(original, b'%PDF-fixture')
         store.mark_sent(original)

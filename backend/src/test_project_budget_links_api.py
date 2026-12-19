@@ -93,6 +93,12 @@ class ProjectBudgetLinksApiTests(unittest.TestCase):
                                  headers={**manager, 'If-Match': revisions[0]})
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(str(self.call('lines', bid, headers=manager).json()[0]['quantity']), '2')
+        tax = self.call('budget_tax_components', bid, headers=manager)
+        for component in tax.json():
+            current = self.call('budget_tax_components', bid, headers=manager)
+            response = self.client.post('/v1/call', headers={**manager, 'If-Match': current.headers['X-SEFEL-Budget-Revision']},
+                json={'method': 'set_budget_component_tax', 'args': [bid, component['id'], 'full_cost']})
+            self.assertEqual(response.status_code, 200, response.text)
         issued = self.call('issue', bid, headers=manager)
         self.assertEqual(issued.status_code, 200, issued.text)
         pdf = self.call('document_bytes', bid, headers=manager)

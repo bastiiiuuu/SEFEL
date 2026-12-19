@@ -29,6 +29,7 @@ class DemoReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             s=Store(Path(td)/'test.sqlite3');s.actor='test'
             s.db.execute("INSERT INTO users(name,salt,digest,iterations) VALUES('test',x'00',x'00',1000)");s.db.commit()
+            with s.db:s.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'test')")
             try:
                 counts=populate(s);self.assertEqual(counts['resources'],36)
                 self.assertEqual(counts,populate(s))

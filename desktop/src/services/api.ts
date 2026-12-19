@@ -678,6 +678,27 @@ export async function getTotalSnapshot(bid: number) {
   return { total: data, revision: budgetRevision ? String(budgetRevision) : null };
 }
 
+export interface BudgetTaxComponent {
+  id: number;
+  name: string;
+  category: string;
+  tax_treatment: 'creditable_included' | 'full_cost' | null;
+  cost_category?: string | null;
+}
+
+export async function getBudgetTaxComponents(bid: number) {
+  const { data, budgetRevision } = await call<BudgetTaxComponent[]>('budget_tax_components', [bid]);
+  return { components: data, revision: budgetRevision ? String(budgetRevision) : null };
+}
+
+export async function setBudgetComponentTax(bid: number, resourceId: number, treatment: 'creditable_included' | 'full_cost', revision: string) {
+  return (await mutate<unknown>('set_budget_component_tax', [bid, resourceId, treatment], {}, { ifMatch: revision })).data;
+}
+
+export async function setBudgetComponentCategory(bid: number, resourceId: number, category: 'Mano de obra' | 'Ingeniería', revision: string) {
+  return (await mutate<unknown>('set_budget_component_category', [bid, resourceId, category], {}, { ifMatch: revision })).data;
+}
+
 export interface BudgetSalePricing {
   direct_cost: string;
   overhead: string;
@@ -687,6 +708,8 @@ export interface BudgetSalePricing {
   gross_total: string;
   vat_rate: string;
   gross_override: string | null;
+  costs_by_category?: Record<string, string>;
+  recoverable_purchase_vat?: string;
 }
 
 export async function getBudgetSalePricing(bid: number) {
@@ -921,6 +944,10 @@ export async function removeLine(
   return data;
 }
 
+export async function issueBudgetWithValidity(bid: number, validFrom: string, days: number, revision: string) {
+  return (await mutate<void>('issue_classified_with_validity', [bid, validFrom, days], {}, { ifMatch: revision })).data;
+}
+
 export async function issueBudget(bid: number, options?: { ifMatch?: string | number | null }) {
   const { data } = await mutate<number>('issue', [bid], {}, options);
   return data;
@@ -931,8 +958,8 @@ export async function markSent(bid: number) {
   return data;
 }
 
-export async function advanceProject(pid: number, newState: string) {
-  const { data } = await mutate<number>('advance_project', [pid, newState]);
+export async function advanceProject(pid: number, newState: string, reason?: string) {
+  const { data } = await mutate<number>('advance_project', reason === undefined ? [pid, newState] : [pid, newState, reason]);
   return data;
 }
 

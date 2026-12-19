@@ -264,6 +264,96 @@ class APITests(unittest.TestCase):
         admin = self.login('admin').copy()
         self.assertEqual(self.call('global_search', 'seed', headers=admin).status_code, 403)
 
+    def test_budget_tax_classification_requires_fresh_revision_and_commercial_access(self):
+        with closing(Store(self.path)) as store:
+            store.actor = 'manager'
+            bid = store.save_budget('TAX-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+        owner = self.headers.copy()
+        response = self.call('budget_tax_components', bid, headers=owner)
+        self.assertEqual(response.status_code, 200, response.text)
+        resource = response.json()[0]
+        self.assertIsNone(resource['tax_treatment'])
+        revision = response.headers['X-SEFEL-Budget-Revision']
+        strict_issue = {'method': 'issue_classified', 'args': [bid]}
+        self.assertIsNone(self.call('budget_sale_pricing', bid, headers=owner).json())
+        self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision},
+            json={'method': 'issue', 'args': [bid]}).status_code, 422)
+        self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision}, json=strict_issue).status_code, 422)
+        self.assertEqual(self.call('budget', bid, headers=owner).json()['status'], 'En elaboración')
+        payload = {'method': 'set_budget_component_tax', 'args': [bid, resource['id'], 'creditable_included']}
+        self.assertEqual(self.client.post('/v1/call', headers=owner, json=payload).status_code, 409)
+        saved = self.client.post('/v1/call', headers={**owner, 'If-Match': revision}, json=payload)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision}, json=payload).status_code, 409)
+        updated = self.call('budget_tax_components', bid, headers=owner)
+        self.assertEqual(updated.json()[0]['tax_treatment'], 'creditable_included')
+        technical = self.login('admin').copy()
+        self.assertEqual(self.call('budget_tax_components', bid, headers=technical).status_code, 403)
+        self.assertEqual(self.client.post('/v1/call', headers={**technical, 'If-Match': updated.headers['X-SEFEL-Budget-Revision']}, json=payload).status_code, 403)
+        for component in updated.json()[1:]:
+            current = self.call('budget_tax_components', bid, headers=owner)
+            change = {'method': 'set_budget_component_tax', 'args': [bid, component['id'], 'full_cost']}
+            self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': current.headers['X-SEFEL-Budget-Revision']}, json=change).status_code, 200)
+        current = self.call('budget_tax_components', bid, headers=owner)
+        labor = next(component for component in current.json() if component['category'] == 'Mano de obra')
+        category = {'method': 'set_budget_component_category', 'args': [bid, labor['id'], 'Ingeniería']}
+        changed = self.client.post('/v1/call', headers={**owner, 'If-Match': current.headers['X-SEFEL-Budget-Revision']}, json=category)
+        self.assertEqual(changed.status_code, 200, changed.text)
+        current = self.call('budget_tax_components', bid, headers=owner)
+        self.assertEqual(next(item for item in current.json() if item['id'] == labor['id'])['cost_category'], 'Ingeniería')
+        price = {'method': 'set_budget_sale_pricing', 'args': [bid, '119000.00', '5000.00']}
+        priced = self.client.post('/v1/call', headers={**owner, 'If-Match': current.headers['X-SEFEL-Budget-Revision']}, json=price)
+        self.assertEqual(priced.status_code, 200, priced.text)
+        self.assertEqual((priced.json()['gross_total'], priced.json()['vat']), ('119000.00', '19000.00'))
+        self.assertGreater(float(priced.json()['costs_by_category']['Ingeniería']), 0)
+        current = self.call('budget_tax_components', bid, headers=owner)
+        valid_issue = {'method': 'issue_classified_with_validity', 'args': [bid, '2026-12-18', 7]}
+        invalid_issue = {'method': 'issue_classified_with_validity', 'args': [bid, '2026-02-30', 7]}
+        issue_headers = {**owner, 'If-Match': current.headers['X-SEFEL-Budget-Revision']}
+        self.assertEqual(self.client.post('/v1/call', headers=issue_headers, json=invalid_issue).status_code, 422)
+        self.assertEqual(self.call('budget', bid, headers=owner).json()['status'], 'En elaboración')
+        issued = self.client.post('/v1/call', headers=issue_headers, json=valid_issue)
+        self.assertEqual(issued.status_code, 200, issued.text)
+        validity = self.call('quote_validity', bid, '2026-12-18', 1, headers=owner).json()
+        self.assertEqual((validity['days'], validity['valid_from'], validity['valid_until']), (7, '2026-12-18', '2026-12-24'))
+        self.assertEqual(self.call('budget', bid, headers=owner).json()['status'], 'Emitido')
+        self.assertEqual(self.call('budget_sale_pricing', bid, headers=owner).json()['calculation_version'], 'classified-v1')
+        from io import BytesIO
+        from pypdf import PdfReader
+        pdf = decode(self.call('document_bytes', bid, headers=owner).json())
+        text = ''.join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn('119.000,00', text)
+        self.assertIn('19.000,00', text)
+        self.assertIn('sefel.ltda@gmail.com', text)
+        self.assertIn('COTIZACIÓN VÁLIDA POR 7 DÍAS', text)
+        self.assertEqual(decode(self.call('document_bytes', bid, headers=owner).json()), pdf)
+
+    def test_project_state_requires_owner_and_audits_reversal(self):
+        store = Store(self.path)
+        try:
+            store.actor = 'manager'
+            with store.db:
+                store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) SELECT 'colleague',salt,digest,iterations,'Cargo Mayor' FROM users WHERE name='manager'")
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
+            bid = store.save_budget('STATE-API', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+            store.issue(bid)
+            store.document_bytes(bid, b'%PDF-synthetic')
+            store.mark_sent(bid)
+            pid = store.projects()[0]['id']
+        finally:
+            store.close()
+        owner = self.headers.copy()
+        colleague = self.login('colleague').copy()
+        self.assertEqual(self.call('advance_project', pid, 'Proyecto Aprobado', headers=colleague).status_code, 403)
+        self.assertEqual(self.call('advance_project', pid, 'Proyecto Aprobado', headers=owner).status_code, 200)
+        self.assertEqual(self.call('advance_project', pid, 'Enviado a cliente', headers=owner).status_code, 422)
+        self.assertEqual(self.call('advance_project', pid, 'Enviado a cliente', 'Corrección solicitada', headers=owner).status_code, 200)
+        with closing(Store(self.path)) as store:
+            row = store.db.execute("SELECT detail FROM audit WHERE detail LIKE ? ORDER BY id DESC LIMIT 1", ('%Corrección solicitada%',)).fetchone()
+            self.assertIsNotNone(row)
+
     def test_project_log_enforces_scope_and_current_revision(self):
         store = Store(self.path)
         try:
@@ -276,6 +366,8 @@ class APITests(unittest.TestCase):
             store.document_bytes(bid, b'%PDF-synthetic')
             store.mark_sent(bid)
             pid = store.projects()[0]['id']
+            with store.db:
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
             store.advance_project(pid, 'Proyecto Aprobado')
             with store.db:
                 store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
@@ -392,6 +484,8 @@ class APITests(unittest.TestCase):
             store.document_bytes(bid, b'%PDF-synthetic')
             store.mark_sent(bid)
             pid = store.projects()[0]['id']
+            with store.db:
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
             store.advance_project(pid, 'Proyecto Aprobado')
             with store.db:
                 store.db.execute('INSERT INTO project_assignments VALUES(?,?)', (pid, 'terrain'))
@@ -453,6 +547,8 @@ class APITests(unittest.TestCase):
             store.document_bytes(bid, b'%PDF-synthetic')
             store.mark_sent(bid)
             pid = store.projects()[0]['id']
+            with store.db:
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
             store.advance_project(pid, 'Proyecto Aprobado')
         finally:
             store.close()
@@ -497,7 +593,10 @@ class APITests(unittest.TestCase):
             bid = store.save_budget('ATTACH', '2026-12-01', 'Obra', 'Cliente')
             store.add_line(bid, store.items()[0]['id'], '1')
             store.issue(bid); store.document_bytes(bid, b'%PDF-synthetic'); store.mark_sent(bid)
-            pid = store.projects()[0]['id']; store.advance_project(pid, 'Proyecto Aprobado')
+            pid = store.projects()[0]['id']
+            with store.db:
+                store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
+            store.advance_project(pid, 'Proyecto Aprobado')
             expense = store.add_expense(pid, 'Material', '2026-12-02', 'Compra', '15.23')
         finally:
             store.close()
@@ -566,6 +665,12 @@ class APITests(unittest.TestCase):
         iid=self.call('items').json()[0]['id']
         bid=self.call('save_budget','NET-B','2026-11-24','Proyecto','Cliente').json()
         self.assertEqual(self.call('add_line',bid,iid,'2').status_code,200)
+        components = self.call('budget_tax_components', bid).json()
+        for component in components:
+            current = self.call('budget_tax_components', bid)
+            result = self.client.post('/v1/call', headers={**self.headers, 'If-Match': current.headers['X-SEFEL-Budget-Revision']},
+                json={'method': 'set_budget_component_tax', 'args': [bid, component['id'], 'full_cost']})
+            self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(self.call('issue',bid).status_code,200)
         original=decode(self.call('document_bytes',bid).json());self.assertTrue(original.startswith(b'%PDF-'))
         self.assertEqual(self.call('document_bytes',bid,encode(b'%PDF-forged')).status_code,403)

@@ -81,6 +81,8 @@ export function BudgetsPage() {
   const setStatusFilter = (value: string) => setStatusFilterState({ location: searchLocation.key, value });
 
   const { data: budgets, isLoading: loadingBudgets, error: budgetError } = useBudgetSummaries();
+  const capabilities = useQuery({ queryKey: ['client-capabilities', user?.name], queryFn: api.getClientCapabilities, enabled: !!user, retry: false });
+  const [quoteValidityDays, setQuoteValidityDays] = useState('7');
   const { data: clients } = useContacts('Cliente');
   const { data: items } = useItems();
   const { data: projects } = useProjects();
@@ -316,6 +318,7 @@ export function BudgetsPage() {
 
   // Form Agregar Línea
   const [selectedItemId, setSelectedItemId] = useState('');
+  const [itemSearch, setItemSearch] = useState('');
   const [quantity, setQuantity] = useState('1.0');
   const [lineError, setLineError] = useState('');
 
@@ -628,6 +631,7 @@ export function BudgetsPage() {
         revision: snapshot.originalRevision,
       });
       setSelectedItemId('');
+      setItemSearch('');
       setQuantity('1.0');
       await verifyPostWriteReload(selectedBudgetId);
     } catch (err) {
@@ -798,7 +802,17 @@ export function BudgetsPage() {
 
   const handleIssueBudget = () => {
     if (saleLockedRef.current) return;
-    if (!selectedBudgetId) return;
+    if (!selectedBudgetId || !budgetDetail) return;
+    if (!capabilities.data?.includes('quote-validity-explicit-v1')) {
+      toast.error('El servidor necesita actualizarse para emitir cotizaciones con vigencia y costos verificados.', 'Emisión');
+      return;
+    }
+    const days = Number(quoteValidityDays);
+    if (!/^\d+$/.test(quoteValidityDays) || !Number.isSafeInteger(days) || days < 1 || days > 3650) {
+      toast.error('Indica una vigencia entre 1 y 3650 días.', 'Vigencia');
+      return;
+    }
+    const validFrom = budgetDetail.date;
     if (isTotalDesynced) {
       toast.error('El total no corresponde a la revisión del presupuesto. Recargue los datos.', 'Concurrencia');
       return;
@@ -819,7 +833,7 @@ export function BudgetsPage() {
       isOpen: true,
       title: 'Confirmar Emisión Oficial',
       description:
-        '¿Confirma la emisión del presupuesto? Esta acción congela los precios unitarios, genera el respaldo criptográfico y hace el documento inmutable.',
+        `La cotización será válida por ${days} días desde ${validFrom}. Al emitir se conservan los importes y el documento queda inmutable.`,
       variant: 'primary',
       confirmText: 'Emitir Presupuesto',
       onConfirm: async () => {
@@ -844,7 +858,7 @@ export function BudgetsPage() {
 
           await issueMutation.mutateAsync({
             bid: selectedBudgetId,
-            revision: snapRev,
+            revision: snapRev, validFrom, days,
           });
           setActionSuccess(
             'Presupuesto emitido e inmutable. Ya puede descargar el PDF oficial o registrar el envío.'
@@ -960,12 +974,13 @@ export function BudgetsPage() {
 
   // Items options for GlassSelect
   const itemOptions = useMemo(() => {
-    return onlyActive(items ?? []).map((i: Item) => ({
+    const search = itemSearch.trim().toLocaleLowerCase('es-CL');
+    return onlyActive(items ?? []).filter((i: Item) => `${i.code} ${i.name}`.toLocaleLowerCase('es-CL').includes(search)).map((i: Item) => ({
       value: String(i.id),
       label: `${i.code} · ${i.name}`,
       description: `Unidad: ${i.unit}`,
     }));
-  }, [items]);
+  }, [items, itemSearch]);
 
   // Client options for GlassSelect
   const clientOptions = useMemo(() => {
@@ -1450,7 +1465,7 @@ export function BudgetsPage() {
             <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4">
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                  Costo directo de partidas
+                  Suma de precios registrados
                 </span>
                 <p className="font-mono text-2xl font-bold tabular-nums text-[var(--cx-ink)]">
                   {formatMoney(totalAmount)}
@@ -1464,6 +1479,11 @@ export function BudgetsPage() {
                 {isIssued && <DuplicateBudgetDialog key={`revision-${selectedBudgetId}`} mode="revision" sourceId={selectedBudgetId} sourceCode={budgetDetail.code} onCreated={handleSelectBudget} />}
                 {!isIssued ? (
                   <>
+                    <label className="text-xs">Vigencia en días
+                      <input aria-label="Vigencia en días" type="number" min="1" max="3650" step="1" value={quoteValidityDays}
+                        onChange={event => setQuoteValidityDays(event.target.value)} disabled={isWriteBlocked}
+                        className="ml-2 w-20 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" />
+                    </label>
                     <button
                       onClick={handleOpenEditBudget}
                       disabled={isWriteBlocked}
@@ -1536,6 +1556,8 @@ export function BudgetsPage() {
                 className="mt-4 flex flex-shrink-0 flex-wrap items-end gap-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4"
               >
                 <div className="min-w-[240px] flex-1">
+                  <label htmlFor="budget-item-search" className="mb-1 block text-xs font-semibold text-[var(--cx-muted)]">Buscar partida por nombre o código</label>
+                  <input id="budget-item-search" value={itemSearch} onChange={(event) => { setItemSearch(event.target.value); setSelectedItemId(''); }} placeholder="Escribe el nombre o código..." className="mb-2 w-full rounded-lg border border-[var(--cx-line)] bg-[var(--cx-panel)] px-3 py-2 text-sm text-[var(--cx-ink)]" />
                   <GlassSelect
                     label="Agregar Partida Constructiva al Presupuesto"
                     options={itemOptions}
@@ -1543,6 +1565,7 @@ export function BudgetsPage() {
                     onValueChange={setSelectedItemId}
                     placeholder="Seleccionar partida del catálogo..."
                   />
+                  {itemSearch.trim() && itemOptions.length === 0 && <p className="mt-1 text-xs text-[var(--cx-muted)]">No se encontraron partidas activas.</p>}
                 </div>
                 <div className="w-28">
                   <label

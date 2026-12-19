@@ -32,8 +32,8 @@ class DocumentLayoutTests(unittest.TestCase):
                 text = '\n'.join(page_text)
                 self.assertIn('Construcción Ñuble', text)
                 self.assertIn('COTIZACIÓN', page_text[0])
-                self.assertIn('DATOS EMPRESA', page_text[0])
-                self.assertIn('DATOS CLIENTE', page_text[0])
+                self.assertIn('Datos Empresa', page_text[0])
+                self.assertIn('Datos Cliente', page_text[0])
                 self.assertIn(budget['code'], page_text[0])
                 self.assertEqual(text.count('$ 0,0049000098000049'), count)
                 self.assertEqual(text.count('$ 0,49'), count + (count == 1))
@@ -44,10 +44,22 @@ class DocumentLayoutTests(unittest.TestCase):
                 headers = ('Ítem', 'Descripción', 'Unid.', 'Cantidad', 'Valor unit.', 'Valor total')
                 for page_number, page in enumerate(page_text, start=1):
                     self.assertIn(f'Página {page_number}\n', page)
-                    positions = [page.index(header) for header in headers]
-                    self.assertEqual(positions, sorted(positions))
-                for line in budget['lines']:
-                    self.assertEqual(text.count(line['code']), 1)
+                    if 'Ítem' in page:
+                        positions = [page.index(header) for header in headers]
+                        self.assertEqual(positions, sorted(positions))
+                self.assertEqual(' '.join(text.split()).count('Instalación en Ñuble y'), count * 5)
+
+    def test_commercial_pdf_shows_overhead_and_profit_percentages(self):
+        budget = sample_budget(1)
+        budget['sale_pricing'] = {
+            'direct_cost': '100.00', 'overhead': '12.00', 'profit': '15.00',
+            'net': '127.00', 'vat': '24.13', 'gross_total': '151.13',
+        }
+        text = PdfReader(io.BytesIO(build_pdf(budget))).pages[0].extract_text()
+        for value in ('GG', '12 %', 'UTILIDAD', '15 %', 'IVA 19 %', '151,13'):
+            self.assertIn(value, text)
+        budget['sale_pricing'].update(direct_cost='0.00', overhead='0.00', profit='0.00')
+        self.assertTrue(build_pdf(budget).startswith(b'%PDF-'))
 
     def test_large_subtotals_and_total_generate(self):
         budget = sample_budget(1)

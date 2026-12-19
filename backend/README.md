@@ -1,6 +1,6 @@
 # SEFEL Backend 1.8.0-rc5 — entrega independiente para desarrollador B
 
-Origen: Codigo/ del ZIP SEFEL-Redisenado-RC5.zip, sin usar SEFEL 2.0. Los módulos originales incluidos conservan sus bytes; ver PROVENANCE.json. Se añadieron herramientas y documentación de desarrollo.
+Origen: Codigo/ del ZIP SEFEL-Redisenado-RC5.zip, sin usar SEFEL 2.0. La procedencia histórica se conserva en PROVENANCE.json; los módulos modificados ya no conservan necesariamente sus bytes originales. Se añadieron herramientas y documentación de desarrollo.
 
 **Versión de esta fuente: 1.8.0-rc5, esquema 6. Versión desplegada en VPS: NO CONFIRMADA EN ESTA ENTREGA.** Debe confirmarla posteriormente el desarrollador A. No asumir igualdad entre cliente, fuente y servidor. No se accedió ni modificó la VPS, SEFEL 2.0 o GitHub.
 

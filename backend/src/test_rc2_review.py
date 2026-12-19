@@ -14,6 +14,7 @@ class ReviewTests(unittest.TestCase):
         self.store = Store(Path(self.temp.name)/'review.sqlite3')
         with self.store.db:
             self.store.db.execute("INSERT INTO users(name,salt,digest,iterations,role) VALUES('owner',x'00',x'00',1000,'Cargo Mayor')")
+        with self.store.db:self.store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'owner')")
         self.store.actor = 'owner'
 
     def tearDown(self):

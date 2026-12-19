@@ -4,7 +4,7 @@ from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
 
-from budget_sale_pricing import SALE_COLUMNS, calculate_sale_pricing, sale_amount
+from budget_sale_pricing import SALE_COLUMNS, calculate_classified_sale_pricing, calculate_sale_pricing, sale_amount
 from business_rules import decimal_sum
 from customer_pdf_integrity import DRAFT_PROJECTS, archived_pdf_rows, matches_customer_pdf_hash
 from quote_validity import validated_days, validity_dates
@@ -133,7 +133,7 @@ def validate_sale_pricing(source):
     error = 'El origen contiene importes de venta incompatibles con el presupuesto.'
     if not columns.issuperset(SALE_COLUMNS):
         raise IssuedSnapshotError(error)
-    rows = source.execute('''SELECT b.id,b.status,b.sale_gross_override,b.sale_overhead,b.sale_pricing_snapshot,t.subtotal
+    rows = source.execute('''SELECT b.id,b.status,b.sale_gross_override,b.sale_overhead,b.sale_pricing_snapshot,t.subtotal,l.breakdown,l.quantity,l.unit_price
         FROM budgets b LEFT JOIN budget_lines l ON l.budget_id=b.id AND b.sale_pricing_snapshot IS NOT NULL
         LEFT JOIN issued_totals t ON t.line_id=l.id
         WHERE b.sale_gross_override IS NOT NULL OR b.sale_overhead IS NOT NULL OR b.sale_pricing_snapshot IS NOT NULL
@@ -146,8 +146,19 @@ def validate_sale_pricing(source):
                 continue
             if status != 'Emitido' or snapshot is None:
                 raise ValueError(error)
-            expected = calculate_sale_pricing(decimal_sum(row[5] for row in lines), overhead, gross)
-            if json.loads(snapshot) != expected:
+            actual = json.loads(snapshot)
+            lines = list(lines)
+            if isinstance(actual, dict) and actual.get('calculation_version') == 'classified-v1':
+                components = []
+                for row in lines:
+                    parts = json.loads(row[6])
+                    if not isinstance(parts, list) or not parts or decimal_sum(part['partial'] for part in parts) != Decimal(row[8]):
+                        raise ValueError(error)
+                    components.extend({**part, 'quantity': row[7]} for part in parts)
+                expected = calculate_classified_sale_pricing(components, overhead or '0', gross)
+            else:
+                expected = calculate_sale_pricing(decimal_sum(row[5] for row in lines), overhead, gross)
+            if actual != expected:
                 raise ValueError(error)
-        except (ValueError, InvalidOperation, TypeError):
+        except (ValueError, InvalidOperation, TypeError, KeyError, AttributeError):
             raise IssuedSnapshotError(error) from None

@@ -255,6 +255,8 @@ export function ProjectsPage() {
   // Close Commitment Form
   const [closingCommitmentId, setClosingCommitmentId] = useState<number | null>(null);
   const [closeReason, setCloseReason] = useState('');
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseReason, setReverseReason] = useState('');
 
   const toast = useToast();
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -272,7 +274,7 @@ export function ProjectsPage() {
   });
 
   const handleAdvanceState = () => {
-    if (!selectedProject) return;
+    if (!selectedProject || !owner) return;
     const currentState = selectedProject.state;
     let nextState = '';
     if (currentState === 'Enviado a cliente') nextState = 'Proyecto Aprobado';
@@ -287,6 +289,19 @@ export function ProjectsPage() {
       variant: 'primary',
       confirmText: 'Avanzar Estado',
       onConfirm: async () => {
+        if (nextState === 'Proyecto Finalizado') {
+          setConfirmDialog({
+            isOpen: true, title: 'Confirmar cierre del proyecto', variant: 'warning', confirmText: 'Sí, finalizar proyecto',
+            description: 'El proyecto quedará finalizado y sus registros serán de solo lectura. Confirma que la obra está terminada y que revisaste sus gastos. Si te equivocas, podrás volver al estado anterior indicando el motivo.',
+            onConfirm: async () => { await executeAdvance(); },
+          });
+          return;
+        }
+        await executeAdvance();
+      },
+    });
+    async function executeAdvance() {
+        if (!selectedProject) return;
         setConfirmDialog((p) => ({ ...p, isOpen: false }));
         setActionError('');
         setActionSuccess('');
@@ -300,8 +315,25 @@ export function ProjectsPage() {
           setActionError(msg);
           toast.error(msg, 'Error');
         }
-      },
-    });
+    }
+  };
+
+  const reverseStates: Record<string, string> = {
+    'Proyecto Finalizado': 'Proyecto en Ejecución',
+    'Proyecto en Ejecución': 'Proyecto Aprobado',
+    'Proyecto Aprobado': 'Enviado a cliente',
+  };
+  const handleReverseState = async () => {
+    if (!owner || !selectedProject || !reverseStates[selectedProject.state] || reverseReason.trim().length < 3) return;
+    const previous = reverseStates[selectedProject.state];
+    try {
+      await advanceMutation.mutateAsync({ pid: selectedProject.id, newState: previous, reason: reverseReason.trim() });
+      setSelectedProject({ ...selectedProject, state: previous as Project['state'] });
+      setReverseOpen(false); setReverseReason('');
+      toast.success(`Estado corregido a: ${previous}`, 'Proyecto');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo corregir el estado. Comprueba la conexión e inténtalo de nuevo.', 'Proyecto');
+    }
   };
 
   const handleSaveAllocations = async (e: React.FormEvent) => {
@@ -735,7 +767,7 @@ export function ProjectsPage() {
 
               <div className="flex items-center gap-2">
                 <ProjectAttachments projectId={selectedProject.id} readOnly={selectedProject.state === 'Proyecto Finalizado'} />
-                {['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
+                {owner && ['Enviado a cliente', 'Proyecto Aprobado', 'Proyecto en Ejecución'].includes(selectedProject.state) && (
                   <button
                     onClick={() => {
                       void handleAdvanceState();
@@ -747,6 +779,7 @@ export function ProjectsPage() {
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
+                {owner && reverseStates[selectedProject.state] && <button type="button" disabled={advanceMutation.isPending} onClick={() => setReverseOpen(true)} className="rounded-lg border border-[var(--cx-line)] px-3 py-2 text-xs">Corregir estado</button>}
                 <button
                   ref={projectCloseButton}
                   type="button"
@@ -1499,6 +1532,11 @@ export function ProjectsPage() {
         </div>
       )}
       {/* Confirmation GlassDialog */}
+      <Modal isOpen={reverseOpen && !!selectedProject} onClose={() => { if (!advanceMutation.isPending) { setReverseOpen(false); setReverseReason(''); } }} title="Corregir estado del proyecto">
+        <p>El proyecto volverá a {selectedProject ? reverseStates[selectedProject.state] : ''}. Los registros existentes se conservan.</p>
+        <label className="mt-3 block">Motivo de la corrección<textarea value={reverseReason} onChange={event => setReverseReason(event.target.value)} maxLength={500} className="mt-1 block w-full rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] p-2" /></label>
+        <button type="button" disabled={advanceMutation.isPending || reverseReason.trim().length < 3} onClick={() => { void handleReverseState(); }} className="mt-3 rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Confirmar corrección</button>
+      </Modal>
       <GlassDialog
         isOpen={confirmDialog.isOpen}
         onClose={() => setConfirmDialog((p) => ({ ...p, isOpen: false }))}

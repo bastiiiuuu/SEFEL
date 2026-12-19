@@ -8,6 +8,7 @@ import { BudgetSalePricing } from './BudgetSalePricing';
 vi.mock('../services/api', () => ({
   getApiBaseUrl: () => 'https://example.invalid/v1',
   getClientCapabilities: vi.fn(), getBudgetSalePricing: vi.fn(), setBudgetSalePricing: vi.fn(),
+  getBudgetTaxComponents: vi.fn(), setBudgetComponentTax: vi.fn(),
   getBudget: vi.fn(), getLines: vi.fn(), getTotalSnapshot: vi.fn(),
 }));
 const sale = { direct_cost: '80000.00', overhead: '5000.00', profit: '15000.00', net: '100000.00', vat: '19000.00', gross_total: '119000.00', vat_rate: '0.19', gross_override: '119000.00' };
@@ -40,6 +41,26 @@ it('muestra el desglose del servidor y guarda el precio final con su revisión',
   await waitFor(() => expect(api.setBudgetSalePricing).toHaveBeenCalledWith(7, '238000.00', '5000.00', 'budget-1'));
   await screen.findByText('Precio de venta guardado.');
   expect(reload).toHaveBeenCalledWith('budget-1');
+});
+
+it('muestra los costos clasificados calculados por el servidor', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: { ...sale, costs_by_category: { Material: '50000.00', 'Mano de obra': '20000.00', 'Ingeniería': '10000.00' } }, revision: 'budget-1' });
+  open();
+  expect(await screen.findByText('Detalle de costos')).toBeInTheDocument();
+  expect(screen.getByText('$ 50.000,00')).toBeInTheDocument();
+  expect(screen.getByText('$ 20.000,00')).toBeInTheDocument();
+  expect(screen.getByText('$ 10.000,00')).toBeInTheDocument();
+});
+
+it('pide clasificar los costos cuando aún no hay un cálculo tributario', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1', 'budget-tax-components-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: null, revision: 'budget-1' });
+  vi.mocked(api.getBudgetTaxComponents).mockResolvedValue({ components: [{ id: 2, name: 'Arena', category: 'Material', tax_treatment: null }], revision: 'budget-1' });
+  open();
+  expect(await screen.findByText(/Revisa el tratamiento de IVA/)).toBeInTheDocument();
+  expect(await screen.findByLabelText('Tratamiento de IVA: Arena')).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Editar precio de venta' })).not.toBeInTheDocument();
 });
 
 it('bloquea el guardado si el desglose no corresponde a la revisión', async () => {

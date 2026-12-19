@@ -25,7 +25,7 @@ from fastapi import FastAPI,Request,Response,HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel,Field,ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from core import Store, StoreBusyError, LOCKOUT_SECONDS, VERSION, now
+from core import Store, StoreBusyError, BudgetRevisionConflict, LOCKOUT_SECONDS, VERSION, now
 from wire import encode,decode
 from admin_totp import ADMIN_ROLES, SCHEMA as TOTP_SCHEMA, allow_factor_attempt, consume_factor
 from backup_monitoring import backup_metric
@@ -35,8 +35,8 @@ ACADEMIC_READS='apus item_apus apu_items apu_breakdown apu_template_cost commitm
 ACADEMIC_WRITES='save_apu link_apu unlink_apu set_apu_component remove_apu_component add_commitment close_commitment'
 ALLOWED=frozenset('allowed role budget_summaries resources save_resource items save_item breakdown apu_cost set_component remove_component budgets budget lines total save_budget add_line remove_line issue customer_document document_bytes projects mark_sent advance_project cost_summary set_allocations expenses add_expense void_expense contacts save_contact set_supplier company save_company accounts create_account block_account unblock_account security_events'.split())
 ALLOWED=ALLOWED | frozenset((ACADEMIC_READS+' '+ACADEMIC_WRITES).split())
-BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue', 'set_budget_sale_pricing'))
-ALLOWED = ALLOWED | {'budget_sale_pricing', 'set_budget_sale_pricing'}
+BUDGET_WRITES = frozenset(('save_budget', 'add_line', 'remove_line', 'issue', 'issue_classified', 'issue_classified_with_validity', 'set_budget_sale_pricing', 'set_budget_component_tax', 'set_budget_component_category'))
+ALLOWED = ALLOWED | {'budget_sale_pricing', 'set_budget_sale_pricing', 'budget_tax_components', 'set_budget_component_tax', 'set_budget_component_category', 'issue_classified', 'issue_classified_with_validity'}
 ALLOWED = ALLOWED | {'quote_validity_days', 'quote_validity', 'expiring_quotes'}
 ALLOWED = ALLOWED | {'global_search', 'active_project_financials', 'project_log', 'add_project_log_entry', 'project_progress', 'project_progress_history', 'add_project_progress'}
 ALLOWED = ALLOWED | {'duplicate_budget', 'review_expense', 'client_capabilities', 'create_budget_revision', 'budget_revision_history'}
@@ -56,7 +56,7 @@ ALLOWED = ALLOWED | {'delete_draft_budget'}
 WRITES = WRITES | {'delete_draft_budget'}
 ALLOWED = ALLOWED | {'remove_catalog_record'}
 WRITES = WRITES | {'remove_catalog_record'}
-WRITES = WRITES | {'set_budget_sale_pricing'}
+WRITES = WRITES | {'set_budget_sale_pricing', 'set_budget_component_tax', 'set_budget_component_category', 'issue_classified', 'issue_classified_with_validity'}
 ALLOWED = ALLOWED | {'search_sodimac_references', 'project_budget_items'}
 BODY_LIMIT=65_536
 DEFAULT_IDLE_SECONDS = 900
@@ -512,7 +512,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     raise HTTPException(403, 'La carga DEMO solo está disponible en desarrollo.')
                 expected = request.headers.get('if-match', '')
                 scoped = data.method in BUDGET_WRITES and expected.startswith('budget-')
-                if data.method == 'set_budget_sale_pricing':
+                if data.method in ('set_budget_sale_pricing', 'set_budget_component_tax', 'set_budget_component_category', 'issue_classified', 'issue_classified_with_validity'):
                     store.guard_commercial()
                     if not scoped:
                         raise HTTPException(409, 'Recarga la revisión del presupuesto antes de guardar el precio.')
@@ -634,6 +634,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     store.guard()
                     store.db.execute('SELECT account,operation,key_sha256,request_sha256,project_id,result_id FROM financial_idempotency WHERE 1=0').fetchall()
                     return finish(['financial-idempotency-v1', 'budget-sale-pricing-v1',
+                                   'budget-tax-components-v1', 'budget-sale-pricing-tax-basis-v1', 'quote-validity-explicit-v1',
                                    'project-budget-items-v1', 'sodimac-manual-v1'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
@@ -651,7 +652,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     bid = arguments.get('bid')
                     if type(bid) is not int or not 1 <= bid < 2**63 or expected != budget_revision(bid):
                         raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.')
-                if data.method in ('budget', 'lines', 'total', 'budget_sale_pricing'):
+                    store._expected_budget_revision = expected
+                if data.method in ('budget', 'lines', 'total', 'budget_sale_pricing', 'budget_tax_components'):
                     # Bind data and revision to one database snapshot, including across processes.
                     from business_rules import decimal_sum
                     @contextmanager
@@ -671,7 +673,12 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         snapshot = [header, lines]
                         payload = json.dumps(encode(snapshot), sort_keys=True, ensure_ascii=False, separators=(',', ':'))
                         response.headers['X-SEFEL-Budget-Revision'] = 'budget-' + hashlib.sha256(payload.encode('utf-8')).hexdigest()
-                        if data.method == 'budget_sale_pricing':
+                        if data.method == 'budget_sale_pricing' and header['status'] == 'En elaboración':
+                            try:
+                                result = store.budget_classified_sale_pricing(arguments['bid'])
+                            except ValueError:
+                                result = None
+                        elif data.method in ('budget_sale_pricing', 'budget_tax_components'):
                             result = method(*args, **kwargs)
                         elif data.method == 'total':
                             result = decimal_sum(row['subtotal'] for row in lines)
@@ -692,12 +699,15 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                         method = getattr(store, data.method + '_once')
                         result = method(idempotency, *args, **kwargs)
                     else:
-                        result=method(*args,**kwargs)
+                        # Legacy clients use 'issue'; both entry points enforce tax classification.
+                        target = store.issue_classified if data.method == 'issue' else method
+                        result=target(*args,**kwargs)
                 if data.method == 'review_worker' and result['account'] and arguments.get('action') in ('disable','role','revoke_sessions'):
                     with state_connection(state_path) as state:
                         state.execute('DELETE FROM sessions WHERE account=?', (result['account'],))
                 return finish(result)
             except PermissionError as exc:raise HTTPException(403,str(exc)) from None
+            except BudgetRevisionConflict:raise HTTPException(409, 'El presupuesto cambió. Recarga los datos antes de guardar.') from None
             except FinancialKeyConflict as exc:raise HTTPException(409,str(exc)) from None
             except FinancialConfirmationError:
                 request.state.failure_category = 'financial_confirmation_integrity'

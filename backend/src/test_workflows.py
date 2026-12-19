@@ -66,6 +66,70 @@ class WorkflowTests(unittest.TestCase):
         lines=[r for r in self.s.breakdown(self.iid) if r['id']==rid]
         self.assertEqual(len(lines),1);self.assertEqual(lines[0]['consumption'],'2')
 
+    def test_budget_tax_treatment_is_explicit_and_frozen_in_lines(self):
+        lines = self.s.lines(self.bid)
+        parts = json.loads(lines[0]['breakdown'])
+        with self.assertRaisesRegex(ValueError, 'tratamiento tributario'):
+            self.s.budget_classified_sale_pricing(self.bid)
+        self.s.set_budget_component_tax(self.bid, parts[0]['id'], 'full_cost')
+        before = self.s.budget(self.bid)
+        with self.assertRaisesRegex(ValueError, 'tratamiento tributario'):
+            self.s.issue_classified(self.bid)
+        self.assertEqual(self.s.budget(self.bid), before)
+        for part in parts:
+            treatment = 'creditable_included' if part['category'] == 'Material' else 'full_cost'
+            self.s.set_budget_component_tax(self.bid, part['id'], treatment)
+        result = self.s.budget_classified_sale_pricing(self.bid)
+        self.assertGreater(float(result['recoverable_purchase_vat']), 0)
+        self.assertEqual(len(json.loads(self.s.lines(self.bid)[0]['breakdown'])), len(parts))
+        with self.assertRaisesRegex(ValueError, 'no está'):
+            self.s.set_budget_component_tax(self.bid, 999999, 'full_cost')
+        self.s.issue(self.bid)
+        frozen = self.s.lines(self.bid)
+        with self.assertRaisesRegex(ValueError, 'solo lectura'):
+            self.s.set_budget_component_tax(self.bid, parts[0]['id'], 'full_cost')
+        self.assertEqual(self.s.lines(self.bid), frozen)
+
+    def test_classified_quote_snapshot_validation_and_legacy_pdf_preservation(self):
+        from issued_snapshot_validation import IssuedSnapshotError, validate_sale_pricing
+        for part in json.loads(self.s.lines(self.bid)[0]['breakdown']):
+            self.s.set_budget_component_tax(self.bid, part['id'],
+                'creditable_included' if part['category'] == 'Material' else 'full_cost')
+        labor = next(part for part in json.loads(self.s.lines(self.bid)[0]['breakdown']) if part['category'] == 'Mano de obra')
+        material = next(part for part in json.loads(self.s.lines(self.bid)[0]['breakdown']) if part['category'] == 'Material')
+        with self.assertRaisesRegex(ValueError, 'mano de obra'):
+            self.s.set_budget_component_category(self.bid, material['id'], 'Ingeniería')
+        self.s.set_budget_component_category(self.bid, labor['id'], 'Ingeniería')
+        self.s.set_budget_sale_pricing(self.bid, '300000.00', '12000.00')
+        classified = self.s.budget_classified_sale_pricing(self.bid)
+        self.assertGreater(float(classified['costs_by_category']['Ingeniería']), 0)
+        self.assertEqual(classified['costs_by_category']['Mano de obra'], '0.00')
+        self.assertEqual(self.s.budget_sale_pricing(self.bid), classified)
+        self.s.issue_classified(self.bid)
+        self.assertEqual(self.s.budget_sale_pricing(self.bid), classified)
+        from decimal import Decimal
+        customer = self.s.customer_document(self.bid)
+        self.assertEqual(sum(Decimal(line['subtotal']) for line in customer['lines']), Decimal(classified['direct_cost']))
+        self.assertEqual(customer['total'], classified['direct_cost'])
+        pdf = customer_pdf(self.s, self.bid, self.root / 'classified.pdf').read_bytes()
+        from io import BytesIO
+        from pypdf import PdfReader
+        from core import money
+        text = ''.join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        for key in ('direct_cost', 'overhead', 'profit', 'net', 'vat', 'gross_total'):
+            self.assertIn(money(classified[key]), text)
+        self.assertEqual(classified['gross_total'], '300000.00')
+        self.assertEqual(classified['vat'], '47899.16')
+        validate_sale_pricing(self.s.db)
+        self.assertEqual(self.s.document_bytes(self.bid), pdf)
+        with self.s.db:
+            self.s.db.execute('DROP TRIGGER immutable_budget')
+            wrong = {**classified, 'vat': '0.00'}
+            self.s.db.execute('UPDATE budgets SET sale_pricing_snapshot=? WHERE id=?', (json.dumps(wrong), self.bid))
+        with self.assertRaises(IssuedSnapshotError):
+            validate_sale_pricing(self.s.db)
+        self.assertEqual(self.s.document_bytes(self.bid), pdf)
+
     def test_pdf_immutable_bytes_and_no_internal_apu(self):
         from pypdf import PdfReader
         with self.assertRaises(ValueError):customer_pdf(self.s,self.bid,self.root/'draft.pdf')
@@ -98,6 +162,9 @@ class WorkflowTests(unittest.TestCase):
         for value in ('SEFEL LTDA.', 'sefel.ltda@gmail.com', '176.000,00', '12.000,00',
                       '64.100,85', '252.100,85', '47.899,16', '300.000,01', 'Firma del Cliente'):
             self.assertIn(value, text)
+        for value in ('COTIZACIÓN', 'Datos Empresa', 'Datos Cliente', 'COSTO DIRECTO',
+                      'GG', 'UTILIDAD', 'NETO', 'IVA 19 %', 'Consideraciones', 'Firma de la Empresa'):
+            self.assertIn(value, text)
 
     def test_no_project_until_delivery_is_recorded(self):
         with self.assertRaises(ValueError):self.s.mark_sent(self.bid)
@@ -109,11 +176,18 @@ class WorkflowTests(unittest.TestCase):
     def test_four_project_states_keep_budget_frozen(self):
         self.s.issue(self.bid);customer_pdf(self.s,self.bid,self.root/'p.pdf');self.s.mark_sent(self.bid)
         before=self.s.customer_document(self.bid);pid=self.s.projects()[0]['id']
+        with self.assertRaises(PermissionError):self.s.advance_project(pid,PROJECT_STATES[1])
+        self.s.db.execute('INSERT INTO installation_owner(id,account) VALUES(1,?)', ('tester',))
+        self.s.db.commit()
         with self.assertRaises(ValueError):self.s.advance_project(pid,PROJECT_STATES[2])
         for state in PROJECT_STATES[1:]:self.s.advance_project(pid,state)
+        with self.assertRaises(ValueError):self.s.advance_project(pid,PROJECT_STATES[2])
+        self.s.advance_project(pid,PROJECT_STATES[2], 'Cierre por error')
+        self.assertEqual(self.s.projects()[0]['state'],PROJECT_STATES[2])
+        self.s.advance_project(pid,PROJECT_STATES[3])
+        with self.assertRaises(ValueError):self.s.advance_project(pid,PROJECT_STATES[0], 'Salto inválido')
         self.assertEqual(self.s.projects()[0]['state'],PROJECT_STATES[3])
         self.assertEqual(self.s.customer_document(self.bid),before)
-        with self.assertRaises(ValueError):self.s.advance_project(pid,PROJECT_STATES[0])
 
     def test_legacy_migration_preserves_issued_prices(self):
         path=self.root/'legacy.sqlite3';con=sqlite3.connect(path)

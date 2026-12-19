@@ -29,7 +29,8 @@ vi.mock('../services/api', async () => {
     saveBudget: vi.fn(),
     addLine: vi.fn(),
     removeLine: vi.fn(),
-    issueBudget: vi.fn(),
+    issueBudgetWithValidity: vi.fn(),
+    getClientCapabilities: vi.fn(),
     markSent: vi.fn(),
   };
 });
@@ -86,6 +87,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     });
     vi.clearAllMocks();
 
+    vi.mocked(api.getClientCapabilities).mockResolvedValue(['quote-validity-explicit-v1']);
     vi.mocked(api.getBudgetSummaries).mockResolvedValue([mockSummary]);
     vi.mocked(api.getBudget).mockResolvedValue({
       budget: mockBudget,
@@ -310,7 +312,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
   });
 
   it('no emite si el total cambia mientras está abierta la confirmación', async () => {
-    vi.mocked(api.issueBudget).mockResolvedValue(10);
+    vi.mocked(api.issueBudgetWithValidity).mockResolvedValue(undefined);
     renderComponent();
     await openBudget10();
     fireEvent.click(screen.getByRole('button', { name: /emitir presupuesto/i }));
@@ -320,7 +322,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     const buttons = screen.getAllByRole('button', { name: /emitir presupuesto/i });
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() => expect(screen.queryByText('Confirmar Emisión Oficial')).not.toBeInTheDocument());
-    expect(api.issueBudget).not.toHaveBeenCalled();
+    expect(api.issueBudgetWithValidity).not.toHaveBeenCalled();
   });
 
   it('mantiene la cubicación si el total pertenece a otra revisión', async () => {
@@ -397,7 +399,7 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
   });
 
   it('6. Emisión oficial valida revisión, activa bloqueo de escritura y envía la revisión correcta', async () => {
-    vi.mocked(api.issueBudget).mockResolvedValue(10);
+    vi.mocked(api.issueBudgetWithValidity).mockResolvedValue(undefined);
     renderComponent();
     await openBudget10();
 
@@ -412,10 +414,10 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     fireEvent.click(emitirBtns[1]);
 
     await waitFor(() => {
-      expect(api.issueBudget).toHaveBeenCalledTimes(1);
+      expect(api.issueBudgetWithValidity).toHaveBeenCalledTimes(1);
     });
 
-    expect(api.issueBudget).toHaveBeenCalledWith(10, { ifMatch: 'rev-budget-10-alpha' });
+    expect(api.issueBudgetWithValidity).toHaveBeenCalledWith(10, '2026-11-28', 7, 'rev-budget-10-alpha');
   });
 
   it('bloquea nuevas escrituras si el total falla después de guardar', async () => {

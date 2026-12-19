@@ -127,6 +127,7 @@ class ProjectLogCases:
         store = self.store
         pid = self.projects[0]
         eid = store.add_project_log_entry(pid, 'Entrega registrada')
+        with store.db:store.db.execute("INSERT INTO installation_owner(id,account) VALUES(1,'manager')")
         for state in PROJECT_STATES[1:]:
             store.advance_project(pid, state)
         with self.assertRaisesRegex(ValueError, 'solo lectura'):

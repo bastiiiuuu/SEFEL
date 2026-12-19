@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from attachment_integrity import verify_stored_attachment
-from budget_sale_pricing import SALE_COLUMNS, calculate_sale_pricing, sale_amount
+from budget_sale_pricing import SALE_COLUMNS, calculate_classified_sale_pricing, calculate_sale_pricing, classified_document_lines, sale_amount
 from customer_pdf_integrity import BOUNDED_PDF_CONTENT, matches_customer_pdf_hash, valid_customer_pdf
 
 VERSION = '1.8.0-rc5'
@@ -28,6 +28,10 @@ PROJECT_STATES=('Enviado a cliente','Proyecto Aprobado','Proyecto en Ejecución'
 
 class StoreBusyError(ValueError):
     """The store could not start an operation within its lock wait budget."""
+
+
+class BudgetRevisionConflict(Exception):
+    """A budget changed after the client read it."""
 
 
 @dataclass(frozen=True)
@@ -1188,7 +1192,102 @@ class Store(AcademicFeatures, Workers):
         if budget['status'] == 'Emitido':
             snapshot = budget['sale_pricing_snapshot']
             return json.loads(snapshot) if snapshot is not None else None
+        lines = self.lines(bid)
+        # Drafts with any tax classification must have all components classified.
+        # Legacy drafts remain on the old path until the client/server transition is complete.
+        if any('tax_treatment' in component for line in lines for component in json.loads(line['breakdown'])):
+            return self.budget_classified_sale_pricing(bid)
         return calculate_sale_pricing(self.total(bid), budget['sale_overhead'], budget['sale_gross_override'])
+
+    def budget_tax_components(self, bid):
+        self.guard_commercial()
+        self.budget(bid)
+        components = {}
+        for line in self.lines(bid):
+            for item in json.loads(line['breakdown']):
+                resource_id = item['id']
+                treatment = item.get('tax_treatment')
+                if resource_id not in components:
+                    components[resource_id] = {'id': resource_id, 'name': item['name'],
+                                               'category': item['category'], 'tax_treatment': treatment,
+                                               'cost_category': item.get('cost_category', item['category'])}
+                else:
+                    if components[resource_id]['tax_treatment'] != treatment:
+                        components[resource_id]['tax_treatment'] = None
+                    if components[resource_id]['cost_category'] != item.get('cost_category', item['category']):
+                        components[resource_id]['cost_category'] = None
+        return list(components.values())
+
+    def set_budget_component_tax(self, bid, resource_id, treatment):
+        """Classify occurrences in this draft only; issued snapshots stay immutable."""
+        self.guard_commercial()
+        if type(resource_id) is not int or resource_id < 1:
+            raise ValueError('Recurso inválido.')
+        if treatment not in ('creditable_included', 'full_cost'):
+            raise ValueError('Selecciona un tratamiento tributario válido.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.editable(bid)
+            changed = 0
+            for line in self.lines(bid):
+                components = json.loads(line['breakdown'])
+                affected = False
+                for component in components:
+                    if component.get('id') == resource_id:
+                        component['tax_treatment'] = treatment
+                        affected = True
+                if affected:
+                    self.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=? AND budget_id=?',
+                                    (json.dumps(components, ensure_ascii=False), line['id'], bid))
+                    changed += 1
+            if not changed:
+                raise ValueError('El recurso no está en este presupuesto.')
+            self.event('clasificar costo de presupuesto', detail=f'{bid}: {resource_id}: {treatment}')
+
+    def set_budget_component_category(self, bid, resource_id, cost_category):
+        """Distinguish engineering labour within this draft's cost breakdown."""
+        self.guard_commercial()
+        if type(resource_id) is not int or resource_id < 1:
+            raise ValueError('Recurso inválido.')
+        if cost_category not in ('Mano de obra', 'Ingeniería'):
+            raise ValueError('Selecciona mano de obra o ingeniería.')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self.editable(bid)
+            changed = 0
+            for line in self.lines(bid):
+                components = json.loads(line['breakdown'])
+                affected = False
+                for component in components:
+                    if component.get('id') == resource_id:
+                        if component.get('category') != 'Mano de obra':
+                            raise ValueError('Solo un recurso de mano de obra puede clasificarse como ingeniería.')
+                        component['cost_category'] = cost_category
+                        affected = True
+                if affected:
+                    self.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=? AND budget_id=?',
+                                    (json.dumps(components, ensure_ascii=False), line['id'], bid))
+                    changed += 1
+            if not changed:
+                raise ValueError('El recurso no está en este presupuesto.')
+            self.event('clasificar tipo de costo', detail=f'{bid}: {resource_id}: {cost_category}')
+
+    def budget_classified_sale_pricing(self, bid):
+        """Calculate from saved component snapshots, requiring every tax basis."""
+        budget = self.budget(bid)
+        if budget['status'] != 'En elaboración':
+            raise ValueError('El cálculo de prueba solo está disponible para borradores.')
+        components = []
+        for line in self.lines(bid):
+            try:
+                parts = json.loads(line['breakdown'])
+                if not isinstance(parts, list) or not parts or decimal_sum(part['partial'] for part in parts) != Decimal(line['unit_price']):
+                    raise ValueError()
+                components.extend({**component, 'quantity': line['quantity']} for component in parts)
+            except (ValueError, TypeError, KeyError, ArithmeticError):
+                raise ValueError('Los costos guardados de una partida no son coherentes. Vuelve a agregarla y revisa el presupuesto.') from None
+        return calculate_classified_sale_pricing(components, budget['sale_overhead'] or '0',
+                                                 budget['sale_gross_override'])
 
     def set_budget_sale_pricing(self, bid, gross_total, overhead):
         self.guard_commercial()
@@ -1203,7 +1302,20 @@ class Store(AcademicFeatures, Workers):
             return self.budget_sale_pricing(bid)
 
     def editable(self, bid):
-        if self.budget(bid)['status']!='En elaboración':
+        # Serialize all budget writes on the same header before checking the
+        # client's revision, including across independent API processes.
+        suffix = '' if isinstance(self.db, sqlite3.Connection) else ' FOR UPDATE'
+        self.db.execute('SELECT id FROM budgets WHERE id=?' + suffix, (bid,)).fetchone()
+        budget = self.budget(bid)
+        expected = getattr(self, '_expected_budget_revision', None)
+        if expected is not None:
+            from wire import encode
+            snapshot = json.dumps(encode([budget, self.lines(bid)]), sort_keys=True,
+                                  ensure_ascii=False, separators=(',', ':'))
+            current = 'budget-' + hashlib.sha256(snapshot.encode('utf-8')).hexdigest()
+            if not hmac.compare_digest(current, expected):
+                raise BudgetRevisionConflict()
+        if budget['status']!='En elaboración':
             raise ValueError('Un presupuesto emitido es de solo lectura.')
 
     def _budget_client(self, client, client_id):
@@ -1231,12 +1343,13 @@ class Store(AcademicFeatures, Workers):
             raise ValueError('Cliente: máximo 180 caracteres.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
+            if bid is not None:
+                self.editable(bid)
             code=self.validated_code(code,'budgets','PRE',bid)
             client, snapshot = self._budget_client(client, client_id)
             if bid is None:
                 bid = self._insert_budget_draft(code, date, project, client, client_id, snapshot)
             else:
-                self.editable(bid)
                 self.db.execute('UPDATE budgets SET code=?,date=?,project=?,client=?,client_id=?,client_snapshot=? WHERE id=?',(code,date,project,client,client_id,snapshot,bid))
             self.event('guardar presupuesto',detail=bid)
         return bid
@@ -1355,6 +1468,7 @@ class Store(AcademicFeatures, Workers):
     def remove_line(self,bid,lid):
         self.guard()
         with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
             self.editable(bid)
             deleted = self.db.execute('DELETE FROM budget_lines WHERE id=? AND budget_id=?', (lid, bid))
             if deleted.rowcount != 1:
@@ -1367,11 +1481,32 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('BEGIN IMMEDIATE')
             self._issue_budget(bid)
 
-    def _issue_budget(self, bid):
+    def issue_classified(self, bid):
+        self.guard_commercial()
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._issue_budget(bid, require_tax_basis=True)
+
+    def issue_classified_with_validity(self, bid, valid_from, days):
+        """Emit a quote with a specifically confirmed validity interval."""
+        self.guard_commercial()
+        days = validated_days(days)
+        start, last_day = validity_dates(valid_from, days)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._issue_budget(bid, require_tax_basis=True)
+            self.db.execute('INSERT INTO budget_quote_validity(budget_id,days,valid_from,valid_until) VALUES(?,?,?,?)',
+                            (bid, days, start, last_day))
+            self.event('fijar vigencia de cotización', detail=f'{bid}: {start} - {last_day}')
+
+    def _issue_budget(self, bid, require_tax_basis=False):
         self.editable(bid)
         lines = self.lines(bid)
         if not lines:
             raise ValueError('Agrega al menos una partida antes de emitir.')
+        if require_tax_basis:
+            # Check every snapshot before freezing any data; no inferred tax basis.
+            self.budget_classified_sale_pricing(bid)
         for line in lines:
             self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
         budget=self.budget(bid)
@@ -1451,13 +1586,20 @@ class Store(AcademicFeatures, Workers):
         b=self.budget(bid)
         if b['status']!='Emitido':raise ValueError('Emite el presupuesto antes de generar el documento del cliente.')
         client=json.loads(b['client_snapshot'])
+        stored_lines = self.lines(bid)
         document = {'code':b['code'],'date':b['date'],'project':b['project'],'client':client.get('name',b['client']),
           'tax_id':client.get('tax_id',''),'email':client.get('email',''),'phone':client.get('phone',''),'address':client.get('address',''),
           'issued_at':b['issued_at'],'total':str(self.total(bid)),
           'company':client.get('_issuer',{'name':'SEFEL Ingeniería & Construcción'}),
-          'lines':[{key:r[key] for key in ('code','name','unit','quantity','unit_price','subtotal')} for r in self.lines(bid)]}
+          'lines':[{key:r[key] for key in ('code','name','unit','quantity','unit_price','subtotal')} for r in stored_lines]}
         if b['sale_pricing_snapshot'] is not None:
-            document['sale_pricing'] = json.loads(b['sale_pricing_snapshot'])
+            pricing = json.loads(b['sale_pricing_snapshot'])
+            document['sale_pricing'] = pricing
+            if pricing.get('calculation_version') == 'classified-v1':
+                sources = [{'quantity': row['quantity'], 'components': json.loads(row['breakdown'])} for row in stored_lines]
+                for line, net in zip(document['lines'], classified_document_lines(sources, pricing)):
+                    line.update(net)
+                document['total'] = pricing['direct_cost']
         validity = self._recorded_quote_validity(bid)
         if validity is not None:
             document['validity'] = dict(validity)
@@ -1643,22 +1785,28 @@ class Store(AcademicFeatures, Workers):
             self.db.execute('INSERT INTO projects(budget_id,state,updated_at) VALUES(?,?,?)',(bid,PROJECT_STATES[0],now()))
             self.event('registrar envío a cliente',detail=bid)
 
-    def advance_project(self,pid,new_state):
+    def advance_project(self,pid,new_state,reason=None):
         self.guard_commercial()
+        if not self.is_installation_owner(self.actor):
+            raise PermissionError('Solo el administrador principal puede cambiar el estado de un proyecto.')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             row=self.db.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
             if not row:raise ValueError('Proyecto no encontrado.')
             if row['state'] not in PROJECT_STATES:raise ValueError('Primero emite y registra el envío del presupuesto base.')
             current=PROJECT_STATES.index(row['state'])
-            if current==len(PROJECT_STATES)-1 or new_state!=PROJECT_STATES[current+1]:raise ValueError('El proyecto debe avanzar al siguiente estado del flujo.')
+            forward = current < len(PROJECT_STATES)-1 and new_state == PROJECT_STATES[current+1]
+            backward = current > 0 and new_state == PROJECT_STATES[current-1]
+            if not (forward or backward):raise ValueError('Selecciona el estado inmediatamente anterior o siguiente.')
+            if backward and (not isinstance(reason,str) or not 3 <= len(reason.strip()) <= 500):
+                raise ValueError('Indica el motivo de la reversión (entre 3 y 500 caracteres).')
             if new_state == PROJECT_STATES[-1] and self.db.execute(
                 "SELECT 1 FROM expense_reviews r JOIN project_expenses e ON e.id=r.expense_id "
                 "WHERE e.project_id=? AND r.status='pendiente' AND e.void_reason IS NULL LIMIT 1", (pid,),
             ).fetchone():
                 raise ValueError('Resuelve los gastos pendientes antes de finalizar el proyecto.')
             self.db.execute('UPDATE projects SET state=?,updated_at=? WHERE id=?',(new_state,now(),pid))
-            self.event('cambiar estado de proyecto',detail=f'{pid}: {new_state}')
+            self.event('cambiar estado de proyecto',detail=f'{pid}: {row["state"]} -> {new_state}' + (f'; motivo: {reason.strip()}' if backward else ''))
 
     def cost_project(self,pid,write=False):
         self.guard()

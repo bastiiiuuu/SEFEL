@@ -200,6 +200,35 @@ class MariaQuoteValidityTests(QuoteValidityCases, unittest.TestCase):
     def open_store(self):
         return MariaStore(self.config, self.root / 'cache')
 
+    def test_classified_quote_restores_totals_validity_and_pdf(self):
+        from server_backup import backup as scheduled_backup
+
+        with self.connect() as store:
+            bid = self.draft(store)
+            components = json.loads(store.lines(bid)[0]['breakdown'])
+            for component in components:
+                treatment = 'creditable_included' if component['category'] == 'Material' else 'full_cost'
+                store.set_budget_component_tax(bid, component['id'], treatment)
+                if component['category'] == 'Mano de obra':
+                    store.set_budget_component_category(bid, component['id'], 'Ingeniería')
+            expected = store.set_budget_sale_pricing(bid, '119000.00', '5000.00')
+            self.assertGreater(float(expected['costs_by_category']['Ingeniería']), 0)
+            store.issue_classified_with_validity(bid, '2026-12-18', 7)
+            pdf = self.pdf(store, bid)
+            text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
+            self.assertIn('COTIZACIÓN VÁLIDA POR 7 DÍAS', text)
+            self.assertIn('119.000,00', text)
+            self.assertIn('19.000,00', text)
+            self.assertEqual(store.budget_sale_pricing(bid), expected)
+        backup = scheduled_backup(self.config, self.root / 'classified-backup')
+        target = self.new_database()
+        migrate(backup, target, self.root / 'classified-restore.json')
+        with closing(MariaStore(target, self.root / 'classified-restored-cache')) as restored:
+            restored.actor = 'manager'
+            self.assertEqual(restored.document_bytes(bid), pdf)
+            self.assertEqual(restored.budget_sale_pricing(bid), expected)
+            self.assertEqual(restored.customer_document(bid)['validity']['valid_until'], '2026-12-24')
+
     def test_restore_to_mariadb_preserves_revision_pdfs_totals_and_independent_validity(self):
         from server_backup import backup as scheduled_backup
 

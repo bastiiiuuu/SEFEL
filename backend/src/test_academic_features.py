@@ -17,6 +17,7 @@ class AcademicTests(unittest.TestCase):
         with self.store.db:
             for name, role in [('owner', 'Cargo Mayor'), ('site', 'Jefe de Terreno'), ('admin', 'Administrador')]:
                 self.store.db.execute('INSERT INTO users(name,salt,digest,iterations,role) VALUES(?,?,?,1000,?)', (name,b'0',b'0',role))
+            self.store.db.execute('INSERT INTO installation_owner(id,account) VALUES(1,?)', ('owner',))
         self.store.actor = 'owner'
 
     def tearDown(self):
