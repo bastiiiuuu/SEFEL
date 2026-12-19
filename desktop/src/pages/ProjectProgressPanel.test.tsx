@@ -17,11 +17,17 @@ function openPanel(readOnly = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ProjectProgressPanel projectId={3} readOnly={readOnly} /></QueryClientProvider>);
 }
-beforeEach(() => { vi.mocked(getProjectProgressHistory).mockResolvedValue([]); });
-afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
+beforeEach(() => {
+  const values = new Map<string, string>();
+  vi.spyOn(localStorage, 'getItem').mockImplementation((key) => values.get(key) ?? null);
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => { values.set(key, value); });
+  vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => { values.delete(key); });
+  vi.mocked(getProjectProgressHistory).mockResolvedValue([]);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 it('no inventa un porcentaje y guarda solo una medición válida con revisión', async () => {
-  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(getProjectProgress).mockResolvedValueOnce(result).mockResolvedValueOnce(result).mockResolvedValue({ ...result, progress: { ...result.progress, lines: [{ ...result.progress.lines[0], entry_id: 9, progress: new Decimal('25.5') }] } });
   vi.mocked(addProjectProgress).mockResolvedValue(9);
   openPanel();
   expect(await screen.findByText(/Sin información suficiente/)).toBeInTheDocument();
@@ -53,6 +59,29 @@ it('impide registrar hasta revisar una respuesta incierta', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ya revisé la partida' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Ya revisé la partida' }));
   expect(addProjectProgress).toHaveBeenCalledTimes(1);
+});
+
+it('mantiene el bloqueo si el avance recién enviado no aparece al actualizar', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.mocked(addProjectProgress).mockResolvedValue(9);
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByText(/No se pudo confirmar el registro/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar avance' })).toBeDisabled();
+  expect(localStorage.getItem('sefel-progress-uncertain:https://sefel.invalid/v1:terrain:3')).toBe('1');
+});
+
+it('no envía avances si el marcador no queda guardado', async () => {
+  vi.mocked(getProjectProgress).mockResolvedValue(result);
+  vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('sin almacenamiento'); });
+  openPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
+  fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
+  expect(await screen.findByText(/No se envió el avance/)).toBeInTheDocument();
+  expect(addProjectProgress).not.toHaveBeenCalled();
 });
 
 it('muestra el historial al revisar un envío incierto', async () => {
@@ -91,7 +120,7 @@ it('informa si no se obtuvo revisión antes de enviar', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Registrar avance de Excavación' }));
   fireEvent.change(screen.getByLabelText('Avance de la partida (%)'), { target: { value: '50' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
-  expect(await screen.findByText(/No se pudo obtener la revisión vigente/)).toBeInTheDocument();
+  expect(await screen.findByText(/No se envió el avance/)).toBeInTheDocument();
   expect(addProjectProgress).not.toHaveBeenCalled();
   expect(screen.queryByText(/Hay un envío sin confirmar/)).not.toBeInTheDocument();
 });
