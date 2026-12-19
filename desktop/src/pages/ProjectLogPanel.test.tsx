@@ -42,6 +42,18 @@ it('no envía si no puede conservar el marcador de recuperación', async () => {
   expect(addProjectLogEntry).not.toHaveBeenCalled();
 });
 
+it('conserva el bloqueo si la actualización no contiene la observación confirmada', async () => {
+  vi.mocked(getProjectLog).mockResolvedValue({ rows: [], revision: '1' });
+  vi.mocked(addProjectLogEntry).mockResolvedValueOnce(7);
+  open();
+  await screen.findByText('No hay observaciones registradas.');
+  fireEvent.change(screen.getByLabelText('Nueva observación'), { target: { value: 'Visita de obra' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar observación' }));
+  expect(await screen.findByText(/No se pudo confirmar el registro/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Registrar observación' })).toBeDisabled();
+  expect(localStorage.getItem('sefel-log-uncertain:https://sefel.invalid/v1:terreno:3')).toBe('1');
+});
+
 it('conserva el bloqueo si no puede confirmar la revisión local', async () => {
   vi.mocked(getProjectLog).mockResolvedValue({ rows: [], revision: '1' });
   vi.mocked(addProjectLogEntry).mockRejectedValueOnce(new Error('respuesta perdida'));

@@ -29,9 +29,12 @@ export function ProjectLogPanel({ projectId, readOnly }: { projectId: number; re
       if (localStorage.getItem(marker) !== '1') throw new Error('No se pudo guardar el marcador.');
       setUncertain(true);
       sent = true;
-      await addProjectLogEntry(projectId, text, revision);
+      const entryId = await addProjectLogEntry(projectId, text, revision);
       const refreshed = await entries.refetch();
-      if (refreshed.isError || !refreshed.data?.revision) throw new Error('No se pudo comprobar la bitácora.');
+      if (refreshed.isError || !refreshed.data?.revision || !Number.isSafeInteger(entryId) || entryId <= 0 ||
+          !refreshed.data.rows.some((entry) => entry.id === entryId && entry.project_id === projectId)) {
+        throw new Error('No se pudo comprobar la observación registrada.');
+      }
       localStorage.removeItem(marker);
       if (localStorage.getItem(marker) !== null) throw new Error('No se pudo confirmar el marcador.');
       setUncertain(false); setText(''); setOlder([]); setHasMore(true); setMessage('Observación registrada.');
