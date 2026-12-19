@@ -6,6 +6,8 @@ El proyecto Android utiliza el mismo cliente y la misma API HTTPS que Windows. N
 
 Se necesitan JDK, Android SDK y NDK, el destino Rust `aarch64-linux-android` y las herramientas nativas del equipo. En Windows, Tauri requiere que el sistema permita crear los enlaces simbólicos utilizados durante el empaquetado.
 
+Si hay varias instalaciones de Rust, comprueba que `cargo` y `rustc` pertenezcan a la misma cadena de herramientas y que el destino Android esté instalado en ella (`rustup target list --installed`). En Windows, la cadena GNU también necesita un compilador MinGW en el `PATH`; la cadena MSVC necesita el enlazador de Visual Studio. Instalar el destino en una cadena distinta no lo hará disponible para el compilador activo.
+
 Con `JAVA_HOME`, `ANDROID_HOME` y `NDK_HOME` configurados, ejecutar desde `desktop`:
 
 ```powershell
