@@ -39,7 +39,7 @@ it('muestra el desglose del servidor y guarda el precio final con su revisión',
   fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
   await waitFor(() => expect(api.setBudgetSalePricing).toHaveBeenCalledWith(7, '238000.00', '5000.00', 'budget-1'));
   await screen.findByText('Precio de venta guardado.');
-  expect(reload).toHaveBeenCalled();
+  expect(reload).toHaveBeenCalledWith('budget-1');
 });
 
 it('bloquea el guardado si el desglose no corresponde a la revisión', async () => {
@@ -85,4 +85,20 @@ it('bloquea el formulario si cambia la revisión mientras se edita', async () =>
   expect(await screen.findByText(/cambió mientras editabas/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
   expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
+});
+
+it('mantiene el cambio pendiente si la recarga final corresponde a otra revisión', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  vi.mocked(api.getBudget).mockResolvedValue({ budget: { id: 7 } as never, revision: 'budget-1' });
+  vi.mocked(api.getLines).mockResolvedValue({ budgetId: 7, lines: [], revision: 'budget-1' });
+  vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('80000'), revision: 'budget-1' });
+  vi.mocked(api.setBudgetSalePricing).mockResolvedValue(null);
+  const reload = vi.fn().mockResolvedValue(false);
+  render(<QueryClientProvider client={new QueryClient()}><BudgetSalePricing budgetId={7} account="admin" revision="budget-1" readOnly={false} blocked={false} reload={reload} onLockChange={() => {}} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
+  expect(await screen.findByText(/Hay un cambio de precio sin confirmar/)).toBeInTheDocument();
+  expect(reload).toHaveBeenCalledWith('budget-1');
+  expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
 });

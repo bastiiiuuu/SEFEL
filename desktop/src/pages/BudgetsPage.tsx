@@ -193,7 +193,7 @@ export function BudgetsPage() {
     concurrencyConflict.isOpen;
   const isWriteBlocked = saleLocked || isBudgetWriteBlocked;
 
-  const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
+  const verifyPostWriteReload = async (budgetId: number, expectedRevision?: string): Promise<boolean> => {
     const selectionEpoch = selectionEpochRef.current;
     try {
       const [resBudget, resLines, resTotal] = await Promise.all([
@@ -217,6 +217,7 @@ export function BudgetsPage() {
         resBudget.data.revision.trim() !== '' &&
         resBudget.data.revision === resLines.data.revision &&
         resTotal.data.revision === resBudget.data.revision &&
+        (!expectedRevision || resBudget.data.revision === expectedRevision) &&
         resTotal.data.total != null;
 
       if (!isCoherent) {
@@ -1514,7 +1515,7 @@ export function BudgetsPage() {
               </div>
             </div>
 
-            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={handleSaleLockChange} />}
+            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={(expectedRevision) => verifyPostWriteReload(selectedBudgetId, expectedRevision)} onLockChange={handleSaleLockChange} />}
 
             {/* Form Add Line with GlassSelect (Only if not issued) */}
             {!isIssued && (

@@ -7,7 +7,7 @@ const amount = /^\d{1,12}(?:[.,]\d{1,2})?$/;
 
 export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, account, reload, onLockChange }: {
   budgetId: number; revision: string | null; readOnly: boolean; blocked: boolean; account: string;
-  reload: () => Promise<boolean>;
+  reload: (expectedRevision: string) => Promise<boolean>;
   onLockChange: (locked: boolean) => void;
 }) {
   const marker = `sefel-sale-pending:${api.getApiBaseUrl()}:${account}:${budgetId}`;
@@ -46,7 +46,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
     const current = budget.revision;
     if (sale.isError || !current || budget.budget.id !== budgetId || lines.budgetId !== budgetId ||
         lines.revision !== current || total.revision !== current || total.total == null || sale.data?.revision !== current ||
-        !(await reload())) throw new Error('No se pudo confirmar una revisión coherente.');
+        !(await reload(current))) throw new Error('No se pudo confirmar una revisión coherente.');
   }
 
   async function save() {
