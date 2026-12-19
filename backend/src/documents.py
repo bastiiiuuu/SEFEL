@@ -97,8 +97,22 @@ def build_pdf(data):
                      numeric(quantity_text(line['quantity']), widths[3]),
                      numeric(unit_price_text(line['unit_price']), widths[4]),
                      numeric(money(line['subtotal']), widths[5])])
-    rows.append([p('TOTAL PRESUPUESTO'), '', numeric(money(data['total']), sum(widths[2:])), '', '', ''])
-    rows.append([p('Valores en pesos chilenos. Impuestos no incluidos.\nPresupuesto emitido. Cualquier modificación requiere un nuevo documento.', 'MetaSEFEL'), '', '', '', '', ''])
+    pricing = data.get('sale_pricing')
+    summary_spans = []
+    if pricing is not None:
+        for label, key in (('Costo directo', 'direct_cost'), ('Gastos generales', 'overhead'),
+                           ('Utilidad', 'profit'), ('Neto', 'net'), ('IVA 19 %', 'vat')):
+            summary_spans.append(('SPAN', (0, len(rows)), (4, len(rows))))
+            rows.append([p(label), '', '', '', '', numeric(money(pricing[key]), widths[5])])
+        total_label = 'TOTAL CON IVA'
+        total = pricing['gross_total']
+        considerations = 'Consideraciones: valores en pesos chilenos. El total incluye IVA.'
+    else:
+        total_label = 'TOTAL PRESUPUESTO'
+        total = data['total']
+        considerations = 'Valores en pesos chilenos. Impuestos no incluidos.'
+    rows.append([p(total_label), '', numeric(money(total), sum(widths[2:])), '', '', ''])
+    rows.append([p(considerations + '\nPresupuesto emitido. Cualquier modificación requiere un nuevo documento.', 'MetaSEFEL'), '', '', '', '', ''])
     signatures = Table([[p('Firma de la Empresa', 'MetaSEFEL'), '', p('Firma del Cliente', 'MetaSEFEL')]],
                        colWidths=[60*mm, 15*mm, 60*mm], hAlign='CENTER')
     signatures.setStyle(TableStyle([
@@ -109,6 +123,7 @@ def build_pdf(data):
     rows.append([[Spacer(1, 9*mm), signatures], '', '', '', '', ''])
     table=Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT')
     table.setStyle(TableStyle([
+        *summary_spans,
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#eeeeee')),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('TOPPADDING', (0, 0), (-1, -1), 7),

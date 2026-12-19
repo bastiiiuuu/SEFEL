@@ -211,6 +211,15 @@ class DemoReferenceTests(unittest.TestCase):
             self.assertEqual(len(refs.json()), 1)
             self.assertEqual(refs.json()[0]['sku_id'], '110276939')
 
+            search = client.post('/v1/call', headers=terreno,
+                                 json={'method': 'search_sodimac_references', 'args': ['110276939']})
+            self.assertEqual(search.status_code, 200, search.text)
+            self.assertEqual(search.json()['live_status'], 'not_configured')
+            self.assertEqual(search.json()['references'][0]['id'], refs.json()[0]['id'])
+            absent = client.post('/v1/call', headers=terreno,
+                                 json={'method': 'search_sodimac_references', 'args': ['unknown-sku']})
+            self.assertEqual(absent.json(), {'mode': 'manual', 'live_status': 'not_configured', 'references': []})
+
             impact = client.post('/v1/call', headers=terreno, json={'method': 'evaluate_price_impact', 'args': [rid, '103.6000']})
             self.assertEqual(impact.status_code, 200, impact.text)
             payload = decode(impact.json())
