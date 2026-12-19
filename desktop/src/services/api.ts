@@ -678,6 +678,26 @@ export async function getTotalSnapshot(bid: number) {
   return { total: data, revision: budgetRevision ? String(budgetRevision) : null };
 }
 
+export interface BudgetSalePricing {
+  direct_cost: string;
+  overhead: string;
+  profit: string;
+  net: string;
+  vat: string;
+  gross_total: string;
+  vat_rate: string;
+  gross_override: string | null;
+}
+
+export async function getBudgetSalePricing(bid: number) {
+  const { data, budgetRevision } = await call<BudgetSalePricing | null>('budget_sale_pricing', [bid]);
+  return { pricing: data, revision: budgetRevision ? String(budgetRevision) : null };
+}
+
+export async function setBudgetSalePricing(bid: number, grossTotal: string | null, overhead: string, revision: string) {
+  return (await mutate<unknown>('set_budget_sale_pricing', [bid, grossTotal, overhead], {}, { ifMatch: revision })).data;
+}
+
 export async function getProjects() {
   const { data } = await call<Project[]>('projects', []);
   return data;

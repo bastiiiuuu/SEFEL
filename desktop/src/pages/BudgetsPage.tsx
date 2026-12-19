@@ -58,6 +58,7 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassCard } from '../components/ui/GlassCard';
 import { DuplicateBudgetDialog } from './DuplicateBudgetDialog';
+import { BudgetSalePricing } from './BudgetSalePricing';
 
 const statusOptions = [
   { value: 'Todos', label: 'Todos los estados' },
@@ -101,6 +102,7 @@ export function BudgetsPage() {
 
   // Modal Detalle / Edición de Presupuesto
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
+  const [saleLocked, setSaleLocked] = useState(false);
   const linkedProject = useQuery({
     queryKey: ['budget-project', selectedBudgetId],
     queryFn: () => api.getBudgetProject(selectedBudgetId ?? 0),
@@ -177,6 +179,7 @@ export function BudgetsPage() {
   const totalRevisionRef = useRef(totalSnapshot?.revision);
   useEffect(() => { totalRevisionRef.current = totalSnapshot?.revision; }, [totalSnapshot?.revision]);
   const isWriteBlocked =
+    saleLocked ||
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
     !snapshot.originalRevision ||
@@ -1430,7 +1433,7 @@ export function BudgetsPage() {
             <div className="mt-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4">
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                  Monto Total del Presupuesto
+                  Costo directo de partidas
                 </span>
                 <p className="font-mono text-2xl font-bold tabular-nums text-[var(--cx-ink)]">
                   {formatMoney(totalAmount)}
@@ -1496,6 +1499,8 @@ export function BudgetsPage() {
                 )}
               </div>
             </div>
+
+            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={setSaleLocked} />}
 
             {/* Form Add Line with GlassSelect (Only if not issued) */}
             {!isIssued && (
