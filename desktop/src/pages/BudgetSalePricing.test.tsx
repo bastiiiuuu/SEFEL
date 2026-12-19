@@ -79,6 +79,7 @@ it('bloquea el formulario si cambia la revisión mientras se edita', async () =>
   const lock = vi.fn();
   const view = render(<QueryClientProvider client={client}><BudgetSalePricing budgetId={7} account="admin" revision="budget-1" readOnly={false} blocked={false} reload={reload} onLockChange={lock} /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  expect(lock).toHaveBeenLastCalledWith(true);
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-2' });
   view.rerender(<QueryClientProvider client={client}><BudgetSalePricing budgetId={7} account="admin" revision="budget-2" readOnly={false} blocked={false} reload={reload} onLockChange={lock} /></QueryClientProvider>);
   expect(await screen.findByText(/cambió mientras editabas/)).toBeInTheDocument();

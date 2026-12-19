@@ -178,8 +178,7 @@ export function BudgetsPage() {
   const isTotalDesynced = !!snapshot?.originalRevision && totalSnapshot?.revision !== snapshot.originalRevision;
   const totalRevisionRef = useRef(totalSnapshot?.revision);
   useEffect(() => { totalRevisionRef.current = totalSnapshot?.revision; }, [totalSnapshot?.revision]);
-  const isWriteBlocked =
-    saleLocked ||
+  const isBudgetWriteBlocked =
     !snapshot ||
     (snapshot.status !== 'ready' && snapshot.status !== 'editing') ||
     !snapshot.originalRevision ||
@@ -187,6 +186,7 @@ export function BudgetsPage() {
     snapshot.conflictState.hasConflict ||
     !!snapshot.pendingWrite ||
     concurrencyConflict.isOpen;
+  const isWriteBlocked = saleLocked || isBudgetWriteBlocked;
 
   const verifyPostWriteReload = async (budgetId: number): Promise<boolean> => {
     const selectionEpoch = selectionEpochRef.current;
@@ -1500,7 +1500,7 @@ export function BudgetsPage() {
               </div>
             </div>
 
-            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={setSaleLocked} />}
+            {selectedBudgetId && user && <BudgetSalePricing key={selectedBudgetId} budgetId={selectedBudgetId} revision={snapshot?.originalRevision ?? null} readOnly={isIssued} blocked={isBudgetWriteBlocked} account={user.name} reload={() => verifyPostWriteReload(selectedBudgetId)} onLockChange={setSaleLocked} />}
 
             {/* Form Add Line with GlassSelect (Only if not issued) */}
             {!isIssued && (
