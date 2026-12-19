@@ -113,3 +113,22 @@ it('mantiene el cambio pendiente si la recarga final corresponde a otra revisió
   expect(reload).toHaveBeenCalledWith('budget-1');
   expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
 });
+
+it('conserva el bloqueo si falla el registro local de la revisión', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  vi.mocked(api.getBudget).mockResolvedValue({ budget: { id: 7 } as never, revision: 'budget-1' });
+  vi.mocked(api.getLines).mockResolvedValue({ budgetId: 7, lines: [], revision: 'budget-1' });
+  vi.mocked(api.getTotalSnapshot).mockResolvedValue({ total: new Decimal('80000'), revision: 'budget-1' });
+  vi.mocked(api.setBudgetSalePricing).mockRejectedValue(new Error('conexión interrumpida'));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar precio' }));
+  await screen.findByText(/Hay un cambio de precio sin confirmar/);
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar importes' }));
+  await screen.findByText(/Revisa los importes y confirma/);
+  vi.mocked(localStorage.removeItem).mockImplementation(() => { throw new Error('sin acceso'); });
+  fireEvent.click(screen.getByRole('button', { name: 'Ya revisé los importes' }));
+  expect(await screen.findByText(/bloqueo permanece activo/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
+});

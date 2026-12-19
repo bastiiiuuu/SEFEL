@@ -18,6 +18,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   const [overhead, setOverhead] = useState('');
   const [editRevision, setEditRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const saving = useRef(false);
   useEffect(() => {
     onLockChange(busy || uncertain || editing);
@@ -76,6 +77,16 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
     finally { setBusy(false); }
   }
 
+  function confirmReview() {
+    try {
+      localStorage.removeItem(marker);
+      if (localStorage.getItem(marker) !== null) throw new Error('No se pudo confirmar la revisión.');
+      setStorageError(false); setUncertain(false); setEditing(false); setMessage('Revisión confirmada.');
+    } catch {
+      setStorageError(true);
+    }
+  }
+
   if (capabilities.isPending) return <p role="status">Comprobando precio de venta…</p>;
   if (capabilities.isError) return <p role="alert">No se pudo comprobar la compatibilidad del servidor. <button type="button" onClick={() => { void capabilities.refetch(); }} className="underline">Reintentar</button></p>;
   if (pricingAvailable && !supported) return <p role="status" className="text-sm text-[var(--cx-muted)]">El precio de venta estará disponible cuando el servidor confirme la base tributaria de los costos.</p>;
@@ -99,7 +110,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
       <button type="button" disabled={busy || blocked || uncertain || !coherent || editRevision !== revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar precio</button>
       <button type="button" disabled={busy || uncertain} onClick={() => setEditing(false)} className="ml-2 underline">Cancelar</button>
     </div>}
-    {uncertain && <div className="mt-3"><p role="alert">Hay un cambio de precio sin confirmar. Revisa el presupuesto antes de volver a guardar.</p><button type="button" disabled={busy} onClick={() => { void review(); }} className="mr-3 underline">Actualizar importes</button><button type="button" disabled={!reviewed || busy} onClick={() => { localStorage.removeItem(marker); if (localStorage.getItem(marker) === null) { setUncertain(false); setEditing(false); setMessage('Revisión confirmada.'); } }} className="underline">Ya revisé los importes</button></div>}
+    {uncertain && <div className="mt-3"><p role="alert">Hay un cambio de precio sin confirmar. Revisa el presupuesto antes de volver a guardar.</p><button type="button" disabled={busy} onClick={() => { void review(); }} className="mr-3 underline">Actualizar importes</button><button type="button" disabled={!reviewed || busy} onClick={confirmReview} className="underline">Ya revisé los importes</button>{storageError && <p role="alert">No se pudo registrar la revisión en este dispositivo. El bloqueo permanece activo.</p>}</div>}
     {message && <p role="status" className="mt-2">{message}</p>}
   </section>;
 }
