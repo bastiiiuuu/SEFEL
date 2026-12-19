@@ -70,3 +70,18 @@ it('no habilita el editor si la base tributaria todavía no está confirmada', a
   expect(api.getBudgetSalePricing).not.toHaveBeenCalled();
   expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
 });
+
+it('bloquea el formulario si cambia la revisión mientras se edita', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['budget-sale-pricing-v1', 'budget-sale-pricing-tax-basis-v1']);
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-1' });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const reload = vi.fn().mockResolvedValue(true);
+  const lock = vi.fn();
+  const view = render(<QueryClientProvider client={client}><BudgetSalePricing budgetId={7} account="admin" revision="budget-1" readOnly={false} blocked={false} reload={reload} onLockChange={lock} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar precio de venta' }));
+  vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: sale, revision: 'budget-2' });
+  view.rerender(<QueryClientProvider client={client}><BudgetSalePricing budgetId={7} account="admin" revision="budget-2" readOnly={false} blocked={false} reload={reload} onLockChange={lock} /></QueryClientProvider>);
+  expect(await screen.findByText(/cambió mientras editabas/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar precio' })).toBeDisabled();
+  expect(api.setBudgetSalePricing).not.toHaveBeenCalled();
+});

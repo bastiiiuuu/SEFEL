@@ -16,6 +16,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   const [editing, setEditing] = useState(false);
   const [gross, setGross] = useState('');
   const [overhead, setOverhead] = useState('');
+  const [editRevision, setEditRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   useEffect(() => { onLockChange(busy || uncertain); return () => onLockChange(false); }, [busy, uncertain, onLockChange]);
@@ -46,7 +47,7 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   }
 
   async function save() {
-    if (saving.current || busy || blocked || uncertain || !coherent || !revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))) return;
+    if (saving.current || busy || blocked || uncertain || !coherent || !revision || editRevision !== revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))) return;
     saving.current = true; setBusy(true); setMessage('');
     try {
       localStorage.setItem(marker, '1');
@@ -83,12 +84,13 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
     {coherent && <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {([['Costo directo', value.direct_cost], ['Gastos generales', value.overhead], ['Utilidad', value.profit], ['Neto', value.net], ['IVA incluido', value.vat], ['Total a cobrar', value.gross_total]] as const).map(([label, number]) => <div key={label}><dt className="text-[var(--cx-muted)]">{label}</dt><dd className="font-semibold">{formatMoney(number)}</dd></div>)}
     </dl>}
-    {!readOnly && !editing && <button type="button" disabled={blocked || !coherent || uncertain} onClick={() => { setGross(value.gross_override ?? ''); setOverhead(value.overhead); setEditing(true); }} className="mt-3 rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Editar precio de venta</button>}
+    {!readOnly && !editing && <button type="button" disabled={blocked || !coherent || uncertain} onClick={() => { setGross(value.gross_override ?? ''); setOverhead(value.overhead); setEditRevision(revision); setEditing(true); }} className="mt-3 rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Editar precio de venta</button>}
     {!readOnly && editing && <div className="mt-3 space-y-2">
       <label className="block">Total a cobrar con IVA incluido <input aria-label="Total a cobrar con IVA incluido" value={gross} onChange={event => setGross(event.target.value)} inputMode="decimal" placeholder="Automático según costos" className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>
       <label className="block">Gastos generales <input aria-label="Gastos generales" value={overhead} onChange={event => setOverhead(event.target.value)} inputMode="decimal" className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>
       <p className="text-xs text-[var(--cx-muted)]">Deja el total vacío para calcularlo automáticamente. El servidor calcula el neto, el IVA incluido y la utilidad.</p>
-      <button type="button" disabled={busy || blocked || uncertain || !coherent || !amount.test(overhead) || (gross !== '' && !amount.test(gross))} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar precio</button>
+      {editRevision !== revision && <p role="alert">El presupuesto cambió mientras editabas. Cancela y abre el editor nuevamente para revisar los importes.</p>}
+      <button type="button" disabled={busy || blocked || uncertain || !coherent || editRevision !== revision || !amount.test(overhead) || (gross !== '' && !amount.test(gross))} onClick={() => { void save(); }} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Guardar precio</button>
       <button type="button" disabled={busy || uncertain} onClick={() => setEditing(false)} className="ml-2 underline">Cancelar</button>
     </div>}
     {uncertain && <div className="mt-3"><p role="alert">Hay un cambio de precio sin confirmar. Revisa el presupuesto antes de volver a guardar.</p><button type="button" disabled={busy} onClick={() => { void review(); }} className="mr-3 underline">Actualizar importes</button><button type="button" disabled={!reviewed || busy} onClick={() => { localStorage.removeItem(marker); if (localStorage.getItem(marker) === null) { setUncertain(false); setEditing(false); setMessage('Revisión confirmada.'); } }} className="underline">Ya revisé los importes</button></div>}
