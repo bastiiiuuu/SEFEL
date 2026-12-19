@@ -17,7 +17,7 @@ export function SodimacSearch({ account, onResource }: { account: string; onReso
       <div className="space-y-3 text-sm text-[var(--cx-ink)]">
         <p>Busca un SKU o identificador exacto entre las referencias registradas. La consulta en vivo a Sodimac no está configurada.</p>
         {capabilities.isLoading && <p role="status">Comprobando servidor…</p>}
-        {capabilities.isError && <p role="alert">No se pudo comprobar la compatibilidad del servidor.</p>}
+        {capabilities.isError && <p role="alert">No se pudo comprobar la compatibilidad del servidor. <button type="button" className="underline" onClick={() => { void capabilities.refetch(); }}>Reintentar</button></p>}
         {!capabilities.isLoading && !capabilities.isError && !supported && <p>Esta búsqueda requiere una versión compatible del servidor.</p>}
         {supported && <form onSubmit={(event) => { event.preventDefault(); const value = query.trim(); if (value && value.length <= 60) setSubmitted(value); }} className="flex flex-wrap items-end gap-2">
           <label className="block">SKU o identificador de producto <input value={query} onChange={(event) => { setQuery(event.target.value); setSubmitted(''); }} maxLength={60} className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>

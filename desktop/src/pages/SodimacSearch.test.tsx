@@ -30,6 +30,14 @@ it('no busca si el servidor no anuncia la función', async () => {
   expect(api.searchSodimacReferences).not.toHaveBeenCalled();
 });
 
+it('permite reintentar la comprobación del servidor tras perder la conexión', async () => {
+  vi.mocked(api.getClientCapabilities).mockRejectedValueOnce(new Error('sin conexión')).mockResolvedValueOnce(['sodimac-manual-v1']);
+  render(<QueryClientProvider client={new QueryClient()}><SodimacSearch account="admin" onResource={() => {}} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar referencia Sodimac' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByLabelText('SKU o identificador de producto')).toBeInTheDocument();
+});
+
 it('oculta referencias anteriores si falla una nueva consulta', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-manual-v1']);
   vi.mocked(api.searchSodimacReferences).mockResolvedValueOnce({ mode: 'manual', live_status: 'not_configured', references: [{ id: 1, resource_id: 4, resource_code: 'R-4', resource_name: 'Cemento', source: 'Sodimac', product_id: '123', sku_id: 'SKU-1', url: 'https://example.invalid', package_quantity: '25', package_unit: 'kg', target_unit: 'kg', price_clp: 2500, normalized_unit_price: '100.00', observed_at: '2026-12-18' }] }).mockRejectedValueOnce(new Error('sin conexión'));
