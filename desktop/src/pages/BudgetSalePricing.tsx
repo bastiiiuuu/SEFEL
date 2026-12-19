@@ -19,7 +19,10 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   const [editRevision, setEditRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  useEffect(() => { onLockChange(busy || uncertain || editing); return () => onLockChange(false); }, [busy, uncertain, editing, onLockChange]);
+  useEffect(() => {
+    onLockChange(busy || uncertain || editing);
+  }, [busy, uncertain, editing, onLockChange]);
+  useEffect(() => () => onLockChange(false), [onLockChange]);
   const [message, setMessage] = useState('');
   const capabilities = useQuery({ queryKey: ['client-capabilities', account], queryFn: api.getClientCapabilities, retry: false });
   const pricingAvailable = capabilities.data?.includes('budget-sale-pricing-v1') === true;

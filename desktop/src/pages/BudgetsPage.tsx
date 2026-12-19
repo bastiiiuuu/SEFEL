@@ -470,6 +470,10 @@ export function BudgetsPage() {
     }
 
     if (editingBudgetId) {
+      if (saleLockedRef.current) {
+        setCreateError('Termina de revisar el precio de venta antes de guardar el borrador.');
+        return;
+      }
       const writeCheck = concurrencyManager.validateWrite(editingBudgetId);
       if (!writeCheck.canWrite || !snapshot?.originalRevision || isTotalDesynced) {
         const reason =
