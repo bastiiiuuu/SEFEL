@@ -25,3 +25,7 @@ La exportación Android usa el selector del sistema y verifica por SHA-256 los b
 La vista previa de presupuestos emitidos usa un visor integrado. El recorrido de dos páginas se verificó en navegador con un PDF sintético y respuestas simuladas. Además, el motor de PDF integrado renderizó la primera página del PDF de prueba aprobado dentro del WebView de un emulador x86_64, sin una sesión autenticada. Falta comprobar el recorrido completo con una sesión real y en una tablet física.
 
 La distribución final también necesita una configuración de firma Android y custodia de la clave que permita actualizar la misma aplicación en el futuro. No se debe distribuir un APK sin validar su firma, conexión y compatibilidad con el backend oficial.
+
+## Comprobación en Samsung
+
+En una Galaxy Tab S10 Lite (SM-X400, Android 16), el APK ARM64 de depuración se instaló y la pantalla de acceso mostró el servidor central 1.8.0-rc5 conectado. El primer paquete mostró una advertencia sobre alineación de 16 KB. Se ajustó la compilación y se verificaron los segmentos ELF con alineación `0x4000` y el APK con `zipalign -c -P 16`; el paquete actualizado abrió la pantalla de acceso sin repetir la advertencia. El dispositivo probado usa páginas de 4 KB, por lo que esto no sustituye una prueba en un dispositivo con páginas de 16 KB. La sesión autenticada y los recorridos de obra siguen pendientes.
