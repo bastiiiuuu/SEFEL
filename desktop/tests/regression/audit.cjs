@@ -400,7 +400,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.getByRole('button', { name: 'Control Financiero' }).click();
     await page.getByRole('button', { name: 'Documentos de obra' }).click();
     const dialog = page.getByRole('dialog', { name: 'Documentos de obra' });
-    await dialog.locator('#project-attachment-file').setInputFiles({ name:'archivo.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-sintetico') });
+    await dialog.getByLabel('Seleccionar archivo').setInputFiles({ name:'archivo.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-sintetico') });
     await dialog.getByRole('button', { name:'Subir archivo' }).click();
     await dialog.getByText('Archivo guardado.').waitFor();
     assert(calls.includes('/v1/projects/1/documents'));

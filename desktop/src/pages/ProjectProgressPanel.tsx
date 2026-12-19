@@ -18,7 +18,10 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   const [value, setValue] = useState('');
   const [observation, setObservation] = useState('');
   const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState(() => localStorage.getItem(marker) === '1');
+  const [uncertain, setUncertain] = useState(() => {
+    try { return localStorage.getItem(marker) === '1'; }
+    catch { return true; }
+  });
   const [reviewed, setReviewed] = useState(false);
   const [message, setMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -38,6 +41,7 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
   async function save() {
     if (lock.current || uncertain || readOnly || selected === null || !valid || !validObservation) return;
     lock.current = true; setBusy(true); setMessage('');
+    let sent = false;
     try {
       const latest = await query.refetch();
       if (latest.isError || !latest.data?.revision) throw new Error('Sin revisión vigente');
@@ -46,28 +50,44 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
         setMessage('Los datos cambiaron. Revisa la partida y vuelve a seleccionarla antes de guardar.');
         return;
       }
-      localStorage.setItem(marker, '1'); setReviewed(false); setUncertain(true);
-      await addProjectProgress(projectId, selected, value.replace(',', '.'), observation, latest.data.revision);
-      localStorage.removeItem(marker); setUncertain(false); setSelected(null); setValue(''); setObservation('');
+      localStorage.setItem(marker, '1');
+      if (localStorage.getItem(marker) !== '1') throw new Error('No se pudo proteger el envío.');
+      setReviewed(false); setUncertain(true); sent = true;
+      const entryId = await addProjectProgress(projectId, selected, value.replace(',', '.'), observation, latest.data.revision);
       const updated = await query.refetch();
+      if (updated.isError || !updated.data?.revision || !Number.isSafeInteger(entryId) || entryId <= 0 ||
+          !updated.data.progress.lines.some(line => line.line_id === selected && line.entry_id === entryId)) throw new Error('No se pudo comprobar el avance.');
+      localStorage.removeItem(marker);
+      if (localStorage.getItem(marker) !== null) throw new Error('No se pudo confirmar el marcador.');
+      setUncertain(false); setSelected(null); setValue(''); setObservation('');
       if (showHistory) { setOlder([]); setHasMore(true); await history.refetch(); }
-      setMessage(updated.isError ? 'Avance registrado. Actualiza la lista para consultarlo.' : 'Avance registrado.');
+      setMessage('Avance registrado.');
     } catch {
-      setMessage(localStorage.getItem(marker) === '1'
+      setMessage(sent
         ? 'No se pudo confirmar el registro. Actualiza y revisa la partida antes de volver a enviar.'
-        : 'No se pudo obtener la revisión vigente. Actualiza antes de volver a enviar.');
+        : 'No se envió el avance. Comprueba la conexión y el almacenamiento del dispositivo.');
     } finally { lock.current = false; setBusy(false); }
   }
 
   async function review() {
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true); setReviewed(false); setMessage('');
     try {
       const [result, entries] = await Promise.all([query.refetch(), history.refetch()]);
-      if (result.isError || entries.isError) throw new Error('No se pudo actualizar el historial.');
+      if (result.isError || !result.data?.revision || entries.isError) throw new Error('No se pudo actualizar el historial.');
       setOlder([]); setHasMore(true); setShowHistory(true);
       setReviewed(true); setMessage('Revisa el historial y la observación antes de confirmar la revisión.');
     } catch { setMessage('No se pudo actualizar el avance.'); }
-    finally { setBusy(false); }
+    finally { lock.current = false; setBusy(false); }
+  }
+
+  function confirmReview() {
+    try {
+      localStorage.removeItem(marker);
+      if (localStorage.getItem(marker) !== null) throw new Error('No se pudo confirmar la revisión.');
+      setUncertain(false); setMessage('Revisión confirmada.');
+    } catch { setMessage('No se pudo registrar la revisión en este dispositivo. El bloqueo permanece activo.'); }
   }
 
   async function loadOlder() {
@@ -84,8 +104,8 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
     <h3 className="font-semibold">Avance físico por partida</h3>
     <p className="text-sm text-gray-400">El avance general se pondera por el costo directo histórico de las partidas. Solo se calcula cuando todas tienen un avance informado.</p>
     {query.isLoading && <p>Cargando avance…</p>}
-    {query.isError && <p role="alert">No se pudo consultar el avance físico.</p>}
-    {query.data && <>
+    {query.isError && <p role="alert">No se pudo consultar el avance físico. <button type="button" className="underline" onClick={() => { void query.refetch(); }}>Reintentar avance</button></p>}
+    {!query.isError && query.data && <>
       <p>Avance general: <strong>{query.data.progress.overall === null ? 'Sin información suficiente' : `${query.data.progress.overall.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2).replace('.', ',')} %`}</strong></p>
       {query.data.progress.lines.length === 0 && <p>El proyecto no tiene partidas.</p>}
       <ul className="space-y-2">{query.data.progress.lines.map(line => <li key={line.line_id} className="rounded-lg border border-[var(--cx-line)] p-3">
@@ -106,12 +126,12 @@ export function ProjectProgressPanel({ projectId, readOnly }: { projectId: numbe
     {!uncertain && <button type="button" onClick={() => setShowHistory(value => !value)} aria-expanded={showHistory} className="underline">{showHistory ? 'Ocultar historial' : 'Ver historial de avances'}</button>}
     {(showHistory || uncertain) && <div aria-label="Historial de avances" className="space-y-2">
       {history.isLoading && <p>Cargando historial…</p>}
-      {history.isError && <p role="alert">No se pudo consultar el historial de avances.</p>}
+      {history.isError && <p role="alert">No se pudo consultar el historial de avances. <button type="button" className="underline" onClick={() => { void history.refetch(); }}>Reintentar historial</button></p>}
       {!history.isLoading && !history.isError && historyRows.length === 0 && <p>No hay avances registrados.</p>}
-      <ol className="space-y-2">{historyRows.map(row => <li key={row.id} className="rounded-lg border border-[var(--cx-line)] p-2 text-sm"><span>{row.code} · {row.name}: {row.progress.toString().replace('.', ',')} % · {formatTimestamp(row.created_at)}</span>{row.observation && <p className="whitespace-pre-wrap break-words">{row.observation}</p>}</li>)}</ol>
-      {hasMore && historyRows.length >= 50 && <button type="button" disabled={loadingOlder} onClick={() => { void loadOlder(); }} className="underline">Cargar avances anteriores</button>}
+      {!history.isError && <ol className="space-y-2">{historyRows.map(row => <li key={row.id} className="rounded-lg border border-[var(--cx-line)] p-2 text-sm"><span>{row.code} · {row.name}: {row.progress.toString().replace('.', ',')} % · {formatTimestamp(row.created_at)}</span>{row.observation && <p className="whitespace-pre-wrap break-words">{row.observation}</p>}</li>)}</ol>}
+      {!history.isError && hasMore && historyRows.length >= 50 && <button type="button" disabled={loadingOlder} onClick={() => { void loadOlder(); }} className="underline">Cargar avances anteriores</button>}
     </div>}
-    {uncertain && <><p role="alert">Hay un envío sin confirmar. Actualiza y revisa la partida antes de registrar otro avance.</p><div className="space-x-3"><button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar avance</button><button type="button" disabled={busy || !reviewed} onClick={() => { localStorage.removeItem(marker); setUncertain(false); setMessage('Revisión confirmada.'); }} className="underline">Ya revisé la partida</button></div></>}
+    {uncertain && <><p role="alert">Hay un envío sin confirmar. Actualiza y revisa la partida antes de registrar otro avance.</p><div className="space-x-3"><button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar avance</button><button type="button" disabled={busy || !reviewed} onClick={confirmReview} className="underline">Ya revisé la partida</button></div></>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

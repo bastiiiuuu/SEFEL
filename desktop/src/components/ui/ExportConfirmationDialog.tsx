@@ -17,14 +17,30 @@ export function ExportConfirmationDialog({
   title = 'Archivo Exportado Exitosamente',
 }: ExportConfirmationDialogProps) {
   const [copied, setCopied] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   if (!isOpen || !result) return null;
 
-  const handleCopySha = () => {
+  const handleCopySha = async () => {
     if (result.sha256) {
-      void navigator.clipboard.writeText(result.sha256);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setActionError('');
+      try {
+        await navigator.clipboard.writeText(result.sha256);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setCopied(false);
+        setActionError('No se pudo copiar la huella. Puede seleccionarla y copiarla manualmente.');
+      }
+    }
+  };
+
+  const handleFileAction = async (action: (path: string) => Promise<void>) => {
+    setActionError('');
+    try {
+      await action(result.path);
+    } catch {
+      setActionError('No se pudo abrir el archivo o su carpeta. Puede acceder desde la ruta indicada.');
     }
   };
 
@@ -78,7 +94,8 @@ export function ExportConfirmationDialog({
                 Huella Criptográfica (SHA-256)
               </span>
               <button
-                onClick={handleCopySha}
+                onClick={() => { void handleCopySha(); }}
+                aria-label="Copiar SHA-256"
                 className="flex items-center gap-1 text-[11px] [color:var(--color-text-secondary)] hover:[color:var(--color-text)]"
                 title="Copiar SHA-256"
               >
@@ -92,14 +109,16 @@ export function ExportConfirmationDialog({
           </div>
         </div>
 
+        {actionError && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{actionError}</p>}
+
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4 [border-color:var(--color-border)]">
           <div className="flex items-center gap-2">
-            {result.isNative && (
+            {result.isNative && !result.path.startsWith('content://') && (
               <>
                 <button
                   type="button"
                   onClick={() => {
-                    void openExportedFile(result.path);
+                    void handleFileAction(openExportedFile);
                   }}
                   className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] hover:[background:var(--color-surface-hover)]"
                 >
@@ -109,7 +128,7 @@ export function ExportConfirmationDialog({
                 <button
                   type="button"
                   onClick={() => {
-                    void showExportedFileInFolder(result.path);
+                    void handleFileAction(showExportedFileInFolder);
                   }}
                   className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors [border-color:var(--color-border)] [background:var(--color-surface-opaque)] [color:var(--color-text)] hover:[background:var(--color-surface-hover)]"
                 >
@@ -118,6 +137,7 @@ export function ExportConfirmationDialog({
                 </button>
               </>
             )}
+            {result.path.startsWith('content://') && <span className="text-xs [color:var(--color-text-secondary)]">Abra el documento desde la aplicación Archivos de Android.</span>}
           </div>
 
           <button

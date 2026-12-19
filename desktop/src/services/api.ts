@@ -520,6 +520,12 @@ export interface PriceReference {
   price_clp: number; normalized_unit_price: string; observed_at: string;
 }
 
+export interface SodimacReference extends PriceReference { resource_code: string; resource_name: string }
+export interface SodimacSearchResult { mode: string; live_status: string; references: SodimacReference[] }
+export async function searchSodimacReferences(query: string) {
+  return (await call<SodimacSearchResult>('search_sodimac_references', [query, 30])).data;
+}
+
 /** Referencias externas observadas; no representan el precio aprobado del catálogo. */
 export async function getPriceReferences(resourceId: number) {
   return (await call<PriceReference[]>('price_references', [resourceId])).data;
@@ -672,6 +678,26 @@ export async function getTotalSnapshot(bid: number) {
   return { total: data, revision: budgetRevision ? String(budgetRevision) : null };
 }
 
+export interface BudgetSalePricing {
+  direct_cost: string;
+  overhead: string;
+  profit: string;
+  net: string;
+  vat: string;
+  gross_total: string;
+  vat_rate: string;
+  gross_override: string | null;
+}
+
+export async function getBudgetSalePricing(bid: number) {
+  const { data, budgetRevision } = await call<BudgetSalePricing | null>('budget_sale_pricing', [bid]);
+  return { pricing: data, revision: budgetRevision ? String(budgetRevision) : null };
+}
+
+export async function setBudgetSalePricing(bid: number, grossTotal: string | null, overhead: string, revision: string) {
+  return (await mutate<unknown>('set_budget_sale_pricing', [bid, grossTotal, overhead], {}, { ifMatch: revision })).data;
+}
+
 export async function getProjects() {
   const { data } = await call<Project[]>('projects', []);
   return data;
@@ -728,6 +754,20 @@ export async function getRevision() {
 }
 
 export interface ProjectBudgetLink { id: number; code: string; project: string; status: string }
+export async function getClientCapabilities(): Promise<string[]> {
+  const { data } = await call<unknown>('client_capabilities');
+  if (!Array.isArray(data) || !data.every((value) => typeof value === 'string')) {
+    throw new APIError(0, 'El servidor no confirmó sus capacidades.', 'GET', 'INCOMPATIBLE');
+  }
+  return data;
+}
+export interface ProjectBudgetItems {
+  id: number; code: string; project: string; status: string;
+  lines: { line_id: number; code: string; name: string; unit: string; quantity: Decimal }[];
+}
+export async function getProjectBudgetItems(projectId: number, budgetId: number) {
+  return (await call<ProjectBudgetItems>('project_budget_items', [projectId, budgetId])).data;
+}
 export async function createProject(name: string, clientId: number | null, revision: number) {
   return (await mutate<number>('create_project', [name, clientId], {}, { ifMatch: revision })).data;
 }
