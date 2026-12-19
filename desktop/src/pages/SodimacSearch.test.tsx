@@ -29,3 +29,17 @@ it('no busca si el servidor no anuncia la función', async () => {
   expect(await screen.findByText(/requiere una versión compatible/)).toBeInTheDocument();
   expect(api.searchSodimacReferences).not.toHaveBeenCalled();
 });
+
+it('oculta referencias anteriores si falla una nueva consulta', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-manual-v1']);
+  vi.mocked(api.searchSodimacReferences).mockResolvedValueOnce({ mode: 'manual', live_status: 'not_configured', references: [{ id: 1, resource_id: 4, resource_code: 'R-4', resource_name: 'Cemento', source: 'Sodimac', product_id: '123', sku_id: 'SKU-1', url: 'https://example.invalid', package_quantity: '25', package_unit: 'kg', target_unit: 'kg', price_clp: 2500, normalized_unit_price: '100.00', observed_at: '2026-12-18' }] }).mockRejectedValueOnce(new Error('sin conexión'));
+  render(<QueryClientProvider client={new QueryClient()}><SodimacSearch account="admin" onResource={() => {}} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar referencia Sodimac' }));
+  fireEvent.change(await screen.findByLabelText('SKU o identificador de producto'), { target: { value: 'SKU-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByText(/Cemento/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('SKU o identificador de producto'), { target: { value: 'SKU-2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron consultar');
+  expect(screen.queryByText(/Cemento/)).not.toBeInTheDocument();
+});

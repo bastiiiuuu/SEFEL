@@ -25,7 +25,7 @@ export function SodimacSearch({ account, onResource }: { account: string; onReso
         </form>}
         {submitted && results.isLoading && <p role="status">Consultando referencias guardadas…</p>}
         {submitted && results.isError && <p role="alert">No se pudieron consultar las referencias. <button type="button" className="underline" onClick={() => { void results.refetch(); }}>Reintentar</button></p>}
-        {submitted && results.data && <>
+        {submitted && !results.isError && results.data && <>
           {results.data.live_status !== 'not_configured' && <p role="status">Estado de la fuente: {results.data.live_status}</p>}
           {results.data.references.length === 0 && <p>No hay referencias guardadas para este identificador.</p>}
           <ul className="space-y-2">{results.data.references.map((reference) => <li key={reference.id} className="rounded border border-[var(--cx-line)] p-3">

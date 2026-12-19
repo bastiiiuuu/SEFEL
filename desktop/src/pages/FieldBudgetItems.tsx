@@ -12,7 +12,7 @@ export function FieldBudgetItems({ projectId, baseBudgetId, account }: {
   const links = useQuery({ queryKey: ['field-budget-links', account, projectId], queryFn: () => api.getProjectBudgetLinks(projectId), enabled: supported, retry: false });
   const options = [
     ...(baseBudgetId ? [{ id: baseBudgetId, label: 'Presupuesto base' }] : []),
-    ...(links.data ?? []).filter((link) => link.status === 'Emitido' && link.id !== baseBudgetId).map((link) => ({ id: link.id, label: `${link.code} · ${link.project}` })),
+    ...(links.isError ? [] : links.data ?? []).filter((link) => link.status === 'Emitido' && link.id !== baseBudgetId).map((link) => ({ id: link.id, label: `${link.code} · ${link.project}` })),
   ];
   const budgetId = options.find((option) => String(option.id) === selected)?.id ?? options[0]?.id ?? 0;
   const detail = useQuery({ queryKey: ['field-budget-items', account, projectId, budgetId], queryFn: () => api.getProjectBudgetItems(projectId, budgetId), enabled: supported && budgetId > 0, retry: false });
@@ -29,6 +29,6 @@ export function FieldBudgetItems({ projectId, baseBudgetId, account }: {
     {options.length > 0 && <label className="block">Presupuesto <select value={String(budgetId)} onChange={(event) => setSelected(event.target.value)} className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] p-2">{options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
     {detail.isLoading && budgetId > 0 && <p role="status">Cargando partidas…</p>}
     {detail.isError && <p role="alert">No se pudieron consultar las partidas. El presupuesto podría no estar emitido o disponible para esta obra.</p>}
-    {detail.data && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Código</th><th>Partida</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody>{detail.data.lines.map((line) => <tr key={line.line_id}><td>{line.code}</td><td>{line.name}</td><td>{line.unit}</td><td>{formatCubication(line.quantity)}</td></tr>)}</tbody></table>{detail.data.lines.length === 0 && <p>El presupuesto no tiene partidas.</p>}</div>}
+    {!detail.isError && detail.data && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Código</th><th>Partida</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody>{detail.data.lines.map((line) => <tr key={line.line_id}><td>{line.code}</td><td>{line.name}</td><td>{line.unit}</td><td>{formatCubication(line.quantity)}</td></tr>)}</tbody></table>{detail.data.lines.length === 0 && <p>El presupuesto no tiene partidas.</p>}</div>}
   </section>;
 }
