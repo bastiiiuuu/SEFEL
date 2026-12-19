@@ -1,4 +1,5 @@
 import { SupplierOffers } from './SupplierOffers';
+import { SodimacSearch } from './SodimacSearch';
 import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 
 import { PriceReferences } from './PriceReferences';
@@ -37,7 +38,7 @@ const formCategoryOptions = [
 export function ResourcesPage() {
   const toast = useToast();
   const submittingRef = useRef(false);
-  const { permissions } = useAuth();
+  const { permissions, user } = useAuth();
   const canEdit = permissions.catalog;
   const [referenceResource, setReferenceResource] = useState<Resource | null>(null);
   const [showActive, setShowActive] = useState(true);
@@ -179,6 +180,7 @@ export function ResourcesPage() {
           </p>
         </div>
         <RefreshCatalogButton queryKey="resources" />
+        {user && <SodimacSearch account={user.name} onResource={(code) => { setSearch(code); setCategory('Todas'); }} />}
         {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}

@@ -520,6 +520,12 @@ export interface PriceReference {
   price_clp: number; normalized_unit_price: string; observed_at: string;
 }
 
+export interface SodimacReference extends PriceReference { resource_code: string; resource_name: string }
+export interface SodimacSearchResult { mode: string; live_status: string; references: SodimacReference[] }
+export async function searchSodimacReferences(query: string) {
+  return (await call<SodimacSearchResult>('search_sodimac_references', [query, 30])).data;
+}
+
 /** Referencias externas observadas; no representan el precio aprobado del catálogo. */
 export async function getPriceReferences(resourceId: number) {
   return (await call<PriceReference[]>('price_references', [resourceId])).data;
