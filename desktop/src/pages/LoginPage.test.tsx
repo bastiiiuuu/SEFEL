@@ -71,3 +71,9 @@ it('identifica un problema de seguridad del servidor', async () => {
   render(<MemoryRouter><LoginPage /></MemoryRouter>);
   expect(await screen.findByText('No se pudo verificar la seguridad del servidor.')).toBeInTheDocument();
 });
+
+it('distingue un error del servidor de una caída de red', async () => {
+  vi.mocked(api.healthCheck).mockRejectedValue(new api.APIError(503, 'Servicio temporalmente no disponible.', 'GET', 'SERVER_ERROR'));
+  render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  expect(await screen.findByText('El servidor no pudo responder. Intenta nuevamente.')).toBeInTheDocument();
+});
