@@ -98,6 +98,10 @@ jobs:
         working-directory: desktop
         run: npx playwright test tests/e2e/budget-pdf-preview.spec.ts --project=chrome-system --workers=1 --reporter=line
 
+      - name: Verify budget pricing and project state confirmations
+        working-directory: desktop
+        run: npx playwright test tests/e2e/budget-sale.spec.ts tests/e2e/project-state-approval.spec.ts --project=chrome-system --workers=1 --reporter=line
+
       - name: Verify tablet login and field workflows
         working-directory: desktop
         run: npx playwright test tests/e2e/tablet-login.spec.ts tests/e2e/tablet-projects.spec.ts --project=chrome-system --workers=1 --reporter=line
