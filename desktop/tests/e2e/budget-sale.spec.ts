@@ -91,9 +91,9 @@ test('encuentra partidas activas por nombre y código al preparar un presupuesto
 test('clasifica el IVA antes de editar el precio de venta', async ({ page }) => {
   const budget = new BudgetSalePage(page);
   await budget.openWithTestServer(true);
-  await expect(page.getByText(/Revisa el tratamiento de IVA/)).toBeVisible();
+  await expect(page.getByText('Para calcular el precio, revisa los costos pendientes.')).toBeVisible();
+  await page.getByText(/Revisar IVA de los costos/).click();
   await page.getByLabel('Tratamiento de IVA: Arena').selectOption('creditable_included');
-  await expect(page.getByText('Tratamiento guardado.')).toBeVisible();
   const pricing = page.getByRole('region', { name: 'Precio de venta' });
   await expect(pricing.getByText('$ 119.000,00')).toBeVisible();
   await pricing.getByRole('button', { name: 'Editar precio de venta' }).click();
@@ -105,6 +105,7 @@ test('clasifica el IVA antes de editar el precio de venta', async ({ page }) => 
 test('confirma y envía la vigencia antes de emitir', async ({ page }) => {
   const budget = new BudgetSalePage(page);
   await budget.openWithTestServer(true);
+  await page.getByText(/Revisar IVA de los costos/).click();
   await page.getByLabel('Tratamiento de IVA: Arena').selectOption('creditable_included');
   await expect(page.getByRole('region', { name: 'Precio de venta' })).toBeVisible();
   await expect(page.getByLabel('Vigencia en días')).toHaveValue('7');
