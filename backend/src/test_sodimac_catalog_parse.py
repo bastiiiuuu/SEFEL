@@ -4,11 +4,18 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from sodimac_catalog_parse import parse_catalog
+from sodimac_catalog_parse import parse_catalog, parse_pagination
 from sodimac_catalog_refresh import refresh
 
 
 class SodimacCatalogParseTests(unittest.TestCase):
+    def test_pagination_is_validated_and_unknown_is_not_complete(self):
+        def page(info):
+            return '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({'props': {'pageProps': {'pagination': info}}}) + '</script>'
+        self.assertEqual(parse_pagination(page({'count': 101, 'perPage': 48, 'currentPage': 2})), {'count': 101, 'per_page': 48, 'page': 2, 'pages': 3})
+        self.assertIsNone(parse_pagination(page({'count': 101, 'perPage': 0, 'currentPage': 1})))
+        self.assertIsNone(parse_pagination('<html></html>'))
+
     def test_listing_preserves_distinct_offers_and_removes_tracking(self):
         product = {'@type': 'Product', 'name': 'Clavos',
                    'url': 'https://www.sodimac.cl/sodimac-cl/articulo/123/clavos/456?exp=so_com',

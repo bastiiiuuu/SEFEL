@@ -46,6 +46,18 @@ it('no muestra actualización a quien no tiene permiso', async () => {
   expect(screen.queryByRole('button', { name: 'Actualizar productos' })).not.toBeInTheDocument();
 });
 
+it('permite recorrer todos los resultados y reinicia la página al buscar', async () => {
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-public-catalog-v1']);
+  vi.mocked(api.getSodimacCatalog).mockResolvedValue({ observed_at: null, categories: [], coverage: 'muestra_parcial', products: Array.from({ length: 51 }, (_, index) => ({ name: `Producto ${index + 1}`, url: `https://www.sodimac.cl/sodimac-cl/articulo/${index + 1}/producto`, prices_clp: ['1000'] })) });
+  open();
+  await screen.findByText('Producto 1');
+  expect(screen.queryByText('Producto 51')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(screen.getByText('Producto 51')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'Producto 1' } });
+  expect(screen.getByText('Producto 1')).toBeInTheDocument();
+});
+
 it('permite elegir explícitamente un precio para preparar un nuevo recurso', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-public-catalog-v1']);
   vi.mocked(api.getSodimacCatalog).mockResolvedValue({ observed_at: '2026-12-19T12:00:00Z', categories: ['construccion'], coverage: 'muestra_parcial', products: [{ name: 'Cemento 25 kg', url: 'https://www.sodimac.cl/sodimac-cl/articulo/1/cemento', prices_clp: ['5000', '6000'] }] });

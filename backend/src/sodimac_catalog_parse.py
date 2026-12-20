@@ -29,6 +29,24 @@ class _Scripts(HTMLParser):
             self.inside = False
 
 
+def parse_pagination(html_text):
+    """Read reported pagination without treating a missing count as complete."""
+    match = re.search(r'<script\b[^>]*\bid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script\s*>', html_text, re.S | re.I)
+    if not match:
+        return None
+    try:
+        data = json.loads(match.group(1))['props']['pageProps']['pagination']
+        count, per_page, current = data['count'], data['perPage'], data['currentPage']
+        if any(type(value) is not int for value in (count, per_page, current)):
+            return None
+        if not 0 <= count <= 1_000_000 or not 1 <= per_page <= 500 or not 1 <= current <= 25_000:
+            return None
+        return {'count': count, 'per_page': per_page, 'page': current,
+                'pages': max(1, (count + per_page - 1) // per_page)}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def _product_url(value):
     if not isinstance(value, str):
         return None
