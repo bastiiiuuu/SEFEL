@@ -42,3 +42,18 @@ it('restablece y comprueba el servidor predeterminado sin conservar una preferen
   fireEvent.click(screen.getByRole('button', { name: /Configuración de Servidor Central/ }));
   expect(screen.getByLabelText('Dirección API HTTPS:')).toHaveValue(defaultUrl);
 });
+
+it('muestra un aviso breve cuando la red falla y conserva el detalle en configuración', async () => {
+  vi.mocked(api.healthCheck).mockRejectedValue(new Error('No se pudo conectar: detalle técnico de la red'));
+  render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  expect(await screen.findByText('Sin conexión. Revisa tu red.')).toBeInTheDocument();
+  expect(screen.queryByText('No se pudo conectar: detalle técnico de la red')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Configuración de Servidor Central/ }));
+  expect(screen.getByText('No se pudo conectar: detalle técnico de la red')).toBeInTheDocument();
+});
+
+it('distingue un servidor incompatible de un problema de red', async () => {
+  vi.mocked(api.healthCheck).mockResolvedValue({ service: 'SEFEL', version: '1.0', compatible: false, message: 'Versión anterior' });
+  render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  expect(await screen.findByText('Servidor incompatible. Revisa la configuración.')).toBeInTheDocument();
+});

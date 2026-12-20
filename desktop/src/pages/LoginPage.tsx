@@ -254,7 +254,7 @@ export function LoginPage() {
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-medium text-red-600 dark:text-red-400">
                   <WifiOff className="h-3 w-3 text-red-500" />
-                  <span>Desconectado {healthError ? `(${healthError})` : ''}</span>
+                  <span>{healthStatus && !healthStatus.compatible ? 'Servidor incompatible. Revisa la configuración.' : 'Sin conexión. Revisa tu red.'}</span>
                 </span>
               )}
             </div>
