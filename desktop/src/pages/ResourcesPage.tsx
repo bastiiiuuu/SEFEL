@@ -1,5 +1,5 @@
 import { SupplierOffers } from './SupplierOffers';
-import { SodimacSearch } from './SodimacSearch';
+import { SodimacCatalog } from './SodimacCatalog';
 import { RemoveCatalogButton } from '../components/ui/RemoveCatalogButton';
 
 import { PriceReferences } from './PriceReferences';
@@ -104,6 +104,15 @@ export function ResourcesPage() {
     setIsModalOpen(true);
   };
 
+  const handleCreateFromSodimac = (name: string, price: string) => {
+    if (!canEdit) return;
+    setEditingResource(null);
+    setFormData({ code: '', name, category: 'Material', unit: '', price, active: true, supplierId: '' });
+    setFormError('');
+    setFormSuccess('');
+    setIsModalOpen(true);
+  };
+
   const handleOpenEdit = (r: Resource) => {
     if (!canEdit) return;
     setEditingResource(r);
@@ -180,7 +189,7 @@ export function ResourcesPage() {
           </p>
         </div>
         <RefreshCatalogButton queryKey="resources" />
-        {user && <SodimacSearch account={user.name} onResource={(code) => { setSearch(code); setCategory('Todas'); }} />}
+        {user && <SodimacCatalog account={user.name} canRefresh={canEdit} onUse={handleCreateFromSodimac} />}
         {canEdit && <CatalogImport catalog="recursos" />}
         <button
           onClick={handleOpenCreate}

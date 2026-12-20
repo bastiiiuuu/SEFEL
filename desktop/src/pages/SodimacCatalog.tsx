@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '../components/ui/Modal';
+import * as api from '../services/api';
+import { formatMoney } from '../utils/money';
+
+export function SodimacCatalog({ account, canRefresh, onUse }: { account: string; canRefresh: boolean; onUse?: (name: string, price: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const client = useQueryClient();
+  const capabilities = useQuery({ queryKey: ['client-capabilities', account], queryFn: api.getClientCapabilities, enabled: open, retry: false });
+  const supported = capabilities.data?.includes('sodimac-public-catalog-v1') === true;
+  const key = ['sodimac-catalog', account];
+  const catalog = useQuery({ queryKey: key, queryFn: api.getSodimacCatalog, enabled: open && supported, retry: false,
+    refetchInterval: query => query.state.data?.status === 'updating' ? 3000 : false });
+  const update = useMutation({ mutationFn: api.refreshSodimacCatalog, onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } });
+  const updating = update.isPending || catalog.data?.status === 'updating';
+  const rows = (catalog.data?.products ?? []).filter(item => item.name.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  return <><button type="button" className="rounded-xl border border-[var(--cx-line)] px-3 py-2 text-sm" onClick={() => setOpen(true)}>Productos Sodimac</button>
+    <Modal isOpen={open} onClose={() => setOpen(false)} title="Productos Sodimac">
+      <div className="space-y-4 text-sm text-[var(--cx-ink)]">
+        {capabilities.isPending && <p role="status">Comprobando disponibilidad…</p>}
+        {capabilities.isError && <p role="alert">No se pudo comprobar el servidor. <button type="button" className="underline" onClick={() => { void capabilities.refetch(); }}>Reintentar</button></p>}
+        {capabilities.data && !supported && <p>El catálogo estará disponible al actualizar el servidor.</p>}
+        {supported && <>
+          <p className="text-[var(--cx-muted)]">Materiales, ferretería, herramientas e instalaciones. Los precios son de referencia y no modifican tus recursos.</p>
+          {canRefresh && <button type="button" disabled={updating} onClick={() => update.mutate()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{updating ? 'Actualizando…' : 'Actualizar productos'}</button>}
+          {updating && <p role="status">La actualización continúa en segundo plano.</p>}
+          {(update.isError || catalog.data?.status === 'failed') && <p role="alert">No se pudo actualizar. El catálogo guardado se conserva.</p>}
+          {catalog.isError && <p role="alert">No se pudo leer el catálogo. <button type="button" className="underline" onClick={() => { void catalog.refetch(); }}>Reintentar</button></p>}
+          {catalog.isPending && <p role="status">Cargando productos…</p>}
+          {catalog.data && <>
+            <p>Última actualización: {catalog.data.observed_at ? new Date(catalog.data.observed_at).toLocaleString('es-CL') : 'Aún no se ha actualizado'}</p>
+            {(catalog.data.coverage === 'primera_pagina' || catalog.data.coverage === 'muestra_parcial') && <p className="text-[var(--cx-muted)]">Muestra parcial de las categorías consultadas.</p>}
+            <label className="block">Buscar producto <input value={search} onChange={event => setSearch(event.target.value)} className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" placeholder="Ej.: cemento o clavos" /></label>
+            <p>{rows.length} productos encontrados{rows.length > 50 ? ' · mostrando los primeros 50' : ''}</p>
+            <ul className="max-h-80 space-y-2 overflow-y-auto">{rows.slice(0, 50).map(item => <li key={item.url} className="rounded-lg border border-[var(--cx-line)] p-3"><strong>{item.name}</strong><p>{item.prices_clp.length > 1 ? 'Precios publicados: ' : 'Precio publicado: '}{item.prices_clp.map(price => formatMoney(price)).join(' · ')}</p>{item.prices_clp.length > 1 && <p className="text-[var(--cx-muted)]">Revisa las condiciones de cada precio antes de usarlo.</p>}{canRefresh && onUse && <div className="mt-2 flex flex-wrap gap-2">{item.prices_clp.map(price => <button key={price} type="button" className="rounded border border-[var(--cx-line)] px-3 py-2" onClick={() => { setOpen(false); onUse(item.name, price); }}>Usar {formatMoney(price)} en nuevo recurso</button>)}</div>}</li>)}</ul>
+          </>}
+        </>}
+      </div>
+    </Modal>
+  </>;
+}

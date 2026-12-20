@@ -522,6 +522,9 @@ export interface PriceReference {
 
 export interface SodimacReference extends PriceReference { resource_code: string; resource_name: string }
 export interface SodimacSearchResult { mode: string; live_status: string; references: SodimacReference[] }
+export interface SodimacCatalog { observed_at: string | null; categories: string[]; coverage: string; status?: 'idle' | 'updating' | 'complete' | 'failed'; products: { name: string; url: string; prices_clp: string[] }[] }
+export async function getSodimacCatalog() { return (await request<SodimacCatalog>('/sodimac/catalog', { method: 'GET' })).data; }
+export async function refreshSodimacCatalog() { return (await request<{ status: 'updating' }>('/sodimac/catalog', { method: 'POST' })).data; }
 export async function searchSodimacReferences(query: string) {
   return (await call<SodimacSearchResult>('search_sodimac_references', [query, 30])).data;
 }

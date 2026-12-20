@@ -635,7 +635,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     store.db.execute('SELECT account,operation,key_sha256,request_sha256,project_id,result_id FROM financial_idempotency WHERE 1=0').fetchall()
                     return finish(['financial-idempotency-v1', 'budget-sale-pricing-v1',
                                    'budget-tax-components-v1', 'budget-sale-pricing-tax-basis-v1', 'quote-validity-explicit-v1',
-                                   'project-budget-items-v1', 'sodimac-manual-v1'])
+                                   'project-budget-items-v1', 'sodimac-manual-v1', 'sodimac-public-catalog-v1'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
                 method=getattr(store,data.method)
@@ -719,6 +719,61 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                 request.state.failure_category = 'rpc_failure'
                 raise HTTPException(500,'No se pudo completar la operación.') from None
             finally:store.close()
+
+    catalog_refresh_gate = threading.Lock()
+    catalog_cache = state_path.parent / 'sodimac-catalog.json'
+    catalog_status = {'state': 'idle'}
+
+    @app.api_route('/v1/sodimac/catalog', methods=['GET', 'POST'])
+    def sodimac_catalog(request: Request):
+        from sodimac_catalog_refresh import refresh
+        with lock:
+            digest, account, auth_epoch, second_factor = session(request)
+            store = prepare_store(request)
+            store.actor = account
+            try:
+                if auth_epoch != store.worker_epoch(account):
+                    raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
+                role = store.role()
+                if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
+                    raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
+                confirm_session(request, digest, (account, auth_epoch, second_factor))
+                store.guard('catalog' if request.method == 'POST' else 'business')
+                if role == 'Jefe de Terreno':
+                    raise PermissionError('Tu perfil no tiene acceso a información comercial.')
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from None
+            finally:
+                store.close()
+        if request.method == 'POST':
+            if not catalog_refresh_gate.acquire(blocking=False):
+                raise HTTPException(409, 'Ya hay una actualización en curso.')
+            catalog_status['state'] = 'updating'
+            def run_refresh():
+                try:
+                    refresh(catalog_cache)
+                    catalog_status['state'] = 'complete'
+                except Exception:
+                    catalog_status['state'] = 'failed'
+                finally:
+                    catalog_refresh_gate.release()
+            try:
+                threading.Thread(target=run_refresh, name='sefel-sodimac-refresh', daemon=True).start()
+            except Exception:
+                catalog_status['state'] = 'failed'
+                catalog_refresh_gate.release()
+                raise HTTPException(503, 'No se pudo iniciar la actualización.') from None
+            return {'status': 'updating'}
+        if not catalog_cache.is_file():
+            return {'observed_at': None, 'categories': [], 'coverage': 'sin_actualizar', 'products': [], 'status': catalog_status['state']}
+        try:
+            if catalog_cache.stat().st_size > 8_000_000:
+                raise ValueError('Catálogo demasiado grande.')
+            data = json.loads(catalog_cache.read_text(encoding='utf-8'))
+            data['status'] = catalog_status['state']
+            return data
+        except (ValueError, OSError):
+            raise HTTPException(503, 'No se pudo leer el catálogo guardado.') from None
 
     return app
 
