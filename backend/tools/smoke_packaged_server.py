@@ -72,6 +72,11 @@ def main():
             capabilities, _ = request(base + '/v1/call', {'method': 'client_capabilities'}, token)
             if 'quote-validity-explicit-v1' not in capabilities:
                 raise RuntimeError('El servidor empaquetado no contiene la versión esperada.')
+            if 'sodimac-public-catalog-v2' not in capabilities:
+                raise RuntimeError('El servidor empaquetado no contiene el índice de productos.')
+            catalog, _ = request(base + '/v1/sodimac/catalog-v2?q=cemento', token=token)
+            if catalog['total'] != 0 or catalog['products']:
+                raise RuntimeError('El índice de prueba no partió vacío.')
             _, headers = request(base + '/v1/call', {'method': 'budget', 'args': [bid]}, token)
             revision = headers['X-SEFEL-Budget-Revision']
             request(base + '/v1/call', {'method': 'issue_classified_with_validity', 'args': [bid, '2026-12-18', 7]}, token, revision)
@@ -81,7 +86,7 @@ def main():
             for expected in ('COTIZACIÓN VÁLIDA POR 7 DÍAS', 'sefel.ltda@gmail.com', '119.000,00', '19.000,00'):
                 if expected not in text:
                     raise RuntimeError('El PDF empaquetado no contiene los datos esperados.')
-            print('Servidor empaquetado: inicio, autenticación, emisión, IVA, vigencia y PDF verificados con datos ficticios.')
+            print('Servidor empaquetado: inicio, autenticación, índice, emisión, IVA, vigencia y PDF verificados con datos ficticios.')
         finally:
             server.terminate()
             try:
