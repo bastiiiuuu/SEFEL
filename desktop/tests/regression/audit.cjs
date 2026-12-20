@@ -597,7 +597,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.route('**/health', route => offline ? route.abort() : route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } }));
     await page.getByRole('button', { name: 'Configuración de Servidor Central' }).click();
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
-    await page.getByText(/Desconectado/).waitFor();
+    await page.getByText('Sin conexión. Revisa tu red.').waitFor();
     offline = false;
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
     await page.getByText(/Servidor Central .* Conectado/).waitFor();
