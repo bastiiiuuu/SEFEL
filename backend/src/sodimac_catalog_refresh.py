@@ -31,7 +31,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def fetch(url, limit):
-    valid_page = any(re.fullmatch(re.escape(base) + r'\?page=[2-3]', url) for base in CATEGORIES.values())
+    valid_page = any(re.fullmatch(re.escape(base) + r'\?page=(?:[2-9]|[1-9][0-9]{1,3})', url) for base in CATEGORIES.values())
     if url not in {HOST + '/robots.txt', *CATEGORIES.values()} and not valid_page:
         raise ValueError('Fuente no autorizada.')
     request = Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'text/html,text/plain'})

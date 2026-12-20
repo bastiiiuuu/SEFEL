@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../components/ui/Modal';
 import * as api from '../services/api';
 import { formatMoney } from '../utils/money';
+import { SodimacIndex } from './SodimacIndex';
 
 export function SodimacCatalog({ account, canRefresh, onUse, useLabel = 'en nuevo recurso' }: { account: string; canRefresh: boolean; onUse?: (name: string, price: string, details: { url: string; sku: string; observedAt: string | null }) => void; useLabel?: string }) {
   const [open, setOpen] = useState(false);
@@ -11,8 +12,9 @@ export function SodimacCatalog({ account, canRefresh, onUse, useLabel = 'en nuev
   const client = useQueryClient();
   const capabilities = useQuery({ queryKey: ['client-capabilities', account], queryFn: api.getClientCapabilities, enabled: open, retry: false });
   const supported = capabilities.data?.includes('sodimac-public-catalog-v1') === true;
+  const indexed = capabilities.data?.includes('sodimac-public-catalog-v2') === true;
   const key = ['sodimac-catalog', account];
-  const catalog = useQuery({ queryKey: key, queryFn: api.getSodimacCatalog, enabled: open && supported, retry: false,
+  const catalog = useQuery({ queryKey: key, queryFn: api.getSodimacCatalog, enabled: open && supported && !indexed, retry: false,
     refetchInterval: query => query.state.data?.status === 'updating' ? 3000 : false });
   const update = useMutation({ mutationFn: api.refreshSodimacCatalog, onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } });
   const updating = update.isPending || catalog.data?.status === 'updating';
@@ -23,8 +25,9 @@ export function SodimacCatalog({ account, canRefresh, onUse, useLabel = 'en nuev
       <div className="space-y-4 text-sm text-[var(--cx-ink)]">
         {capabilities.isPending && <p role="status">Comprobando disponibilidad…</p>}
         {capabilities.isError && <p role="alert">No se pudo comprobar el servidor. <button type="button" className="underline" onClick={() => { void capabilities.refetch(); }}>Reintentar</button></p>}
-        {capabilities.data && !supported && <p>El catálogo estará disponible al actualizar el servidor.</p>}
-        {supported && <>
+        {capabilities.data && !supported && !indexed && <p>El catálogo estará disponible al actualizar el servidor.</p>}
+        {indexed && <SodimacIndex account={account} canRefresh={canRefresh} onUse={onUse ? (name, price, details) => { setOpen(false); onUse(name, price, details); } : undefined} useLabel={useLabel} />}
+        {supported && !indexed && <>
           <p className="text-[var(--cx-muted)]">Materiales, ferretería, herramientas e instalaciones. Los precios son de referencia y no modifican tus recursos.</p>
           {canRefresh && <button type="button" disabled={updating} onClick={() => update.mutate()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{updating ? 'Actualizando…' : 'Actualizar productos'}</button>}
           {updating && <p role="status">La actualización continúa en segundo plano.</p>}

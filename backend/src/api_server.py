@@ -635,7 +635,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                     store.db.execute('SELECT account,operation,key_sha256,request_sha256,project_id,result_id FROM financial_idempotency WHERE 1=0').fetchall()
                     return finish(['financial-idempotency-v1', 'budget-sale-pricing-v1',
                                    'budget-tax-components-v1', 'budget-sale-pricing-tax-basis-v1', 'quote-validity-explicit-v1',
-                                   'project-budget-items-v1', 'sodimac-manual-v1', 'sodimac-public-catalog-v1'])
+                                   'project-budget-items-v1', 'sodimac-manual-v1', 'sodimac-public-catalog-v1', 'sodimac-public-catalog-v2'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
                 method=getattr(store,data.method)
@@ -774,6 +774,72 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             return data
         except (ValueError, OSError):
             raise HTTPException(503, 'No se pudo leer el catálogo guardado.') from None
+
+    catalog_index = state_path.parent / 'sodimac-index.sqlite'
+    index_stop = threading.Event()
+    index_status = {'state': 'idle'}
+
+    @app.api_route('/v1/sodimac/catalog-v2', methods=['GET', 'POST', 'DELETE'])
+    def sodimac_catalog_v2(request: Request):
+        from sodimac_catalog_index import CATEGORIES, search, start_new_cycle, update_batch
+        with lock:
+            digest, account, auth_epoch, second_factor = session(request)
+            store = prepare_store(request)
+            store.actor = account
+            try:
+                if auth_epoch != store.worker_epoch(account):
+                    raise HTTPException(401, 'La sesión requiere iniciar nuevamente.')
+                role = store.role()
+                if totp_cipher is not None and role in ADMIN_ROLES and not second_factor:
+                    raise HTTPException(401, 'Inicia sesión nuevamente con el segundo factor.')
+                confirm_session(request, digest, (account, auth_epoch, second_factor))
+                store.guard('business' if request.method == 'GET' else 'catalog')
+                if role == 'Jefe de Terreno':
+                    raise PermissionError('Tu perfil no tiene acceso a información comercial.')
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from None
+            finally:
+                store.close()
+        if request.method == 'GET':
+            try:
+                query = request.query_params.get('q', '')
+                offset = int(request.query_params.get('offset', '0'))
+                result = search(catalog_index, query=query, offset=offset)
+            except (ValueError, TypeError):
+                raise HTTPException(422, 'Búsqueda inválida.') from None
+            except (OSError, sqlite3.Error):
+                raise HTTPException(503, 'No se pudo leer el catálogo guardado.') from None
+            result['status'] = index_status['state']
+            return result
+        if request.method == 'DELETE':
+            index_stop.set()
+            return {'status': 'stopping' if index_status['state'] == 'updating' else index_status['state']}
+        if not catalog_refresh_gate.acquire(blocking=False):
+            raise HTTPException(409, 'Ya hay una actualización en curso.')
+        index_stop.clear()
+        index_status['state'] = 'updating'
+        def run_index():
+            try:
+                progress = search(catalog_index, limit=1)['progress']
+                if len(progress) == len(CATEGORIES) and all(p['total_pages'] and p['next_page'] > p['total_pages'] for p in progress):
+                    start_new_cycle(catalog_index)
+                while not index_stop.is_set():
+                    result = update_batch(catalog_index, stop=index_stop)
+                    if result['finished']:
+                        index_status['state'] = 'complete'
+                        return
+                index_status['state'] = 'stopped'
+            except Exception:
+                index_status['state'] = 'failed'
+            finally:
+                catalog_refresh_gate.release()
+        try:
+            threading.Thread(target=run_index, name='sefel-sodimac-index', daemon=True).start()
+        except Exception:
+            index_status['state'] = 'failed'
+            catalog_refresh_gate.release()
+            raise HTTPException(503, 'No se pudo iniciar la actualización.') from None
+        return {'status': 'updating'}
 
     return app
 

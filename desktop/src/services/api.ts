@@ -525,6 +525,10 @@ export interface SodimacSearchResult { mode: string; live_status: string; refere
 export interface SodimacCatalog { observed_at: string | null; categories: string[]; coverage: string; status?: 'idle' | 'updating' | 'complete' | 'failed'; products: { name: string; url: string; prices_clp: string[]; product_id?: string; sku_id?: string }[] }
 export async function getSodimacCatalog() { return (await request<SodimacCatalog>('/sodimac/catalog', { method: 'GET' })).data; }
 export async function refreshSodimacCatalog() { return (await request<{ status: 'updating' }>('/sodimac/catalog', { method: 'POST' })).data; }
+export interface SodimacIndexedCatalog { total: number; status: 'idle' | 'updating' | 'complete' | 'failed' | 'stopped'; progress: { category: string; next_page: number; total_pages: number; limited: boolean }[]; products: { name: string; url: string; prices_clp: string[]; sku_id?: string; product_id?: string; observed_at: string }[] }
+export async function getSodimacIndexedCatalog(query: string, offset: number) { return (await request<SodimacIndexedCatalog>(`/sodimac/catalog-v2?q=${encodeURIComponent(query)}&offset=${offset}`, { method: 'GET' })).data; }
+export async function refreshSodimacIndexedCatalog() { return (await request<{ status: 'updating' }>('/sodimac/catalog-v2', { method: 'POST' })).data; }
+export async function stopSodimacIndexedCatalog() { return (await request<{ status: string }>('/sodimac/catalog-v2', { method: 'DELETE' })).data; }
 export async function searchSodimacReferences(query: string) {
   return (await call<SodimacSearchResult>('search_sodimac_references', [query, 30])).data;
 }

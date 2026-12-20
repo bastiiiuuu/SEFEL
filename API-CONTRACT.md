@@ -641,3 +641,9 @@ Terreno consulta los catálogos y los proyectos asignados. La búsqueda exacta p
 ### Identificador de diagnóstico HTTP
 
 El servidor asigna `X-SEFEL-Request-ID` a las respuestas HTTP. En respuestas de error, el mismo identificador aparece en un registro técnico con la ruta parametrizada, hora, estado, duración y categoría. El identificador asignado por el servidor permite correlacionar el incidente sin registrar el cuerpo, las credenciales, los parámetros de URL ni el detalle de la excepción.
+
+## Índice de productos Sodimac · candidato
+
+La capacidad `sodimac-public-catalog-v2` habilita `GET /v1/sodimac/catalog-v2?q=...&offset=...`, con sesión comercial, búsqueda por nombre o SKU, 50 resultados por página, fecha de observación individual, conteo y avance por categoría. `POST` inicia el recorrido y `DELETE` solicita detenerlo; ambos requieren permiso de catálogo. El recorrido usa únicamente las categorías predefinidas, respeta robots.txt, no sigue redirecciones y conserva cada página ya guardada ante errores o interrupciones. Reanuda desde el último avance; al concluir, una nueva actualización inicia otro recorrido sin borrar observaciones anteriores.
+
+El índice SQLite es una caché privada y prescindible de referencias externas, separada de los datos comerciales de MariaDB; no modifica recursos ni presupuestos. Se limita a 9.999 páginas por categoría y señala si se alcanza ese límite. Las páginas y sus precios cambian durante el recorrido: incluso al finalizar, la cobertura es estimada y las fechas individuales indican la antigüedad de cada observación. La selección de un precio solo prepara una oferta; aplicar el precio requiere revisar unidad, base e impacto mediante el flujo de autorización existente. Para operación continua sigue pendiente confirmar las condiciones de acceso y uso de la fuente.

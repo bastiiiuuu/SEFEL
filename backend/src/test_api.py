@@ -389,6 +389,61 @@ class APITests(unittest.TestCase):
         technical = self.login('admin')
         self.assertEqual(self.client.post(endpoint, headers=technical).status_code, 403)
 
+    def test_sodimac_index_requires_permission_and_validates_search(self):
+        endpoint = '/v1/sodimac/catalog-v2'
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.assertEqual(self.client.post(endpoint).status_code, 401)
+        self.assertEqual(self.client.delete(endpoint).status_code, 401)
+        self.assertEqual(self.client.get(endpoint, headers=self.headers).json()['total'], 0)
+        self.assertEqual(self.client.get(endpoint + '?offset=-1', headers=self.headers).status_code, 422)
+        technical = self.login('admin')
+        self.assertEqual(self.client.post(endpoint, headers=technical).status_code, 403)
+        self.assertEqual(self.client.delete(endpoint, headers=technical).status_code, 403)
+
+    def test_sodimac_index_can_stop_without_parallel_refresh(self):
+        from threading import Event
+        started, release, finished = Event(), Event(), Event()
+        def slow_batch(path, stop):
+            started.set()
+            try:
+                if not release.wait(5):
+                    raise RuntimeError('timeout')
+                self.assertTrue(stop.is_set())
+                return {'finished': False}
+            finally:
+                finished.set()
+        self.addCleanup(release.set)
+        with patch('sodimac_catalog_index.update_batch', side_effect=slow_batch):
+            endpoint = '/v1/sodimac/catalog-v2'
+            self.assertEqual(self.client.post(endpoint, headers=self.headers).status_code, 200)
+            self.assertTrue(started.wait(3))
+            self.assertEqual(self.client.post('/v1/sodimac/catalog', headers=self.headers).status_code, 409)
+            self.assertEqual(self.client.delete(endpoint, headers=self.headers).json()['status'], 'stopping')
+            release.set()
+            self.assertTrue(finished.wait(3))
+
+    def test_sodimac_index_search_after_mocked_refresh(self):
+        from threading import Event
+        from sodimac_catalog_index import update_batch
+        from test_sodimac_catalog_index import listing
+        finished = Event()
+        def fake_source(url, limit):
+            if url.endswith('/robots.txt'):
+                return 'User-agent: *\nAllow: /'
+            page = int(url.rsplit('=', 1)[1]) if '?page=' in url else 1
+            return listing(page)
+        def fake_batch(path, stop):
+            try:
+                return update_batch(path, fetcher=fake_source, pause=lambda _: None, stop=stop)
+            finally:
+                finished.set()
+        with patch('sodimac_catalog_index.update_batch', side_effect=fake_batch):
+            self.assertEqual(self.client.post('/v1/sodimac/catalog-v2', headers=self.headers).status_code, 200)
+            self.assertTrue(finished.wait(5))
+            result = self.client.get('/v1/sodimac/catalog-v2?q=SKU-2', headers=self.headers)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()['products'][0]['name'], 'Producto 2')
+
     def test_sodimac_refresh_runs_in_background_and_blocks_parallel_refresh(self):
         from threading import Event
         started, release, finished = Event(), Event(), Event()
