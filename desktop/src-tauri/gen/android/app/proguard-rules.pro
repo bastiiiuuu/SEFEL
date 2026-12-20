@@ -1,4 +1,10 @@
 # Add project specific ProGuard rules here.
+# Tauri's native bridge resolves these members and plugin classes by name.
+# R8 cannot see those JNI/reflection calls and otherwise removes or renames
+# getPluginManager(), causing release builds to crash immediately on launch.
+-keep class cl.sefel.desktop.TauriActivity { *; }
+-keep class cl.sefel.desktop.MainActivity { *; }
+-keep class app.tauri.** { *; }
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #
