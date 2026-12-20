@@ -149,6 +149,25 @@ class APITests(unittest.TestCase):
                 checked.close.assert_called_once_with()
                 serve.assert_not_called()
 
+    def test_cli_rejects_missing_resource_tax_schema_before_starting_http(self):
+        from api_server import main
+        from pymysql.err import ProgrammingError
+        config = self.path.with_name('maria.json')
+        config.write_text('{}', encoding='utf-8')
+        args = ['sefel', '--data', str(self.path), '--state', str(self.state),
+                '--public-host', 'testserver', '--maria-config', str(config)]
+        with patch('sys.argv', args), patch('maria_store.MariaStore') as maria, \
+                patch('uvicorn.run') as serve, patch('api_server.RotatingFileHandler'):
+            checked = maria.return_value
+            def execute(statement):
+                if 'tax_treatment, cost_category' in statement:
+                    raise ProgrammingError(1054, 'Columna ausente')
+            checked.db.execute.side_effect = execute
+            with self.assertRaisesRegex(SystemExit, '019'):
+                main()
+            checked.close.assert_called_once_with()
+            serve.assert_not_called()
+
     def test_cli_rotates_technical_logs_and_keeps_business_audit(self):
         import logging
         from api_server import main
@@ -353,6 +372,97 @@ class APITests(unittest.TestCase):
         with closing(Store(self.path)) as store:
             row = store.db.execute("SELECT detail FROM audit WHERE detail LIKE ? ORDER BY id DESC LIMIT 1", ('%Corrección solicitada%',)).fetchone()
             self.assertIsNotNone(row)
+
+    def test_sodimac_catalog_requires_session_and_refresh_permission(self):
+        endpoint = '/v1/sodimac/catalog'
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.assertEqual(self.client.post(endpoint).status_code, 401)
+        empty = self.client.get(endpoint, headers=self.headers)
+        self.assertEqual(empty.status_code, 200, empty.text)
+        self.assertEqual(empty.json()['coverage'], 'sin_actualizar')
+        sample = {'observed_at': '2026-12-19T12:00:00+00:00', 'categories': ['ferreteria'], 'coverage': 'primera_pagina', 'products': []}
+        with patch('sodimac_catalog_refresh.refresh', return_value=sample) as updated:
+            result = self.client.post(endpoint, headers=self.headers)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json(), {'status': 'updating'})
+            updated.assert_called_once()
+        technical = self.login('admin')
+        self.assertEqual(self.client.post(endpoint, headers=technical).status_code, 403)
+
+    def test_sodimac_index_requires_permission_and_validates_search(self):
+        endpoint = '/v1/sodimac/catalog-v2'
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.assertEqual(self.client.post(endpoint).status_code, 401)
+        self.assertEqual(self.client.delete(endpoint).status_code, 401)
+        self.assertEqual(self.client.get(endpoint, headers=self.headers).json()['total'], 0)
+        self.assertEqual(self.client.get(endpoint + '?offset=-1', headers=self.headers).status_code, 422)
+        technical = self.login('admin')
+        self.assertEqual(self.client.post(endpoint, headers=technical).status_code, 403)
+        self.assertEqual(self.client.delete(endpoint, headers=technical).status_code, 403)
+
+    def test_sodimac_index_can_stop_without_parallel_refresh(self):
+        from threading import Event
+        started, release, finished = Event(), Event(), Event()
+        def slow_batch(path, stop):
+            started.set()
+            try:
+                if not release.wait(5):
+                    raise RuntimeError('timeout')
+                self.assertTrue(stop.is_set())
+                return {'finished': False}
+            finally:
+                finished.set()
+        self.addCleanup(release.set)
+        with patch('sodimac_catalog_index.update_batch', side_effect=slow_batch):
+            endpoint = '/v1/sodimac/catalog-v2'
+            self.assertEqual(self.client.post(endpoint, headers=self.headers).status_code, 200)
+            self.assertTrue(started.wait(3))
+            self.assertEqual(self.client.post('/v1/sodimac/catalog', headers=self.headers).status_code, 409)
+            self.assertEqual(self.client.delete(endpoint, headers=self.headers).json()['status'], 'stopping')
+            release.set()
+            self.assertTrue(finished.wait(3))
+
+    def test_sodimac_index_search_after_mocked_refresh(self):
+        from threading import Event
+        from sodimac_catalog_index import update_batch
+        from test_sodimac_catalog_index import listing
+        finished = Event()
+        def fake_source(url, limit):
+            if url.endswith('/robots.txt'):
+                return 'User-agent: *\nAllow: /'
+            page = int(url.rsplit('=', 1)[1]) if '?page=' in url else 1
+            return listing(page)
+        def fake_batch(path, stop):
+            try:
+                return update_batch(path, fetcher=fake_source, pause=lambda _: None, stop=stop)
+            finally:
+                finished.set()
+        with patch('sodimac_catalog_index.update_batch', side_effect=fake_batch):
+            self.assertEqual(self.client.post('/v1/sodimac/catalog-v2', headers=self.headers).status_code, 200)
+            self.assertTrue(finished.wait(5))
+            result = self.client.get('/v1/sodimac/catalog-v2?q=SKU-2', headers=self.headers)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()['products'][0]['name'], 'Producto 2')
+
+    def test_sodimac_refresh_runs_in_background_and_blocks_parallel_refresh(self):
+        from threading import Event
+        started, release, finished = Event(), Event(), Event()
+        def slow_refresh(path):
+            started.set()
+            try:
+                if not release.wait(5):
+                    raise RuntimeError('timeout')
+            finally:
+                finished.set()
+        self.addCleanup(release.set)
+        with patch('sodimac_catalog_refresh.refresh', side_effect=slow_refresh):
+            response = self.client.post('/v1/sodimac/catalog', headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertTrue(started.wait(2))
+            self.assertEqual(self.client.get('/v1/sodimac/catalog', headers=self.headers).json()['status'], 'updating')
+            self.assertEqual(self.client.post('/v1/sodimac/catalog', headers=self.headers).status_code, 409)
+            release.set()
+            self.assertTrue(finished.wait(2))
 
     def test_project_log_enforces_scope_and_current_revision(self):
         store = Store(self.path)

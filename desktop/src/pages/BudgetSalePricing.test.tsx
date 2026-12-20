@@ -58,7 +58,8 @@ it('pide clasificar los costos cuando aún no hay un cálculo tributario', async
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: null, revision: 'budget-1' });
   vi.mocked(api.getBudgetTaxComponents).mockResolvedValue({ components: [{ id: 2, name: 'Arena', category: 'Material', tax_treatment: null }], revision: 'budget-1' });
   open();
-  expect(await screen.findByText(/Revisa el tratamiento de IVA/)).toBeInTheDocument();
+  expect(await screen.findByText(/revisa los costos pendientes/)).toBeInTheDocument();
+  fireEvent.click(await screen.findByText(/Revisar IVA de los costos/));
   expect(await screen.findByLabelText('Tratamiento de IVA: Arena')).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Editar precio de venta' })).not.toBeInTheDocument();
 });

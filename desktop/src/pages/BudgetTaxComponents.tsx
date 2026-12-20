@@ -63,12 +63,17 @@ export function BudgetTaxComponents({ budgetId, account, revision, readOnly, blo
   }
   if (query.isPending) return <p role="status">Cargando costos…</p>;
   if (query.isError) return <p role="alert">No se pudieron cargar los costos. <button type="button" onClick={() => { void query.refetch(); }}>Reintentar</button></p>;
+  const pending = query.data.components.filter(component => !component.tax_treatment || (component.category === 'Mano de obra' && component.cost_category === null)).length;
   return <section aria-label="IVA de los costos" className="mt-4 rounded-xl border border-[var(--cx-line)] p-4 text-sm">
-    <h4 className="font-semibold">IVA de los costos</h4>
-    <p>Indica si el IVA incluido en cada precio es recuperable. Si no corresponde recuperarlo, considera el precio completo como costo.</p>
     {!coherent && <p role="alert">El presupuesto cambió. Actualiza los datos antes de editar.</p>}
-    {query.data.components.length === 0 && <p>Agrega partidas para revisar sus recursos.</p>}
-    {query.data.components.map(component => <div key={component.id} className="mt-2">
+    {message && <p role={uncertain ? 'alert' : 'status'}>{message}</p>}
+    {uncertain && !message && <p role="alert">Hay un cambio sin confirmar. Actualiza y revisa los costos antes de continuar.</p>}
+    {uncertain && <button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar y revisar costos</button>}
+    <details>
+      <summary className="cursor-pointer font-semibold">Revisar IVA de los costos {pending > 0 && <span className="ml-2 font-normal text-[var(--cx-muted)]">· {pending} {pending === 1 ? 'recurso pendiente' : 'recursos pendientes'}</span>}</summary>
+      <p className="mt-2 text-[var(--cx-muted)]">SEFEL recordará tu elección para los próximos presupuestos. Indica si el IVA de cada costo es recuperable; si no lo es, conserva el precio completo como costo.</p>
+      {query.data.components.length === 0 && <p className="mt-2">Agrega partidas para revisar sus recursos.</p>}
+      {query.data.components.map(component => <div key={component.id} className="mt-3 rounded-lg bg-[var(--cx-raised)] p-3">
       <label className="block"><span>{component.name} · {component.category}</span>
       <select aria-label={`Tratamiento de IVA: ${component.name}`} value={component.tax_treatment ?? ''}
         disabled={blocked || readOnly || busy || uncertain || !coherent}
@@ -86,9 +91,7 @@ export function BudgetTaxComponents({ budgetId, account, revision, readOnly, blo
           <option value="" disabled>Revisar clasificación</option><option value="Mano de obra">Mano de obra</option><option value="Ingeniería">Ingeniería</option>
         </select>
       </label>}
-    </div>)}
-    {message && <p role={uncertain ? 'alert' : 'status'}>{message}</p>}
-    {uncertain && !message && <p role="alert">Hay un cambio sin confirmar. Actualiza y revisa los costos antes de continuar.</p>}
-    {uncertain && <button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar y revisar costos</button>}
+      </div>)}
+    </details>
   </section>;
 }

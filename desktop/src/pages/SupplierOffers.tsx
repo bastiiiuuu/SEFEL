@@ -4,6 +4,7 @@ import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../hooks/useAuth';
 import * as api from '../services/api';
 import type { Contact, Resource } from '../types/api';
+import { SodimacCatalog } from './SodimacCatalog';
 
 const initial = { supplier: '', sku: '', source: '', date: '', quantity: '', unit: '', price: '', currency: 'CLP', basis: 'sin_confirmar', terms: '' };
 export function SupplierOffers({ resource, suppliers }: { resource: Resource; suppliers: Contact[] }) {
@@ -18,6 +19,7 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
   const [search, setSearch] = useState('');
   const [impact, setImpact] = useState<{ offer: api.SupplierOffer; value: api.SupplierOfferImpact; revision: string } | null>(null);
   const lock = useRef(false);
+  const registration = useRef<HTMLDetailsElement>(null);
   const cache = useQueryClient();
   const offers = useQuery({ queryKey: ['supplier-offers', account, resource.id], queryFn: () => api.getSupplierOffers(resource.id), enabled: open, retry: false });
   const history = useQuery({ queryKey: ['supplier-price-changes', account, resource.id], queryFn: () => api.getSupplierPriceChanges(resource.id), enabled: open, retry: false });
@@ -66,6 +68,11 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
       <div className="flex flex-wrap gap-2">
         <label>Buscar proveedor o SKU <input value={search} onChange={event => setSearch(event.target.value)} className="ml-2 rounded border border-[var(--cx-line)] bg-transparent px-2 py-1" /></label>
         <button type="button" disabled={busy || offers.isFetching || history.isFetching} onClick={() => { void refreshList(); }} className="rounded border border-[var(--cx-line)] px-3 py-1 disabled:opacity-50">Actualizar lista</button>
+        <SodimacCatalog account={account} canRefresh onUse={(_name, price, details) => {
+          setForm({ ...initial, sku: details.sku, source: details.url, date: details.observedAt?.slice(0, 10) ?? '', price });
+          if (registration.current) registration.current.open = true;
+          setMessage('Revisa el proveedor, la presentación y la base del precio antes de registrar la oferta.');
+        }} useLabel="como oferta" />
       </div>
       {(offers.isLoading || history.isLoading) && <p role="status">Cargando ofertas e historial…</p>}
       {offers.isError || history.isError ? <p role="alert">No se pudieron consultar ofertas o historial. Verifica la compatibilidad del servidor.</p> : <>
@@ -75,7 +82,7 @@ export function SupplierOffers({ resource, suppliers }: { resource: Resource; su
         <details><summary>Historial de precios</summary><ul>{history.data?.map(row => <li key={row.id}>{row.changed_at} · {row.old_price} {row.old_unit} → {row.new_price} {row.new_unit} · {row.changed_by} · {row.source}</li>)}</ul></details>
       </>}
       {impact && !offers.isError && !history.isError && <section className="rounded border border-red-700 p-3" aria-label="Impacto de la oferta"><h3 className="font-semibold">Confirmar selección</h3><p>Precio actual: {String(impact.value.current_master_price)} · propuesto: {String(impact.value.candidate_unit_price)} · diferencia: {String(impact.value.delta)}</p><p>APU afectados: {impact.value.affected_apus.length} · presupuestos en elaboración relacionados: {impact.value.affected_draft_budgets.length}. Los documentos emitidos no se modifican.</p><p>Base declarada: {impact.offer.price_basis}. Verifica que sea apropiada para tus costos.</p><button type="button" disabled={busy || uncertain} onClick={() => { void apply(); }} className="rounded bg-red-700 px-3 py-2 text-white">Aplicar precio al catálogo</button><button type="button" onClick={() => setImpact(null)} className="ml-3 underline">Cancelar</button></section>}
-      <details><summary>Registrar oferta manual</summary><form onSubmit={event => { void record(event); }} className="grid gap-2 py-3 sm:grid-cols-2"><label>Proveedor<select required value={form.supplier} onChange={event => field('supplier',event.target.value)} className="block w-full rounded border bg-transparent p-2"><option value="">Seleccionar</option>{suppliers.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{([['sku','SKU o referencia'],['source','Fuente'],['date','Fecha'],['quantity','Cantidad de presentación'],['unit','Unidad de presentación'],['price','Precio publicado'],['currency','Moneda'],['terms','Condiciones (opcional)']] as const).map(([key,label]) => <label key={key}>{label}<input required={key !== 'terms'} type={key === 'date' ? 'date' : 'text'} value={form[key]} onChange={event => field(key,event.target.value)} className="block w-full rounded border bg-transparent p-2" /></label>)}<label>Base del precio<select value={form.basis} onChange={event => field('basis',event.target.value)} className="block w-full rounded border bg-transparent p-2"><option value="sin_confirmar">Sin confirmar</option><option value="neto">Neto</option><option value="total">Total</option></select></label><button type="submit" disabled={busy || uncertain || offers.isError} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Registrar referencia</button></form></details>
+      <details ref={registration}><summary>Registrar oferta</summary><form onSubmit={event => { void record(event); }} className="grid gap-2 py-3 sm:grid-cols-2"><label>Proveedor<select required value={form.supplier} onChange={event => field('supplier',event.target.value)} className="block w-full rounded border bg-transparent p-2"><option value="">Seleccionar</option>{suppliers.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{([['sku','SKU o referencia'],['source','Fuente'],['date','Fecha'],['quantity','Cantidad de presentación'],['unit','Unidad de presentación'],['price','Precio publicado'],['currency','Moneda'],['terms','Condiciones (opcional)']] as const).map(([key,label]) => <label key={key}>{label}<input required={key !== 'terms'} type={key === 'date' ? 'date' : 'text'} value={form[key]} onChange={event => field(key,event.target.value)} className="block w-full rounded border bg-transparent p-2" /></label>)}<label>Base del precio<select value={form.basis} onChange={event => field('basis',event.target.value)} className="block w-full rounded border bg-transparent p-2"><option value="sin_confirmar">Sin confirmar</option><option value="neto">Neto</option><option value="total">Total</option></select></label><button type="submit" disabled={busy || uncertain || offers.isError} className="rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50">Registrar referencia</button></form></details>
       {uncertain && <div><p role="alert">Hay una operación sin confirmar. Actualiza y revisa antes de volver a enviar.</p><button type="button" disabled={busy} onClick={() => { void review(); }} className="mr-3 underline">Actualizar información</button><button type="button" disabled={!reviewed || busy} onClick={() => { localStorage.removeItem(marker); setUncertain(false); setReviewed(false); }} className="underline">Ya revisé la información</button></div>}
       {message && <p role="status">{message}</p>}
     </div>

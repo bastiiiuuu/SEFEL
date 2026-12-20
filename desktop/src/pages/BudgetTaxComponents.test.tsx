@@ -20,10 +20,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 
+it('muestra un resumen de costos pendientes sin saturar la pantalla', async () => {
+  vi.mocked(api.getBudgetTaxComponents).mockResolvedValue(first);
+  open();
+  const summary = await screen.findByText(/Revisar IVA de los costos/);
+  expect(summary).toHaveTextContent('1 recurso pendiente');
+  expect(screen.getByLabelText('Tratamiento de IVA: Arena')).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(screen.getByLabelText('Tratamiento de IVA: Arena')).toBeVisible();
+  expect(api.setBudgetComponentTax).not.toHaveBeenCalled();
+});
+
 it('guarda la clasificación usando la revisión mostrada y recarga el presupuesto', async () => {
   vi.mocked(api.getBudgetTaxComponents).mockResolvedValue(first);
   vi.mocked(api.setBudgetComponentTax).mockResolvedValue(null);
   const { reload } = open();
+  fireEvent.click(await screen.findByText(/Revisar IVA de los costos/));
   const select = await screen.findByLabelText('Tratamiento de IVA: Arena');
   fireEvent.change(select, { target: { value: 'creditable_included' } });
   await waitFor(() => expect(api.setBudgetComponentTax).toHaveBeenCalledWith(7, 2, 'creditable_included', 'budget-1'));
@@ -34,6 +46,7 @@ it('guarda la clasificación usando la revisión mostrada y recarga el presupues
 it('bloquea la edición si la revisión no coincide', async () => {
   vi.mocked(api.getBudgetTaxComponents).mockResolvedValue(first);
   open('budget-2');
+  fireEvent.click(await screen.findByText(/Revisar IVA de los costos/));
   expect(await screen.findByLabelText('Tratamiento de IVA: Arena')).toBeDisabled();
   expect(api.setBudgetComponentTax).not.toHaveBeenCalled();
 });
@@ -42,6 +55,7 @@ it('bloquea otros cambios si la respuesta no confirma el guardado', async () => 
   vi.mocked(api.getBudgetTaxComponents).mockResolvedValue(first);
   vi.mocked(api.setBudgetComponentTax).mockRejectedValue(new Error('conexión perdida'));
   const { lock } = open();
+  fireEvent.click(await screen.findByText(/Revisar IVA de los costos/));
   fireEvent.change(await screen.findByLabelText('Tratamiento de IVA: Arena'), { target: { value: 'full_cost' } });
   expect(await screen.findByText(/No se pudo confirmar el cambio/)).toBeInTheDocument();
   expect(screen.getByLabelText('Tratamiento de IVA: Arena')).toBeDisabled();
@@ -54,6 +68,7 @@ it('permite distinguir la ingeniería de otra mano de obra', async () => {
   vi.mocked(api.getBudgetTaxComponents).mockResolvedValue({ components: [{ id: 3, name: 'Ingeniero', category: 'Mano de obra', cost_category: 'Mano de obra', tax_treatment: 'full_cost' }], revision: 'budget-1' });
   vi.mocked(api.setBudgetComponentCategory).mockResolvedValue(null);
   open();
+  fireEvent.click(await screen.findByText(/Revisar IVA de los costos/));
   fireEvent.change(await screen.findByLabelText('Tipo de costo: Ingeniero'), { target: { value: 'Ingeniería' } });
   await waitFor(() => expect(api.setBudgetComponentCategory).toHaveBeenCalledWith(7, 3, 'Ingeniería', 'budget-1'));
   expect(await screen.findByText('Tratamiento guardado.')).toBeInTheDocument();

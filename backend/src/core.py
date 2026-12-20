@@ -111,7 +111,9 @@ class Store(AcademicFeatures, Workers):
           category TEXT NOT NULL CHECK(category IN ('Material','Mano de obra','Equipo','Herramienta')),
           unit TEXT NOT NULL, price TEXT NOT NULL CHECK(CAST(price AS REAL)>=0),
           active INTEGER NOT NULL CHECK(active IN (0,1)),
-          supplier_id INTEGER REFERENCES contacts(id));
+          supplier_id INTEGER REFERENCES contacts(id),
+          tax_treatment TEXT CHECK(tax_treatment IN ('creditable_included','full_cost')),
+          cost_category TEXT CHECK(cost_category IN ('Mano de obra','Ingeniería')));
         CREATE TABLE IF NOT EXISTS items(
           id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
           description TEXT NOT NULL, unit TEXT NOT NULL,
@@ -403,6 +405,8 @@ class Store(AcademicFeatures, Workers):
                             self.db.execute(f'ALTER TABLE budgets ADD COLUMN {column} TEXT')
                     columns={r[1] for r in self.db.execute('PRAGMA table_info(resources)')}
                     if 'supplier_id' not in columns:self.db.execute('ALTER TABLE resources ADD COLUMN supplier_id INTEGER REFERENCES contacts(id)')
+                    if 'tax_treatment' not in columns:self.db.execute("ALTER TABLE resources ADD COLUMN tax_treatment TEXT CHECK(tax_treatment IN ('creditable_included','full_cost'))")
+                    if 'cost_category' not in columns:self.db.execute("ALTER TABLE resources ADD COLUMN cost_category TEXT CHECK(cost_category IN ('Mano de obra','Ingeniería'))")
                 if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='users'").fetchone():
                     columns={r[1] for r in self.db.execute('PRAGMA table_info(users)')}
                     if 'role' not in columns:
@@ -739,7 +743,7 @@ class Store(AcademicFeatures, Workers):
     def _priced_resource(self, resource_id):
         if type(resource_id) is not int or not 1 <= resource_id < 2**63:
             raise ValueError('Recurso inválido.')
-        resource = self.db.execute('SELECT id,unit,price,supplier_id,active FROM resources WHERE id=?',
+        resource = self.db.execute('SELECT id,unit,price,supplier_id,active,category FROM resources WHERE id=?',
                                    (resource_id,)).fetchone()
         if not resource:
             raise ValueError('Recurso no encontrado.')
@@ -928,6 +932,8 @@ class Store(AcademicFeatures, Workers):
                 previous = self._priced_resource(rid)
                 self.db.execute('UPDATE resources SET code=?,name=?,category=?,unit=?,price=?,active=?,supplier_id=? WHERE id=?',
                                 (code,name,category,unit,price,int(active),supplier_id,rid))
+                if previous['category'] != category:
+                    self.db.execute('UPDATE resources SET tax_treatment=NULL,cost_category=NULL WHERE id=?', (rid,))
                 if previous['unit'] != unit or Decimal(previous['price']) != Decimal(price):
                     self._record_resource_price_change(previous, price, unit, supplier_id, supplier_name, 'Edición manual')
             self.event('guardar recurso',detail=rid)
@@ -1219,7 +1225,7 @@ class Store(AcademicFeatures, Workers):
         return list(components.values())
 
     def set_budget_component_tax(self, bid, resource_id, treatment):
-        """Classify occurrences in this draft only; issued snapshots stay immutable."""
+        """Classify this draft and remember the explicit choice for future lines."""
         self.guard_commercial()
         if type(resource_id) is not int or resource_id < 1:
             raise ValueError('Recurso inválido.')
@@ -1242,10 +1248,12 @@ class Store(AcademicFeatures, Workers):
                     changed += 1
             if not changed:
                 raise ValueError('El recurso no está en este presupuesto.')
+            self.guard('catalog')
+            self.db.execute('UPDATE resources SET tax_treatment=? WHERE id=?', (treatment, resource_id))
             self.event('clasificar costo de presupuesto', detail=f'{bid}: {resource_id}: {treatment}')
 
     def set_budget_component_category(self, bid, resource_id, cost_category):
-        """Distinguish engineering labour within this draft's cost breakdown."""
+        """Classify this draft and remember the category for future lines."""
         self.guard_commercial()
         if type(resource_id) is not int or resource_id < 1:
             raise ValueError('Recurso inválido.')
@@ -1270,6 +1278,8 @@ class Store(AcademicFeatures, Workers):
                     changed += 1
             if not changed:
                 raise ValueError('El recurso no está en este presupuesto.')
+            self.guard('catalog')
+            self.db.execute('UPDATE resources SET cost_category=? WHERE id=?', (cost_category, resource_id))
             self.event('clasificar tipo de costo', detail=f'{bid}: {resource_id}: {cost_category}')
 
     def budget_classified_sale_pricing(self, bid):
@@ -1459,6 +1469,13 @@ class Store(AcademicFeatures, Workers):
         details=self.breakdown(iid)
         if not details or any(not r['active'] for r in details):
             raise ValueError('El APU debe contener recursos y todos deben estar activos.')
+        for resource in details:
+            treatment = resource.pop('tax_treatment', None)
+            cost_category = resource.pop('cost_category', None)
+            if treatment is not None:
+                resource['tax_treatment'] = treatment
+            if resource['category'] == 'Mano de obra' and cost_category is not None:
+                resource['cost_category'] = cost_category
         self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(budget_id,item_id) DO UPDATE SET
               code=excluded.code,name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,
