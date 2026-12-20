@@ -43,6 +43,15 @@ class SodimacCatalogParseTests(unittest.TestCase):
         page = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps(payload) + '</script>'
         self.assertEqual(parse_catalog(page)[0]['prices_clp'], ['5990', '6990'])
 
+    def test_first_page_matches_sku_by_canonical_url(self):
+        url = 'https://www.sodimac.cl/sodimac-cl/articulo/123/cemento'
+        product = {'@type': 'Product', 'name': 'Cemento', 'url': url, 'offers': [{'priceCurrency': 'CLP', 'price': '5990'}]}
+        results = [{'url': url + '?tracking=1', 'productId': '123', 'skuId': '456'},
+                   {'url': 'https://evil.example/sodimac-cl/articulo/123/cemento', 'skuId': 'wrong'}]
+        page = '<script type="application/ld+json">' + json.dumps(product) + '</script>' + '<script id="__NEXT_DATA__">' + json.dumps({'props': {'pageProps': {'results': results}}}) + '</script>'
+        self.assertEqual(parse_catalog(page)[0]['sku_id'], '456')
+        self.assertEqual(parse_catalog(page)[0]['product_id'], '123')
+
     def test_refresh_preserves_cache_when_source_fails_or_disallows(self):
         with tempfile.TemporaryDirectory() as folder:
             cache = Path(folder) / 'catalog.json'

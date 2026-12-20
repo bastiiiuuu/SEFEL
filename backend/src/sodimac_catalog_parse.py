@@ -126,4 +126,29 @@ def parse_catalog(html_text):
                         products.append({'name': name.strip(), 'url': url, 'prices_clp': prices})
             except (ValueError, KeyError, TypeError):
                 pass
-    return list({item['url']: item for item in products}.values())
+    # A first page can expose prices in JSON-LD while its verified product/SKU
+    # identifiers are only present in the structured results. Join by the
+    # canonical URL, never by name or an inferred number from the URL.
+    match = re.search(r'<script\b[^>]*\bid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script\s*>', html_text, re.S | re.I)
+    metadata = {}
+    if match:
+        try:
+            results = json.loads(match.group(1))['props']['pageProps']['results']
+            for item in results if isinstance(results, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                url = _product_url(item.get('url'))
+                if not url:
+                    continue
+                fields = {}
+                for source, target in (('productId', 'product_id'), ('skuId', 'sku_id')):
+                    value = item.get(source)
+                    if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,60}', value):
+                        fields[target] = value
+                metadata[url] = fields
+        except (ValueError, KeyError, TypeError):
+            pass
+    unique = {item['url']: item for item in products}
+    for url, item in unique.items():
+        item.update(metadata.get(url, {}))
+    return list(unique.values())

@@ -4,7 +4,7 @@ import { Modal } from '../components/ui/Modal';
 import * as api from '../services/api';
 import { formatMoney } from '../utils/money';
 
-export function SodimacCatalog({ account, canRefresh, onUse }: { account: string; canRefresh: boolean; onUse?: (name: string, price: string) => void }) {
+export function SodimacCatalog({ account, canRefresh, onUse, useLabel = 'en nuevo recurso' }: { account: string; canRefresh: boolean; onUse?: (name: string, price: string, details: { url: string; sku: string; observedAt: string | null }) => void; useLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -16,7 +16,7 @@ export function SodimacCatalog({ account, canRefresh, onUse }: { account: string
     refetchInterval: query => query.state.data?.status === 'updating' ? 3000 : false });
   const update = useMutation({ mutationFn: api.refreshSodimacCatalog, onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } });
   const updating = update.isPending || catalog.data?.status === 'updating';
-  const rows = (catalog.data?.products ?? []).filter(item => item.name.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  const rows = (catalog.data?.products ?? []).filter(item => `${item.name} ${item.sku_id ?? ''} ${item.product_id ?? ''}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
   return <><button type="button" className="rounded-xl border border-[var(--cx-line)] px-3 py-2 text-sm" onClick={() => setOpen(true)}>Productos Sodimac</button>
     <Modal isOpen={open} onClose={() => setOpen(false)} title="Productos Sodimac">
@@ -34,9 +34,9 @@ export function SodimacCatalog({ account, canRefresh, onUse }: { account: string
           {catalog.data && <>
             <p>Última actualización: {catalog.data.observed_at ? new Date(catalog.data.observed_at).toLocaleString('es-CL') : 'Aún no se ha actualizado'}</p>
             {(catalog.data.coverage === 'primera_pagina' || catalog.data.coverage === 'muestra_parcial') && <p className="text-[var(--cx-muted)]">Muestra parcial de las categorías consultadas.</p>}
-            <label className="block">Buscar producto <input value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" placeholder="Ej.: cemento o clavos" /></label>
+            <label className="block">Buscar producto <input value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" placeholder="Ej.: cemento, clavos o SKU" /></label>
             <p>{rows.length} productos encontrados</p>
-            <ul className="max-h-80 space-y-2 overflow-y-auto">{rows.slice(currentPage * 50, (currentPage + 1) * 50).map(item => <li key={item.url} className="rounded-lg border border-[var(--cx-line)] p-3"><strong>{item.name}</strong><p>{item.prices_clp.length > 1 ? 'Precios publicados: ' : 'Precio publicado: '}{item.prices_clp.map(price => formatMoney(price)).join(' · ')}</p>{item.prices_clp.length > 1 && <p className="text-[var(--cx-muted)]">Revisa las condiciones de cada precio antes de usarlo.</p>}{canRefresh && onUse && <div className="mt-2 flex flex-wrap gap-2">{item.prices_clp.map(price => <button key={price} type="button" className="rounded border border-[var(--cx-line)] px-3 py-2" onClick={() => { setOpen(false); onUse(item.name, price); }}>Usar {formatMoney(price)} en nuevo recurso</button>)}</div>}</li>)}</ul>
+            <ul className="max-h-80 space-y-2 overflow-y-auto">{rows.slice(currentPage * 50, (currentPage + 1) * 50).map(item => <li key={item.url} className="rounded-lg border border-[var(--cx-line)] p-3"><strong>{item.name}</strong>{item.sku_id && <p className="text-[var(--cx-muted)]">SKU: {item.sku_id}</p>}<p>{item.prices_clp.length > 1 ? 'Precios publicados: ' : 'Precio publicado: '}{item.prices_clp.map(price => formatMoney(price)).join(' · ')}</p>{item.prices_clp.length > 1 && <p className="text-[var(--cx-muted)]">Revisa las condiciones de cada precio antes de usarlo.</p>}{canRefresh && onUse && <div className="mt-2 flex flex-wrap gap-2">{item.prices_clp.map(price => <button key={price} type="button" className="rounded border border-[var(--cx-line)] px-3 py-2" onClick={() => { setOpen(false); onUse(item.name, price, { url: item.url, sku: item.sku_id ?? '', observedAt: catalog.data.observed_at }); }}>Usar {formatMoney(price)} {useLabel}</button>)}</div>}</li>)}</ul>
             {rows.length > 50 && <nav aria-label="Páginas de productos" className="flex items-center gap-3"><button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} className="rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Anterior</button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 50)}</span><button type="button" disabled={(currentPage + 1) * 50 >= rows.length} onClick={() => setPage(currentPage + 1)} className="rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Siguiente</button></nav>}
           </>}
         </>}

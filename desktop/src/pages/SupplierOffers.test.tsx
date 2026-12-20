@@ -10,11 +10,29 @@ vi.mock('../services/api', () => ({
   getApiBaseUrl: () => 'https://example.invalid/v1',
   getSupplierOffers: vi.fn(),
   getSupplierPriceChanges: vi.fn(),
+  getClientCapabilities: vi.fn(),
+  getSodimacCatalog: vi.fn(),
+  refreshSodimacCatalog: vi.fn(),
 }));
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.clearAllMocks();
+});
+
+it('prepara una oferta para un recurso existente sin aplicar cambios automáticamente', async () => {
+  vi.mocked(api.getSupplierOffers).mockResolvedValue({ revision: '1', rows: [] });
+  vi.mocked(api.getSupplierPriceChanges).mockResolvedValue([]);
+  vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-public-catalog-v1']);
+  vi.mocked(api.getSodimacCatalog).mockResolvedValue({ observed_at: '2026-12-19T12:00:00Z', categories: ['construccion'], coverage: 'muestra_parcial', products: [{ name: 'Cemento', sku_id: '456', url: 'https://www.sodimac.cl/sodimac-cl/articulo/123/cemento', prices_clp: ['5990'] }] });
+  render(<QueryClientProvider client={new QueryClient()}><SupplierOffers resource={{ id: 8, name: 'Material', unit: 'un' } as Resource} suppliers={[]} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Ofertas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Productos Sodimac' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Usar.*como oferta/ }));
+  expect(screen.getByLabelText('SKU o referencia')).toHaveValue('456');
+  expect(screen.getByLabelText('Precio publicado')).toHaveValue('5990');
+  expect(screen.getByLabelText('Cantidad de presentación')).toHaveValue('');
+  expect(screen.getByText(/Revisa el proveedor/)).toBeInTheDocument();
 });
 
 it('busca y recarga ofertas guardadas sin afirmar que consulta precios en vivo', async () => {

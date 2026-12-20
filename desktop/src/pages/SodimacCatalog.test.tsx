@@ -15,7 +15,7 @@ function open(canRefresh = true) {
 it('busca por nombre y mantiene explícitos los distintos precios', async () => {
   vi.mocked(api.getClientCapabilities).mockResolvedValue(['sodimac-public-catalog-v1']);
   vi.mocked(api.getSodimacCatalog).mockResolvedValue({ observed_at: '2026-12-19T12:00:00Z', categories: ['construccion'], coverage: 'primera_pagina', products: [
-    { name: 'Cemento 25 kg', url: 'https://www.sodimac.cl/sodimac-cl/articulo/1/cemento', prices_clp: ['5000', '6000'] },
+    { name: 'Cemento 25 kg', url: 'https://www.sodimac.cl/sodimac-cl/articulo/1/cemento', prices_clp: ['5000', '6000'], sku_id: 'SKU-123' },
     { name: 'Clavos', url: 'https://www.sodimac.cl/sodimac-cl/articulo/2/clavos', prices_clp: ['1000'] },
   ] });
   open();
@@ -25,6 +25,9 @@ it('busca por nombre y mantiene explícitos los distintos precios', async () => 
   fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'cemento' } });
   expect(screen.getByText('Cemento 25 kg')).toBeInTheDocument();
   expect(screen.queryByText('Clavos')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'SKU-123' } });
+  expect(screen.getByText('Cemento 25 kg')).toBeInTheDocument();
+  expect(screen.getByText('SKU: SKU-123')).toBeInTheDocument();
 });
 
 it('conserva lo visible si falla una actualización', async () => {
@@ -67,5 +70,5 @@ it('permite elegir explícitamente un precio para preparar un nuevo recurso', as
   await screen.findByText('Cemento 25 kg');
   expect(use).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /Usar.*6\.000,00.*nuevo recurso/ }));
-  expect(use).toHaveBeenCalledWith('Cemento 25 kg', '6000');
+  expect(use).toHaveBeenCalledWith('Cemento 25 kg', '6000', { url: 'https://www.sodimac.cl/sodimac-cl/articulo/1/cemento', sku: '', observedAt: '2026-12-19T12:00:00Z' });
 });
