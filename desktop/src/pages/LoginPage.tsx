@@ -69,6 +69,7 @@ export function LoginPage() {
   const [healthStatus, setHealthStatus] = useState<api.HealthInfo | null>(null);
   const [isHealthLoading, setIsHealthLoading] = useState(true);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [healthErrorCode, setHealthErrorCode] = useState<api.APIError['code']>();
 
   // Server configuration modal/panel
   const [showServerConfig, setShowServerConfig] = useState(false);
@@ -88,6 +89,7 @@ export function LoginPage() {
       .then((health) => {
         if (!isMounted) return;
         setHealthStatus(health);
+        setHealthErrorCode(undefined);
         if (!health.compatible) {
           setHealthError(health.message || 'Servidor con versión incompatible');
         }
@@ -96,6 +98,7 @@ export function LoginPage() {
         if (!isMounted) return;
         const msg = err instanceof Error ? err.message : String(err);
         setHealthStatus(null);
+        setHealthErrorCode(err instanceof api.APIError ? err.code : undefined);
         setHealthError(msg);
       })
       .finally(() => {
@@ -116,6 +119,7 @@ export function LoginPage() {
       setApiUrl(normalized);
       const health = await api.healthCheck();
       setHealthStatus(health);
+      setHealthErrorCode(undefined);
       setHealthError(health.compatible ? null : health.message || 'Servidor con versión incompatible');
       if (health.compatible) {
         setTestResult({
@@ -130,6 +134,7 @@ export function LoginPage() {
       }
     } catch (err) {
       setHealthStatus(null);
+      setHealthErrorCode(err instanceof api.APIError ? err.code : undefined);
       setHealthError(err instanceof Error ? err.message : String(err));
       setTestResult({
         success: false,
@@ -254,7 +259,7 @@ export function LoginPage() {
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-medium text-red-600 dark:text-red-400">
                   <WifiOff className="h-3 w-3 text-red-500" />
-                  <span>Desconectado {healthError ? `(${healthError})` : ''}</span>
+                  <span>{healthStatus && !healthStatus.compatible ? 'Servidor incompatible. Revisa la configuración.' : healthErrorCode === 'INCOMPATIBLE' ? 'Respuesta inesperada del servidor. Revisa la configuración.' : healthErrorCode === 'CERTIFICATE' ? 'No se pudo verificar la seguridad del servidor.' : healthErrorCode === 'SERVER_ERROR' ? 'El servidor no pudo responder. Intenta nuevamente.' : 'Sin conexión. Revisa tu red.'}</span>
                 </span>
               )}
             </div>

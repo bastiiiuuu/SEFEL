@@ -597,7 +597,7 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
     await page.route('**/health', route => offline ? route.abort() : route.fulfill({ json: { service: 'SEFEL', version: '1.8.0-rc5' } }));
     await page.getByRole('button', { name: 'Configuración de Servidor Central' }).click();
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
-    await page.getByText(/Desconectado/).waitFor();
+    await page.getByText('Sin conexión. Revisa tu red.').waitFor();
     offline = false;
     await page.getByRole('button', { name: 'Probar', exact: true }).click();
     await page.getByText(/Servidor Central .* Conectado/).waitFor();
@@ -607,6 +607,8 @@ const fixture = { id: 1, code: 'REC-000001', name: 'Acero “Ñuble”, prueba',
   await run('Login informa una respuesta de estado malformada sin fallar', async (page) => {
     await page.route('**/health', route => route.fulfill({ json: { service: 'SEFEL', version: 18 } }));
     await page.goto(origin + '/login');
+    await page.getByText('Respuesta inesperada del servidor. Revisa la configuración.').waitFor();
+    await page.getByRole('button', { name: /Configuración de Servidor Central/ }).click();
     await page.getByText(/respuesta de estado inválida/i).waitFor();
     assert(await page.locator('#username').isVisible());
     assert(await page.locator('#password').isVisible());
