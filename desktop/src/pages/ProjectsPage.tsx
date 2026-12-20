@@ -69,6 +69,13 @@ const categoryOptions = [
 
 const categories = ['Material', 'Mano de obra', 'Equipo', 'Herramienta'];
 
+function FinancialLoadError({ label, error, retry }: { label: string; error: unknown; retry: () => void }) {
+  return <div role="alert" className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-[var(--cx-ink)]">
+    <p>No se pudo cargar {label}. {error instanceof Error ? error.message : 'Comprueba la conexión e inténtalo de nuevo.'}</p>
+    <button type="button" className="mt-2 underline" onClick={retry}>Reintentar</button>
+  </div>;
+}
+
 export function ProjectsPage() {
   const user = useAuth().user;
   const owner = user?.role === 'Administrador principal';
@@ -117,9 +124,9 @@ export function ProjectsPage() {
 
   // Selected project queries
   const currentPid = selectedProject?.id ?? 0;
-  const { data: costSummary, isLoading: loadingCosts } = useCostSummary(currentPid);
-  const { data: expenses, isLoading: loadingExpenses } = useExpenses(currentPid);
-  const { data: commitments, isLoading: loadingCommitments } = useCommitments(currentPid);
+  const { data: costSummary, isLoading: loadingCosts, error: costError, refetch: refreshCosts } = useCostSummary(currentPid);
+  const { data: expenses, isLoading: loadingExpenses, error: expenseError, refetch: refreshExpenses } = useExpenses(currentPid);
+  const { data: commitments, isLoading: loadingCommitments, error: commitmentError, refetch: refreshCommitments } = useCommitments(currentPid);
 
   // Mutations
   const advanceMutation = useAdvanceProject();
@@ -868,7 +875,9 @@ export function ProjectsPage() {
 
             {/* Tab 1: Cost Control Matrix & Chart */}
             {activeTab === 'costs' && selectedProject.budget_id === null && <p className="mt-4 text-sm text-[var(--cx-muted)]">El control de costos estará disponible cuando el proyecto tenga un presupuesto base.</p>}
-            {activeTab === 'costs' && selectedProject.budget_id !== null && (
+            {activeTab === 'costs' && selectedProject.budget_id !== null && (costError ? (
+              <FinancialLoadError label="el control de costos" error={costError} retry={() => { void refreshCosts(); }} />
+            ) : (
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-hidden">
                 <div className="flex flex-shrink-0 items-center justify-between">
                   <p className="text-xs text-gray-400">
@@ -885,7 +894,8 @@ export function ProjectsPage() {
                       }
                       setIsAllocModalOpen(true);
                     }}
-                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                    disabled={selectedProject.state === 'Proyecto Finalizado'}
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
                   >
                     <span>Definir Presupuesto Interno</span>
                   </button>
@@ -954,7 +964,7 @@ export function ProjectsPage() {
                   </table>
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Tab 2: Expenses */}
             {activeTab === 'expenses' && (
@@ -965,7 +975,7 @@ export function ProjectsPage() {
                   </p>
                   <button
                     onClick={() => openFinancialForm('expense')}
-                    disabled={selectedProject.state === 'Enviado a cliente'}
+                    disabled={!!expenseError || ['Enviado a cliente', 'Proyecto Finalizado', 'Sin presupuesto', 'En elaboración'].includes(selectedProject.state)}
                     className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -988,7 +998,9 @@ export function ProjectsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--cx-line)]">
-                      {loadingExpenses ? (
+                      {expenseError ? (
+                        <tr><td colSpan={8}><FinancialLoadError label="los gastos" error={expenseError} retry={() => { void refreshExpenses(); }} /></td></tr>
+                      ) : loadingExpenses ? (
                         <tr>
                           <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                             Cargando gastos...
@@ -1004,7 +1016,7 @@ export function ProjectsPage() {
                         expenses.map((e: Expense) => {
                           const isVoided = Boolean(e.void_reason);
                           const status = e.review_status ?? (isVoided ? 'anulado' : 'registrado');
-                          const canReview = status === 'pendiente' && (owner || user?.role === 'Cargo Mayor') && user?.name !== e.account;
+                          const canReview = selectedProject.state !== 'Proyecto Finalizado' && status === 'pendiente' && (owner || user?.role === 'Cargo Mayor') && user?.name !== e.account;
                           return (
                             <tr
                               key={e.id}
@@ -1041,7 +1053,7 @@ export function ProjectsPage() {
                                     {decision === 'aprobado' ? 'Aprobar' : 'Rechazar'}
                                   </button>
                                 ))}
-                                {!isVoided && status !== 'rechazado' && (
+                                {!isVoided && status !== 'rechazado' && selectedProject.state !== 'Proyecto Finalizado' && (user?.role !== 'Jefe de Terreno' || (e.account === user.name && status === 'pendiente')) && (
                                   <button
                                     onClick={() => setVoidingExpenseId(e.id)}
                                     className="rounded p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400"
@@ -1070,7 +1082,8 @@ export function ProjectsPage() {
                   </p>
                   <button
                     onClick={() => openFinancialForm('commitment')}
-                    className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500"
+                    disabled={!!commitmentError || ['Enviado a cliente', 'Proyecto Finalizado', 'Sin presupuesto', 'En elaboración'].includes(selectedProject.state)}
+                    className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-950/40 hover:from-red-600 hover:to-red-500 disabled:opacity-50"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Registrar Compromiso</span>
@@ -1091,7 +1104,9 @@ export function ProjectsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--cx-line)]">
-                      {loadingCommitments ? (
+                      {commitmentError ? (
+                        <tr><td colSpan={7}><FinancialLoadError label="los compromisos" error={commitmentError} retry={() => { void refreshCommitments(); }} /></td></tr>
+                      ) : loadingCommitments ? (
                         <tr>
                           <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
                             Cargando compromisos...
@@ -1136,7 +1151,7 @@ export function ProjectsPage() {
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-center">
-                                {!isClosed && (
+                                {!isClosed && selectedProject.state !== 'Proyecto Finalizado' && (
                                   <button
                                     onClick={() => setClosingCommitmentId(c.id)}
                                     className="rounded p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400"
