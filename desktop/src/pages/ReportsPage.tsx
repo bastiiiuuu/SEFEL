@@ -162,6 +162,7 @@ export function ReportsPage() {
       const data = lines.map((line) => ({
         name: `${line.code} · ${line.name}`,
         value: Number(line.subtotal),
+        subtotal: line.subtotal,
       })).filter((line) => Number.isFinite(line.value) && line.value > 0);
       if (!data.length) return {};
       return {
@@ -170,7 +171,7 @@ export function ReportsPage() {
           renderMode: 'richText',
           formatter: (params: unknown) => {
             const { dataIndex } = params as { dataIndex: number };
-            return `${data[dataIndex].name}\n${formatMoney(data[dataIndex].value)}`;
+            return `${data[dataIndex].name}\n${formatMoney(data[dataIndex].subtotal)}`;
           },
         },
         legend: { type: 'scroll', bottom: 0, textStyle: { color: chartText, fontSize: 10, width: 130, overflow: 'truncate' } },
