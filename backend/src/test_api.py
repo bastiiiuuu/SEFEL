@@ -295,6 +295,12 @@ class APITests(unittest.TestCase):
         self.assertIsNone(resource['tax_treatment'])
         revision = response.headers['X-SEFEL-Budget-Revision']
         strict_issue = {'method': 'issue_classified', 'args': [bid]}
+        premature = self.client.post('/v1/call', headers={**owner, 'If-Match': revision},
+                                     json={'method': 'set_budget_sale_pricing', 'args': [bid, '119000', '5000']})
+        self.assertEqual(premature.status_code, 422)
+        unchanged = self.call('budget', bid, headers=owner)
+        self.assertEqual(unchanged.headers['X-SEFEL-Budget-Revision'], revision)
+        self.assertIsNone(unchanged.json()['sale_gross_override'])
         self.assertIsNone(self.call('budget_sale_pricing', bid, headers=owner).json())
         self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision},
             json={'method': 'issue', 'args': [bid]}).status_code, 422)
@@ -368,10 +374,12 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.call('advance_project', pid, 'Proyecto Aprobado', headers=colleague).status_code, 403)
         self.assertEqual(self.call('advance_project', pid, 'Proyecto Aprobado', headers=owner).status_code, 200)
         self.assertEqual(self.call('advance_project', pid, 'Enviado a cliente', headers=owner).status_code, 422)
-        self.assertEqual(self.call('advance_project', pid, 'Enviado a cliente', 'Corrección solicitada', headers=owner).status_code, 200)
+        reason = 'Corrección solicitada'.ljust(500, 'x')
+        self.assertEqual(self.call('advance_project', pid, 'Enviado a cliente', reason, headers=owner).status_code, 200)
         with closing(Store(self.path)) as store:
             row = store.db.execute("SELECT detail FROM audit WHERE detail LIKE ? ORDER BY id DESC LIMIT 1", ('%Corrección solicitada%',)).fetchone()
             self.assertIsNotNone(row)
+            self.assertTrue(row['detail'].endswith(reason))
 
     def test_sodimac_catalog_requires_session_and_refresh_permission(self):
         endpoint = '/v1/sodimac/catalog'
