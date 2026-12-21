@@ -283,6 +283,21 @@ class APITests(unittest.TestCase):
         admin = self.login('admin').copy()
         self.assertEqual(self.call('global_search', 'seed', headers=admin).status_code, 403)
 
+    def test_budget_issue_automatically_classifies_draft_and_preserves_vat(self):
+        with closing(Store(self.path)) as store:
+            store.actor = 'manager'
+            bid = store.save_budget('AUTO-IVA', '2026-12-01', 'Obra', 'Cliente')
+            store.add_line(bid, store.items()[0]['id'], '1')
+        current = self.call('budget', bid)
+        revision = current.headers['X-SEFEL-Budget-Revision']
+        emitted = self.client.post('/v1/call', headers={**self.headers, 'If-Match': revision},
+            json={'method': 'issue_classified_with_validity', 'args': [bid, '2026-12-18', 7]})
+        self.assertEqual(emitted.status_code, 200, emitted.text)
+        pricing = self.call('budget_sale_pricing', bid).json()
+        from decimal import Decimal
+        self.assertEqual(Decimal(pricing['net']) + Decimal(pricing['vat']), Decimal(pricing['gross_total']))
+        self.assertEqual(self.call('budget', bid).json()['status'], 'Emitido')
+
     def test_budget_tax_classification_requires_fresh_revision_and_commercial_access(self):
         with closing(Store(self.path)) as store:
             store.actor = 'manager'
@@ -292,19 +307,9 @@ class APITests(unittest.TestCase):
         response = self.call('budget_tax_components', bid, headers=owner)
         self.assertEqual(response.status_code, 200, response.text)
         resource = response.json()[0]
-        self.assertIsNone(resource['tax_treatment'])
+        self.assertIn(resource['tax_treatment'], ('creditable_included', 'full_cost'))
         revision = response.headers['X-SEFEL-Budget-Revision']
-        strict_issue = {'method': 'issue_classified', 'args': [bid]}
-        premature = self.client.post('/v1/call', headers={**owner, 'If-Match': revision},
-                                     json={'method': 'set_budget_sale_pricing', 'args': [bid, '119000', '5000']})
-        self.assertEqual(premature.status_code, 422)
-        unchanged = self.call('budget', bid, headers=owner)
-        self.assertEqual(unchanged.headers['X-SEFEL-Budget-Revision'], revision)
-        self.assertIsNone(unchanged.json()['sale_gross_override'])
-        self.assertIsNone(self.call('budget_sale_pricing', bid, headers=owner).json())
-        self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision},
-            json={'method': 'issue', 'args': [bid]}).status_code, 422)
-        self.assertEqual(self.client.post('/v1/call', headers={**owner, 'If-Match': revision}, json=strict_issue).status_code, 422)
+        self.assertEqual(self.call('budget_sale_pricing', bid, headers=owner).json()['calculation_version'], 'classified-v1')
         self.assertEqual(self.call('budget', bid, headers=owner).json()['status'], 'En elaboración')
         payload = {'method': 'set_budget_component_tax', 'args': [bid, resource['id'], 'creditable_included']}
         self.assertEqual(self.client.post('/v1/call', headers=owner, json=payload).status_code, 409)
