@@ -26,3 +26,19 @@ it('permite detener una actualización en curso', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Detener actualización' }));
   await waitFor(() => expect(api.stopSodimacIndexedCatalog).toHaveBeenCalledOnce());
 });
+
+it('explica un fallo de lectura sin asegurar que existan productos guardados', async () => {
+  vi.mocked(api.getSodimacIndexedCatalog).mockRejectedValue({ status: 503 });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SodimacIndex account="admin" canRefresh useLabel="en nuevo recurso" /></QueryClientProvider>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('El servicio del catálogo no está disponible');
+  expect(screen.queryByText(/productos guardados se conservan/i)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeEnabled();
+});
+
+it('identifica el rechazo de una actualización', async () => {
+  vi.mocked(api.getSodimacIndexedCatalog).mockResolvedValue({ total: 0, status: 'idle', progress: [], products: [] });
+  vi.mocked(api.refreshSodimacIndexedCatalog).mockRejectedValue({ status: 403 });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SodimacIndex account="admin" canRefresh useLabel="en nuevo recurso" /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Actualizar productos' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('El servidor denegó esta operación');
+});

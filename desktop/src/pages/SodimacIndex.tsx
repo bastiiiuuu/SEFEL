@@ -3,6 +3,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../services/api';
 import { formatMoney } from '../utils/money';
 
+function failureExplanation(error: unknown) {
+  const value = error as { status?: number; code?: string } | null;
+  if (value?.code === 'CERTIFICATE') return 'No se pudo verificar la conexión segura con SEFEL.';
+  if (value?.status === 0) return 'No se pudo conectar con el servidor SEFEL.';
+  if (value?.status === 401) return 'La sesión necesita iniciarse nuevamente.';
+  if (value?.status === 403) return 'El servidor denegó esta operación.';
+  if (value?.status === 409) return 'Ya hay otra actualización en curso o los datos cambiaron.';
+  if (value?.status === 429) return 'Hay demasiados intentos; espera un momento.';
+  if (value?.status === 503) return 'El servicio del catálogo no está disponible; solicita revisar el servidor.';
+  return 'No se pudo completar la operación en el servidor.';
+}
+
 export function SodimacIndex({ account, canRefresh, onUse, useLabel }: { account: string; canRefresh: boolean; onUse?: (name: string, price: string, details: { url: string; sku: string; observedAt: string | null }) => void; useLabel: string }) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
@@ -21,8 +33,11 @@ export function SodimacIndex({ account, canRefresh, onUse, useLabel }: { account
     <p className="text-[var(--cx-muted)]">Productos de construcción y ferretería. Los precios son referencias y no modifican tus recursos.</p>
     {canRefresh && <div className="flex flex-wrap gap-2"><button type="button" disabled={updating} onClick={() => refresh.mutate()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{updating ? 'Actualizando…' : 'Actualizar productos'}</button>{updating && <button type="button" disabled={stop.isPending} onClick={() => stop.mutate()} className="rounded-lg border border-[var(--cx-line)] px-4 py-2">Detener actualización</button>}</div>}
     {updating && <p role="status">La actualización continúa en segundo plano; puedes seguir usando SEFEL.</p>}
-    {(refresh.isError || stop.isError || catalog.data?.status === 'failed') && <p role="alert">La actualización no pudo completarse. Los productos guardados se conservan.</p>}
-    {catalog.isError && <p role="alert">No se pudo leer el catálogo. <button type="button" className="underline" onClick={() => { void catalog.refetch(); }}>Reintentar</button></p>}
+    {refresh.isError && <p role="alert">No se pudo iniciar la actualización. {failureExplanation(refresh.error)}</p>}
+    {stop.isError && <p role="alert">No se pudo detener la actualización. {failureExplanation(stop.error)}</p>}
+    {catalog.data?.status === 'failed' && <p role="alert">El servidor no pudo completar la actualización. Solicita revisar la fuente y el catálogo. Tus recursos no se modificaron.</p>}
+    {catalog.isError && <p role="alert">No se pudo leer el catálogo. {failureExplanation(catalog.error)} <button type="button" className="underline" onClick={() => { void catalog.refetch(); }}>Reintentar</button></p>}
+    {catalog.isError && catalog.data && <p role="status">Se muestra la última lectura disponible; los precios podrían estar desactualizados.</p>}
     {catalog.isPending && <p role="status">Cargando productos…</p>}
     {catalog.data && <>
       <p className="text-[var(--cx-muted)]">{complete ? 'Se recorrieron las páginas disponibles; el catálogo cambia con el tiempo.' : 'La cobertura todavía es parcial.'}{progress.some(item => item.limited) ? ' Algunas categorías alcanzaron el límite de consulta.' : ''}</p>

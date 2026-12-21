@@ -35,6 +35,18 @@ import { GlassCard, GlassCardHeader, GlassCardContent } from '../components/ui/G
 import { GlassChart } from '../components/charts/GlassChart';
 import { catalogCategoryColor } from '../components/charts/catalogColors';
 import { useToast } from '../hooks/useToast';
+import { APIError } from '../services/api';
+
+function apuLoadProblem(error: unknown) {
+  if (!(error instanceof APIError)) return 'No se pudo completar la consulta. Intenta actualizar.';
+  if (error.code === 'CERTIFICATE') return 'No se pudo verificar la conexión segura con el servidor.';
+  if (error.status === 0) return 'No se pudo conectar con el servidor. Revisa tu conexión.';
+  if (error.status === 401) return 'La sesión necesita iniciarse nuevamente.';
+  if (error.status === 403) return 'El servidor denegó el acceso a los APU.';
+  if (error.status === 503) return 'El servicio está temporalmente no disponible.';
+  if (error.status >= 500) return 'El servidor no pudo cargar los APU. Solicita revisar el servicio.';
+  return 'El servidor no pudo completar la consulta de APU.';
+}
 
 export function APUPage() {
   const toast = useToast();
@@ -47,7 +59,7 @@ export function APUPage() {
   const [searchState, setSearchState] = useState({ location: searchLocation.key, value: initialSearch });
   const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
   const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
-  const { data: apus, isLoading: loadingApus, error: apuError } = useAPUs();
+  const { data: apus, isLoading: loadingApus, error: apuError, refetch: refetchApus } = useAPUs();
   const { data: resources } = useResources();
 
   const [selectedApuId, setSelectedApuId] = useState<number | null>(null);
@@ -273,10 +285,11 @@ export function APUPage() {
       </div>
 
       {apuError && (
-        <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
+        <div role="alert" className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300 backdrop-blur-md">
           <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-400" />
           <span className="text-xs font-medium">
-            Error al conectar con la base de datos de APU.
+            No se pudieron cargar los APU. {apuLoadProblem(apuError)}{' '}
+            <button type="button" className="underline" onClick={() => { void refetchApus(); }}>Reintentar</button>
           </span>
         </div>
       )}
