@@ -71,6 +71,7 @@ test('guarda el total con IVA y muestra el desglose devuelto por el servidor', a
   await pricing.getByRole('button', { name: 'Guardar precio' }).click();
   await expect(pricing.getByText('Precio de venta guardado.')).toBeVisible();
   await expect(pricing.getByText('$ 238.000,00')).toBeVisible();
+  await pricing.getByText('Ver desglose de costos e IVA').click();
   await expect(pricing.getByText('$ 38.000,00')).toBeVisible();
 });
 
