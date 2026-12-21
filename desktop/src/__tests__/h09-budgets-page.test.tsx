@@ -577,7 +577,9 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     renderComponent();
     fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
     const submit = screen.getByRole('button', { name: /crear presupuesto/i });
-    fireEvent.submit(submit.closest('form')!);
+    const form = submit.closest('form');
+    if (!form) throw new Error('No se encontró el formulario.');
+    fireEvent.submit(form);
     expect(await screen.findByText('El nombre del proyecto es obligatorio.')).toBeInTheDocument();
     expect(api.saveBudget).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /cancelar/i })).toBeEnabled();
