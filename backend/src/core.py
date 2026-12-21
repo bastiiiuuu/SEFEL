@@ -1555,13 +1555,18 @@ class Store(AcademicFeatures, Workers):
         lines = self.lines(bid)
         if not lines:
             raise ValueError('Agrega al menos una partida antes de emitir.')
-        if require_tax_basis:
-            # Valida los importes y la clasificación antes de emitir.
+        legacy_pricing = False
+        try:
             self.budget_classified_sale_pricing(bid)
+        except ValueError:
+            if require_tax_basis:
+                raise
+            legacy_pricing = True
         # El PDF emitido debe conservar las mismas estimaciones que el cálculo.
-        for line in lines:
-            self.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=? AND budget_id=?',
-                            (line['breakdown'], line['id'], bid))
+        if not legacy_pricing:
+            for line in lines:
+                self.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=? AND budget_id=?',
+                                (line['breakdown'], line['id'], bid))
         for line in lines:
             self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
         budget=self.budget(bid)
@@ -1573,7 +1578,8 @@ class Store(AcademicFeatures, Workers):
             snapshot=dict(contact)
         snapshot['_issuer']=self.company()
         snapshot['_issuer'].update(name='SEFEL LTDA.', email='sefel.ltda@gmail.com')
-        pricing = self.budget_sale_pricing(bid)
+        pricing = (calculate_sale_pricing(self.total(bid), budget['sale_overhead'], budget['sale_gross_override'])
+                   if legacy_pricing else self.budget_sale_pricing(bid))
         self.db.execute(
             "UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=?,sale_pricing_snapshot=? WHERE id=?",
             (now(), snapshot.get('name',budget['client']), json.dumps(snapshot,ensure_ascii=False), json.dumps(pricing), bid),
