@@ -51,3 +51,16 @@ it('ignora un segundo envío mientras se guarda el APU', async () => {
   await waitFor(() => expect(api.saveAPU).toHaveBeenCalledTimes(1));
   finish(2);
 });
+
+it('muestra fallos del detalle sin presentar un costo cero y permite reintentar', async () => {
+  vi.mocked(api.getAPUs).mockResolvedValue([{ id: 1, code: 'APU-1', name: 'Análisis', unit: 'm', active: 1 }]);
+  vi.mocked(api.getAPUBreakdown).mockRejectedValueOnce(new api.APIError(503, 'Mantenimiento'));
+  vi.mocked(api.getAPUTemplateCost).mockRejectedValueOnce(new api.APIError(503, 'Mantenimiento')).mockResolvedValue('2500' as never);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><APUPage /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/no se pudo cargar el costo unitario/i)).toBeInTheDocument();
+  expect(screen.getByText('No disponible')).toBeInTheDocument();
+  expect(screen.queryByText(/este apu aún no tiene recursos/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /reintentar/i }));
+  await waitFor(() => expect(screen.queryByText('No disponible')).not.toBeInTheDocument());
+  expect(await screen.findByText(/este apu aún no tiene recursos/i)).toBeInTheDocument();
+});
