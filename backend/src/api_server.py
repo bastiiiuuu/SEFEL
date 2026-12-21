@@ -157,7 +157,7 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
             raise HTTPException(503, 'Servidor ocupado. Intenta nuevamente.') from None
         def event(event,result='correcto',detail='',account=None):
             store.db.execute('INSERT INTO audit(at,account,device,origin,app,event,result,detail) VALUES(?,?,?,?,?,?,?,?)',
-                (now(),account or store.actor or 'sin sesión',store.device,peer(request),'SEFEL API '+VERSION,event,result,str(detail)[:300]))
+                (now(),account or store.actor or 'sin sesión',store.device,peer(request),'SEFEL API '+VERSION,event,result,str(detail)[:1000 if event == 'cambiar estado de proyecto' else 300]))
         store.event=event
         return store
 
@@ -638,7 +638,8 @@ def create_app(database_path,state_path,*,store_factory=None,trusted_hosts=('127
                                    'project-budget-items-v1', 'sodimac-manual-v1', 'sodimac-public-catalog-v1', 'sodimac-public-catalog-v2'])
                 if data.method == 'has_installation_owner':
                     store.guard('security')
-                method=getattr(store,data.method)
+                method = (store.set_classified_sale_pricing if data.method == 'set_budget_sale_pricing'
+                          else getattr(store, data.method))
                 try:
                     args=decode(data.args);kwargs=decode(data.kwargs)
                     arguments=inspect.signature(method).bind(*args,**kwargs).arguments

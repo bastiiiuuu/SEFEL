@@ -430,6 +430,10 @@ class BudgetConcurrencyCases:
         iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         write('set_component', iid=iid, rid=rid, consumption='1')
         write('add_line', bid=self.bid, iid=iid, quantity='1')
+        revision = self.read(0).headers['X-SEFEL-Budget-Revision']
+        rejected = self.rpc(0, 'set_budget_sale_pricing', [self.bid, '119.00', '5.00'], revision)
+        self.assertEqual(rejected.status_code, 422, rejected.text)
+        self.assertEqual(self.read(1).headers['X-SEFEL-Budget-Revision'], revision)
         self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         write('document_bytes', bid=self.bid)
@@ -455,6 +459,11 @@ class BudgetConcurrencyCases:
         self.assertEqual(decode(self.rpc(0, 'commitments', [pid], '0').json())[0]['outstanding'], 0)
         write('advance_project', pid=pid, new_state=PROJECT_STATES[3])
         check(0, '0', '0', False)
+        reason = 'Revisión de cierre'.ljust(500, 'x')
+        write('advance_project', pid=pid, new_state=PROJECT_STATES[2], reason=reason)
+        events = self.read(0, 'security_events').json()
+        self.assertTrue(any(event['detail'].endswith(reason) for event in events))
+        check(1, '80', '0', True)
 
     def test_demo_is_disabled_by_default(self):
         revision = self.read(0).headers['X-SEFEL-Revision']

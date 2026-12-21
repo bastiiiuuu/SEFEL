@@ -550,7 +550,7 @@ class Store(AcademicFeatures, Workers):
         self.db.execute('INSERT INTO audit(at,account,device,origin,app,event,result,detail) VALUES(?,?,?,?,?,?,?,?)',
                         (now(), account or self.actor or 'sin sesión', self.device,
                          'local (sin conexión entrante)', 'SEFEL Desktop '+VERSION,
-                         event, result, str(detail)[:300]))
+                         event, result, str(detail)[:1000 if event == 'cambiar estado de proyecto' else 300]))
 
     def role(self):
         if not self.actor:raise PermissionError('Inicia sesión para realizar esta operación.')
@@ -1300,6 +1300,12 @@ class Store(AcademicFeatures, Workers):
                                                  budget['sale_gross_override'])
 
     def set_budget_sale_pricing(self, bid, gross_total, overhead):
+        return self._save_sale_pricing(bid, gross_total, overhead, require_tax_basis=False)
+
+    def set_classified_sale_pricing(self, bid, gross_total, overhead):
+        return self._save_sale_pricing(bid, gross_total, overhead, require_tax_basis=True)
+
+    def _save_sale_pricing(self, bid, gross_total, overhead, *, require_tax_basis):
         self.guard_commercial()
         gross = sale_amount(gross_total) if gross_total is not None else None
         overhead = sale_amount(overhead)
@@ -1308,8 +1314,16 @@ class Store(AcademicFeatures, Workers):
             self.editable(bid)
             self.db.execute('UPDATE budgets SET sale_gross_override=?,sale_overhead=? WHERE id=?',
                             (gross, overhead, bid))
+            # Validate the updated amounts in this transaction so an incomplete
+            # classification rolls back both the draft and its revision.
+            if require_tax_basis and self.db.execute(
+                'SELECT 1 FROM budget_lines WHERE budget_id=? LIMIT 1', (bid,)
+            ).fetchone():
+                pricing = self.budget_classified_sale_pricing(bid)
+            else:
+                pricing = self.budget_sale_pricing(bid)
             self.event('editar precio de venta del presupuesto', detail=bid)
-            return self.budget_sale_pricing(bid)
+            return pricing
 
     def editable(self, bid):
         # Serialize all budget writes on the same header before checking the

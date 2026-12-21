@@ -2,6 +2,10 @@
 
 ## Precio comercial y cotización
 
+Con partidas en el borrador, `set_budget_sale_pricing` exige clasificar todos los recursos. Si falta una base tributaria devuelve 422 y conserva importes y revisión. Consultar `budget_tax_components`, completar la clasificación y recargar la revisión antes de volver a guardar. Los borradores vacíos admiten importes iniciales.
+
+El administrador principal puede corregir el estado de proyecto al paso inmediatamente anterior con `advance_project(pid, new_state, reason)`. El historial conserva el motivo completo de 3 a 500 caracteres tras recortar espacios exteriores.
+
 Windows y Android usan el mismo `POST /v1/call` con `Authorization: Bearer <token>`. Consultar `client_capabilities()` antes de habilitar funciones nuevas. Este bloque declara `budget-sale-pricing-v1`, `project-budget-items-v1` y `sodimac-manual-v1`.
 
 | Método | `args` | Resultado y permiso |
