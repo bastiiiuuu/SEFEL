@@ -16,7 +16,7 @@ function consultationProblem(error: unknown) {
   if (error.code === 'CERTIFICATE') return 'No se pudo verificar la seguridad de la conexión HTTPS.';
   if (error.status === 0) return 'No se pudo conectar con el servidor.';
   if (error.status === 401) return 'La sesión necesita iniciarse nuevamente.';
-  if (error.status === 403) return 'La cuenta no tiene acceso a esta consulta.';
+  if (error.status === 403) return 'El servidor denegó el acceso a esta consulta.';
   if (error.status === 429) return 'Hay demasiados intentos. Espera un momento.';
   if (error.status === 503) return 'El servicio no está disponible temporalmente.';
   if (error.status >= 500) return 'El servidor no pudo completar la consulta.';
