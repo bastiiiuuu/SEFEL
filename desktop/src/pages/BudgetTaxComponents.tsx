@@ -72,7 +72,7 @@ export function BudgetTaxComponents({ budgetId, account, revision, readOnly, blo
     {uncertain && <button type="button" disabled={busy} onClick={() => { void review(); }} className="underline">Actualizar y revisar costos</button>}
     <details>
       <summary className="cursor-pointer font-semibold">Revisar IVA de los costos {pending > 0 && <span className="ml-2 font-normal text-[var(--cx-muted)]">· {pending} {pending === 1 ? 'recurso pendiente' : 'recursos pendientes'}</span>}</summary>
-      <p className="mt-2 text-[var(--cx-muted)]">SEFEL recordará tu elección para los próximos presupuestos. Indica si el IVA de cada costo es recuperable; si no lo es, conserva el precio completo como costo.</p>
+      <p className="mt-2 text-[var(--cx-muted)]">Por defecto, SEFEL estima IVA recuperable en materiales y costo completo en los demás recursos. Ajusta las excepciones: la aplicación no comprueba facturas ni determina el derecho a crédito fiscal. Las elecciones se recuerdan.</p>
       {query.data.components.length === 0 && <p className="mt-2">Agrega partidas para revisar sus recursos.</p>}
       {query.data.components.map(component => <div key={component.id} className="mt-3 rounded-lg bg-[var(--cx-raised)] p-3">
       <label className="block"><span>{component.name} · {component.category}</span>

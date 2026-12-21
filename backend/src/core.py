@@ -1184,7 +1184,23 @@ class Store(AcademicFeatures, Workers):
 
     def lines(self, bid):
         self.guard_commercial()
-        return self._budget_lines(bid)
+        lines = self._budget_lines(bid)
+        if self.budget(bid)['status'] == 'En elaboración':
+            for line in lines:
+                parts = json.loads(line['breakdown'])
+                for part in parts:
+                    self._default_budget_tax(part)
+                line['breakdown'] = json.dumps(parts, ensure_ascii=False)
+        return lines
+
+    @staticmethod
+    def _default_budget_tax(part):
+        # Estimación por defecto: materiales con IVA incluido y recuperable;
+        # los demás recursos usan costo completo. Se respeta toda elección previa.
+        if not part.get('tax_treatment'):
+            part['tax_treatment'] = 'creditable_included' if part.get('category') == 'Material' else 'full_cost'
+        if part.get('category') == 'Mano de obra' and not part.get('cost_category'):
+            part['cost_category'] = 'Mano de obra'
 
     def _budget_lines(self, bid):
         lines=self.rows('SELECT l.*,t.subtotal AS frozen_subtotal FROM budget_lines l LEFT JOIN issued_totals t ON t.line_id=l.id WHERE budget_id=? ORDER BY l.id',(bid,))
@@ -1493,6 +1509,7 @@ class Store(AcademicFeatures, Workers):
                 resource['tax_treatment'] = treatment
             if resource['category'] == 'Mano de obra' and cost_category is not None:
                 resource['cost_category'] = cost_category
+            self._default_budget_tax(resource)
         self.db.execute('''INSERT INTO budget_lines(budget_id,item_id,code,name,unit,quantity,unit_price,breakdown)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(budget_id,item_id) DO UPDATE SET
               code=excluded.code,name=excluded.name,unit=excluded.unit,quantity=excluded.quantity,
@@ -1538,9 +1555,18 @@ class Store(AcademicFeatures, Workers):
         lines = self.lines(bid)
         if not lines:
             raise ValueError('Agrega al menos una partida antes de emitir.')
-        if require_tax_basis:
-            # Check every snapshot before freezing any data; no inferred tax basis.
+        legacy_pricing = False
+        try:
             self.budget_classified_sale_pricing(bid)
+        except ValueError:
+            if require_tax_basis:
+                raise
+            legacy_pricing = True
+        # El PDF emitido debe conservar las mismas estimaciones que el cálculo.
+        if not legacy_pricing:
+            for line in lines:
+                self.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=? AND budget_id=?',
+                                (line['breakdown'], line['id'], bid))
         for line in lines:
             self.db.execute('INSERT INTO issued_totals VALUES(?,?)',(line['id'],line['subtotal']))
         budget=self.budget(bid)
@@ -1552,7 +1578,8 @@ class Store(AcademicFeatures, Workers):
             snapshot=dict(contact)
         snapshot['_issuer']=self.company()
         snapshot['_issuer'].update(name='SEFEL LTDA.', email='sefel.ltda@gmail.com')
-        pricing = self.budget_sale_pricing(bid)
+        pricing = (calculate_sale_pricing(self.total(bid), budget['sale_overhead'], budget['sale_gross_override'])
+                   if legacy_pricing else self.budget_sale_pricing(bid))
         self.db.execute(
             "UPDATE budgets SET status='Emitido',issued_at=?,client=?,client_snapshot=?,sale_pricing_snapshot=? WHERE id=?",
             (now(), snapshot.get('name',budget['client']), json.dumps(snapshot,ensure_ascii=False), json.dumps(pricing), bid),

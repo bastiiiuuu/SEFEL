@@ -1,4 +1,6 @@
 import tempfile
+import json
+from decimal import Decimal
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -28,7 +30,7 @@ class ResourceTaxMemoryTests(unittest.TestCase):
         s.add_line(first, item, '1')
         components = s.budget_tax_components(first)
         self.assertTrue(components)
-        self.assertTrue(all(x['tax_treatment'] is None for x in components))
+        self.assertTrue(all(x['tax_treatment'] == ('creditable_included' if x['category'] == 'Material' else 'full_cost') for x in components))
         for i, resource in enumerate(components):
             s.set_budget_component_tax(first, resource['id'], 'creditable_included' if i == 0 else 'full_cost')
         labour = next((x for x in components if x['category'] == 'Mano de obra'), None)
@@ -50,6 +52,25 @@ class ResourceTaxMemoryTests(unittest.TestCase):
         self.assertIsNotNone(s.budget_classified_sale_pricing(second))
         s.set_budget_component_tax(second, components[0]['id'], 'full_cost')
         self.assertEqual(s.budget_sale_pricing(first), issued)
+
+    def test_legacy_draft_is_classified_automatically_and_frozen_at_issue(self):
+        s = self.store
+        bid = s.save_budget('TAX-D', '2026-12-19', 'Obra', 'Cliente')
+        s.add_line(bid, s.items()[0]['id'], '1')
+        row = s.db.execute('SELECT id, breakdown FROM budget_lines WHERE budget_id=?', (bid,)).fetchone()
+        parts = json.loads(row['breakdown'])
+        for part in parts:
+            part.pop('tax_treatment', None)
+            part.pop('cost_category', None)
+        with s.db:
+            s.db.execute('UPDATE budget_lines SET breakdown=? WHERE id=?', (json.dumps(parts), row['id']))
+        pricing = s.budget_classified_sale_pricing(bid)
+        self.assertEqual(Decimal(pricing['gross_total']), Decimal(pricing['net']) + Decimal(pricing['vat']))
+        s.issue_classified(bid)
+        self.assertEqual(s.budget_sale_pricing(bid), pricing)
+        frozen = json.loads(s.lines(bid)[0]['breakdown'])
+        self.assertTrue(all(p.get('tax_treatment') for p in frozen))
+        self.assertEqual(s.customer_document(bid)['sale_pricing']['gross_total'], pricing['gross_total'])
 
     def test_remembered_treatment_survives_restart_and_category_change_clears_it(self):
         s = self.store

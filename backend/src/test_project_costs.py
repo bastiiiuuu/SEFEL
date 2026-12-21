@@ -45,7 +45,7 @@ class ProjectCostTests(unittest.TestCase):
         self.s.set_allocations(self.pid,values)
         self.s.close();self.s=Store(self.path);self.s.actor='owner'
         self.assertEqual(self.s.cost_summary(self.pid)[0]['planned'],50000)
-        self.assertEqual(self.s.customer_document(self.bid)['total'],'44000.00')
+        self.assertEqual(self.s.customer_document(self.bid)['total'], self.s.budget_sale_pricing(self.bid)['direct_cost'])
         self.assertEqual(self.s.document_bytes(self.bid),b'%PDF-TEST-canonical')
 
     def test_void_keeps_history_and_recalculates(self):
