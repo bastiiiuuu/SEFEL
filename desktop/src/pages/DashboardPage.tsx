@@ -11,6 +11,18 @@ import { GlassChart } from '../components/charts/GlassChart';
 import type { CostSummaryRow } from '../types/api';
 import { formatMoney } from '../utils/money';
 
+function consultationProblem(error: unknown) {
+  if (!(error instanceof APIError)) return 'No se pudo completar la consulta.';
+  if (error.code === 'CERTIFICATE') return 'No se pudo verificar la seguridad de la conexión HTTPS.';
+  if (error.status === 0) return 'No se pudo conectar con el servidor.';
+  if (error.status === 401) return 'La sesión necesita iniciarse nuevamente.';
+  if (error.status === 403) return 'La cuenta no tiene acceso a esta consulta.';
+  if (error.status === 429) return 'Hay demasiados intentos. Espera un momento.';
+  if (error.status === 503) return 'El servicio no está disponible temporalmente.';
+  if (error.status >= 500) return 'El servidor no pudo completar la consulta.';
+  return 'El servidor no aceptó la consulta.';
+}
+
 export function DashboardPage() {
   const isPresent = useIsPresent();
   const budgets = useBudgetSummaries();
@@ -63,7 +75,15 @@ export function DashboardPage() {
       };
     },
   });
-  const data = finances.data ?? perProject.data;
+  const data = finances.isError
+    ? (legacySummary && !perProject.isError ? perProject.data : undefined)
+    : finances.data ?? perProject.data;
+  const failures = [
+    budgets.isError && { label: 'Presupuestos', error: budgets.error },
+    projects.isError && { label: 'Proyectos', error: projects.error },
+    finances.isError && !legacySummary && { label: 'Finanzas de obras', error: finances.error },
+    legacySummary && perProject.isError && { label: 'Finanzas de obras', error: perProject.error },
+  ].filter((failure): failure is { label: string; error: Error } => Boolean(failure));
   const showMoney = (value: Decimal | string | undefined) =>
     value === undefined ? '—' : formatMoney(value);
   return (
@@ -108,15 +128,12 @@ export function DashboardPage() {
           </div>
         </div>
       </section>
-      {(budgets.isError ||
-        projects.isError ||
-        (finances.isError && !legacySummary) ||
-        perProject.isError) && (
-        <p role="status" className="atelier-warning">
+      {failures.map(({ label, error }) => (
+        <p role="status" className="atelier-warning" key={label}>
           <AlertCircle size={16} aria-hidden="true" />
-          Hay consultas pendientes de actualizar. Revisa la conexión e intenta actualizar.
+          <span>{label}: {consultationProblem(error)} Usa «Actualizar» para volver a consultar.</span>
         </p>
-      )}
+      ))}
       <div className="atelier-overview">
         <section className="atelier-pane">
           <header>
