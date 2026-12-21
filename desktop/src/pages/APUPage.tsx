@@ -60,7 +60,7 @@ export function APUPage() {
   const search = searchState.location === searchLocation.key ? searchState.value : initialSearch;
   const setSearch = (value: string) => setSearchState({ location: searchLocation.key, value });
   const { data: apus, isLoading: loadingApus, error: apuError, refetch: refetchApus } = useAPUs();
-  const { data: resources } = useResources();
+  const { data: resources, error: resourcesError, refetch: refetchResources } = useResources();
 
   const [selectedApuId, setSelectedApuId] = useState<number | null>(null);
   const [editingApu, setEditingApu] = useState<APU | null>(null);
@@ -75,8 +75,8 @@ export function APUPage() {
   // Computed active APU (fallback to first available)
   const activeApu = filteredApus.find((apu) => apu.id === selectedApuId) ?? filteredApus[0] ?? null;
   const currentApuId = activeApu?.id ?? 0;
-  const { data: breakdown, isLoading: loadingBreakdown } = useAPUBreakdown(currentApuId);
-  const { data: templateCost } = useAPUTemplateCost(currentApuId);
+  const { data: breakdown, isLoading: loadingBreakdown, error: breakdownError, refetch: refetchBreakdown } = useAPUBreakdown(currentApuId);
+  const { data: templateCost, isLoading: loadingCost, error: costError, refetch: refetchCost } = useAPUTemplateCost(currentApuId);
 
   // Modal Nuevo APU
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -407,7 +407,7 @@ export function APUPage() {
                         Costo Unitario Base
                       </span>
                       <span className="font-mono text-xl font-bold tabular-nums text-gray-900 dark:text-white">
-                        {formatUnitCost(templateCost)}
+                        {costError ? 'No disponible' : loadingCost || templateCost == null ? 'Cargando…' : formatUnitCost(templateCost)}
                         <span className="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
                           / {activeApu.unit}
                         </span>
@@ -415,6 +415,19 @@ export function APUPage() {
                     </div>
                   </div>
                 </div>
+
+                {(breakdownError || costError || resourcesError) && (
+                  <div role="alert" className="mx-5 mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+                    {breakdownError && <p>No se pudieron cargar los componentes. {apuLoadProblem(breakdownError)}</p>}
+                    {costError && <p>No se pudo cargar el costo unitario. {apuLoadProblem(costError)}</p>}
+                    {resourcesError && <p>No se pudieron cargar los recursos disponibles. {apuLoadProblem(resourcesError)}</p>}
+                    <button type="button" className="mt-1 underline" onClick={() => {
+                      if (breakdownError) void refetchBreakdown();
+                      if (costError) void refetchCost();
+                      if (resourcesError) void refetchResources();
+                    }}>Reintentar</button>
+                  </div>
+                )}
 
                 {/* La leyenda conserva los importes exactos, incluso para valores subcentavo. */}
                 <section className="border-b px-5 py-4 [background:var(--color-surface-opaque)] [border-color:var(--color-border)]" aria-label="Composición de costo unitario directo">
@@ -429,7 +442,7 @@ export function APUPage() {
                         height={144}
                         loading={loadingBreakdown}
                         isEmpty={Object.keys(breakdownChartOption).length === 0}
-                        emptyMessage="Sin costos"
+                        emptyMessage={breakdownError ? 'Datos no disponibles' : 'Sin costos'}
                       />
                       {!loadingBreakdown && Object.keys(breakdownChartOption).length > 0 && (
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center break-all px-5 text-center text-xs font-semibold tabular-nums [color:var(--color-text)]">
@@ -532,6 +545,8 @@ export function APUPage() {
                                 Cargando componentes...
                               </td>
                             </tr>
+                          ) : breakdownError ? (
+                            <tr><td colSpan={8} className="px-3 py-10 text-center text-red-700 dark:text-red-300">No se pudieron cargar los componentes.</td></tr>
                           ) : !breakdown || breakdown.length === 0 ? (
                             <tr>
                               <td colSpan={8} className="px-3 py-10 text-center text-gray-700 dark:text-gray-300">
