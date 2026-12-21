@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useToastStore } from '../../hooks/useToast';
 import { RefreshCatalogButton } from './RefreshCatalogButton';
+import { APIError } from '../../services/api';
 
 beforeEach(() => useToastStore.setState({ toasts: [] }));
 
@@ -33,4 +34,17 @@ it('informa una actualización fallida sin afirmar éxito', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
   await waitFor(() => expect(useToastStore.getState().toasts.some((toast) => toast.type === 'error')).toBe(true));
   expect(useToastStore.getState().toasts.some((toast) => toast.type === 'success')).toBe(false);
+});
+
+it('distingue un servicio no disponible de una falla de conexión', async () => {
+  const load = vi.fn().mockResolvedValueOnce('Anterior').mockRejectedValueOnce(new APIError(503, 'Mantenimiento'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Screen() {
+    useQuery({ queryKey: ['projects'], queryFn: load });
+    return <RefreshCatalogButton queryKey="projects" />;
+  }
+  render(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+  await waitFor(() => expect(useToastStore.getState().toasts.some((toast) => toast.message.includes('servicio no está disponible'))).toBe(true));
 });

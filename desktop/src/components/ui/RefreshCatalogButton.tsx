@@ -2,6 +2,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '../../hooks/useToast';
+import { APIError } from '../../services/api';
+
+function refreshProblem(error: unknown) {
+  if (!(error instanceof APIError)) return 'No se pudo actualizar la información. Inténtalo nuevamente.';
+  if (error.code === 'CERTIFICATE') return 'No se pudo verificar la conexión segura con el servidor.';
+  if (error.status === 0) return 'No se pudo conectar con el servidor. Revisa la conexión.';
+  if (error.status === 401) return 'La sesión venció. Inicia sesión nuevamente.';
+  if (error.status === 403) return 'Tu cuenta no tiene permiso para consultar esta información.';
+  if (error.status === 503) return 'El servicio no está disponible temporalmente. Inténtalo más tarde.';
+  if (error.status === 429) return 'Hay demasiadas solicitudes. Espera un momento y vuelve a intentar.';
+  return 'El servidor no pudo actualizar la información. Inténtalo nuevamente.';
+}
 
 /** Consulta nuevamente los listados visibles sin alterar formularios en edición. */
 export function RefreshCatalogButton({ queryKey }: { queryKey: string | readonly string[] }) {
@@ -16,8 +28,8 @@ export function RefreshCatalogButton({ queryKey }: { queryKey: string | readonly
       const keys = typeof queryKey === 'string' ? [queryKey] : queryKey;
       await Promise.all(keys.map((key) => client.refetchQueries({ queryKey: [key], type: 'active' }, { throwOnError: true })));
       toast.success('Información actualizada desde el servidor.');
-    } catch {
-      toast.error('No se pudo actualizar la información. Compruebe la conexión e inténtelo nuevamente.');
+    } catch (error) {
+      toast.error(refreshProblem(error));
     } finally {
       setPending(false);
     }
