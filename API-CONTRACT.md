@@ -1,5 +1,9 @@
 # API-CONTRACT.md — Contrato real de la API SEFEL v1
 
+## Búsqueda de recursos
+
+`resources(search, category)` acepta la categoría vacía que envía el cliente al buscar por texto en todas las categorías. Equivale a `Todas`. Una categoría específica mantiene el filtro.
+
 ## Precio comercial y cotización
 
 Con partidas en el borrador, `set_budget_sale_pricing` exige clasificar todos los recursos. Si falta una base tributaria devuelve 422 y conserva importes y revisión. Consultar `budget_tax_components`, completar la clasificación y recargar la revisión antes de volver a guardar. Los borradores vacíos admiten importes iniciales.

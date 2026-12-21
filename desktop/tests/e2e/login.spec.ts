@@ -1,110 +1,133 @@
-import { test, expect } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test';
 
-test.describe('Login Page', () => {
+const username = (page: Page) => page.getByLabel('Usuario o RUT Chileno');
+const password = (page: Page) => page.getByLabel('Contraseña', { exact: true });
+const submit = (page: Page) => page.getByRole('button', { name: 'Iniciar sesión' });
+
+test.describe('Acceso', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/login')
-  })
+    await page.goto('/login');
+  });
 
-  test('should display login form', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Iniciar sesión')
-    await expect(page.locator('input[name="username"]')).toBeVisible()
-    await expect(page.locator('input[name="password"]')).toBeVisible()
-    await expect(page.locator('button[type="submit"]')).toContainText('Iniciar sesión')
-  })
+  test('muestra el formulario', async ({ page }) => {
+    await expect(username(page)).toBeVisible();
+    await expect(password(page)).toBeVisible();
+    await expect(submit(page)).toBeVisible();
+  });
 
-  test('should show error for empty username', async ({ page }) => {
-    await page.fill('input[name="password"]', 'test123')
-    await page.click('button[type="submit"]')
-    await expect(page.locator('text=Ingrese su usuario')).toBeVisible()
-  })
+  test('solicita el usuario pendiente', async ({ page }) => {
+    await password(page).fill('ensayo');
+    await submit(page).click();
+    await expect(page.getByText('Ingrese su nombre de usuario')).toBeVisible();
+  });
 
-  test('should show error for empty password', async ({ page }) => {
-    await page.fill('input[name="username"]', 'testuser')
-    await page.click('button[type="submit"]')
-    await expect(page.locator('text=Ingrese su contraseña')).toBeVisible()
-  })
+  test('solicita la contraseña pendiente', async ({ page }) => {
+    await username(page).fill('ensayo');
+    await submit(page).click();
+    await expect(page.getByText('Ingrese su contraseña')).toBeVisible();
+  });
 
-  test('should toggle password visibility', async ({ page }) => {
-    const passwordInput = page.locator('input[name="password"]')
-    await expect(passwordInput).toHaveAttribute('type', 'password')
-    
-    await page.click('button[aria-label="Mostrar contraseña"]')
-    await expect(passwordInput).toHaveAttribute('type', 'text')
-    
-    await page.click('button[aria-label="Ocultar contraseña"]')
-    await expect(passwordInput).toHaveAttribute('type', 'password')
-  })
+  test('permite mostrar y ocultar la contraseña', async ({ page }) => {
+    await expect(password(page)).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
+    await expect(password(page)).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+    await expect(password(page)).toHaveAttribute('type', 'password');
+  });
 
-  test('should show caps lock warning', async ({ page }) => {
-    // This test would require simulating caps lock key
-    // Skipped for now as it requires special key simulation
-  })
-})
+  test('avisa cuando está activo el bloqueo de mayúsculas', async ({ page }) => {
+    await password(page).dispatchEvent('keydown', { key: 'A', modifierCapsLock: true });
+    await expect(page.getByText('Bloq Mayús activado').first()).toBeVisible();
+  });
+});
 
-test.describe('Dashboard', () => {
+async function signIn(page: Page) {
+  const resources = [
+    { id: 1, code: 'R1', name: 'Perfil de acero', category: 'Material', unit: 'kg', price: '90', active: true },
+    { id: 2, code: 'R2', name: 'Cemento Portland', category: 'Material', unit: 'kg', price: '80', active: true },
+    { id: 3, code: 'R3', name: 'Soldador calificado', category: 'Mano de obra', unit: 'h', price: '100', active: true },
+  ];
+  await page.route('https://sefel.example.invalid/**', async route => {
+    const request = route.request();
+    const headers = {
+      'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS', 'X-SEFEL-Revision': '7',
+      'access-control-expose-headers': 'X-SEFEL-Revision',
+    };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    const path = new URL(request.url()).pathname;
+    let json: unknown = [];
+    if (path.endsWith('/health')) json = { service: 'SEFEL', version: '2.0.0' };
+    if (path.endsWith('/login')) json = { token: 'test-token', account: 'ensayo', expires_in: 300 };
+    if (path.endsWith('/call')) {
+      const { method, args } = request.postDataJSON() as { method: string; args: string[] };
+      if (method === 'role') json = 'Administrador principal';
+      if (method === 'active_project_financials') {
+        json = { active_projects: 0, has_recorded_expenses: false, planned: '0', actual: '0', committed: '0', balance: '0', available: '0' };
+      }
+      if (method === 'resources') {
+        const [search = '', category = 'Todas'] = args;
+        json = resources.filter(row => (!category || category === 'Todas' || row.category === category)
+          && (row.code + ' ' + row.name).toLowerCase().includes(search.toLowerCase()));
+      }
+    }
+    return route.fulfill({ headers, json });
+  });
+  await page.goto('/login');
+  await username(page).fill('ensayo');
+  await password(page).fill('contraseña-de-prueba');
+  await submit(page).click();
+  await expect(page.getByRole('heading', { name: 'Control de obras' })).toBeVisible({ timeout: 20000 });
+}
+
+test.describe('Panel de control', () => {
+  test.beforeEach(async ({ page }) => { await signIn(page); });
+
+  test('muestra los importes de presupuestos y proyectos', async ({ page }) => {
+    await expect(page.getByText('En elaboración', { exact: true })).toBeVisible();
+    await expect(page.getByText('Saldo disponible', { exact: true })).toBeVisible();
+  });
+
+  for (const [name, path] of [['Recursos', '/resources'], ['Proyectos', '/projects']]) {
+    test('navega a ' + name, async ({ page }) => {
+      await page.getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(path + '$'));
+    });
+  }
+
+  test('expande y colapsa el menú', async ({ page }) => {
+    const collapse = page.getByRole('button', { name: 'Colapsar menú' });
+    const expand = page.getByRole('button', { name: 'Expandir menú' });
+    await expand.click();
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await collapse.click();
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+test.describe('Recursos', () => {
   test.beforeEach(async ({ page }) => {
-    // Mock login
-    await page.goto('/login')
-    await page.fill('input[name="username"]', 'admin')
-    await page.fill('input[name="password"]', 'password123')
-    await page.click('button[type="submit"]')
-    await page.waitForURL('/dashboard')
-  })
+    await signIn(page);
+    await page.getByRole('link', { name: 'Recursos', exact: true }).click();
+    await expect(page.getByText('Perfil de acero')).toBeVisible();
+  });
 
-  test('should display dashboard stats', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Dashboard')
-    await expect(page.locator('text=Presupuestos en elaboración')).toBeVisible()
-    await expect(page.locator('text=Proyectos activos')).toBeVisible()
-  })
+  test('muestra la tabla con código y nombre', async ({ page }) => {
+    const table = page.getByRole('table');
+    await expect(table.getByRole('columnheader', { name: 'Código' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Nombre del Insumo' })).toBeVisible();
+  });
 
-  test('should navigate to resources page', async ({ page }) => {
-    await page.click('nav >> text=Recursos')
-    await expect(page.locator('h1')).toContainText('Recursos')
-  })
+  test('busca por texto en todas las categorías', async ({ page }) => {
+    await page.getByPlaceholder('Buscar por código o nombre de recurso...').fill('acero');
+    await expect(page.getByText('Cemento Portland')).not.toBeVisible();
+    await expect(page.getByText('Perfil de acero')).toBeVisible();
+  });
 
-  test('should navigate to projects page', async ({ page }) => {
-    await page.click('nav >> text=Proyectos')
-    await expect(page.locator('h1')).toContainText('Proyectos')
-  })
-
-  test('should toggle sidebar', async ({ page }) => {
-    const sidebar = page.locator('aside')
-    await expect(sidebar).toHaveClass(/w-64/)
-    
-    await page.click('button[aria-label="Colapsar menú"]')
-    await expect(sidebar).toHaveClass(/w-16/)
-    
-    await page.click('button[aria-label="Expandir menú"]')
-    await expect(sidebar).toHaveClass(/w-64/)
-  })
-})
-
-test.describe('Resources Page', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login')
-    await page.fill('input[name="username"]', 'admin')
-    await page.fill('input[name="password"]', 'password123')
-    await page.click('button[type="submit"]')
-    await page.waitForURL('/dashboard')
-    await page.goto('/resources')
-  })
-
-  test('should display resources table', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Recursos')
-    await expect(page.locator('table')).toBeVisible()
-    await expect(page.locator('th >> text=Código')).toBeVisible()
-    await expect(page.locator('th >> text=Recurso')).toBeVisible()
-  })
-
-  test('should filter by search', async ({ page }) => {
-    await page.fill('input[placeholder="Buscar por código, nombre..."]', 'acero')
-    await expect(page.locator('text=Perfil de acero')).toBeVisible()
-    await expect(page.locator('text=Cemento Portland')).not.toBeVisible()
-  })
-
-  test('should filter by category', async ({ page }) => {
-    await page.selectOption('select', 'Material')
-    await expect(page.locator('text=Perfil de acero')).toBeVisible()
-    await expect(page.locator('text=Soldador calificado')).not.toBeVisible()
-  })
-})
+  test('filtra por categoría', async ({ page }) => {
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Materiales', exact: true }).click();
+    await expect(page.getByText('Soldador calificado')).not.toBeVisible();
+    await expect(page.getByText('Perfil de acero')).toBeVisible();
+  });
+});

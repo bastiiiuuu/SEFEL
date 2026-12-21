@@ -677,6 +677,9 @@ class Store(AcademicFeatures, Workers):
 
     def resources(self, search='', category='Todas'):
         self.guard()
+        # The desktop client sends an empty category for a text-only search.
+        if category == '':
+            category = 'Todas'
         return self.rows('''SELECT * FROM resources WHERE
           (instr(lower(code),lower(?))>0 OR instr(lower(name),lower(?))>0)
           AND (?='Todas' OR category=?) ORDER BY code''', (search,search,category,category))

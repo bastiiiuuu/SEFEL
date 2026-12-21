@@ -401,6 +401,17 @@ class BudgetConcurrencyCases:
         self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], '0').json(), pdf)
         self.assertEqual(self.read(0, 'projects').json(), after.json())
 
+    def test_resource_search_accepts_empty_category_from_client(self):
+        created = self.write_current('save_resource', code=None, name='Acero de ensayo',
+                                     category='Material', unit='kg', price='100')
+        self.assertEqual(created.status_code, 200, created.text)
+        for category in ('', 'Todas', 'Material'):
+            result = self.rpc(1, 'resources', ['acero', category], '0')
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual([row['id'] for row in result.json()], [created.json()])
+        self.assertEqual(self.rpc(1, 'resources', ['acero', 'Equipo'], '0').json(), [])
+        self.assertEqual(self.rpc(1, 'resources', ['ausente', ''], '0').json(), [])
+
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
