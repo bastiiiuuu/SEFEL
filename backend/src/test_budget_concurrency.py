@@ -401,6 +401,17 @@ class BudgetConcurrencyCases:
         self.assertEqual(self.rpc(0, 'document_bytes', [self.bid], '0').json(), pdf)
         self.assertEqual(self.read(0, 'projects').json(), after.json())
 
+    def test_resource_search_accepts_empty_category_from_client(self):
+        created = self.write_current('save_resource', code=None, name='Acero de ensayo',
+                                     category='Material', unit='kg', price='100')
+        self.assertEqual(created.status_code, 200, created.text)
+        for category in ('', 'Todas', 'Material'):
+            result = self.rpc(1, 'resources', ['acero', category], '0')
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual([row['id'] for row in result.json()], [created.json()])
+        self.assertEqual(self.rpc(1, 'resources', ['acero', 'Equipo'], '0').json(), [])
+        self.assertEqual(self.rpc(1, 'resources', ['ausente', ''], '0').json(), [])
+
     def test_financial_aggregate_reconciles_states_commitments_and_voids(self):
         from core import CATEGORIES, PROJECT_STATES
         from decimal import Decimal
@@ -430,6 +441,10 @@ class BudgetConcurrencyCases:
         iid = write('save_item', code=None, name='Partida', description='Ensayo', unit='m²')
         write('set_component', iid=iid, rid=rid, consumption='1')
         write('add_line', bid=self.bid, iid=iid, quantity='1')
+        revision = self.read(0).headers['X-SEFEL-Budget-Revision']
+        rejected = self.rpc(0, 'set_budget_sale_pricing', [self.bid, '119.00', '5.00'], revision)
+        self.assertEqual(rejected.status_code, 422, rejected.text)
+        self.assertEqual(self.read(1).headers['X-SEFEL-Budget-Revision'], revision)
         self.classify_budget_costs(self.bid)
         write('issue', bid=self.bid)
         write('document_bytes', bid=self.bid)
@@ -455,6 +470,11 @@ class BudgetConcurrencyCases:
         self.assertEqual(decode(self.rpc(0, 'commitments', [pid], '0').json())[0]['outstanding'], 0)
         write('advance_project', pid=pid, new_state=PROJECT_STATES[3])
         check(0, '0', '0', False)
+        reason = 'Revisión de cierre'.ljust(500, 'x')
+        write('advance_project', pid=pid, new_state=PROJECT_STATES[2], reason=reason)
+        events = self.read(0, 'security_events').json()
+        self.assertTrue(any(event['detail'].endswith(reason) for event in events))
+        check(1, '80', '0', True)
 
     def test_demo_is_disabled_by_default(self):
         revision = self.read(0).headers['X-SEFEL-Revision']
