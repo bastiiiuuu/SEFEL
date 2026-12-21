@@ -190,6 +190,7 @@ export function useLinkAPU() {
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['items'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.itemApus(variables.iid) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.itemCost(variables.iid) });
     },
   });
 }
@@ -201,6 +202,7 @@ export function useUnlinkAPU() {
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['items'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.itemApus(variables.iid) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.itemCost(variables.iid) });
     },
   });
 }

@@ -615,23 +615,22 @@ export function ItemsPage() {
                       </tr>
                     ) : (
                       linkedApus.map((linked) => {
-                        const apuInfo = (allApus ?? []).find((a) => a.id === linked.aid);
                         return (
-                          <tr key={linked.aid} className="transition-colors hover:bg-white/5">
+                          <tr key={linked.id} className="transition-colors hover:bg-white/5">
                             <td className="px-3 py-2.5 font-mono font-semibold text-red-700 dark:text-red-400">
-                              {apuInfo?.code || `APU-${linked.aid}`}
+                              {linked.code}
                             </td>
                             <td className="px-3 py-2.5 font-medium text-gray-900 dark:text-gray-200">
-                              {apuInfo?.name || '-'}
+                              {linked.name}
                             </td>
-                            <td className="px-3 py-2.5 text-gray-600 dark:text-gray-400">{apuInfo?.unit || '-'}</td>
+                            <td className="px-3 py-2.5 text-gray-600 dark:text-gray-400">{linked.unit}</td>
                             <td className="px-3 py-2.5 text-right font-mono tabular-nums text-gray-900 dark:text-white">
                               {formatFactor(linked.factor)}
                             </td>
                             <td className="px-3 py-2.5 text-center">
                               <button
                                 onClick={() => {
-                                  void handleUnlinkApu(linked.aid);
+                                  void handleUnlinkApu(linked.id);
                                 }}
                                 disabled={!canEdit || unlinkMutation.isPending}
                                 className="rounded p-1 text-gray-400 transition-colors hover:bg-white/5 hover:text-red-400"
