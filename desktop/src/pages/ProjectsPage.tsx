@@ -5,6 +5,7 @@ import { ProjectLogPanel } from './ProjectLogPanel';
 import { ProjectAttachments } from '../components/ui/ProjectAttachments';
 import { ProjectAssignmentsPanel } from './ProjectAssignmentsPanel';
 import { ProjectBudgetLinks } from './ProjectBudgetLinks';
+import { AssignProjectBudget } from './AssignProjectBudget';
 import { FieldBudgetItems } from './FieldBudgetItems';
 import { NewProjectForm } from './NewProjectForm';
 import { useQueryClient } from '@tanstack/react-query';
@@ -800,7 +801,8 @@ export function ProjectsPage() {
             </div>
 
             {/* Notification messages */}
-            {(selectedProject.state === 'Sin presupuesto' || selectedProject.state === 'En elaboración') && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">{selectedProject.budget_id === null ? 'Crea un presupuesto y selecciona este proyecto para asignarlo como base.' : 'El presupuesto base está en elaboración. Emítelo y registra su envío para habilitar el control financiero.'}</div>}
+            {(selectedProject.state === 'Sin presupuesto' || selectedProject.state === 'En elaboración') && <div role="status" className="mt-3 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-3 text-sm text-[var(--cx-ink)]">{selectedProject.budget_id === null ? 'Asigna un presupuesto existente o crea uno seleccionando este proyecto.' : 'El presupuesto base está en elaboración. Emítelo y registra su envío para habilitar el control financiero.'}</div>}
+            {(owner || user?.role === 'Cargo Mayor') && selectedProject.state === 'Sin presupuesto' && selectedProject.budget_id === null && <AssignProjectBudget key={selectedProject.id} projectId={selectedProject.id} onAssigned={() => setSelectedProject(null)} />}
             {actionError && (
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
