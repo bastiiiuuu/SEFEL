@@ -147,6 +147,16 @@ export function ReportsPage() {
           },
         ],
       };
+    } else if (selectedReport === 'items') {
+      const counts = { Activas: 0, Inactivas: 0 };
+      (items ?? []).forEach((item) => { counts[item.active ? 'Activas' : 'Inactivas'] += 1; });
+      const data = Object.entries(counts).filter(([, value]) => value > 0).map(([name, value]) => ({ name, value }));
+      if (!data.length) return {};
+      return {
+        tooltip: { trigger: 'item' },
+        legend: { bottom: 0, textStyle: { color: chartText } },
+        series: [{ type: 'pie', radius: ['40%', '70%'], center: ['50%', '45%'], label: { show: false }, data }],
+      };
     } else if (selectedReport === 'budget-summary') {
       const topBudgets = [...(budgets ?? [])].slice(0, 6);
       if (!topBudgets.length) return {};
@@ -237,7 +247,7 @@ export function ReportsPage() {
       };
     }
     return {};
-  }, [selectedReport, resources, budgets, apuComponents, chartText, isDark]);
+  }, [selectedReport, resources, items, budgets, apuComponents, chartText, isDark]);
 
   const handleExportCsv = async () => {
     setExportError('');
@@ -458,6 +468,7 @@ export function ReportsPage() {
                 key={selectedReport}
                 option={reportChartOption}
                 height={300}
+                loading={selectedReport === 'items' ? loadingItems : selectedReport === 'apu' && currentApuId > 0 ? loadingApuComponents : selectedReport === 'resources' ? loadingResources : selectedReport === 'budget-summary' ? loadingBudgets : false}
                 isEmpty={Object.keys(reportChartOption).length === 0}
               />
             </GlassCardContent>
