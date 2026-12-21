@@ -109,15 +109,19 @@ export function BudgetSalePricing({ budgetId, revision, readOnly, blocked, accou
   return <section aria-label="Precio de venta" className="mt-4 rounded-xl border border-[var(--cx-line)] bg-[var(--cx-raised)] p-4 text-sm text-[var(--cx-ink)]">
     <h4 className="font-semibold">Precio de venta con IVA incluido</h4>
     {!coherent && <p role="alert">Los importes corresponden a otra revisión. Actualiza el presupuesto antes de continuar.</p>}
-    {coherent && <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {([['Costo directo', value.direct_cost], ['Gastos generales', value.overhead], ['Utilidad', value.profit], ['Neto', value.net], ['IVA incluido', value.vat], ['Total a cobrar', value.gross_total]] as const).map(([label, number]) => <div key={label}><dt className="text-[var(--cx-muted)]">{label}</dt><dd className="font-semibold">{formatMoney(number)}</dd></div>)}
-    </dl>}
-    {coherent && value.costs_by_category && <div className="mt-3">
+    {coherent && <p className="mt-2 font-semibold">Total a cobrar: <span>{formatMoney(value.gross_total)}</span></p>}
+    {coherent && <details className="mt-2">
+    <summary className="cursor-pointer text-[var(--cx-muted)]">Ver desglose de costos e IVA</summary>
+    <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {([['Costo directo', value.direct_cost], ['Gastos generales', value.overhead], ['Utilidad', value.profit], ['Neto', value.net], ['IVA incluido', value.vat]] as const).map(([label, number]) => <div key={label}><dt className="text-[var(--cx-muted)]">{label}</dt><dd className="font-semibold">{formatMoney(number)}</dd></div>)}
+    </dl>
+    {value.costs_by_category && <div className="mt-3">
       <h5 className="font-semibold">Detalle de costos</h5>
       <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {(['Material', 'Mano de obra', 'Ingeniería', 'Equipo', 'Herramienta'] as const).map(category => <div key={category}><dt className="text-[var(--cx-muted)]">{category === 'Material' ? 'Materiales' : category}</dt><dd className="font-semibold">{formatMoney(value.costs_by_category?.[category] ?? '0')}</dd></div>)}
       </dl>
     </div>}
+    </details>}
     {!readOnly && !editing && <button type="button" disabled={blocked || !coherent || uncertain || taxLocked} onClick={() => { onLockChange(true); setGross(value.gross_override ?? ''); setOverhead(value.overhead); setEditRevision(revision); setEditing(true); }} className="mt-3 rounded border border-[var(--cx-line)] px-3 py-2 disabled:opacity-50">Editar precio de venta</button>}
     {!readOnly && editing && <div className="mt-3 space-y-2">
       <label className="block">Total a cobrar con IVA incluido <input aria-label="Total a cobrar con IVA incluido" value={gross} onChange={event => setGross(event.target.value)} inputMode="decimal" placeholder="Automático según costos" className="ml-2 rounded border border-[var(--cx-line)] bg-[var(--cx-panel)] px-2 py-1" /></label>
