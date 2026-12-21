@@ -622,7 +622,7 @@ export async function getBreakdown(iid: number) {
 }
 
 export async function getItemAPUs(iid: number) {
-  const { data } = await call<{ aid: number; factor: string }[]>('item_apus', [iid]);
+  const { data } = await call<(APU & { factor: string })[]>('item_apus', [iid]);
   return data;
 }
 
