@@ -1375,7 +1375,7 @@ export function BudgetsPage() {
       {/* Modal Detalle Completo de Presupuesto (Líneas, Emisión, PDF, Envío) */}
       {selectedBudgetId && budgetDetail && (
         <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md duration-200">
-          <div className="glass-card flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-6 shadow-2xl">
+          <div className="glass-card flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-y-auto overscroll-contain rounded-2xl border border-[var(--cx-line)] bg-[var(--cx-panel)] p-4 shadow-2xl sm:p-6">
             {/* Header */}
             <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -1605,8 +1605,8 @@ export function BudgetsPage() {
             )}
 
             {/* Lines Table */}
-            <div className="mt-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-[var(--cx-line)]">
-              <div className="flex-1 overflow-x-auto">
+            <div className="mt-4 flex flex-none flex-col overflow-hidden rounded-xl border border-[var(--cx-line)]">
+              <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead className="sticky top-0 border-b border-[var(--cx-line)] bg-[var(--cx-raised)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cx-muted)]">
                     <tr>

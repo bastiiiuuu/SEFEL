@@ -64,6 +64,7 @@ export function BudgetTaxComponents({ budgetId, account, revision, readOnly, blo
   if (query.isPending) return <p role="status">Cargando costos…</p>;
   if (query.isError) return <p role="alert">No se pudieron cargar los costos. <button type="button" onClick={() => { void query.refetch(); }}>Reintentar</button></p>;
   const pending = query.data.components.filter(component => !component.tax_treatment || (component.category === 'Mano de obra' && component.cost_category === null)).length;
+  if (query.data.components.length === 0 && coherent && !uncertain && !message) return null;
   return <section aria-label="IVA de los costos" className="mt-4 rounded-xl border border-[var(--cx-line)] p-4 text-sm">
     {!coherent && <p role="alert">El presupuesto cambió. Actualiza los datos antes de editar.</p>}
     {message && <p role={uncertain ? 'alert' : 'status'}>{message}</p>}

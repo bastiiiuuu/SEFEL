@@ -48,6 +48,9 @@ it('muestra los costos clasificados calculados por el servidor', async () => {
   vi.mocked(api.getBudgetSalePricing).mockResolvedValue({ pricing: { ...sale, costs_by_category: { Material: '50000.00', 'Mano de obra': '20000.00', 'Ingeniería': '10000.00' } }, revision: 'budget-1' });
   open();
   expect(await screen.findByText('Detalle de costos')).toBeInTheDocument();
+  expect(screen.getByText('Detalle de costos')).not.toBeVisible();
+  fireEvent.click(screen.getByText('Ver desglose de costos e IVA'));
+  expect(screen.getByText('Detalle de costos')).toBeVisible();
   expect(screen.getByText('$ 50.000,00')).toBeInTheDocument();
   expect(screen.getByText('$ 20.000,00')).toBeInTheDocument();
   expect(screen.getByText('$ 10.000,00')).toBeInTheDocument();
