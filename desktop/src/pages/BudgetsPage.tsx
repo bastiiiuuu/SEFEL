@@ -1193,12 +1193,12 @@ export function BudgetsPage() {
 
       <Modal
         isOpen={isCreateModalOpen}
-        onClose={() => { if (!isSubmittingBudget && !uncertainCreate) handleCloseCreateModal(); }}
+        onClose={() => { if (!isSubmittingBudget) handleCloseCreateModal(); }}
         title={editingBudgetId ? 'Editar Borrador de Presupuesto' : 'Nuevo Presupuesto'}
         size="lg"
         closeOnOverlayClick={false}
-        closeOnEscape={!isSubmittingBudget && !uncertainCreate && !concurrencyConflict.isOpen}
-        showCloseButton={!saveBudgetMutation.isPending && !uncertainCreate}
+        closeOnEscape={!isSubmittingBudget && !concurrencyConflict.isOpen}
+        showCloseButton={!isSubmittingBudget}
       >
         {createError && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
@@ -1209,6 +1209,7 @@ export function BudgetsPage() {
 
         {uncertainCreate && !editingBudgetId && (
           <div className="mb-4 space-y-2 text-sm" role="status">
+            <p>Puedes cerrar esta ventana. Antes de volver a crear un presupuesto, revisa si el envío anterior se guardó.</p>
             <button type="button" disabled={isSubmittingBudget} className="rounded-lg border border-[var(--cx-line)] px-3 py-2" onClick={() => {
               setIsSubmittingBudget(true);
               void api.getBudgetSummaries().then((rows) => {
@@ -1351,7 +1352,7 @@ export function BudgetsPage() {
               type="button"
               onClick={handleCloseCreateModal}
               className="rounded-lg border border-[var(--cx-line)] bg-white/5 px-4 py-2 text-xs font-medium text-[var(--cx-muted)] hover:bg-white/10 hover:text-[var(--cx-ink)]"
-              disabled={isSubmittingBudget || uncertainCreate}
+              disabled={isSubmittingBudget}
             >
               Cancelar
             </button>

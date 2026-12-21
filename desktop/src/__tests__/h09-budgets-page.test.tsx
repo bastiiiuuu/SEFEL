@@ -531,6 +531,10 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
     expect(await screen.findByText(/el presupuesto podría existir/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog', { name: /nuevo presupuesto/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /nuevo presupuesto/i }));
+    expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeDisabled();
     view.unmount();
     renderComponent();
     fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
@@ -554,13 +558,31 @@ describe('H09 BudgetsPage — Integración del Componente Real', () => {
     expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
   });
   it('permite corregir y reintentar si el servidor rechaza la creación sin efectuarla', async () => {
-    vi.mocked(api.saveBudget).mockRejectedValueOnce(new api.APIError(422, 'Datos inválidos'));
+    vi.mocked(api.saveBudget).mockRejectedValueOnce(new api.APIError(422, 'Datos inválidos')).mockResolvedValueOnce(10);
     renderComponent();
     fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
     fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra nueva' } });
     fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
     expect(await screen.findByText('Datos inválidos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /crear presupuesto/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /cancelar/i })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /consultar presupuestos nuevos/i })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra corregida' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await waitFor(() => expect(api.saveBudget).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.saveBudget).mock.calls[1][2]).toBe('Obra corregida');
+  });
+  it('permite corregir un nombre vacío o cancelar sin enviar', async () => {
+    vi.mocked(api.saveBudget).mockResolvedValue(10);
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo presupuesto/i }));
+    const submit = screen.getByRole('button', { name: /crear presupuesto/i });
+    fireEvent.submit(submit.closest('form')!);
+    expect(await screen.findByText('El nombre del proyecto es obligatorio.')).toBeInTheDocument();
+    expect(api.saveBudget).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /cancelar/i })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), { target: { value: 'Obra válida' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.saveBudget).toHaveBeenCalledTimes(1));
   });
 });
