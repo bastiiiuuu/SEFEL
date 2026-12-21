@@ -157,6 +157,26 @@ export function ReportsPage() {
         legend: { bottom: 0, textStyle: { color: chartText } },
         series: [{ type: 'pie', radius: ['40%', '70%'], center: ['50%', '45%'], label: { show: false }, data }],
       };
+    } else if (selectedReport === 'budget-detail') {
+      const lines = budgetLinesQuery.data?.lines ?? [];
+      const data = lines.map((line) => ({
+        name: `${line.code} · ${line.name}`,
+        value: Number(line.subtotal),
+        subtotal: line.subtotal,
+      })).filter((line) => Number.isFinite(line.value) && line.value > 0);
+      if (!data.length) return {};
+      return {
+        tooltip: {
+          trigger: 'item',
+          renderMode: 'richText',
+          formatter: (params: unknown) => {
+            const { dataIndex } = params as { dataIndex: number };
+            return `${data[dataIndex].name}\n${formatMoney(data[dataIndex].subtotal)}`;
+          },
+        },
+        legend: { type: 'scroll', bottom: 0, textStyle: { color: chartText, fontSize: 10, width: 130, overflow: 'truncate' } },
+        series: [{ type: 'pie', radius: ['40%', '70%'], center: ['50%', '45%'], label: { show: false }, data }],
+      };
     } else if (selectedReport === 'budget-summary') {
       const topBudgets = [...(budgets ?? [])].slice(0, 6);
       if (!topBudgets.length) return {};
@@ -247,7 +267,7 @@ export function ReportsPage() {
       };
     }
     return {};
-  }, [selectedReport, resources, items, budgets, apuComponents, chartText, isDark]);
+  }, [selectedReport, resources, items, budgets, budgetLinesQuery.data, apuComponents, chartText, isDark]);
 
   const handleExportCsv = async () => {
     setExportError('');
