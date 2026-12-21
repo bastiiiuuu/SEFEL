@@ -21,8 +21,9 @@ it('muestra los datos devueltos por item_apus y desvincula el identificador corr
   fireEvent.click(screen.getByRole('button', { name: /Estructurar APU/ }));
   const row = screen.getByText('APU-000014').closest('tr');
   expect(row).not.toBeNull();
-  expect(within(row!).getByText('Pintura 4 caras')).toBeTruthy();
-  expect(within(row!).getByText('m²')).toBeTruthy();
-  fireEvent.click(within(row!).getByTitle('Desvincular APU'));
+  if (!row) throw new Error('No se encontró la fila del APU');
+  expect(within(row).getByText('Pintura 4 caras')).toBeTruthy();
+  expect(within(row).getByText('m²')).toBeTruthy();
+  fireEvent.click(within(row).getByTitle('Desvincular APU'));
   await waitFor(() => expect(mocks.unlink).toHaveBeenCalledWith({ iid: 12, aid: 14 }));
 });
